@@ -165,8 +165,8 @@ One deliberate difference from drip: sympto counts cycle days for the minus-8 ru
 Still open:
 
 - **Done:** a confirmed temperature shift replaces the ovulation estimate for the current cycle (`PredictionSource.MEASURED`), and measured ovulation days from completed cycles supply the personal mean (`PredictionSource.USER_AVERAGE`) ahead of `typicalOvulationDay` and the model.
-- The calendar could show each day's phase; today only the Home card does. Plan below.
-- drip lets bleeding be excluded from cycle detection; Solene does not yet. Plan below.
+- **Done (November 2026):** the calendar shows each day's rule phase. See M4 below.
+- **Done (November 2026):** bleeding can be excluded from cycle detection, like drip. See M5 below.
 
 # Next: show the user how accurate their predictions are
 
@@ -246,10 +246,17 @@ The phase must come from the same rules, never from calendar arithmetic. `DayFer
 
 ## Milestone
 
-**M4: calendar phases.**
+**M4: calendar phases.** Done, November 2026.
 - `FertilityRules.phasesForMonth(year, month, loggedDays, periodStarts, secondary): Map<LocalDate, Int>`, `CalendarViewModel` fills `phaseDays`, `CalendarDayCell` draws the underline, legend gains three items.
 - Checks: (a) with fertility signs off, no underlines; (b) with a full cycle of temperatures, days after the shift show phase 3; (c) the legend never says "infertile"; (d) days before the first known period have no underline.
 - Test: one case in `FertilityRulesTest` over a 30-day cycle with a shift on day 16: the day before the high reading is the fertile-end day (phase 2) and days after are phase 3.
+
+What shipped:
+
+- `FertilityRules.phasesForMonth` builds each cycle once per month and reuses `describe`, so it gives the same phase as `forDay` (the test checks every day of the cycle against `forDay`). The "Calendar cost" risk below is handled.
+- `CycleRepository.getFertilityPhasesForMonth` returns nothing with fertility signs off, leaves out days after today, and leaves out every day of a cycle that contains a pregnancy start (the cycle that became a pregnancy, the pregnancy itself, and the wait for the next period).
+- Each cell has a thin underline (secondary, primary, tertiary for phases 1 to 3) and a state description "Rule phase N" for screen readers. The legend's three items show only when the month has phases.
+- In the test, the fertile-end day is the third high reading (cycle day 18), since that is where Sensiplan's rules put it; days 19 to 30 are phase 3.
 
 # Next: exclude bleeding from cycle detection
 
@@ -257,10 +264,17 @@ drip lets a bleeding value be marked `exclude`, so a one-off bleed does not star
 
 ## Milestone
 
-**M5: exclude bleeding from cycle detection.**
+**M5: exclude bleeding from cycle detection.** Done, November 2026.
 - `CycleDay.bleedingExcluded`, `StoredCycleDay.bleedingExcluded`, `toCycleDay` / `toStored`, skip in `CycleHistory.loggedPeriodStarts`, treat as no bleeding in `CycleHistory.mensesRun`, switch in `DayLogScreen` behind developer options.
 - Checks: (a) one excluded bleeding day in the middle of a cycle starts no period; (b) an excluded day inside a period does not lengthen it; (c) the day still shows on the calendar and in the log; (d) old stored JSON loads.
 - Test: two cases in `CycleHistoryTest`, one for period starts and one for `periodLengths`.
+
+What shipped:
+
+- The Day Log switch sits under the bleeding chips and shows only when a bleeding value is picked. It shows with developer options on, and also on any day that is already excluded, so the flag can be undone after developer options are turned off. Clearing the bleeding value clears the flag.
+- The calendar still marks the day as bleeding, and the Day Log still shows it.
+- CSV export gains a `bleeding_excluded` column right after `bleeding`; JSON export writes `"bleeding_excluded": true` only when set, the same way as `temperature_excluded`. The app has no import, so nothing reads it back yet.
+- `UserCycleRepositoryTest` also checks that stored JSON without the field loads as not excluded, and that the flag survives a save.
 
 ## Edge cases and risks
 
