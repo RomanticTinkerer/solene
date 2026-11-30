@@ -8,6 +8,7 @@ import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.repository.CycleRepository
@@ -129,11 +130,17 @@ class SettingsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SettingsUiState(today = LocalDate.now(clock)))
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
+    private val _predictionInternals = MutableStateFlow<PredictionInternals?>(null)
+    val predictionInternals: StateFlow<PredictionInternals?> = _predictionInternals.asStateFlow()
+
     private var versionTapCount = 0
     private var feedbackSequence = 0
     private var hasLoadedProfile = false
 
     init {
+        viewModelScope.launch {
+            cycleRepository.updates.collect { _predictionInternals.value = cycleRepository.getPredictionInternals() }
+        }
         viewModelScope.launch {
             userPrefs.userProfile.collect { profile ->
                 val currentParsedGoal = _uiState.value.stepGoalInput.toIntOrNull()?.takeIf { it > 0 }

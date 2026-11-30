@@ -199,6 +199,12 @@ fun SettingsScreen(
         }
     }
 
+    var showPredictionInternals by remember { mutableStateOf(false) }
+    if (showPredictionInternals) {
+        val internals by viewModel.predictionInternals.collectAsStateWithLifecycle()
+        PredictionInternalsDialog(internals, onDismiss = { showPredictionInternals = false })
+    }
+
     // License dialog
     if (uiState.showLicenseDialog) {
         AlertDialog(
@@ -734,6 +740,23 @@ fun SettingsScreen(
                         TextButton(onClick = { showSimulatedDatePicker = true }) { Text("Change") }
                     },
                     modifier = Modifier.clickable { showSimulatedDatePicker = true },
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+                ListItem(
+                    headlineContent = { Text("Prediction internals", style = MaterialTheme.typography.bodyLarge) },
+                    supportingContent = {
+                        Text(
+                            "Sources, model output, features and scores",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(Icons.Outlined.Insights, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    modifier = Modifier.clickable { showPredictionInternals = true },
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
