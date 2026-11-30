@@ -3,6 +3,9 @@ package com.solene.app.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.PainType
+import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -12,8 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
- * Receives reminder alarms, plus boot, clock, time zone and app-update
- * broadcasts, after which alarms have to be set again.
+ * Receives reminder alarms, notification quick-log actions, plus boot, clock,
+ * time zone and app-update broadcasts, after which alarms have to be set again.
  */
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -21,17 +24,35 @@ class ReminderReceiver : BroadcastReceiver() {
     @InstallIn(SingletonComponent::class)
     interface ReminderEntryPoint {
         fun reminderScheduler(): ReminderScheduler
+        fun cycleRepository(): CycleRepository
+        fun reminderNotifications(): ReminderNotifications
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        val scheduler = EntryPointAccessors
+        val entryPoint = EntryPointAccessors
             .fromApplication(context.applicationContext, ReminderEntryPoint::class.java)
-            .reminderScheduler()
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                intent.action?.let { scheduler.onAlarm(it) }
-                scheduler.reschedule()
+                when (intent.action) {
+                    ReminderNotifications.ACTION_QUICK_LOG_CRAMPS -> {
+                        entryPoint.cycleRepository().mergeTodaySymptom(addPain = PainType.CRAMPS)
+                        entryPoint.reminderNotifications().cancelWellbeingReminder()
+                    }
+                    ReminderNotifications.ACTION_QUICK_LOG_TIRED -> {
+                        entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.TIRED)
+                        entryPoint.reminderNotifications().cancelWellbeingReminder()
+                    }
+                    ReminderNotifications.ACTION_QUICK_LOG_UNMOTIVATED -> {
+                        entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.UNMOTIVATED)
+                        entryPoint.reminderNotifications().cancelWellbeingReminder()
+                    }
+                    else -> {
+                        val scheduler = entryPoint.reminderScheduler()
+                        intent.action?.let { scheduler.onAlarm(it) }
+                        scheduler.reschedule()
+                    }
+                }
             } finally {
                 pending.finish()
             }

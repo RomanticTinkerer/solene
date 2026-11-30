@@ -71,7 +71,7 @@ class ReminderScheduler @Inject constructor(
         setAlarm(
             ACTION_WELLBEING,
             REQUEST_WELLBEING,
-            if (active && profile.wellbeingCheckEnabled && (profile.stepGoal ?: 0) > 0) {
+            if (active && !periodPaused && profile.wellbeingCheckEnabled && (profile.stepGoal ?: 0) > 0) {
                 ReminderSchedule.nextDaily(now, wellbeingTime)
             } else {
                 null
@@ -99,6 +99,7 @@ class ReminderScheduler @Inject constructor(
                 }
             }
             ACTION_WELLBEING -> {
+                if (profile.activePregnancy != null) return
                 val todayDay = cycleRepository.getTodayCycleDay()
                 val stepsToday = if (
                     profile.wellbeingCheckEnabled &&

@@ -91,9 +91,24 @@ class ReminderNotifications @Inject constructor(
             notification = builder(CHANNEL_WELLBEING, open)
                 .setContentTitle(copy.title)
                 .setContentText(copy.text)
+                .addAction(0, "Cramps", quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS))
+                .addAction(0, "Tired", quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED))
+                .addAction(0, "Low motivation", quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED))
                 .build(),
         )
     }
+
+    fun cancelWellbeingReminder() {
+        manager.cancel(ID_WELLBEING)
+    }
+
+    private fun quickLogAction(requestCode: Int, action: String): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            Intent(context, ReminderReceiver::class.java).setAction(action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 
     private fun builder(channel: String, open: Intent): NotificationCompat.Builder {
         val contentIntent = PendingIntent.getActivity(
@@ -129,11 +144,17 @@ class ReminderNotifications @Inject constructor(
 
     companion object {
         const val ACTION_LOG_TODAY = "com.solene.app.action.LOG_TODAY"
+        const val ACTION_QUICK_LOG_CRAMPS = "com.solene.app.action.QUICK_LOG_CRAMPS"
+        const val ACTION_QUICK_LOG_TIRED = "com.solene.app.action.QUICK_LOG_TIRED"
+        const val ACTION_QUICK_LOG_UNMOTIVATED = "com.solene.app.action.QUICK_LOG_UNMOTIVATED"
         private const val CHANNEL_DAILY = "daily_log"
         private const val CHANNEL_PERIOD = "period"
         private const val CHANNEL_WELLBEING = "wellbeing_check"
         private const val ID_DAILY = 1
         private const val ID_PERIOD = 2
         private const val ID_WELLBEING = 3
+        private const val REQUEST_QUICK_LOG_CRAMPS = 101
+        private const val REQUEST_QUICK_LOG_TIRED = 102
+        private const val REQUEST_QUICK_LOG_UNMOTIVATED = 103
     }
 }
