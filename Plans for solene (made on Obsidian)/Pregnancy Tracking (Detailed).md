@@ -16,514 +16,213 @@ Utilise the phone's processing power to render a belly according to weeks passed
 
 Use highly specific markers provided by user. Like poor sleep, pain, nausea, etc. Serve up articles from medical professionals.
 
-# Torso and Abdomen Rendering Implementation Plan
+---
 
-## Scope
+*Pregnancy mode, contraction timer, kick counter, granular pregnancy symptoms, weekly articles, partner sync, and a procedural 3D torso visual.*
 
-Build an Android-first 3D visualization that renders only the torso, abdomen, and pregnancy belly progression. The model is a visual representation, not a clinical prediction tool.
-
-Out of scope:
-
-- Full body modeling
-- Fetal modeling
-- Medical diagnosis or measurement
-- Cloud rendering
-- Static week-by-week Blender morph targets as the primary approach
-
-In scope:
-
-- A neutral torso mesh
-- Procedural abdomen deformation
-- Week-based pregnancy belly progression
-- Height, weight, and body-frame parameter adjustments
-- Local real-time rendering on Android
-- Local encrypted persistence of user parameters
-
-## Recommended Stack
-
-- Android: Kotlin
-- UI: Jetpack Compose with Material 3 Expressive
-- Renderer: Google Filament
-- Asset format: glTF / GLB for the base torso mesh
-- Storage: encrypted local app storage
-- Prototype controls: Compose sliders for week and body parameters
-
-Filament is a good fit because it is designed for high-quality mobile rendering, supports glTF workflows, and gives enough control for custom materials and vertex processing.
-
-## High-Level Architecture
-
-```text
-Compose screen
-    |
-    v
-Filament viewport
-    |
-    v
-Base torso mesh
-    |
-    v
-Procedural deformation stage
-    |
-    v
-Updated vertex positions / shader displacement
-    |
-    v
-Rendered torso and abdomen
-```
-
-The app should treat the 3D model as a specialized visualization component, not as the center of the entire product architecture.
-
-## Rendering Strategy
-
-Use a single neutral torso mesh with stable topology.
-
-The mesh should include:
-
-- Upper torso
-- Rib area
-- Abdomen
-- Pelvis start / lower abdomen boundary
-- No arms
-- No legs
-- No head
-- No clothing in v1
-
-The torso mesh should be low or medium poly. Start around 5k to 20k vertices. Increase only if deformation artifacts are visible.
-
-The mesh must have consistent local coordinate semantics:
-
-```text
-x = left/right
-y = vertical torso axis
-z = front/back
-```
-
-Assume positive `z` points forward from the abdomen.
-
-## Deformation Model
-
-Pregnancy progression is represented as a normalized week value.
-
-```text
-weekT = clamp((week - 6) / 34, 0, 1)
-```
-
-Use a sigmoid curve for visual growth:
-
-```text
-growth = 1 / (1 + exp(-8 * (weekT - 0.55)))
-```
-
-This avoids a linear look and keeps early pregnancy visually subtle.
-
-## Abdomen Mask
-
-Each vertex receives an abdomen influence value based on its position.
-
-```text
-abdomenMask =
-  exp(
-    -pow(x / abdomenWidth, 2)
-    -pow((y - abdomenCenterY) / abdomenHeight, 2)
-    -pow((z - abdomenCenterZ) / abdomenDepth, 2)
-  )
-```
-
-This creates a smooth ellipsoid influence field centered on the abdomen.
-
-Only vertices inside or near the abdomen receive meaningful displacement.
-
-## Vertex Displacement
-
-The basic deformation pushes vertices forward and slightly downward.
-
-```text
-forwardPush = growth * maxForwardDisplacement * abdomenMask
-lowerSag = growth * growth * sagFactor * abdomenMask
-
-vertex.z += forwardPush
-vertex.y -= lowerSag
-```
-
-Use `growth * growth` for sag so downward movement becomes more visible later in pregnancy.
-
-For a more natural shape, widen the abdomen as it grows:
-
-```text
-sideExpansion = growth * sideExpansionFactor * abdomenMask
-vertex.x += sign(vertex.x) * sideExpansion * abs(vertex.x)
-```
-
-Keep side expansion smaller than forward push.
-
-## Parameter Inputs
-
-Use user-entered height and weight only as soft visual parameters.
-
-```text
-heightM = heightCm / 100
-bmi = weightKg / pow(heightM, 2)
-heightScale = heightCm / 165
-```
-
-Example parameter mapping:
-
-```text
-maxForwardDisplacement = baseForwardDisplacement * heightScale * bmiVisualScale
-abdomenWidth = baseAbdomenWidth * frameWidthScale
-abdomenHeight = baseAbdomenHeight * torsoLengthScale
-sagFactor = baseSagFactor * softnessScale
-```
-
-Do not imply that height and weight can predict the user's actual pregnancy appearance. They should only tune the visualization.
-
-## Natural Variation
-
-Add very subtle asymmetry after the base deformation works.
-
-```text
-variation = noise(vertexPosition * 2.0) * growth * variationStrength
-vertex.z += variation * abdomenMask
-```
-
-Keep `variationStrength` very low. Excessive noise will make the abdomen look lumpy or medically concerning.
-
-Recommended starting range:
-
-```text
-variationStrength = 0.005 to 0.02
-```
-
-## CPU First, GPU Later
-
-Implement deformation in two stages.
-
-Stage 1: CPU deformation
-
-- Easier to debug
-- Easier to inspect vertex positions
-- Good for validating equations
-- Can recompute only when week or body parameters change
-
-Stage 2: GPU deformation
-
-- Move deformation into a vertex shader or Filament material customization
-- Useful for smooth slider interaction
-- Better demonstrates on-device GPU use
-
-Do not optimize before the shape is visually correct.
-
-## Prototype Milestones
-
-### Milestone 1: Static Torso Viewer
-
-Goal: render a neutral torso mesh on Android.
-
-Tasks:
-
-- Create a Compose screen with a Filament viewport
-- Load a GLB torso mesh
-- Add camera orbit or fixed camera framing
-- Add basic lighting
-- Confirm it runs on a mid-range Android device
-
-Success criteria:
-
-- Torso renders at stable frame rate
-- Camera framing shows abdomen clearly
-- No deformation yet
-
-### Milestone 2: Week Slider Deformation
-
-Goal: drive abdomen deformation from a pregnancy-week slider.
-
-Tasks:
-
-- Add week slider from 6 to 40
-- Implement CPU-side vertex deformation
-- Recompute mesh when slider changes
-- Add debug display for current week and growth value
-
-Success criteria:
-
-- Week 6 is visually subtle
-- Week 20 shows moderate abdomen growth
-- Week 32 and 40 show clear belly progression
-- Mesh does not tear, fold, or self-intersect obviously
-
-### Milestone 3: Body Parameter Controls
-
-Goal: tune visual output using body parameters.
-
-Tasks:
-
-- Add height input
-- Add weight input
-- Add optional body-frame selector: narrow, average, broad
-- Add softness slider for debugging
-- Map parameters to deformation constants
-
-Success criteria:
-
-- Inputs change proportions without extreme distortion
-- Same week can produce visibly different but believable shapes
-- Defaults look reasonable with no user tuning
-
-### Milestone 4: GPU Deformation
-
-Goal: move deformation to GPU where practical.
-
-Tasks:
-
-- Port deformation math to shader/material logic
-- Pass week and body parameters as uniforms
-- Compare GPU output against CPU output
-- Keep CPU fallback if needed
-
-Success criteria:
-
-- Slider interaction is smooth
-- Visual output matches CPU prototype closely
-- Rendering remains stable on mid-range Android hardware
-
-### Milestone 5: Visual Polish
-
-Goal: make the model feel intentional and comfortable.
-
-Tasks:
-
-- Add soft studio lighting
-- Use a non-realistic but human-friendly material
-- Avoid overly clinical realism
-- Add simple camera framing presets
-- Add loading and fallback states
-
-Success criteria:
-
-- The visualization looks calm, clear, and non-alarming
-- It fits inside the Material 3 app experience
-- It does not feel like a separate game engine screen
-
-## Performance Guidelines
-
-- Do not recompute mesh every frame unless the user is actively dragging a slider
-- Cache deformation results for the current week and body parameters
-- Keep mesh size modest
-- Pause rendering when the screen is not visible
-- Use fixed camera and lighting in v1
-- Benchmark on mid-range Android, not only flagship devices
-
-Suggested performance targets:
-
-```text
-Viewport interaction: 60 FPS target
-Static display: minimal GPU/CPU work
-Mesh deformation update: under 16 ms preferred, under 33 ms acceptable
-Memory: keep 3D assets small enough for low-end devices
-```
-
-## Local Encrypted Storage
-
-Store visualization parameters locally and encrypted.
-
-Persist:
-
-- Selected pregnancy week or gestational start date
-- Height
-- Weight
-- Body-frame preference
-- Visualization settings
-
-Avoid storing:
-
-- Unnecessary logs
-- Analytics events with reproductive health data
-- Raw debug traces containing personal health values
-
-Recommended Android options:
-
-- Android Keystore for key management
-- Jetpack Security for encrypted key-value storage
-- SQLCipher if using SQLite
-
-## Validation Plan
-
-Validate the model visually, technically, and ergonomically.
-
-Visual checks:
-
-- Week 6, 12, 20, 28, 32, 36, 40
-- Shorter/taller height values
-- Lower/higher weight values
-- Narrow/average/broad frame presets
-
-Technical checks:
-
-- No mesh tearing
-- No severe normal artifacts
-- No obvious clipping from the camera
-- No crashes during rapid slider updates
-- Stable memory use after repeated screen opens
-
-UX checks:
-
-- Week changes feel smooth
-- The visualization is clearly framed as illustrative
-- Users can disable or ignore the 3D view
-- The viewport does not dominate the rest of the tracker app
-
-## Key Risks
-
-### Risk: The abdomen looks like a sphere
-
-Mitigation:
-
-- Use separate forward push, side expansion, and lower sag terms
-- Tune abdomen center and vertical influence carefully
-- Add subtle asymmetry only after the base shape works
-
-### Risk: Body parameters create unrealistic results
-
-Mitigation:
-
-- Clamp all parameter ranges
-- Use presets instead of fully freeform tuning
-- Treat height and weight as soft modifiers
-
-### Risk: GPU implementation becomes complex too early
-
-Mitigation:
-
-- Build CPU deformation first
-- Port only after the visual model is proven
-- Keep equations simple and shader-friendly
-
-### Risk: The feature feels medically authoritative
-
-Mitigation:
-
-- Avoid exact-body claims
-- Use language like "visual progression"
-- Do not compare the user's body to the render
-
-## Suggested File/Module Layout
-
-```text
-app/
-  ui/
-    pregnancy/
-      PregnancyTorsoScreen.kt
-      PregnancyTorsoControls.kt
-  rendering/
-    TorsoRenderer.kt
-    TorsoMeshLoader.kt
-    AbdomenDeformer.kt
-    DeformationParams.kt
-    DeformationCurves.kt
-  storage/
-    EncryptedVisualizationSettingsStore.kt
-```
-
-## Initial Implementation Order
-
-1. Add the Filament viewport inside a Compose screen.
-2. Load and display a neutral torso GLB.
-3. Define normalized torso coordinate assumptions.
-4. Implement the sigmoid week-growth function.
-5. Implement CPU abdomen deformation.
-6. Add week slider and debug controls.
-7. Add height, weight, and frame modifiers.
-8. Tune visual constants using screenshots from milestone weeks.
-9. Benchmark on a mid-range Android device.
-10. Move deformation to GPU only after the CPU version looks believable.
-
-## Practical v1 Goal
-
-The v1 should prove this statement:
-
-> A neutral torso mesh can be procedurally deformed on-device into a believable pregnancy abdomen visualization using week, height, weight, and frame parameters.
-
-If that is true in the prototype, the feature is worth integrating into the main app.
+Related notes: [[solene - Fork of drip - open source period tracker app]], [[Developer Options]], [[Health Content Library]], [[Wearable Integration]], [[Partner Sharing]].
 
 ---
 
-# App Integration Plan (non-3D features, October 2026)
+# Pregnancy Tracking (Detailed)
 
-The torso plan above stays as written. This section covers everything else in the feature list and how pregnancy fits into the existing native app.
+## 1. Where it stands today
 
-## Build order
+No pregnancy UI or tracking logic exists in `android/` yet, though several existing pieces already touch it:
 
-1. **Pregnancy mode.** Everything else depends on it.
-2. **Contraction timer and kick counter.** Small, high value, no new dependencies.
-3. **Granular tracking.** Pregnancy symptoms in the existing day log.
-4. **Weekly content** from the [[Health Content Library]].
-5. **Partner sync** through [[Partner Sharing]].
-6. **3D torso** (plan above). The largest item, so it goes last. Milestone 1 must also measure how much Filament adds to the APK size.
+- **Profile and DataStore:** `data/datastore/UserPreferences.kt` (`UserProfile`, `PreferenceKeys`, `UserPreferencesRepository`) already stores `heightCm`, `weightKg`, `numberOfPregnancies`, `livingChildren`, `breastfeeding`, and `developerOptionsEnabled` in `soleneDataStore` (`androidx.datastore:datastore-preferences`). There is no SQLite, Jetpack Security, or SQLCipher in the app.
+- **Developer options:** Milestone 1 is shipped (`SettingsScreen.kt` 7-tap unlock on Version; `SettingsViewModel.kt`). The planned pregnancy-mode toggle from [[Developer Options]] can live there while pregnancy features are built, then move to normal Settings.
+- **Cycle calculations and pause points:**
+  - `data/prediction/CycleHistory.kt` (`periodStarts`, `completedCycles`) turns every pair of consecutive period starts into a `CompletedCycle`. Without skipping pregnancy gaps, a pregnancy would become a ~280-day cycle and skew averages and predictions.
+  - `data/repository/UserCycleRepository.kt` (`buildSnapshot`, `getFertilityStatus`, `getPredictedBleedingDays`, `getCycleStats`) drives `HomeViewModel`, `CalendarViewModel`, and `StatsViewModel`.
+  - `notifications/ReminderScheduler.kt` schedules `ACTION_DAILY` and `ACTION_PERIOD` alarms.
+- **Day log and export:** `domain/model/CycleDay.kt` already has `PainType.NAUSEA`, `PainType.HEADACHE`, `PainType.BACKACHE`, `PainType.BREAST_TENDERNESS`, `PainType.BLOATING`, and `Mood.TIRED`. `SettingsViewModel.kt` (`buildCsvExport`, `buildJsonExport`) exports `CycleDay` entries.
+- **Wearables:** `data/healthconnect/HealthConnectRepository.kt` (`HealthVitals.sleepDurationMinutes`) already reads `SleepSessionRecord`.
 
-## Pregnancy mode
+## 2. Data model
 
-**Starting it:**
+Store new data in `UserPreferences.kt` (`soleneDataStore`) using `@Serializable` JSON strings (matching `StoredCycleDay` and `kotlinx-serialization-json`), and include records in `SettingsViewModel` JSON/CSV export:
 
-- Settings (or [[Developer Options]] while under construction) → "I'm pregnant", with either the first day of the last period or a due date.
-- Due date = last period + 280 days. Gestational age = days since the last period, shown as "week 14, day 3".
+```kotlin
+@Serializable
+data class PregnancyRecord(
+    val id: String,
+    val lastPeriodDate: String, // ISO LocalDate
+    val dueDate: String,        // ISO LocalDate; editable
+    val endedDate: String? = null,
+    val hideAfterEnd: Boolean = false,
+)
 
-**While it's on:**
+@Serializable
+data class ContractionEntry(
+    val startEpochMs: Long,
+    val endEpochMs: Long? = null, // null while active
+)
 
-- Period predictions and period reminders pause.
-- Home shows the week and the matching content card. The calendar shows week numbers.
-- No cycle completes, so Stats stays as it was before the pregnancy.
+@Serializable
+data class ContractionSession(
+    val id: String,
+    val startedAtEpochMs: Long,
+    val entries: List<ContractionEntry> = emptyList(),
+)
 
-**Ending it:** "Pregnancy ended", with a date.
+@Serializable
+data class ContractionAlertRule(
+    val maxIntervalMinutes: Int,
+    val minDurationSeconds: Int,
+    val sustainedMinutes: Int,
+)
 
-- Cycle tracking resumes, and the next logged bleeding starts a new cycle.
-- `CycleHistory` must skip the pregnancy interval. A 280-day "cycle" would wreck every average and the prediction.
-- Wording is neutral for every outcome. No celebratory copy, no follow-up prompts. A loss must not trigger "congratulations" anywhere.
-- Offer to hide pregnancy content afterwards.
+@Serializable
+data class KickSession(
+    val id: String,
+    val startedAtEpochMs: Long,
+    val endedAtEpochMs: Long? = null,
+    val count: Int = 0,
+)
+```
 
-**Data:** `PregnancyRecord(lastPeriod: LocalDate, dueDate: LocalDate, ended: LocalDate?)`, stored as a list in DataStore and included in export/import.
+- **Reuse existing fields:** Use `UserProfile.heightCm` and `UserProfile.weightKg` for the 3D torso visual instead of duplicating them in a separate encrypted store. If stronger at-rest encryption is added later, encrypt `soleneDataStore` as a whole so all reproductive data is protected together.
+- **Granular symptoms on `CycleDay`:** Reuse `PainType.NAUSEA`, `PainType.HEADACHE`, `PainType.BACKACHE`, `PainType.BREAST_TENDERNESS`, `PainType.BLOATING`, and `Mood.TIRED`. Add `val pregnancySymptoms: Set<PregnancySymptom> = emptySet()` (`HEARTBURN`, `SWELLING`, `POOR_SLEEP`, `FETAL_MOVEMENT`) to `CycleDay` and `StoredCycleDay`.
+- **3D torso preferences:** Add `TorsoVisualSettings(bodyFrame: BodyFrame = BodyFrame.AVERAGE, softness: Float = 0.5f)` in DataStore when the 3D milestone lands.
 
-## Contraction timer
+## 3. Screens and flows
 
-- One large button: tap at the start of a contraction, tap again at the end.
-- **Shows:** each contraction's duration, the interval from one start to the next, and averages over the last hour.
-- Every tap is saved immediately. Process death or a phone restart during labour must not lose the session.
-- **Optional threshold:** "Tell me when contractions are ≤ X minutes apart, lasting ≥ Y seconds, for Z minutes."
-  - The user enters what their midwife or doctor told them. Guidance differs by country and by pregnancy, so the app ships no built-in rule.
-- Works offline, screen-on, one-handed.
+### Pregnancy mode (start, active, end)
 
-## Kick counter
+1. **Start:** Settings (or Settings -> Developer options while in development) -> **"I'm pregnant"** -> choose either **First day of last period** (pre-filled from `UserProfile.lastPeriodDate` if set) or **Estimated due date** -> tap **Start**.
+   - Default calculation: `dueDate = lastPeriod + 280 days` (40 weeks, Naegele's estimate; exact clinical wording and calculation notes **to verify** against NHS / WHO / ACOG). Gestational age displays as `"Week X, day Y"`.
+2. **While active:**
+   - `UserCycleRepository` pauses period predictions; `ReminderScheduler` cancels `ACTION_PERIOD` (`ACTION_DAILY` stays if enabled).
+   - `HomeScreen` replaces `CycleProgressRing`, the fertility card, and the `Next Period` card with a **Pregnancy** card showing gestational week/day, estimated due date with an **"Update due date"** button (for ultrasound adjustments), quick links to **Kick counter**, **Contraction timer**, and (later) **3D visual**, plus the matching weekly card from [[Health Content Library]]. **Log Today** stays on Home.
+   - `CalendarScreen` hides `predictedBleedingDays` and shows gestational week labels (for example `W14` at each week start) alongside logged days.
+   - `StatsScreen` stays frozen at pre-pregnancy cycles.
+3. **End:** Settings -> **"Pregnancy ended"** -> choose end date -> optional toggle **"Hide pregnancy cards and history"** -> confirm.
+   - Wording is strictly neutral for every outcome (birth, miscarriage, termination, stillbirth). Never show celebratory copy or `"Congratulations"`.
+   - `CycleHistory.completedCycles` skips any interval overlapping a `PregnancyRecord` so a 280-day gap never enters cycle averages or predictions. The next logged non-excluded period bleeding starts a new cycle.
 
-- A session: start, tap for each movement, stop. Stores start, end, and count.
-- History lists sessions, so the user learns their baby's usual pattern.
-- **No pass/fail threshold.** Guidance on counting to a fixed number differs between countries.
-- Every screen shows: "If you notice your baby moving less than usual, contact your midwife or maternity unit straight away. Don't wait until tomorrow."
+### Contraction timer
 
-## Granular tracking
+- Opened from the Home Pregnancy card (`SoleneRoutes.CONTRACTIONS`).
+- Keeps screen on while active; large single button: **Start contraction** (persists `startEpochMs` immediately) -> live elapsed timer -> **Stop contraction** (persists `endEpochMs`).
+- Shows each contraction's duration, start-to-start interval, and last-hour averages.
+- Optional user-entered alert rule: `"Alert me when contractions are <= X min apart, lasting >= Y sec, for Z min"` (user enters what their midwife or doctor advised; app ships no built-in clinical rule, example copy **to verify** against NHS / ACOG).
 
-The day log gains pregnancy-only chips while pregnancy mode is on. Existing fields are reused where they fit:
+### Kick counter
 
-| Marker | Where it lives |
-|---|---|
-| Nausea | Existing `PainType.NAUSEA` |
-| Fatigue | Existing `Mood.TIRED` |
-| Poor sleep | Sleep from [[Wearable Integration]] if connected, otherwise a new chip |
-| Heartburn, swelling, headache | New pregnancy chips; headache already exists as `PainType.HEADACHE` |
+- Opened from the Home Pregnancy card (`SoleneRoutes.KICK_COUNTER`).
+- Tap **Start session** -> tap **+1 movement** for each kick/roll (persisted immediately) -> tap **Finish**.
+- Lists past sessions (date, duration, count) so the user can see their own usual pattern.
+- **No pass/fail threshold:** Guidance on fixed counts differs by country (NHS vs ACOG guidance **to verify**).
+- Every screen displays a clear notice: *"If you notice your baby moving less than usual, contact your midwife or maternity unit straight away. Don't wait until tomorrow."* (Exact wording **to verify** against NHS / RCOG guidance.)
 
-Each marker links to its article in the [[Health Content Library]]. "Serve up articles" means a link next to the marker, not a feed.
+### Granular tracking and weekly articles
 
-## Medical articles
+- When pregnancy mode is active (or on days that already logged them), `DayLogScreen` shows a **Pregnancy symptoms** `LogSection` with chips for `Heartburn`, `Swelling`, `Poor sleep` (showing `HealthVitals.sleepDurationMinutes` when Health Connect is connected), and `Fetal movement`, alongside existing `Nausea`, `Headache`, and `Tired` chips.
+- Each marker and each pregnancy week links to its article in [[Health Content Library]]. Unreviewed articles display `"Not yet medically reviewed"` with their sources.
 
-- One article per pregnancy week, plus one per marker, from the [[Health Content Library]].
-- "Expert written" needs real reviewers. Until an article has a recorded reviewer, it says "Not yet medically reviewed" and lists its sources.
+### 3D torso visual (last feature)
 
-## Partner sync
+- Opened from the Home Pregnancy card (`SoleneRoutes.PREGNANCY_TORSO`), clearly labeled as an illustrative visual, not a medical measurement or prediction.
+- Renders a single neutral torso mesh (upper torso, ribs, abdomen, pelvis start; no arms, legs, head, or clothing in v1; ~5k to 20k vertices; local axes `x` left/right, `y` vertical, `z` forward).
+- Scrub slider previews weeks 6 to 40 (week range **to verify**), defaulting to current gestational week, with height/weight from `UserProfile` and frame presets (`Narrow`, `Average`, `Broad`).
 
-The snapshot from [[Partner Sharing]] gains: pregnancy week, due date, last kick session summary, and a live contraction summary (only if the tracker shares it).
+#### Procedural deformation model (preserved for the 3D milestone)
 
-## Risks
+- **Renderer:** Google Filament (`Apache-2.0`, FOSS, no Google Play Services) loading a glTF/GLB mesh in Compose.
+- **Normalized week growth (sigmoid so early weeks stay subtle):**
+  - `weekT = clamp((week - 6) / 34, 0, 1)`
+  - `growth = 1 / (1 + exp(-8 * (weekT - 0.55)))`
+- **Ellipsoid abdomen mask:**
+  - `abdomenMask = exp(-pow(x / abdomenWidth, 2) - pow((y - abdomenCenterY) / abdomenHeight, 2) - pow((z - abdomenCenterZ) / abdomenDepth, 2))`
+- **Vertex displacement (forward push, late lower sag, smaller side expansion, very low asymmetry noise):**
+  - `vertex.z += growth * maxForwardDisplacement * abdomenMask + noise(pos * 2.0) * growth * variationStrength * abdomenMask` (`variationStrength = 0.005..0.02`)
+  - `vertex.y -= growth * growth * sagFactor * abdomenMask`
+  - `vertex.x += sign(vertex.x) * (growth * sideExpansionFactor * abdomenMask) * abs(vertex.x)`
+- **Soft body parameter scaling (clamped so shapes stay believable):**
+  - `heightScale = heightCm / 165`, `bmi = weightKg / pow(heightCm / 100, 2)`
+  - Map `heightScale`, `bmiVisualScale`, `frameWidthScale`, `torsoLengthScale`, and `softnessScale` onto `maxForwardDisplacement`, `abdomenWidth`, `abdomenHeight`, and `sagFactor`.
+- **Execution strategy:** Implement deformation on CPU first (recomputed only when week or parameters change; target < 16 ms, acceptable < 33 ms). Port to a Filament vertex shader/material only after the shape passes visual checks and only if slider dragging needs GPU speed. Pause rendering when the screen is off-screen.
+- **Files:** `ui/pregnancy/PregnancyTorsoScreen.kt`, `ui/pregnancy/TorsoRenderer.kt`, `ui/pregnancy/AbdomenDeformer.kt`.
 
-- **Liability:** contraction and kick features are recording tools, not monitors. Every screen points to the user's care provider; nothing tells the user that "everything is fine".
-- **Wrong dates:** the due date is editable. An early ultrasound often moves it, so offer "Update due date" prominently.
-- **Pregnancy loss:** see the wording rules above. Test the ending flow with that case first.
+## 4. Milestones
 
+Build order matches [[solene - Fork of drip - open source period tracker app]]: pregnancy mode first, 3D torso last.
 
+### Milestone 1: Pregnancy mode, cycle pause, and due date editing
+
+Add `PregnancyRecord` to `UserPreferences.kt`, Developer options toggle + start/update/end flows in `SettingsScreen.kt`, cycle pause in `UserCycleRepository.kt` and `CycleHistory.kt`, alarm cancellation in `ReminderScheduler.kt`, and Pregnancy card + week labels on `HomeScreen` / `CalendarScreen`.
+
+Acceptance checks:
+1. Starting pregnancy mode pauses period predictions, hides predicted bleeding on `CalendarScreen`, and cancels `ACTION_PERIOD`.
+2. Editing the due date updates gestational week/day immediately on `HomeScreen` and `CalendarScreen`.
+3. Ending pregnancy mode with a date uses neutral copy, offers to hide pregnancy content, and prevents a 280-day cycle from appearing in `StatsScreen` or `CyclePredictionEngine`.
+
+Tests (`android/app/src/test/java/com/solene/app/`):
+1. `CycleHistoryPregnancyTest`: verifies `completedCycles` skips any interval overlapping a `PregnancyRecord` and resumes cleanly on the next period start.
+2. `PregnancyDatesTest`: verifies `lastPeriod <-> dueDate` (280-day default), week/day formatting, and due date override.
+
+### Milestone 2: Contraction timer and kick counter
+
+Add `ContractionTimerScreen.kt`, `KickCounterScreen.kt`, `ContractionSession` / `KickSession` persistence in `UserPreferences.kt`, user-configured contraction alert rule, and persistent reduced-movement notice.
+
+Acceptance checks:
+1. Every tap (start/stop contraction, +1 kick) persists immediately and survives process death.
+2. Contraction view displays duration, start-to-start intervals, and 1-hour averages; user alert triggers only when user's custom rule matches.
+3. Kick counter has no pass/fail score and displays reduced-movement advice on every state.
+
+Tests:
+1. `ContractionStatsTest`: verifies duration, start-to-start intervals, 1-hour averages, and custom `X / Y / Z` alert matching.
+2. `KickSessionTest`: verifies session creation, kick increment, completion, and history sorting.
+
+### Milestone 3: Granular pregnancy tracking and weekly articles
+
+Add `PregnancySymptom` to `CycleDay.kt` and `StoredCycleDay`, show pregnancy chips in `DayLogScreen.kt` (reusing `PainType` / `Mood` and `HealthVitals.sleepDurationMinutes`), include them in `SettingsViewModel` export, and link weekly/marker cards to [[Health Content Library]].
+
+Acceptance checks:
+1. Pregnancy-only chips appear in `DayLogScreen` when pregnancy mode is active (or on days that already have them).
+2. Existing `PainType` and `Mood` values are reused without duplicate chips.
+3. Weekly cards and symptom `(i)` icons open matching articles from [[Health Content Library]].
+
+Tests:
+1. `PregnancyDayLogTest`: verifies `StoredCycleDay` round-trip and CSV/JSON export with and without `pregnancySymptoms`.
+
+### Milestone 4: Partner sharing fields
+
+Add optional `pregnancyWeek`, `dueDate`, `lastKickSummary`, and `activeContractionSummary` to the [[Partner Sharing]] snapshot, each behind a tracker toggle.
+
+Acceptance checks:
+1. Pregnancy fields are omitted (`null`) unless pregnancy mode is on and the tracker enables each toggle.
+2. Partner mode displays shared pregnancy summaries read-only.
+
+Tests:
+1. `PartnerPregnancySnapshotTest`: verifies disabled toggles strip pregnancy fields from serialized snapshots.
+
+### Milestone 5: 3D torso viewer and procedural belly (last)
+
+Split into 3 small PRs so Filament size and CPU math are verified early:
+- **5a (Static GLB viewer):** Add Filament, load neutral torso GLB in `PregnancyTorsoScreen.kt`, measure APK size increase.
+- **5b (CPU deformation + controls):** Implement `AbdomenDeformer` (sigmoid growth, ellipsoid mask, height/weight/`BodyFrame` clamping) and week 6–40 slider.
+- **5c (GPU shader + polish, optional):** Move math to shader uniforms only if CPU update exceeds ~16–33 ms; tune studio lighting and `"visual illustration"` framing.
+
+Acceptance checks:
+1. Filament APK size increase is measured and noted in PR 5a.
+2. Weeks 6, 20, 32, and 40 deform smoothly with no mesh tearing or obvious normal artifacts, and CPU update finishes under 33 ms.
+3. Extreme height/weight inputs clamp safely; users can ignore or disable the 3D card.
+
+Tests:
+1. `AbdomenDeformerTest`: verifies `weekT` bounds, monotonic sigmoid `growth`, zero displacement outside the abdomen mask, and clamped body-parameter scaling.
+
+## 5. Edge cases and risks
+
+- **Pregnancy loss wording:** Test the ending flow for miscarriage/loss first. Keep every string neutral, never show `"Congratulations"` anywhere, and let users hide pregnancy content afterwards.
+- **Due date shifts:** Early ultrasounds often adjust due dates by 1 to 2 weeks, so keep **"Update due date"** easy to reach on the Home Pregnancy card.
+- **Postpartum / miscarriage bleeding:** Bleeding right after a pregnancy ends should not start a normal cycle prematurely; requiring an explicit `endedDate` (plus future bleeding-exclusion in [[Developer Options]]) prevents corrupting `CycleHistory`.
+- **Liability:** Contraction timer and kick counter are personal recording logs, not clinical monitors. Every screen directs users to their midwife or doctor and never says `"everything is fine"`.
+- **APK size from Filament:** Native `.so` libraries add megabytes to the APK. Measuring this in Milestone 5a prevents surprises for F-Droid and low-storage devices.
+
+## 6. Open questions for the owner
+
+1. When a pregnancy ends and the user chooses to hide pregnancy content, should past `KickSession` and `ContractionSession` logs stay in storage/export (just hidden) or offer a one-tap delete?
+2. Is Filament's APK size cost (several MB per ABI, measured in Milestone 5a) acceptable for F-Droid, or should 3D ship with ABI splits or as an optional build flavour?
+3. Should the 3D torso slider stop at week 40 or allow up to week 42?
