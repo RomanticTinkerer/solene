@@ -25,7 +25,7 @@ All work targets the native Kotlin app in `android/`.
 | [[Daily well-being plan]] | Not started (steps and sleep already readable) | Evening step check |
 | [[Health Content Library]] | Milestone 1 done: 8 drip symptom articles ported, `ArticleParser`/`ArticleRepository`, `(i)` bottom sheets in `DayLogScreen` | `LibraryScreen`, `ArticleScreen`, and license attributions |
 | [[Pregnancy Tracking (Detailed)]] | Not started | Pregnancy mode, contraction timer, kick counter |
-| [[Partner Sharing]] | "Coming soon" placeholder | Role choice, then the v0 QR snapshot |
+| [[Partner Sharing]] | "Coming soon" placeholder | Shelved for later (November 2026). When picked up: role choice, then the v0 QR snapshot |
 
 ## Build order
 
@@ -35,7 +35,7 @@ All work targets the native Kotlin app in `android/`.
 4. **Daily well-being plan.** Needs the wearable history.
 5. **Health Content Library.** Linked from well-being suggestions and pregnancy tracking.
 6. **Pregnancy Tracking.** Pregnancy mode first; the 3D torso last.
-7. **Partner Sharing.** The most security work, so it lands once the data it shares is stable.
+7. **Partner Sharing (shelved for later).** The most security work, so it lands once the data it shares is stable.
 
 The prediction follow-ups (per-user backtest on Stats, calendar day phases, exclude bleeding) are each one small PR. Slot them in whenever a release needs a small win; they depend on nothing above.
 
