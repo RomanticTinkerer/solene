@@ -1,5 +1,6 @@
 package com.solene.app.domain.repository
 
+import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.model.FertilityStatus
@@ -65,4 +66,16 @@ interface CycleRepository {
      * recorded removes the entry. [updates] emits once the change is applied.
      */
     fun saveCycleDay(day: CycleDay)
+
+    /** Currently active pregnancy record, or null when not in pregnancy mode. */
+    fun getActivePregnancy(): PregnancyRecord?
+
+    /** True after a pregnancy has ended and before the next period is logged. */
+    fun isAwaitingPostPregnancyPeriod(): Boolean
+
+    /** Maps week-start dates in the given month to gestational week numbers (e.g. 14 -> "W14"). */
+    fun getPregnancyWeekStartsForMonth(year: Int, month: Int): Map<LocalDate, Int>
+
+    /** Update the active pregnancy's estimated due date. */
+    fun updatePregnancyDueDate(dueDate: LocalDate)
 }

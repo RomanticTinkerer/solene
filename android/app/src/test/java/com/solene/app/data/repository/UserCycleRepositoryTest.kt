@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -200,6 +201,82 @@ class UserCycleRepositoryTest {
             assertEquals(expected, repo.getPredictedBleedingDays())
             assertEquals(today.minusDays(5), repo.getFertilityStatus().predictedNextPeriod)
             assertEquals(-5, repo.getFertilityStatus().daysUntilNextPeriod)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
+    fun pregnancyPausesPredictionsAndResumesOnNextPeriodWithoutGiantCycle() = runBlocking {
+        val today = LocalDate.now()
+        val p0 = today.minusDays(368)
+        val p1 = today.minusDays(340) // 28d cycle
+        val p2 = today.minusDays(312) // 28d cycle
+        val p3 = today.minusDays(284) // 28d cycle; LMP of pregnancy
+        val dir = tempFolder.newFolder("pregnancy_pause")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            prefs.completeOnboarding(
+                lastPeriodDate = p0,
+                avgCycleLength = 28,
+                avgPeriodLength = 5,
+            )
+            val initialDays = listOf(p0, p1, p2, p3).flatMap { start ->
+                (0L until 4L).map { offset ->
+                    CycleDay(date = start.plusDays(offset), bleeding = BleedingIntensity.MEDIUM)
+                }
+            }
+            prefs.saveLoggedCycleDays(initialDays)
+            prefs.startPregnancy(lastPeriodDate = p3, dueDate = p3.plusDays(280))
+
+            val repo = UserCycleRepository(prefs, engine)
+            repo.updates.first()
+
+            // Active pregnancy: predictions and predicted bleeding paused; stats frozen at pre-pregnancy cycles
+            assertNull(repo.getFertilityStatus().predictedNextPeriod)
+            assertEquals(emptyList<LocalDate>(), repo.getPredictedBleedingDays())
+            assertNull(repo.getCurrentCycleDayNumber())
+            assertEquals(listOf(28, 28, 28), repo.getCycleStats()?.cycleLengths)
+
+            // Updating due date shifts calendar week labels immediately
+            val updatedDue = p3.plusDays(287)
+            repo.updatePregnancyDueDate(updatedDue)
+            withTimeout(5_000) {
+                while (repo.getActivePregnancy()?.dueDate != updatedDue.toString()) {
+                    repo.updates.first()
+                }
+            }
+            val shiftedWeekStart = p3.plusDays(7) // Effective start moved +7d -> W0 starts at p3 + 7
+            val weekStarts = repo.getPregnancyWeekStartsForMonth(shiftedWeekStart.year, shiftedWeekStart.monthValue)
+            assertEquals(0, weekStarts[shiftedWeekStart])
+
+            // End pregnancy 30 days ago: awaiting next period, no 280d cycle, no prediction yet
+            val ended = today.minusDays(30)
+            prefs.endPregnancy(endedDate = ended, hideAfterEnd = false)
+            withTimeout(5_000) {
+                while (repo.getActivePregnancy() != null) {
+                    repo.updates.first()
+                }
+            }
+            assertTrue(repo.isAwaitingPostPregnancyPeriod())
+            assertNull(repo.getFertilityStatus().predictedNextPeriod)
+            assertEquals(listOf(28, 28, 28), repo.getCycleStats()?.cycleLengths)
+
+            // Log next period starting 5 days ago: resumes on CD 6 without adding ~279d cycle
+            val p4 = today.minusDays(5)
+            repo.saveCycleDay(CycleDay(date = p4, bleeding = BleedingIntensity.MEDIUM))
+            withTimeout(5_000) {
+                while (repo.getCurrentCycleDayNumber() != 6) {
+                    repo.updates.first()
+                }
+            }
+            assertEquals(listOf(28, 28, 28), repo.getCycleStats()?.cycleLengths)
+            assertEquals(p4.plusDays(28), repo.getFertilityStatus().predictedNextPeriod)
         } finally {
             dataStoreScope.cancel()
         }

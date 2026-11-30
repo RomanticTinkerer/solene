@@ -1,5 +1,6 @@
 package com.solene.app.data.repository
 
+import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.fertility.FertilityRules
@@ -8,6 +9,7 @@ import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.CyclePrediction
 import com.solene.app.data.prediction.CyclePredictionEngine
 import com.solene.app.data.time.SoleneClock
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
@@ -51,11 +53,10 @@ class UserCycleRepository @Inject constructor(
         val profile: UserProfile,
         val loggedDays: List<CycleDay>,
         val periodStarts: List<LocalDate>,
+        val cycleStart: LocalDate?,
         val cycles: List<CompletedCycle>,
         val prediction: CyclePrediction?,
-    ) {
-        val cycleStart: LocalDate? get() = periodStarts.lastOrNull()
-    }
+    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val snapshot = MutableStateFlow<Snapshot?>(null)
@@ -87,20 +88,40 @@ class UserCycleRepository @Inject constructor(
         clock.simulatedDate = profile.simulatedDate
         val today = LocalDate.now(clock)
         val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today)
-        val cycles = CycleHistory.completedCycles(starts, profile.priorCycleLengths, profile.lastPeriodDate)
+        val activePregnancy = profile.activePregnancy
+        val latestEndedPregnancy = profile.pregnancyRecords
+            .mapNotNull { PregnancyDates.parseDate(it.endedDate) }
+            .maxOrNull()
+        val cycleStart = when {
+            activePregnancy != null -> null
+            latestEndedPregnancy != null -> starts.lastOrNull { it.isAfter(latestEndedPregnancy) }
+            else -> starts.lastOrNull()
+        }
+        val cycles = CycleHistory.completedCycles(
+            starts = starts,
+            setupLengths = profile.priorCycleLengths,
+            setupStart = profile.lastPeriodDate,
+            pregnancies = profile.pregnancyRecords,
+        )
+        val prediction = if (activePregnancy != null || cycleStart == null) {
+            null
+        } else {
+            predictionEngine.predict(
+                profile = profile,
+                loggedDays = days,
+                cycleStart = cycleStart,
+                today = today,
+                history = cycles.map { it.length },
+                periodStarts = starts,
+            )
+        }
         return Snapshot(
             profile = profile,
             loggedDays = days,
             periodStarts = starts,
+            cycleStart = cycleStart,
             cycles = cycles,
-            prediction = predictionEngine.predict(
-                profile = profile,
-                loggedDays = days,
-                cycleStart = starts.lastOrNull(),
-                today = today,
-                history = cycles.map { it.length },
-                periodStarts = starts,
-            ),
+            prediction = prediction,
         )
     }
 
@@ -116,6 +137,14 @@ class UserCycleRepository @Inject constructor(
 
     private fun cycleDayNumber(date: LocalDate): Int? {
         val start = periodStarts().lastOrNull { !it.isAfter(date) } ?: return null
+        val suppressedByPregnancy = profile().pregnancyRecords.any { record ->
+            val pregStart = PregnancyDates.parseDate(record.lastPeriodDate) ?: return@any false
+            val pregEnd = PregnancyDates.parseDate(record.endedDate)
+            val afterPregStart = date.isAfter(pregStart) || (date.isAfter(start) && !date.isBefore(pregStart))
+            val inOrAwaitingEnd = pregEnd == null || !date.isAfter(pregEnd) || !start.isAfter(pregEnd)
+            afterPregStart && inOrAwaitingEnd
+        }
+        if (suppressedByPregnancy) return null
         return ChronoUnit.DAYS.between(start, date).toInt() + 1
     }
 
@@ -133,6 +162,7 @@ class UserCycleRepository @Inject constructor(
     }
 
     override fun getCurrentCycleLength(): Int {
+        if (cycleStart() == null) return 0
         val prediction = currentPrediction()
         return prediction?.predictedCycleLength
             ?: profile().averageCycleLength.takeIf { it > 0 }
@@ -161,6 +191,26 @@ class UserCycleRepository @Inject constructor(
 
     override fun getFertilityStatus(): FertilityStatus {
         val today = LocalDate.now(clock)
+        if (profile().activePregnancy != null) {
+            return FertilityStatus(
+                phase = 0,
+                status = FertilityLevel.UNKNOWN,
+                statusText = "Cycle predictions paused during pregnancy",
+                predictedNextPeriod = null,
+                daysUntilNextPeriod = null,
+                fertilityTracked = false,
+            )
+        }
+        if (cycleStart() == null && profile().pregnancyRecords.isNotEmpty()) {
+            return FertilityStatus(
+                phase = 0,
+                status = FertilityLevel.UNKNOWN,
+                statusText = "Log your next period to resume predictions",
+                predictedNextPeriod = null,
+                daysUntilNextPeriod = null,
+                fertilityTracked = false,
+            )
+        }
         val prediction = currentPrediction()
         val unknown = FertilityStatus(
             phase = 0,
@@ -238,6 +288,26 @@ class UserCycleRepository @Inject constructor(
                 }
                 snapshot.value = buildSnapshot(profile, updated)
                 userPrefs.saveLoggedCycleDays(updated)
+            }
+        }
+    }
+
+    override fun getActivePregnancy(): PregnancyRecord? = profile().activePregnancy
+
+    override fun isAwaitingPostPregnancyPeriod(): Boolean =
+        profile().activePregnancy == null &&
+            cycleStart() == null &&
+            profile().pregnancyRecords.any { it.endedDate != null }
+
+    override fun getPregnancyWeekStartsForMonth(year: Int, month: Int): Map<LocalDate, Int> =
+        PregnancyDates.weekStartsInMonth(profile().pregnancyRecords, year, month, LocalDate.now())
+
+    override fun updatePregnancyDueDate(dueDate: LocalDate) {
+        scope.launch {
+            writeLock.withLock {
+                userPrefs.updatePregnancyDueDate(dueDate)
+                val (profile, days) = readPersisted()
+                snapshot.value = buildSnapshot(profile, days)
             }
         }
     }
