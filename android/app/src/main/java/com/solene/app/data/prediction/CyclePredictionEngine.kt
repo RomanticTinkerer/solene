@@ -34,8 +34,7 @@ data class CyclePrediction(
     val ovulationSource: PredictionSource,
 ) {
     val usedOnDeviceModel: Boolean
-        get() = lengthSource == PredictionSource.MODEL ||
-            ovulationSource == PredictionSource.MODEL
+        get() = lengthSource == PredictionSource.MODEL
 }
 
 /**
@@ -49,11 +48,9 @@ data class CyclePrediction(
 @Singleton
 class CyclePredictionEngine internal constructor(
     loadCycleLengthModel: () -> XgbOnDeviceModel?,
-    @Suppress("UNUSED_PARAMETER") loadOvulationModel: () -> XgbOnDeviceModel? = { null },
 ) {
     @Inject constructor(@ApplicationContext context: Context) : this(
         { loadModel(context, "models/cycle_length.json", "models/cycle_length_meta.json") },
-        { loadModel(context, "models/ovulation_day.json", "models/ovulation_day_meta.json") },
     )
 
     private val cycleLengthModel: XgbOnDeviceModel? by lazy(loadCycleLengthModel)
@@ -75,7 +72,7 @@ class CyclePredictionEngine internal constructor(
         val baseLength = recentMedian(history)
             ?: profile.averageCycleLength.takeIf { it > 0 }
             ?: return null
-        val features = buildFeatures(profile, loggedDays, start, today, history, periodStarts)
+        val features = buildFeatures(profile, loggedDays, start, history, periodStarts)
 
         val modelLength = cycleLengthModel
             ?.takeIf { usesModel(history) }
@@ -149,7 +146,6 @@ class CyclePredictionEngine internal constructor(
         profile: UserProfile,
         loggedDays: List<CycleDay>,
         cycleStart: LocalDate,
-        @Suppress("UNUSED_PARAMETER") today: LocalDate,
         history: List<Int> = profile.priorCycleLengths,
         periodStarts: List<LocalDate> = listOf(cycleStart),
     ): Map<String, Double?> {
@@ -190,7 +186,6 @@ class CyclePredictionEngine internal constructor(
         const val MIN_CYCLE_LENGTH = 18
         const val MAX_CYCLE_LENGTH = 60
         const val MIN_OVULATION_DAY = 8
-        const val MAX_OVULATION_DAY = 40
 
         private fun loadModel(context: Context, modelAsset: String, metaAsset: String): XgbOnDeviceModel? {
             return try {
