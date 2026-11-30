@@ -1,81 +1,154 @@
 Developer Options.
 
-Developer Options enabled by clicking the "Settings" tab 7 times to enable in the settings tab. Options include: Pregnancy Mode, Complete Cycle modification, calendric change, and changes usually not possible in the main app
+Developer options unlock by tapping **Version** (Settings -> About -> Version) 7 times. Options include: simulated "today" (calendric change), prediction internals, complete cycle modification, test notifications, pregnancy mode toggle, and demo data / reset tools.
 
 ---
 
 # Developed plan (October 2026)
 
-## Unlock
+## Where it stands
 
-**Recommendation:** count 7 taps on the **Version** row (Settings → About), not on the bottom-bar Settings tab.
+Milestone 1 is shipped:
 
-- Tapping the tab is also navigation, so taps are easy to miss or to trigger by accident.
-- Android itself uses 7 taps on the build number, so the gesture is familiar.
+- **Preferences (`android/app/src/main/java/com/solene/app/data/datastore/UserPreferences.kt`):** `UserProfile.developerOptionsEnabled` (default `false`), `PreferenceKeys.DEVELOPER_OPTIONS_ENABLED`, and `UserPreferencesRepository.updateDeveloperOptions(enabled)`.
+- **Unlock and actions (`android/app/src/main/java/com/solene/app/ui/settings/SettingsViewModel.kt`):** `evaluateDeveloperTap` counts 7 taps (`DEVELOPER_TAP_TARGET = 7`), shows a countdown toast from tap 4 (`DEVELOPER_TAP_COUNTDOWN_START = 4`), `onVersionTap` unlocks and persists the flag, `disableDeveloperOptions` turns it off, and `sendTestDailyReminder` / `sendTestPeriodReminder` trigger `ReminderNotifications`.
+- **Settings UI (`android/app/src/main/java/com/solene/app/ui/settings/SettingsScreen.kt`):** Tapping `About -> Version` runs `onVersionTap()`. The old About popup dialog was removed (`About Solene` is a static row). When unlocked, a `Developer options` card appears at the bottom with an off switch and the two test-notification buttons.
+- **Notifications (`android/app/src/main/java/com/solene/app/notifications/ReminderNotifications.kt`):** `createChannels()`, `showDailyReminder()`, and `showPeriodReminder(nextPeriod, today)` work as-is.
+- **Unit test (`android/app/src/test/java/com/solene/app/ui/settings/DeveloperOptionsUnlockTest.kt`):** Covers the 7-tap countdown and already-unlocked message.
+- **Predictions (`android/app/src/main/java/com/solene/app/data/prediction/CyclePredictionEngine.kt`, `XgbOnDeviceModel.kt`):** `CyclePrediction` already returns `lengthSource` and `ovulationSource` (`PredictionSource`, including `MEASURED`), `buildFeatures(...)` builds the feature map, and `XgbOnDeviceModel.rmse` exposes held-out RMSE from `meta.metrics`.
 
-Behaviour:
+Not built yet: simulated "today" (`Clock` injection), prediction internals view, cycle editing, pregnancy mode toggle, and demo data / reset actions.
 
-- From the 4th tap, show a short countdown ("3 taps away from developer options").
-- Once unlocked, a "Developer options" section appears at the bottom of Settings with an off switch.
-- The flag is one boolean in DataStore. No feature-flag framework.
+## Data model
 
-## Options
+Add only the minimum keys needed on `UserProfile` and `PreferenceKeys` in `UserPreferences.kt`:
 
-### 1. Override today ("calendric change")
+- **Milestone 2 (simulated date):**
+  - `PreferenceKeys.SIMULATED_DATE = stringPreferencesKey("simulated_date")` (ISO `LocalDate`, absent/null when off).
+  - `UserProfile.simulatedDate: LocalDate? = null`.
+  - `UserPreferencesRepository.updateSimulatedDate(date: LocalDate?)` (removes the key when `null`).
+- **Milestone 3 (prediction internals):** No DataStore change. Add one lightweight read-only snapshot class in `CyclePredictionEngine.kt` / `CycleRepository.kt`:
+  - `PredictionDebugInfo(cycleStart: LocalDate, prediction: CyclePrediction?, baseLength: Int?, personalMeanLength: Double?, modelLength: Double?, modelOvulation: Double?, lengthRmse: Double?, ovulationRmse: Double?, features: Map<String, Double?>)` exposed via `CycleRepository.getPredictionDebugInfo(): PredictionDebugInfo?`.
+- **Milestone 4 (cycle editing):**
+  - Reuse `UserProfile.lastPeriodDate` and `UserProfile.priorCycleLengths` with one new update method `updateOnboardingCycleData(lastPeriodDate: LocalDate, priorCycleLengths: List<Int>)` in `UserPreferencesRepository`.
+  - Extend `CycleDay` (`domain/model/CycleDay.kt`) and `StoredCycleDay` (`UserPreferences.kt`) with two optional booleans defaulting to `false`:
+    - `bleedingExcluded: Boolean = false` (matches drip's `exclude` on bleeding values, ignored by `CycleHistory.periodStarts` and `mensesRun`).
+    - `manualCycleStart: Boolean = false` (matches drip's `set-new-cycle-start`, forces `CycleHistory.periodStarts` to treat that day as a cycle start even without bleeding).
+- **Milestone 5 (pregnancy mode):** One boolean `PreferenceKeys.PREGNANCY_MODE_ENABLED` when [[Pregnancy Tracking (Detailed)]] starts.
 
-- Pick a date, and the whole app (calendar, predictions, Home, Stats) behaves as if it is that day. This makes every other feature testable without waiting weeks for a real cycle.
-- **Cost:** about 25 direct calls to `LocalDate.now()` / `Instant.now()` across 16 files must go through one injected `java.time.Clock`. The override swaps the clock, and the change also makes the code easier to unit test.
-- **Reminders:** paused while the override is on, so real alarms never fire for a fake date.
-- A banner on every screen ("Simulated date: 14 Nov 2026") prevents confusion.
+## Screens and flows
 
-### 2. Pregnancy mode
+### Unlock and section (shipped)
 
-A toggle for pregnancy mode while it's under construction ([[Pregnancy Tracking (Detailed)]]). It moves to normal Settings when it ships.
+1. Open Settings -> About -> tap **Version** 7 times.
+2. Taps 4, 5, and 6 show a short toast ("3 taps away from developer options", etc.). Tap 7 unlocks and shows the `Developer options` card at the bottom of Settings.
+3. Turning off the `Developer options` switch hides the card. (When Milestone 2 lands, turning it off must also clear `simulatedDate` so the app does not stay stuck on a fake date.)
 
-### 3. Cycle editing ("complete cycle modification")
+### Simulated today (Milestone 2)
 
-Normal logging already edits any day. Developer options add what normal logging can't do:
+1. In Settings -> Developer options, tap **Simulated today** (shows "Off (real date)" or the active date, e.g. "14 Nov 2026").
+2. A Material 3 `DatePickerDialog` opens. Pick any date and tap **OK** to save `simulatedDate`, or tap **Reset to real date** to clear it.
+3. When `simulatedDate` is set, a slim `Surface` banner renders at the top of `SoleneApp` in `MainActivity.kt` (under the top bar on every screen except onboarding): `"Simulated date: 14 Nov 2026"` with a **Reset** text button.
+4. Home, Calendar, Stats, Day Log, onboarding validation, and JSON export all use that date as "today". Scheduled daily and period alarms are cancelled while the override is active.
 
-- Edit the onboarding data: last period date and prior cycle lengths.
-- Mark or unmark a day as a cycle start manually, overriding the automatic detection from bleeding. drip has this concept (`lib/set-new-cycle-start.js`).
-- Exclude a bleeding day from cycle detection, e.g. bleeding that wasn't a period. drip supports `exclude` on bleeding values.
+### Prediction internals (Milestone 3)
 
-### 4. Prediction internals (read-only)
+1. In Developer options, tap **Prediction internals**.
+2. Opens a full-screen dialog or sheet (no new bottom-nav route needed) showing:
+   - Chosen `lengthSource` and `ovulationSource`, with one-line reason (e.g. "Personal mean used: 3 completed cycles >= 3").
+   - Personal mean vs. XGBoost output vs. RMSE (`cycle_length` and `ovulation_day`).
+   - Scrollable key-value list of `features` passed to `XgbOnDeviceModel` (marking `null` values as "default median used").
 
-Shows, for the current cycle:
+### Complete cycle modification and reset (Milestone 4)
 
-- the personal mean and the model output;
-- the model's RMSE and the features used;
-- which path was chosen, and why.
+1. In Developer options, tap **Edit onboarding cycle history** to change `lastPeriodDate` and `priorCycleLengths` in a dialog.
+2. In `DayLogScreen`, when `developerOptionsEnabled` is true, show two extra switches inside the Bleeding card: **Force cycle start** (`manualCycleStart`) and **Exclude bleeding from cycle detection** (`bleedingExcluded`).
+3. Under **Data & reset** in Developer options:
+   - **Load demo cycles:** enabled only when `loggedCycleDays` is empty and `priorCycleLengths` is empty (otherwise prompts to export first using the existing `SettingsViewModel.triggerExport()`).
+   - **Reset onboarding:** confirmation dialog naming what resets (`onboardingCompleted = false`), with an **Export first** button.
+   - **Wipe all data:** confirmation dialog naming that all logged days and profile data will be deleted, with an **Export first** button.
 
-This helps explain odd predictions ([[Personalized Cycle Tracking and Prediction]]).
+## Milestone 2 implementation plan: Injected `Clock` and simulated today
 
-### 5. Test notifications
+This milestone can be started right away. There is no `Clock` in Hilt today. Every live screen and data class calls `.now()` directly.
 
-"Send daily reminder now" and "Send period reminder now". These call the existing `ReminderNotifications` functions directly.
+### Exact `.now()` call sites to replace (28 calls across 16 files)
 
-### 6. Demo data and reset
+Verified by grep in `android/app/src/main/java/com/solene/app/`:
 
-- **Load demo data:** only allowed when the app has no data. Otherwise the user must export first, so demo cycles never mix with real ones.
-- **Reset onboarding.**
-- **Wipe all data.**
+1. `MainActivity.kt` (1): `LocalDate.now()` line 159 (`ACTION_LOG_TODAY` navigation).
+2. `data/healthconnect/HealthConnectRepository.kt` (2): `Instant.now()` line 89, `LocalDate.now()` line 91 (`readVitals`).
+3. `data/prediction/CyclePredictionEngine.kt` (1): `LocalDate.now()` default parameter line 73 (`predict`).
+4. `data/repository/UserCycleRepository.kt` (6): `LocalDate.now()` lines 74 (`buildSnapshot`), 110 (`typicalPeriodLength`), 117 (`getCurrentCycleDayNumber`), 135 (`getTodayCycleDay`), 149 (`getFertilityStatus`), 172 (`getCycleStats`).
+5. `notifications/ReminderNotifications.kt` (1): `LocalDate.now()` default parameter line 61 (`showPeriodReminder`).
+6. `notifications/ReminderScheduler.kt` (2): `ZonedDateTime.now()` default parameter line 44 (`reschedule`), `LocalDate.now()` line 89 (`currentCycleStart`).
+7. `ui/calendar/CalendarViewModel.kt` (3): `YearMonth.now()` line 19 and `LocalDate.now()` line 24 (`CalendarUiState` defaults), `LocalDate.now()` line 49 (`loadCalendarData`).
+8. `ui/home/HomeScreen.kt` (1): `LocalDate.now()` line 181 (`Log Today` button).
+9. `ui/home/HomeViewModel.kt` (1): `LocalDate.now()` line 49 (`loadHomeData`).
+10. `ui/log/DayLogScreen.kt` (1): `LocalDate.now()` line 206 (`DateHeader` "Today" title check).
+11. `ui/log/DayLogViewModel.kt` (2): `LocalDate.now()` line 29 (`DayLogUiState` default) and line 59 (`date` init).
+12. `ui/onboarding/OnboardingScreen.kt` (1): `LocalDate.now()` line 255 (`PeriodDatePage` DatePicker initial date).
+13. `ui/onboarding/OnboardingViewModel.kt` (2): `LocalDate.now()` lines 253 and 275 (`validationForPage`).
+14. `ui/settings/SettingsViewModel.kt` (2): `LocalDate.now()` line 240 (`sendTestPeriodReminder`) and line 281 (`buildJsonExport`).
+15. `ui/stats/StatsViewModel.kt` (1): `LocalDate.now()` line 53 (`loadStats`).
+16. `ui/you/YouViewModel.kt` (1): `LocalDate.now()` line 141 (`savePersonalInfo`).
 
-## Safety
+### Simplest `Clock` design
 
-Developer options can damage real cycle data. Every destructive action:
-
-1. asks for confirmation that names what will be lost;
-2. offers an export first, using the existing export in Settings.
-
-## Not included
-
-- A remote feature-flag service, or flags for every feature. One boolean per option is enough.
-- Hiding developer options from release builds. The project is open source, so there's nothing to hide; the 7 taps just keep them out of the way.
+1. Create `SoleneClock(private val delegate: Clock = Clock.systemDefaultZone()) : Clock()` in `data/time/SoleneClock.kt` (or directly in `di/TimeModule.kt`).
+   - Holds an `AtomicReference<LocalDate?>(null)` for the simulated date.
+   - `withZone(zone: ZoneId)` preserves the override; `getZone()` returns `delegate.zone`.
+   - `instant()`: if override is `null`, returns `delegate.instant()`. If override is `d`, returns `LocalTime.now(delegate).atDate(d).atZone(zone).toInstant()`. That keeps `LocalDate.now(clock)`, `YearMonth.now(clock)`, `ZonedDateTime.now(clock)`, and `Instant.now(clock)` consistent.
+   - Expose `fun setSimulatedDate(date: LocalDate?)` (or observe `userPrefs.userProfile` inside `SoleneApplication` / `UserCycleRepository` so the atomic ref updates before `buildSnapshot` runs).
+2. Bind `Clock` as a `@Singleton` in a small Hilt module `TimeModule` (`@Provides @Singleton fun provideSoleneClock(): SoleneClock` and `@Provides fun provideClock(impl: SoleneClock): Clock = impl`).
+3. Inject `Clock` into: `UserCycleRepository`, `ReminderScheduler`, `ReminderNotifications`, `HealthConnectRepository` (note: see edge case below on real-world wearable timestamps), `HomeViewModel`, `CalendarViewModel`, `StatsViewModel`, `DayLogViewModel`, `OnboardingViewModel`, `SettingsViewModel`, `YouViewModel`, and `MainActivity`.
+4. Remove direct `LocalDate.now()` calls from Composables by putting `today: LocalDate` in `HomeUiState`, `isToday: Boolean` in `DayLogUiState`, and `initialDatePickerDate: LocalDate` in `OnboardingUiState`.
+5. Keep `today: LocalDate` explicit on pure functions (`CyclePredictionEngine.predict`, `ReminderNotifications.showPeriodReminder`) and inject `Clock` in their callers, or default to `Clock.systemDefaultZone()` only where tests don't use Hilt.
+6. In `UserCycleRepository`: because `init` already `combine`s `userPrefs.userProfile` and `userPrefs.loggedCycleDays`, updating `simulatedDate` in DataStore automatically syncs `SoleneClock`, rebuilds `Snapshot`, and emits on `cycleRepository.updates`, which refreshes `HomeViewModel`, `CalendarViewModel`, `StatsViewModel`, and `ReminderScheduler` without extra event buses.
+7. In `ReminderScheduler`: if `profile.simulatedDate != null`, `reschedule()` passes `null` to both `setAlarm` calls (cancelling real alarms) and `onAlarm()` returns early.
+8. In `SettingsViewModel.disableDeveloperOptions()`: clear `simulatedDate` (`userPrefs.updateSimulatedDate(null)`) alongside `updateDeveloperOptions(false)`.
 
 ## Milestones
 
-1. Unlock gesture, section shell, test notifications. Small; proves the plumbing.
-2. Injected `Clock` and the today override. Biggest item, and the one that unblocks testing everything else.
-3. Prediction internals.
-4. Cycle editing.
-5. Pregnancy mode toggle, when that work starts.
+1. **Done:** Unlock gesture (7 taps on Version), Developer options section shell, off switch, test notification buttons.
+2. **Injected `Clock` and simulated today:**
+   - Acceptance checks:
+     - All 28 `.now()` call sites across the 16 files go through injected `Clock` (or `today` from ViewModel state).
+     - Setting a simulated date in Developer options updates Home, Calendar, Stats, Day Log, and the global `"Simulated date: ..."` banner immediately.
+     - Daily and period reminder alarms cancel while simulated date is active and re-arm when reset or when Developer options are turned off.
+3. **Prediction internals (read-only):**
+   - Acceptance checks:
+     - Tapping `Prediction internals` shows personal mean, XGBoost outputs, held-out RMSEs, active `PredictionSource`, and all `buildFeatures` inputs for the current cycle.
+     - Null features clearly show that training medians were used.
+4. **Complete cycle modification + demo/reset:**
+   - Acceptance checks:
+     - Developer options can edit `lastPeriodDate` and `priorCycleLengths`, reset onboarding, and wipe all data (each destructive action offers export first).
+     - `DayLogScreen` (when dev options are on) lets the user force a cycle start or exclude bleeding from cycle detection, and `CycleHistory` respects both.
+     - Demo data loader is blocked unless logged days and prior cycles are empty.
+5. **Pregnancy mode toggle** (deferred until [[Pregnancy Tracking (Detailed)]] starts).
+
+## Tests
+
+Plain JUnit tests under `android/app/src/test/java/com/solene/app/`:
+
+- **Milestone 2:**
+  - `SoleneClockTest`: verifies `LocalDate.now(clock)`, `YearMonth.now(clock)`, and `ZonedDateTime.now(clock)` return the simulated date when set and return to the delegate clock when cleared.
+  - `ReminderScheduleTest` / `ReminderScheduler` logic test: verifies `simulatedDate != null` yields no scheduled alarms (`null`) and prevents `onAlarm` from posting.
+- **Milestone 3:**
+  - `CyclePredictionEngineTest`: add one test verifying `PredictionDebugInfo` exposes the exact `PredictionSource`, personal mean, and model `rmse` for 0, 1, and 3 cycles.
+- **Milestone 4:**
+  - `CycleHistoryTest`: add tests for `bleedingExcluded = true` (does not start a period) and `manualCycleStart = true` (starts a cycle even with no bleeding).
+
+## Edge cases and risks
+
+- **Health Connect vs. simulated today:** `HealthConnectRepository.readVitals()` queries real wearable data from the phone's Health Connect store. Reading with a simulated future or past date will return empty vitals. Keep `HealthConnectRepository` accepting `Clock` for unit tests, or decide whether `readVitals()` always uses the real system clock at runtime.
+- **Turning off Developer options while override is on:** Must clear `simulatedDate` in `disableDeveloperOptions()`, otherwise the user sees a simulated date with no UI to turn it off.
+- **Process restart with simulated date active:** Because `simulatedDate` is stored in DataStore (`UserProfile`), `SoleneClock` must be seeded from `userProfile` at app startup (inside `UserCycleRepository` or `SoleneApplication`) before ViewModels read `LocalDate.now(clock)`.
+- **Exporting while simulated date is on:** `SettingsViewModel.buildJsonExport` puts `export_date` using the injected clock. Keeping that consistent is fine for testing, or add a `"simulated_date"` field to JSON metadata when overridden.
+- **Data loss on wipe/reset:** Every destructive option must keep the confirmation dialog + "Export first" action wired to `SettingsViewModel.triggerExport()`.
+
+## Open questions for the owner
+
+1. Should `HealthConnectRepository.readVitals()` always use the real system clock (so wearable vitals still show on the You tab during date simulation), or follow the simulated clock?
+2. For `Developer options -> Simulated today`, should there also be "+1 day" / "+7 days" quick-step buttons next to the date picker for stepping through a cycle?
+3. When Milestone 4 adds demo data, how many sample cycles and signs (temperatures, mucus) should the demo dataset include?
