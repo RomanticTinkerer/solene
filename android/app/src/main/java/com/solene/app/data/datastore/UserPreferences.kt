@@ -52,11 +52,6 @@ data class UserProfile(
     val priorCycleLengths: List<Int> = emptyList(),
     val typicalOvulationDay: Int? = null,
     val typicalLutealLength: Int? = null,
-    val reproductiveCategory: Int = 0,
-    val numberOfPregnancies: Int? = null,
-    val livingChildren: Int? = null,
-    val breastfeeding: Boolean = false,
-    val tracksPeakDays: Boolean = true,
     val developerOptionsEnabled: Boolean = false,
 )
 
@@ -78,11 +73,6 @@ object PreferenceKeys {
     val PRIOR_CYCLE_LENGTHS = stringPreferencesKey("prior_cycle_lengths")
     val TYPICAL_OVULATION_DAY = intPreferencesKey("typical_ovulation_day")
     val TYPICAL_LUTEAL_LENGTH = intPreferencesKey("typical_luteal_length")
-    val REPRODUCTIVE_CATEGORY = intPreferencesKey("reproductive_category")
-    val NUMBER_PREGNANCIES = intPreferencesKey("number_pregnancies")
-    val LIVING_CHILDREN = intPreferencesKey("living_children")
-    val BREASTFEEDING = booleanPreferencesKey("breastfeeding")
-    val TRACKS_PEAK_DAYS = booleanPreferencesKey("tracks_peak_days")
     val LOGGED_CYCLE_DAYS = stringPreferencesKey("logged_cycle_days")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
 }
@@ -183,11 +173,6 @@ class UserPreferencesRepository(
                 .orEmpty(),
             typicalOvulationDay = prefs[PreferenceKeys.TYPICAL_OVULATION_DAY],
             typicalLutealLength = prefs[PreferenceKeys.TYPICAL_LUTEAL_LENGTH],
-            reproductiveCategory = prefs[PreferenceKeys.REPRODUCTIVE_CATEGORY] ?: 0,
-            numberOfPregnancies = prefs[PreferenceKeys.NUMBER_PREGNANCIES],
-            livingChildren = prefs[PreferenceKeys.LIVING_CHILDREN],
-            breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,
-            tracksPeakDays = prefs[PreferenceKeys.TRACKS_PEAK_DAYS] ?: true,
             developerOptionsEnabled = prefs[PreferenceKeys.DEVELOPER_OPTIONS_ENABLED] ?: false,
         )
     }
@@ -215,11 +200,6 @@ class UserPreferencesRepository(
         priorCycleLengths: List<Int> = emptyList(),
         typicalOvulationDay: Int? = null,
         typicalLutealLength: Int? = null,
-        reproductiveCategory: Int = 0,
-        numberOfPregnancies: Int? = null,
-        livingChildren: Int? = null,
-        breastfeeding: Boolean = false,
-        tracksPeakDays: Boolean = true,
     ) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.ONBOARDING_COMPLETED] = true
@@ -235,11 +215,6 @@ class UserPreferencesRepository(
                 priorCycleLengths.joinToString(",")
             typicalOvulationDay?.let { prefs[PreferenceKeys.TYPICAL_OVULATION_DAY] = it }
             typicalLutealLength?.let { prefs[PreferenceKeys.TYPICAL_LUTEAL_LENGTH] = it }
-            prefs[PreferenceKeys.REPRODUCTIVE_CATEGORY] = reproductiveCategory
-            numberOfPregnancies?.let { prefs[PreferenceKeys.NUMBER_PREGNANCIES] = it }
-            livingChildren?.let { prefs[PreferenceKeys.LIVING_CHILDREN] = it }
-            prefs[PreferenceKeys.BREASTFEEDING] = breastfeeding
-            prefs[PreferenceKeys.TRACKS_PEAK_DAYS] = tracksPeakDays
         }
     }
 

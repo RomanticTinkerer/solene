@@ -39,11 +39,6 @@ class RealDataReplayTest {
         val age: Int?,
         val heightInches: Double?,
         val weightLbs: Double?,
-        val reproductiveCategory: Int,
-        val pregnancies: Int?,
-        val livingChildren: Int?,
-        val breastfeeding: Boolean,
-        val tracksPeakDays: Boolean,
     )
 
     private data class ReplayRow(
@@ -349,11 +344,6 @@ class RealDataReplayTest {
                 age = intCell(cols, "Age"),
                 heightInches = doubleCell(cols, "Height"),
                 weightLbs = doubleCell(cols, "Weight"),
-                reproductiveCategory = intCell(cols, "ReproductiveCategory") ?: 0,
-                pregnancies = intCell(cols, "Numberpreg"),
-                livingChildren = intCell(cols, "Livingkids"),
-                breastfeeding = (doubleCell(cols, "Breastfeeding") ?: 0.0) > 0.0,
-                tracksPeakDays = (intCell(cols, "CycleWithPeakorNot") ?: 1) == 1,
             )
         }
 
@@ -439,11 +429,6 @@ class RealDataReplayTest {
                         birthDate = first.age?.let { start0.minusYears(it.toLong()) },
                         heightCm = first.heightInches?.let { (it / 0.393701).roundToInt() },
                         weightKg = first.weightLbs?.let { (it / 2.20462).toFloat() },
-                        reproductiveCategory = first.reproductiveCategory,
-                        numberOfPregnancies = first.pregnancies,
-                        livingChildren = first.livingChildren,
-                        breastfeeding = first.breastfeeding,
-                        tracksPeakDays = first.tracksPeakDays,
                     )
                 } else {
                     newUserProfile(start0)

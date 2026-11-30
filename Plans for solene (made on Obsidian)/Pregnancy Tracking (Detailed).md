@@ -30,7 +30,7 @@ Related notes: [[solene - Fork of drip - open source period tracker app]], [[Dev
 
 No pregnancy UI or tracking logic exists in `android/` yet, though several existing pieces already touch it:
 
-- **Profile and DataStore:** `data/datastore/UserPreferences.kt` (`UserProfile`, `PreferenceKeys`, `UserPreferencesRepository`) already stores `heightCm`, `weightKg`, `numberOfPregnancies`, `livingChildren`, `breastfeeding`, and `developerOptionsEnabled` in `soleneDataStore` (`androidx.datastore:datastore-preferences`). There is no SQLite, Jetpack Security, or SQLCipher in the app.
+- **Profile and DataStore:** `data/datastore/UserPreferences.kt` (`UserProfile`, `PreferenceKeys`, `UserPreferencesRepository`) already stores `heightCm`, `weightKg`, and `developerOptionsEnabled` in `soleneDataStore` (`androidx.datastore:datastore-preferences`). There is no SQLite, Jetpack Security, or SQLCipher in the app.
 - **Developer options:** Milestone 1 is shipped (`SettingsScreen.kt` 7-tap unlock on Version; `SettingsViewModel.kt`). The planned pregnancy-mode toggle from [[Developer Options]] can live there while pregnancy features are built, then move to normal Settings.
 - **Cycle calculations and pause points:**
   - `data/prediction/CycleHistory.kt` (`periodStarts`, `completedCycles`) turns every pair of consecutive period starts into a `CompletedCycle`. Without skipping pregnancy gaps, a pregnancy would become a ~280-day cycle and skew averages and predictions.
