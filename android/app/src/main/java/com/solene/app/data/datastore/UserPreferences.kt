@@ -45,6 +45,9 @@ data class UserProfile(
     val periodReminderEnabled: Boolean = false,
     /** Start of the cycle the period reminder was last shown for; it fires once per cycle. */
     val periodReminderSentFor: LocalDate? = null,
+    val wellbeingCheckEnabled: Boolean = false,
+    val wellbeingCheckTime: String = "07:00 PM",
+    val stepGoal: Int? = null,
     val exportFormat: String = "CSV",
     /** Daily bleeding scores for the most recent period (1=spotting … 4=heavy, 0=none). */
     val lastPeriodDailyScores: List<Int> = emptyList(),
@@ -70,6 +73,9 @@ object PreferenceKeys {
     val REMINDER_TIME = stringPreferencesKey("reminder_time")
     val PERIOD_REMINDER_ENABLED = booleanPreferencesKey("period_reminder_enabled")
     val PERIOD_REMINDER_SENT_FOR = stringPreferencesKey("period_reminder_sent_for")
+    val WELLBEING_CHECK_ENABLED = booleanPreferencesKey("wellbeing_check_enabled")
+    val WELLBEING_CHECK_TIME = stringPreferencesKey("wellbeing_check_time")
+    val STEP_GOAL = intPreferencesKey("step_goal")
     val EXPORT_FORMAT = stringPreferencesKey("export_format")
     val LAST_PERIOD_DAILY_SCORES = stringPreferencesKey("last_period_daily_scores")
     val PRIOR_CYCLE_LENGTHS = stringPreferencesKey("prior_cycle_lengths")
@@ -165,6 +171,9 @@ class UserPreferencesRepository(
             periodReminderSentFor = prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
+            wellbeingCheckEnabled = prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] ?: false,
+            wellbeingCheckTime = prefs[PreferenceKeys.WELLBEING_CHECK_TIME] ?: "07:00 PM",
+            stepGoal = prefs[PreferenceKeys.STEP_GOAL],
             exportFormat = prefs[PreferenceKeys.EXPORT_FORMAT] ?: "CSV",
             lastPeriodDailyScores = prefs[PreferenceKeys.LAST_PERIOD_DAILY_SCORES]
                 ?.split(",")
@@ -275,6 +284,23 @@ class UserPreferencesRepository(
     suspend fun markPeriodReminderSent(cycleStart: LocalDate) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR] = cycleStart.format(dateFormatter)
+        }
+    }
+
+    suspend fun updateWellbeingCheck(enabled: Boolean, time: String) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] = enabled
+            prefs[PreferenceKeys.WELLBEING_CHECK_TIME] = time
+        }
+    }
+
+    suspend fun updateStepGoal(stepGoal: Int?) {
+        dataStore.edit { prefs ->
+            if (stepGoal != null && stepGoal > 0) {
+                prefs[PreferenceKeys.STEP_GOAL] = stepGoal
+            } else {
+                prefs.remove(PreferenceKeys.STEP_GOAL)
+            }
         }
     }
 
