@@ -27,7 +27,9 @@ import com.solene.app.ui.components.SoleneBottomNav
 import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.theme.SoleneTheme
 import dagger.hilt.android.AndroidEntryPoint
+import java.time.Clock
 import java.time.LocalDate
+import javax.inject.Inject
 
 /**
  * Single-activity architecture for Solene.
@@ -38,6 +40,9 @@ import java.time.LocalDate
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var clock: Clock
 
     /** Set when a reminder asks to open today's log; cleared once handled. */
     private var logTodayRequested by mutableStateOf(false)
@@ -53,6 +58,7 @@ class MainActivity : ComponentActivity() {
             SoleneTheme {
                 SoleneApp(
                     userPrefsRepo = userPrefsRepo,
+                    clock = clock,
                     logTodayRequested = logTodayRequested,
                     onLogTodayHandled = { logTodayRequested = false },
                 )
@@ -73,6 +79,7 @@ private fun Intent?.requestsLogToday(): Boolean = this?.action == ReminderNotifi
 @Composable
 private fun SoleneApp(
     userPrefsRepo: UserPreferencesRepository,
+    clock: Clock,
     logTodayRequested: Boolean,
     onLogTodayHandled: () -> Unit,
 ) {
@@ -156,7 +163,7 @@ private fun SoleneApp(
         LaunchedEffect(logTodayRequested) {
             if (!logTodayRequested) return@LaunchedEffect
             if (isOnboardingCompleted == true) {
-                navController.navigate(SoleneRoutes.log(LocalDate.now())) { launchSingleTop = true }
+                navController.navigate(SoleneRoutes.log(LocalDate.now(clock))) { launchSingleTop = true }
             }
             onLogTodayHandled()
         }

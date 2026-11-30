@@ -1,11 +1,13 @@
 package com.solene.app.di
 
 import com.solene.app.data.repository.UserCycleRepository
+import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.repository.CycleRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import java.time.Clock
 import javax.inject.Singleton
 
 /**
@@ -22,4 +24,7 @@ abstract class DataModule {
     abstract fun bindCycleRepository(
         impl: UserCycleRepository
     ): CycleRepository
+
+    @Binds
+    abstract fun bindClock(impl: SoleneClock): Clock
 }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -37,6 +38,7 @@ enum class TimeRange(val label: String, val months: Long?) {
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StatsUiState(isLoading = true))
@@ -50,7 +52,7 @@ class StatsViewModel @Inject constructor(
 
     private fun loadStats(range: TimeRange = _uiState.value.selectedTimeRange) {
         _uiState.value = _uiState.value.copy(
-            stats = cycleRepository.getCycleStats(range.since(LocalDate.now())),
+            stats = cycleRepository.getCycleStats(range.since(LocalDate.now(clock))),
             selectedTimeRange = range,
             isLoading = false,
         )

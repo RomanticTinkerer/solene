@@ -115,7 +115,7 @@ fun DayLogScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        DateHeader(date = uiState.date, cycleDayNumber = uiState.cycleDayNumber)
+        DateHeader(date = uiState.date, isToday = uiState.isToday, cycleDayNumber = uiState.cycleDayNumber)
 
         LogSection(
             title = "Bleeding",
@@ -266,8 +266,8 @@ fun DayLogScreen(
 }
 
 @Composable
-private fun DateHeader(date: LocalDate, cycleDayNumber: Int?) {
-    val title = if (date == LocalDate.now()) {
+private fun DateHeader(date: LocalDate, isToday: Boolean, cycleDayNumber: Int?) {
+    val title = if (isToday) {
         "Today"
     } else {
         date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))

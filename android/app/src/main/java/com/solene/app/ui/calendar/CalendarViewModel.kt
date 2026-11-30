@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
 import javax.inject.Inject
@@ -16,12 +17,12 @@ import javax.inject.Inject
  * UI state for the Calendar screen.
  */
 data class CalendarUiState(
-    val currentMonth: YearMonth = YearMonth.now(),
+    val currentMonth: YearMonth,
     val bleedingDays: Set<LocalDate> = emptySet(),
     /** Days with anything logged, bleeding or not. */
     val loggedDays: Set<LocalDate> = emptySet(),
     val predictedBleedingDays: Set<LocalDate> = emptySet(),
-    val today: LocalDate = LocalDate.now(),
+    val today: LocalDate,
 )
 
 /**
@@ -30,9 +31,12 @@ data class CalendarUiState(
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(CalendarUiState())
+    private val _uiState = MutableStateFlow(
+        LocalDate.now(clock).let { CalendarUiState(currentMonth = YearMonth.from(it), today = it) },
+    )
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 
     init {
@@ -42,11 +46,15 @@ class CalendarViewModel @Inject constructor(
     }
 
     private fun loadCalendarData() {
-        _uiState.value = _uiState.value.copy(
+        val today = LocalDate.now(clock)
+        val old = _uiState.value
+        _uiState.value = old.copy(
+            // Jump to the new month when "today" moves, e.g. a simulated date is set.
+            currentMonth = if (today == old.today) old.currentMonth else YearMonth.from(today),
             bleedingDays = cycleRepository.getBleedingDays().toSet(),
             loggedDays = cycleRepository.getLoggedDays().map { it.date }.toSet(),
             predictedBleedingDays = cycleRepository.getPredictedBleedingDays().toSet(),
-            today = LocalDate.now(),
+            today = today,
         )
     }
 

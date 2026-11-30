@@ -22,12 +22,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
 data class DayLogUiState(
-    val date: LocalDate = LocalDate.now(),
+    val date: LocalDate,
+    val isToday: Boolean = false,
     val cycleDayNumber: Int? = null,
     val bleeding: BleedingIntensity? = null,
     val temperature: String = "",
@@ -56,16 +58,18 @@ class DayLogViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val cycleRepository: CycleRepository,
     private val healthConnectRepository: HealthConnectRepository,
+    clock: Clock,
 ) : ViewModel() {
 
+    private val today = LocalDate.now(clock)
+
     private val date: LocalDate = run {
-        val today = LocalDate.now()
         val requested = savedStateHandle.get<String>(SoleneRoutes.LOG_DATE_ARG)
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         if (requested == null || requested.isAfter(today)) today else requested
     }
 
-    private val _uiState = MutableStateFlow(DayLogUiState(date = date))
+    private val _uiState = MutableStateFlow(DayLogUiState(date = date, isToday = date == today))
     val uiState: StateFlow<DayLogUiState> = _uiState.asStateFlow()
 
     /** What was stored when the screen opened, to tell whether leaving would drop edits. */
@@ -77,6 +81,7 @@ class DayLogViewModel @Inject constructor(
             val day = cycleRepository.getCycleDay(date)
             val state = DayLogUiState(
                 date = date,
+                isToday = date == today,
                 cycleDayNumber = day?.cycleDayNumber,
                 bleeding = day?.bleeding,
                 temperature = day?.temperature?.toString().orEmpty(),

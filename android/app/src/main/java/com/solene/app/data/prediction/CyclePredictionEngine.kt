@@ -64,7 +64,7 @@ class CyclePredictionEngine internal constructor(
         profile: UserProfile,
         loggedDays: List<CycleDay>,
         cycleStart: LocalDate? = profile.lastPeriodDate,
-        today: LocalDate = LocalDate.now(),
+        today: LocalDate,
         history: List<Int> = profile.priorCycleLengths,
         periodStarts: List<LocalDate> = listOfNotNull(cycleStart),
     ): CyclePrediction? {

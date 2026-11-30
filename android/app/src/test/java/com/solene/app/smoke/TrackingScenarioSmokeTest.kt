@@ -7,6 +7,7 @@ import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.CyclePrediction
 import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.repository.UserCycleRepository
+import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
@@ -101,7 +102,7 @@ class TrackingScenarioSmokeTest {
                 prefs.updateNfpMethod(profile.nfpMethod)
             }
 
-            val repo = UserCycleRepository(prefs, engine)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
             repo.updates.first()
 
             val storedProfile = prefs.userProfile.first()

@@ -23,6 +23,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
@@ -97,6 +98,7 @@ class SettingsViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val cycleRepository: CycleRepository,
     private val reminderNotifications: ReminderNotifications,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -237,9 +239,9 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             cycleRepository.updates.first()
             val nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod
-                ?: LocalDate.now().plusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE)
+                ?: LocalDate.now(clock).plusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE)
             reminderNotifications.createChannels()
-            reminderNotifications.showPeriodReminder(nextPeriod)
+            reminderNotifications.showPeriodReminder(nextPeriod, LocalDate.now(clock))
         }
     }
 
@@ -278,7 +280,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun buildJsonExport(days: List<CycleDay>): String {
         val export = buildJsonObject {
-            put("export_date", LocalDate.now().toString())
+            put("export_date", LocalDate.now(clock).toString())
             put("app", "Solene")
             put("version", _uiState.value.appVersion)
             putJsonArray("cycle_days") {

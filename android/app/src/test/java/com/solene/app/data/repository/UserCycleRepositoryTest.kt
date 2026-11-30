@@ -3,6 +3,7 @@ package com.solene.app.data.repository
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.prediction.TestModels
+import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import kotlinx.coroutines.CompletableDeferred
@@ -50,7 +51,7 @@ class UserCycleRepositoryTest {
                     avgPeriodLength = 5,
                 )
 
-                val repo = UserCycleRepository(prefs, engine)
+                val repo = UserCycleRepository(prefs, engine, SoleneClock())
                 repo.updates.first()
 
                 val seenA = CompletableDeferred<Unit>()
@@ -105,7 +106,7 @@ class UserCycleRepositoryTest {
                     avgPeriodLength = 3,
                 )
 
-                val repo = UserCycleRepository(prefs, engine)
+                val repo = UserCycleRepository(prefs, engine, SoleneClock())
 
                 val seenA = CompletableDeferred<Unit>()
                 val seenB = CompletableDeferred<Unit>()
@@ -152,7 +153,7 @@ class UserCycleRepositoryTest {
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
             )
             val prefs = UserPreferencesRepository(dataStore)
-            val repo = UserCycleRepository(prefs, engine)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
             repo.updates.first()
 
             val day = CycleDay(date = today, bleeding = BleedingIntensity.HEAVY)
@@ -192,7 +193,7 @@ class UserCycleRepositoryTest {
                 avgPeriodLength = 5,
             )
 
-            val repo = UserCycleRepository(prefs, engine)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
             repo.updates.first()
 
             val expected = (0L until 5L).map { today.plusDays(it) }

@@ -178,7 +178,7 @@ fun HomeScreen(
 
         // ── Hero CTA: Log Today (XLarge button) ──
         SoleneButtonXLarge(
-            onClick = { onLogDay(LocalDate.now()) },
+            onClick = { uiState.today?.let(onLogDay) },
         ) {
             Icon(
                 imageVector = if (uiState.todayLogged) Icons.Filled.Edit else Icons.Filled.Add,

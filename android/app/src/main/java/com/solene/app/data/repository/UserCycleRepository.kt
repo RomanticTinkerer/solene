@@ -7,6 +7,7 @@ import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.CyclePrediction
 import com.solene.app.data.prediction.CyclePredictionEngine
+import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
@@ -43,6 +44,7 @@ import kotlin.math.roundToInt
 class UserCycleRepository @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val predictionEngine: CyclePredictionEngine,
+    private val clock: SoleneClock,
 ) : CycleRepository {
 
     private data class Snapshot(
@@ -81,7 +83,7 @@ class UserCycleRepository @Inject constructor(
     }
 
     private fun buildSnapshot(profile: UserProfile, days: List<CycleDay>): Snapshot {
-        val today = LocalDate.now()
+        val today = LocalDate.now(clock)
         val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today)
         val cycles = CycleHistory.completedCycles(starts, profile.priorCycleLengths, profile.lastPeriodDate)
         return Snapshot(
@@ -117,14 +119,14 @@ class UserCycleRepository @Inject constructor(
 
     /** Mean length of finished logged periods, else what the user entered at setup. */
     private fun typicalPeriodLength(): Int {
-        val logged = CycleHistory.periodLengths(loggedDays(), periodStarts(), LocalDate.now()).values
+        val logged = CycleHistory.periodLengths(loggedDays(), periodStarts(), LocalDate.now(clock)).values
         return logged.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
             ?: profile().averagePeriodLength
     }
 
     override fun getCurrentCycleDayNumber(): Int? {
         val start = cycleStart() ?: return null
-        val days = ChronoUnit.DAYS.between(start, LocalDate.now()).toInt() + 1
+        val days = ChronoUnit.DAYS.between(start, LocalDate.now(clock)).toInt() + 1
         return days.takeIf { it > 0 }
     }
 
@@ -142,7 +144,7 @@ class UserCycleRepository @Inject constructor(
     }
 
     override fun getTodayCycleDay(): CycleDay? {
-        return getCycleDay(LocalDate.now())
+        return getCycleDay(LocalDate.now(clock))
     }
 
     override fun getCycleDay(date: LocalDate): CycleDay? {
@@ -156,7 +158,7 @@ class UserCycleRepository @Inject constructor(
     }
 
     override fun getFertilityStatus(): FertilityStatus {
-        val today = LocalDate.now()
+        val today = LocalDate.now(clock)
         val prediction = currentPrediction()
         val unknown = FertilityStatus(
             phase = 0,
@@ -179,7 +181,7 @@ class UserCycleRepository @Inject constructor(
 
         val lengths = cycles.map { it.length }
         val periodLengths = CycleHistory
-            .periodLengths(current.loggedDays, current.periodStarts, LocalDate.now())
+            .periodLengths(current.loggedDays, current.periodStarts, LocalDate.now(clock))
             .filterKeys { since == null || !it.isBefore(since) }
             .values
         return CycleStats(
@@ -212,7 +214,7 @@ class UserCycleRepository @Inject constructor(
 
     override fun getPredictedBleedingDays(): List<LocalDate> {
         val prediction = currentPrediction() ?: return emptyList()
-        val today = LocalDate.now()
+        val today = LocalDate.now(clock)
         // When a period is late, keep predicted days starting from today instead of in the past.
         val start = if (prediction.predictedNextPeriod.isBefore(today)) today else prediction.predictedNextPeriod
         val periodLength = typicalPeriodLength().coerceIn(1, 10)

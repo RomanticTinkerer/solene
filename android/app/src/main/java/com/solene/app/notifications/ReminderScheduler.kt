@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import javax.inject.Inject
@@ -29,6 +30,7 @@ class ReminderScheduler @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val cycleRepository: CycleRepository,
     private val notifications: ReminderNotifications,
+    private val clock: Clock,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
@@ -41,7 +43,7 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
-    suspend fun reschedule(now: ZonedDateTime = ZonedDateTime.now()) {
+    suspend fun reschedule(now: ZonedDateTime = ZonedDateTime.now(clock)) {
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
         val time = ReminderTime.parse(profile.reminderTime)
@@ -78,7 +80,7 @@ class ReminderScheduler @Inject constructor(
                 val cycleStart = currentCycleStart()
                 // A later prediction can move the alarm forward again within the same cycle.
                 if (profile.periodReminderEnabled && nextPeriod != null && cycleStart != profile.periodReminderSentFor) {
-                    notifications.showPeriodReminder(nextPeriod)
+                    notifications.showPeriodReminder(nextPeriod, LocalDate.now(clock))
                     cycleStart?.let { userPrefs.markPeriodReminderSent(it) }
                 }
             }
@@ -86,7 +88,7 @@ class ReminderScheduler @Inject constructor(
     }
 
     private fun currentCycleStart(): LocalDate? =
-        cycleRepository.getCurrentCycleDayNumber()?.let { LocalDate.now().minusDays(it - 1L) }
+        cycleRepository.getCurrentCycleDayNumber()?.let { LocalDate.now(clock).minusDays(it - 1L) }
 
     private fun setAlarm(action: String, requestCode: Int, at: ZonedDateTime?) {
         val pending = PendingIntent.getBroadcast(

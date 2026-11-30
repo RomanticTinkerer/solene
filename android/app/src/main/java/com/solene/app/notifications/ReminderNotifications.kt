@@ -58,7 +58,7 @@ class ReminderNotifications @Inject constructor(
         )
     }
 
-    fun showPeriodReminder(nextPeriod: LocalDate, today: LocalDate = LocalDate.now()) {
+    fun showPeriodReminder(nextPeriod: LocalDate, today: LocalDate) {
         val days = ChronoUnit.DAYS.between(today, nextPeriod)
         val title = when {
             days > 1 -> "Your period may start in $days days"

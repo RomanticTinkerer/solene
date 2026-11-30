@@ -9,6 +9,7 @@ import com.solene.app.data.prediction.CyclePredictionEngine
 import com.solene.app.data.prediction.PredictionSource
 import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.repository.UserCycleRepository
+import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import kotlinx.coroutines.flow.first
@@ -95,7 +96,7 @@ class RealDataReplayTest {
                     avgPeriodLength = profile.averagePeriodLength,
                 )
 
-                val repo = UserCycleRepository(prefs, engine)
+                val repo = UserCycleRepository(prefs, engine, SoleneClock())
                 repo.updates.first()
                 val status = repo.getFertilityStatus()
 

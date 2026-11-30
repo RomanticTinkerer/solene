@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -17,6 +18,7 @@ import javax.inject.Inject
  * UI state for the Home screen.
  */
 data class HomeUiState(
+    val today: LocalDate? = null,
     val todayFormatted: String = "",
     val cycleDayNumber: Int = 0,
     val cycleLength: Int = 0,
@@ -34,6 +36,7 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
@@ -46,7 +49,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun loadHomeData() {
-        val today = LocalDate.now()
+        val today = LocalDate.now(clock)
         val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
         val dayNumber = cycleRepository.getCurrentCycleDayNumber() ?: 0
         val cycleLength = cycleRepository.getCurrentCycleLength()
@@ -54,6 +57,7 @@ class HomeViewModel @Inject constructor(
         val fertility = cycleRepository.getFertilityStatus()
 
         _uiState.value = HomeUiState(
+            today = today,
             todayFormatted = today.format(formatter),
             cycleDayNumber = dayNumber,
             cycleLength = cycleLength,

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import java.util.Locale
 import javax.inject.Inject
@@ -38,6 +39,7 @@ data class YouUiState(
 class YouViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val healthConnect: HealthConnectRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(YouUiState())
@@ -152,7 +154,7 @@ class YouViewModel @Inject constructor(
     fun savePersonalInfo() {
         viewModelScope.launch {
             val state = _uiState.value
-            if (state.birthDate?.isAfter(LocalDate.now()) == true) {
+            if (state.birthDate?.isAfter(LocalDate.now(clock)) == true) {
                 _uiState.value = _uiState.value.copy(snackbarMessage = "Birth date cannot be in the future")
                 return@launch
             }
