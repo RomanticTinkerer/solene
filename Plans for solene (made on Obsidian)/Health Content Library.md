@@ -139,7 +139,7 @@ Tests (`android/app/src/test/java/com/solene/app/`):
 1. `ArticleParserTest`: parses valid front matter and markdown, and validates every real file in `src/main/assets/articles/` has `id`, `title`, non-empty `sources`, and no `-NC` licence.
 2. `ArticleLookupTest`: verifies direct ID lookup for all 8 day-log sections and parent-tag fallback.
 
-### Milestone 2: `LibraryScreen`, `ArticleScreen`, and credits
+### Milestone 2: `LibraryScreen`, `ArticleScreen`, and credits — Done
 
 Add `SoleneRoutes.LIBRARY` and `SoleneRoutes.ARTICLE` to `SoleneNavGraph.kt`, add the Library card on `YouScreen.kt`, and update `SettingsScreen.kt` License dialog with article attributions.
 
