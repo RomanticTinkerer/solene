@@ -17,17 +17,12 @@ local.properties
 .vscode/
 *.iml
 
-# python training environment
-# the exported models under Training Data (headstart)/exported_models and
-# assets/models are checked in, only the toolchain is ignored
-Training Data (headstart)/venv/
-Training Data (headstart)/xgboost-src-*/
+# kept on disk only: training data, scripts and toolchain, and the Obsidian plans
+# (the exported models the app ships stay checked in under assets/models)
+Training Data (headstart)/
+Plans for solene (made on Obsidian)/
 __pycache__/
 *.pyc
-
-# training run output
-Training Data (headstart)/output.log
-Training Data (headstart)/output_lagged.txt
 
 # upstream Material Components source kept for reference, not part of the build
 material-components-android-master/
