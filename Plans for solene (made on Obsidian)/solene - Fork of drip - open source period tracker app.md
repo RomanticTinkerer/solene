@@ -11,7 +11,7 @@
 
 ---
 
-# Status and build order (October 2026)
+# Status and build order (November 2026)
 
 All work targets the native Kotlin app in `android/`.
 
@@ -19,23 +19,25 @@ All work targets the native Kotlin app in `android/`.
 
 | Plan | In the app today | Next step |
 |---|---|---|
-| [[Personalized Cycle Tracking and Prediction]] | On-device XGBoost, predictions from logged history, Stats, logging, reminders, drip's symptothermal rules | Measured ovulation feeds predictions; backtest per user |
-| [[Developer Options]] | Not started | 7-tap unlock, simulated "today" |
+| [[Personalized Cycle Tracking and Prediction]] | On-device XGBoost; measured ovulation from a confirmed temperature shift (`MEASURED`) and the mean of past measured days (`USER_AVERAGE`) ahead of the model; Stats, logging, reminders; drip's symptothermal rules | Per-user backtest on Stats, calendar day phases, exclude bleeding from cycle detection |
+| [[Developer Options]] | Milestone 1: 7 taps on Settings → Version, on/off switch, test notification buttons | Injected `Clock` and simulated "today" |
 | [[Wearable Integration]] | Latest-vitals card on the You tab (Health Connect) | Daily history, temperature prefill |
 | [[Daily well-being plan]] | Not started (steps and sleep already readable) | Evening step check |
 | [[Health Content Library]] | Not started (note created) | Port drip's symptom-info texts |
 | [[Pregnancy Tracking (Detailed)]] | Not started | Pregnancy mode, contraction timer, kick counter |
-| [[Partner Sharing]] | "Coming soon" placeholder | QR snapshot share |
+| [[Partner Sharing]] | "Coming soon" placeholder | Role choice, then the v0 QR snapshot |
 
 ## Build order
 
-1. **Developer Options.** Small, and the simulated "today" lets every later feature be tested without waiting weeks for a real cycle.
+1. **Developer Options.** Milestone 1 is shipped. Next is the injected `Clock` and the simulated "today": it lets every later feature be tested without waiting weeks for a real cycle.
 2. ~~**Symptothermal port**~~ (done, October 2026; see Personalized Cycle Tracking and Prediction). The fertile window now has a real basis, the calendar-based "infertile" labels are gone, and logged temperatures have a purpose.
 3. **Wearable Integration.** Temperature prefill builds on step 2.
 4. **Daily well-being plan.** Needs the wearable history.
 5. **Health Content Library.** Linked from well-being suggestions and pregnancy tracking.
 6. **Pregnancy Tracking.** Pregnancy mode first; the 3D torso last.
 7. **Partner Sharing.** The most security work, so it lands once the data it shares is stable.
+
+The prediction follow-ups (per-user backtest on Stats, calendar day phases, exclude bleeding) are each one small PR. Slot them in whenever a release needs a small win; they depend on nothing above.
 
 ## Rules for every plan
 
