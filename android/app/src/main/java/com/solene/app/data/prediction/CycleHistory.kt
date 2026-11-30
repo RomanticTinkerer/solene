@@ -13,6 +13,7 @@ import java.time.temporal.ChronoUnit
  */
 object CycleHistory {
     const val MAX_BREAK_IN_BLEEDING = 1
+    const val MIN_CYCLE_LENGTH = 18
 
     /**
      * First day of every period, oldest first, ignoring future days.
@@ -96,16 +97,25 @@ object CycleHistory {
         var runStart: LocalDate? = null
         var runHasFlow = false
         var previous: LocalDate? = null
+
+        fun commitRun() {
+            val start = runStart ?: return
+            val prevStart = starts.lastOrNull()
+            if (runHasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
+                starts += start
+            }
+        }
+
         for (day in bleeding) {
             if (previous == null || daysBetween(previous, day.date) > MAX_BREAK_IN_BLEEDING + 1) {
-                if (runHasFlow) starts += runStart!!
+                commitRun()
                 runStart = day.date
                 runHasFlow = false
             }
             if (day.bleeding != BleedingIntensity.SPOTTING) runHasFlow = true
             previous = day.date
         }
-        if (runHasFlow) starts += runStart!!
+        commitRun()
         return starts
     }
 

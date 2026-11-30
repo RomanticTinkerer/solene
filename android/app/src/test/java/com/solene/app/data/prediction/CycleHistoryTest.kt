@@ -114,4 +114,21 @@ class CycleHistoryTest {
     fun mensesRunIsEmptyWithoutBleedingOnTheStartDay() {
         assertTrue(CycleHistory.mensesRun(listOf(bleeding(1)), start).isEmpty())
     }
+
+    @Test
+    fun bleedingWithinEighteenDaysDoesNotStartANewPeriod() {
+        val midCycleLight = period(0) + bleeding(13, BleedingIntensity.LIGHT) + period(28)
+        assertEquals(
+            listOf(start, start.plusDays(28)),
+            CycleHistory.periodStarts(midCycleLight, setupStart = null, today = today),
+        )
+        assertEquals(4, CycleHistory.mensesRun(midCycleLight, start).size)
+        assertEquals(
+            mapOf(start to 4, start.plusDays(28) to 4),
+            CycleHistory.periodLengths(midCycleLight, listOf(start, start.plusDays(28)), today = today),
+        )
+
+        val splitPeriod = listOf(0, 1, 4, 5).map { bleeding(it) }
+        assertEquals(listOf(start), CycleHistory.periodStarts(splitPeriod, setupStart = null, today = today))
+    }
 }
