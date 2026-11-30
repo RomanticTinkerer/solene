@@ -12,6 +12,7 @@ import com.solene.app.domain.model.CervixPosition
 import com.solene.app.domain.model.CervixState
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.DesireLevel
+import com.solene.app.domain.model.MAX_TAG_LENGTH
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
@@ -58,6 +59,8 @@ data class DayLogUiState(
     val pregnancyTest: TestResult? = null,
     val note: String = "",
     val tags: Set<String> = emptySet(),
+    /** The tag being typed, kept here so Save does not drop it. */
+    val tagDraft: String = "",
     /** Tags to offer as chips: every tag used on any day, plus ones added here. */
     val tagChoices: List<String> = emptyList(),
     val hasSavedEntry: Boolean = false,
@@ -142,12 +145,14 @@ class DayLogViewModel @Inject constructor(
 
     fun hasUnsavedChanges(): Boolean {
         val state = _uiState.value
-        val comparable = if (state.isTemperaturePrefilled) {
+        if (state.isDone) return false
+        if (state.tagDraft.isNotBlank()) return true
+        val comparable = (if (state.isTemperaturePrefilled) {
             state.copy(temperature = loaded?.temperature.orEmpty(), isTemperaturePrefilled = false)
         } else {
             state
-        }
-        return !state.isDone && loaded?.let { it != comparable.copy(temperatureError = null, tagChoices = it.tagChoices) } == true
+        }).copy(tagDraft = "")
+        return loaded?.let { it != comparable.copy(temperatureError = null, tagChoices = it.tagChoices) } == true
     }
 
     private fun update(transform: DayLogUiState.() -> DayLogUiState) {
@@ -197,10 +202,12 @@ class DayLogViewModel @Inject constructor(
 
     fun toggleTag(tag: String) = update { copy(tags = if (tag in tags) tags - tag else tags + tag) }
 
-    /** Adds a typed tag to this day, reusing an existing spelling that matches ignoring case. */
-    fun addTag(text: String) = update {
-        val tag = normalizeTag(text, tagChoices) ?: return@update this
-        copy(tags = tags + tag, tagChoices = distinctSortedTags(tagChoices + tag))
+    fun setTagDraft(text: String) = update { copy(tagDraft = text.take(MAX_TAG_LENGTH)) }
+
+    /** Adds the typed tag to this day, reusing an existing spelling that matches ignoring case. */
+    fun addTag() = update {
+        val tag = normalizeTag(tagDraft, tagChoices) ?: return@update this
+        copy(tags = tags + tag, tagChoices = distinctSortedTags(tagChoices + tag), tagDraft = "")
     }
 
     fun save() {
@@ -224,7 +231,7 @@ class DayLogViewModel @Inject constructor(
                 symptoms = Symptom.entries.filter { it in state.symptoms },
                 desire = state.desire,
                 note = state.note.trim().ifEmpty { null },
-                tags = distinctSortedTags(state.tags),
+                tags = tagsForSave(state.tags, state.tagDraft, state.tagChoices),
                 sex = state.sex,
                 ovulationTest = state.ovulationTest,
                 pregnancyTest = state.pregnancyTest,
@@ -256,3 +263,7 @@ class DayLogViewModel @Inject constructor(
 }
 
 private fun <T> T.unlessSame(current: T?): T? = takeUnless { it == current }
+
+/** Selected tags plus a typed draft that was never added, sorted and deduped. */
+internal fun tagsForSave(tags: Set<String>, draft: String, known: Collection<String>): List<String> =
+    distinctSortedTags(tags + listOfNotNull(normalizeTag(draft, known)))

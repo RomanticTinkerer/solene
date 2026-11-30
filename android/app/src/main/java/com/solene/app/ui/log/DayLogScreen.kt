@@ -43,7 +43,6 @@ import com.solene.app.domain.model.CervixPosition
 import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
-import com.solene.app.domain.model.MAX_TAG_LENGTH
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
@@ -281,7 +280,14 @@ fun DayLogScreen(
             icon = Icons.Outlined.Sell,
             onInfoClick = { activeArticleId = "tags" },
         ) {
-            TagEditor(uiState.tagChoices, uiState.tags, viewModel::toggleTag, viewModel::addTag)
+            TagEditor(
+                choices = uiState.tagChoices,
+                selected = uiState.tags,
+                draft = uiState.tagDraft,
+                onDraftChange = viewModel::setTagDraft,
+                onToggle = viewModel::toggleTag,
+                onAdd = viewModel::addTag,
+            )
         }
 
         LogSection(
@@ -437,14 +443,11 @@ private fun Enum<*>.label(): String = when (this) {
 private fun TagEditor(
     choices: List<String>,
     selected: Set<String>,
+    draft: String,
+    onDraftChange: (String) -> Unit,
     onToggle: (String) -> Unit,
-    onAdd: (String) -> Unit,
+    onAdd: () -> Unit,
 ) {
-    var newTag by rememberSaveable { mutableStateOf("") }
-    val add = {
-        onAdd(newTag)
-        newTag = ""
-    }
     if (choices.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             choices.forEach { tag ->
@@ -463,15 +466,15 @@ private fun TagEditor(
         }
     }
     OutlinedTextField(
-        value = newTag,
-        onValueChange = { newTag = it.take(MAX_TAG_LENGTH) },
+        value = draft,
+        onValueChange = onDraftChange,
         label = { Text("Add tag") },
         placeholder = { Text("Like travel or gym") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { add() }),
+        keyboardActions = KeyboardActions(onDone = { onAdd() }),
         trailingIcon = {
-            IconButton(onClick = add, enabled = newTag.isNotBlank()) {
+            IconButton(onClick = onAdd, enabled = draft.isNotBlank()) {
                 Icon(Icons.Filled.Add, contentDescription = "Add tag")
             }
         },
