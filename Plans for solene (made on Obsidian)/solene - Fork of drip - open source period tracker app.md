@@ -24,7 +24,7 @@ All work targets the native Kotlin app in `android/`.
 | [[Wearable Integration]] | Latest-vitals card on the You tab, daily history series, Day Log basal temperature prefill, and a Cycle trends chart of resting HR and temperature on the You tab (Health Connect) | One-time period import |
 | [[Daily well-being plan]] | Milestone 1 done: evening step check in Settings and notifications, with neutral fallback when background reads are unavailable | Quick-log actions on notification and Home card |
 | [[Health Content Library]] | Milestones 1 and 2 done: 8 drip symptom articles, `(i)` sheets, `LibraryScreen` from You tab, `ArticleScreen`, license attributions | Review-status banner and yearly staleness check |
-| [[Pregnancy Tracking (Detailed)]] | Milestone 1 done: pregnancy mode, cycle pause, due date editing, Home card, and Calendar week labels | Contraction timer and kick counter |
+| [[Pregnancy Tracking (Detailed)]] | Milestones 1 and 2 done: pregnancy mode, cycle pause, due date editing, Home card, Calendar week labels, contraction timer with custom alert rule, and kick counter | Granular pregnancy symptoms and weekly articles |
 | [[Partner Sharing]] | "Coming soon" placeholder | Shelved for later (November 2026). When picked up: role choice, then the v0 QR snapshot |
 
 ## Build order

@@ -162,9 +162,9 @@ Tests (`android/app/src/test/java/com/solene/app/`):
 1. `CycleHistoryPregnancyTest`: verifies `completedCycles` skips any interval overlapping a `PregnancyRecord` and resumes cleanly on the next period start.
 2. `PregnancyDatesTest`: verifies `lastPeriod <-> dueDate` (280-day default), week/day formatting, and due date override.
 
-### Milestone 2: Contraction timer and kick counter
+### Milestone 2: Contraction timer and kick counter (Done)
 
-Add `ContractionTimerScreen.kt`, `KickCounterScreen.kt`, `ContractionSession` / `KickSession` persistence in `UserPreferences.kt`, user-configured contraction alert rule, and persistent reduced-movement notice.
+Implemented: `ContractionEntry` / `ContractionSession` / `ContractionAlertRule` / `KickSession` persistence in `UserPreferences.kt`, pure timing and session helpers in `ContractionStats.kt` and `KickSessions.kt`, `ContractionTimerScreen.kt` + `ContractionTimerViewModel.kt` (keep screen on while active, duration, start-to-start intervals, 1-hour summary, custom `X / Y / Z` alert rule, TalkBack live announcements), `KickCounterScreen.kt` + `KickCounterViewModel.kt` (persistent reduced-movement notice on every state, no pass/fail score, session history), Home Pregnancy card links (`SoleneRoutes.CONTRACTIONS`, `SoleneRoutes.KICK_COUNTER`), CSV/JSON export in `SettingsViewModel.kt`, plus `ContractionStatsTest` and `KickSessionTest`.
 
 Acceptance checks:
 1. Every tap (start/stop contraction, +1 kick) persists immediately and survives process death.
