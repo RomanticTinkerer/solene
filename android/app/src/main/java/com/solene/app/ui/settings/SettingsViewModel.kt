@@ -15,6 +15,7 @@ import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderTime
+import com.solene.app.ui.log.DayLogSection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +56,7 @@ data class SettingsUiState(
     val nfpMethod: String = FertilitySigns.MUCUS.label,
     val isNfpDropdownExpanded: Boolean = false,
     val hideAppContent: Boolean = true,
+    val hiddenDayLogSections: Set<String> = emptySet(),
     val appVersion: String = "1.0.0",
     // Dialogs
     val showLicenseDialog: Boolean = false,
@@ -173,6 +175,7 @@ class SettingsViewModel @Inject constructor(
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
                     hideAppContent = profile.hideAppContent,
+                    hiddenDayLogSections = profile.hiddenDayLogSections,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
                     simulatedDate = profile.simulatedDate,
                     today = today,
@@ -210,6 +213,16 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(hideAppContent = enabled)
         viewModelScope.launch {
             userPrefs.updateHideAppContent(enabled)
+        }
+    }
+
+    fun setDayLogSectionShown(section: DayLogSection, shown: Boolean) {
+        val hidden = _uiState.value.hiddenDayLogSections
+        _uiState.value = _uiState.value.copy(
+            hiddenDayLogSections = if (shown) hidden - section.name else hidden + section.name,
+        )
+        viewModelScope.launch {
+            userPrefs.updateDayLogSectionHidden(section.name, hidden = !shown)
         }
     }
 

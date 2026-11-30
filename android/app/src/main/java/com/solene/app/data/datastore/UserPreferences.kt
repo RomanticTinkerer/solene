@@ -74,6 +74,8 @@ data class UserProfile(
     val pregnancyRecords: List<PregnancyRecord> = emptyList(),
     val predictionPolicy: PredictionPolicy = PredictionPolicy.AUTO,
     val plainAppIcon: Boolean = true,
+    /** Day log sections the user turned off in Settings, by DayLogSection name. */
+    val hiddenDayLogSections: Set<String> = emptySet(),
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
@@ -151,6 +153,7 @@ object PreferenceKeys {
     val CONTRACTION_ALERT_RULE = stringPreferencesKey("contraction_alert_rule")
     val KICK_SESSIONS = stringPreferencesKey("kick_sessions")
     val PLAIN_APP_ICON = booleanPreferencesKey("plain_app_icon")
+    val HIDDEN_DAY_LOG_SECTIONS = stringSetPreferencesKey("hidden_day_log_sections")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -297,6 +300,7 @@ class UserPreferencesRepository(
             predictionPolicy = prefs[PreferenceKeys.PREDICTION_POLICY].toEnumOrNull<PredictionPolicy>()
                 ?: PredictionPolicy.AUTO,
             plainAppIcon = prefs[PreferenceKeys.PLAIN_APP_ICON] ?: true,
+            hiddenDayLogSections = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty(),
         )
     }
 
@@ -477,6 +481,14 @@ class UserPreferencesRepository(
     suspend fun updatePlainAppIcon(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.PLAIN_APP_ICON] = enabled
+        }
+    }
+
+    /** Only changes what the Day log shows. Logged data is never touched. */
+    suspend fun updateDayLogSectionHidden(section: String, hidden: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty()
+            prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS] = if (hidden) current + section else current - section
         }
     }
 

@@ -70,6 +70,8 @@ data class DayLogUiState(
     /** Tags to offer as chips: every tag used on any day, plus ones added here. */
     val tagChoices: List<String> = emptyList(),
     val hasSavedEntry: Boolean = false,
+    /** Hideable sections to show, worked out once when the day opens. */
+    val shownSections: Set<DayLogSection> = DayLogSection.entries.toSet(),
     val isLoading: Boolean = true,
     val isDone: Boolean = false,
 )
@@ -105,7 +107,8 @@ class DayLogViewModel @Inject constructor(
         viewModelScope.launch {
             cycleRepository.updates.first()
             val day = cycleRepository.getCycleDay(date)
-            val state = DayLogUiState(
+            val profile = userPrefs.userProfile.first()
+            val saved = DayLogUiState(
                 date = date,
                 isToday = date == today,
                 cycleDayNumber = day?.cycleDayNumber,
@@ -113,7 +116,7 @@ class DayLogViewModel @Inject constructor(
                 bleedingExcluded = day?.bleedingExcluded == true,
                 periodProducts = day?.periodProducts.orEmpty().toSet(),
                 showBleedingExclude = day?.bleedingExcluded == true ||
-                    userPrefs.userProfile.first().developerOptionsEnabled,
+                    profile.developerOptionsEnabled,
                 temperature = day?.temperature?.toString().orEmpty(),
                 temperatureExcluded = day?.temperatureExcluded == true,
                 mucus = day?.mucus,
@@ -134,6 +137,9 @@ class DayLogViewModel @Inject constructor(
                 tagChoices = cycleRepository.getUsedTags(),
                 hasSavedEntry = day?.hasData() == true,
                 isLoading = false,
+            )
+            val state = saved.copy(
+                shownSections = DayLogSection.entries.filter { it.isShown(profile.hiddenDayLogSections, saved) }.toSet(),
             )
             loaded = state
             val prefill = if (day?.temperature == null) {
@@ -281,6 +287,37 @@ class DayLogViewModel @Inject constructor(
                 ?: return Result.failure(IllegalArgumentException(TEMPERATURE_ERROR))
             return Result.success((value * 100).roundToInt() / 100.0)
         }
+    }
+}
+
+/** Day log sections the user can hide in Settings. The name is the stored id. */
+enum class DayLogSection(val title: String) {
+    MOOD("Mood"),
+    PAIN("Pain"),
+    SYMPTOMS("Symptoms"),
+    MEDICATION("Medication"),
+    DESIRE("Desire"),
+    SEX("Sex"),
+    TESTS("Tests"),
+    EXERCISE("Exercise"),
+    TAGS("Tags"),
+    NOTE("Note"),
+}
+
+/** A hidden section still shows when this day has data in it, so the data stays visible and clearable. */
+internal fun DayLogSection.isShown(hidden: Set<String>, day: DayLogUiState): Boolean {
+    if (name !in hidden) return true
+    return when (this) {
+        DayLogSection.MOOD -> day.moods.isNotEmpty()
+        DayLogSection.PAIN -> day.pain.isNotEmpty()
+        DayLogSection.SYMPTOMS -> day.symptoms.isNotEmpty()
+        DayLogSection.MEDICATION -> day.medication.isNotEmpty()
+        DayLogSection.DESIRE -> day.desire != null
+        DayLogSection.SEX -> day.sex != null
+        DayLogSection.TESTS -> day.ovulationTest != null || day.pregnancyTest != null
+        DayLogSection.EXERCISE -> day.exercise.isNotEmpty()
+        DayLogSection.TAGS -> day.tags.isNotEmpty()
+        DayLogSection.NOTE -> day.note.isNotBlank()
     }
 }
 

@@ -39,6 +39,7 @@ import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneSplitButton
+import com.solene.app.ui.log.DayLogSection
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.LocalDate
@@ -203,6 +204,39 @@ fun SettingsScreen(
     if (showPredictionInternals) {
         val internals by viewModel.predictionInternals.collectAsStateWithLifecycle()
         PredictionInternalsDialog(internals, onDismiss = { showPredictionInternals = false })
+    }
+
+    var showDayLogSections by remember { mutableStateOf(false) }
+    if (showDayLogSections) {
+        AlertDialog(
+            onDismissRequest = { showDayLogSections = false },
+            confirmButton = {
+                TextButton(onClick = { showDayLogSections = false }) { Text("Done") }
+            },
+            title = { Text("Day log sections") },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "Hiding a section keeps its data. Days that already have data in it still show it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    DayLogSection.entries.forEach { section ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(section.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Switch(
+                                checked = section.name !in uiState.hiddenDayLogSections,
+                                onCheckedChange = { viewModel.setDayLogSectionShown(section, it) },
+                                modifier = Modifier.semantics { contentDescription = section.title },
+                            )
+                        }
+                    }
+                }
+            },
+        )
     }
 
     // License dialog
@@ -701,6 +735,23 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+            ListItem(
+                headlineContent = { Text("Day log sections", style = MaterialTheme.typography.bodyLarge) },
+                supportingContent = {
+                    Text(
+                        "Choose what you track",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.Outlined.Checklist, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
+                modifier = Modifier.clickable { showDayLogSections = true },
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

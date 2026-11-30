@@ -233,100 +233,120 @@ fun DayLogScreen(
             ChoiceChips(CervixPosition.entries, { it == uiState.cervixPosition }, viewModel::toggleCervixPosition)
         }
 
-        LogSection(
-            title = "Mood",
-            icon = Icons.Outlined.Mood,
-            onInfoClick = { activeArticleId = "mood" },
-        ) {
-            ChoiceChips(Mood.entries, { it in uiState.moods }, viewModel::toggleMood)
+        if (DayLogSection.MOOD in uiState.shownSections) {
+            LogSection(
+                title = "Mood",
+                icon = Icons.Outlined.Mood,
+                onInfoClick = { activeArticleId = "mood" },
+            ) {
+                ChoiceChips(Mood.entries, { it in uiState.moods }, viewModel::toggleMood)
+            }
         }
 
-        LogSection(
-            title = "Pain",
-            icon = Icons.Outlined.Healing,
-            onInfoClick = { activeArticleId = "pain" },
-        ) {
-            ChoiceChips(PainType.entries, { it in uiState.pain }, viewModel::togglePain)
+        if (DayLogSection.PAIN in uiState.shownSections) {
+            LogSection(
+                title = "Pain",
+                icon = Icons.Outlined.Healing,
+                onInfoClick = { activeArticleId = "pain" },
+            ) {
+                ChoiceChips(PainType.entries, { it in uiState.pain }, viewModel::togglePain)
+            }
         }
 
-        LogSection(
-            title = "Symptoms",
-            icon = Icons.Outlined.MonitorHeart,
-            onInfoClick = { activeArticleId = "symptoms" },
-        ) {
-            ChoiceChips(Symptom.entries, { it in uiState.symptoms }, viewModel::toggleSymptom)
+        if (DayLogSection.SYMPTOMS in uiState.shownSections) {
+            LogSection(
+                title = "Symptoms",
+                icon = Icons.Outlined.MonitorHeart,
+                onInfoClick = { activeArticleId = "symptoms" },
+            ) {
+                ChoiceChips(Symptom.entries, { it in uiState.symptoms }, viewModel::toggleSymptom)
+            }
         }
 
-        LogSection(
-            title = "Medication",
-            icon = Icons.Outlined.MedicationIcon,
-            onInfoClick = { activeArticleId = "medication" },
-        ) {
-            ChoiceChips(Medication.entries, { it in uiState.medication }, viewModel::toggleMedication)
+        if (DayLogSection.MEDICATION in uiState.shownSections) {
+            LogSection(
+                title = "Medication",
+                icon = Icons.Outlined.MedicationIcon,
+                onInfoClick = { activeArticleId = "medication" },
+            ) {
+                ChoiceChips(Medication.entries, { it in uiState.medication }, viewModel::toggleMedication)
+            }
         }
 
-        LogSection(
-            title = "Desire",
-            icon = Icons.Outlined.FavoriteBorder,
-            onInfoClick = { activeArticleId = "desire" },
-        ) {
-            ChoiceChips(DesireLevel.entries, { it == uiState.desire }, viewModel::toggleDesire)
+        if (DayLogSection.DESIRE in uiState.shownSections) {
+            LogSection(
+                title = "Desire",
+                icon = Icons.Outlined.FavoriteBorder,
+                onInfoClick = { activeArticleId = "desire" },
+            ) {
+                ChoiceChips(DesireLevel.entries, { it == uiState.desire }, viewModel::toggleDesire)
+            }
         }
 
-        LogSection(
-            title = "Sex",
-            icon = Icons.Outlined.People,
-            onInfoClick = { activeArticleId = "sex" },
-        ) {
-            ChoiceChips(SexActivity.entries, { it == uiState.sex }, viewModel::toggleSex)
+        if (DayLogSection.SEX in uiState.shownSections) {
+            LogSection(
+                title = "Sex",
+                icon = Icons.Outlined.People,
+                onInfoClick = { activeArticleId = "sex" },
+            ) {
+                ChoiceChips(SexActivity.entries, { it == uiState.sex }, viewModel::toggleSex)
+            }
         }
 
-        LogSection(
-            title = "Tests",
-            icon = Icons.Outlined.Science,
-            onInfoClick = { activeArticleId = "tests" },
-        ) {
-            SubLabel("Ovulation test (LH)")
-            ChoiceChips(TestResult.entries, { it == uiState.ovulationTest }, viewModel::toggleOvulationTest)
-            SubLabel("Pregnancy test")
-            ChoiceChips(TestResult.entries, { it == uiState.pregnancyTest }, viewModel::togglePregnancyTest)
+        if (DayLogSection.TESTS in uiState.shownSections) {
+            LogSection(
+                title = "Tests",
+                icon = Icons.Outlined.Science,
+                onInfoClick = { activeArticleId = "tests" },
+            ) {
+                SubLabel("Ovulation test (LH)")
+                ChoiceChips(TestResult.entries, { it == uiState.ovulationTest }, viewModel::toggleOvulationTest)
+                SubLabel("Pregnancy test")
+                ChoiceChips(TestResult.entries, { it == uiState.pregnancyTest }, viewModel::togglePregnancyTest)
+            }
         }
 
-        LogSection(
-            title = "Exercise",
-            icon = Icons.Outlined.FitnessCenter,
-            onInfoClick = { activeArticleId = "exercise" },
-        ) {
-            ChoiceChips(Exercise.entries, { it in uiState.exercise }, viewModel::toggleExercise)
+        if (DayLogSection.EXERCISE in uiState.shownSections) {
+            LogSection(
+                title = "Exercise",
+                icon = Icons.Outlined.FitnessCenter,
+                onInfoClick = { activeArticleId = "exercise" },
+            ) {
+                ChoiceChips(Exercise.entries, { it in uiState.exercise }, viewModel::toggleExercise)
+            }
         }
 
-        LogSection(
-            title = "Tags",
-            icon = Icons.Outlined.Sell,
-            onInfoClick = { activeArticleId = "tags" },
-        ) {
-            TagEditor(
-                choices = uiState.tagChoices,
-                selected = uiState.tags,
-                draft = uiState.tagDraft,
-                onDraftChange = viewModel::setTagDraft,
-                onToggle = viewModel::toggleTag,
-                onAdd = viewModel::addTag,
-            )
+        if (DayLogSection.TAGS in uiState.shownSections) {
+            LogSection(
+                title = "Tags",
+                icon = Icons.Outlined.Sell,
+                onInfoClick = { activeArticleId = "tags" },
+            ) {
+                TagEditor(
+                    choices = uiState.tagChoices,
+                    selected = uiState.tags,
+                    draft = uiState.tagDraft,
+                    onDraftChange = viewModel::setTagDraft,
+                    onToggle = viewModel::toggleTag,
+                    onAdd = viewModel::addTag,
+                )
+            }
         }
 
-        LogSection(
-            title = "Note",
-            icon = Icons.Outlined.EditNote,
-            onInfoClick = { activeArticleId = "note" },
-        ) {
-            OutlinedTextField(
-                value = uiState.note,
-                onValueChange = viewModel::setNote,
-                placeholder = { Text("Anything else about today") },
-                minLines = 3,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (DayLogSection.NOTE in uiState.shownSections) {
+            LogSection(
+                title = "Note",
+                icon = Icons.Outlined.EditNote,
+                onInfoClick = { activeArticleId = "note" },
+            ) {
+                OutlinedTextField(
+                    value = uiState.note,
+                    onValueChange = viewModel::setNote,
+                    placeholder = { Text("Anything else about today") },
+                    minLines = 3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         SoleneButtonLarge(
