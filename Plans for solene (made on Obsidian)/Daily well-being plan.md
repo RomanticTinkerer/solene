@@ -85,7 +85,7 @@ Reuse `CycleDay` and `UserProfile` (`android/app/src/main/java/com/solene/app/da
 
 ## Milestones
 
-1. **Goals in Settings + evening step check:**
+1. **Goals in Settings + evening step check (Done):**
    - Add `WELLBEING_CHECK_ENABLED`, `WELLBEING_CHECK_TIME`, `STEP_GOAL`, and `ACTION_WELLBEING` on `ReminderScheduler` / `ReminderNotifications`.
    - Read `READ_HEALTH_DATA_IN_BACKGROUND` capability check (`HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND`), with `"How was today?"` fallback when unavailable.
    - Acceptance checks:
