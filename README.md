@@ -26,7 +26,7 @@ Solene is a period and fertility tracker for Android, and everything stays on yo
 
 Solene ships with one on-device XGBoost model for cycle length, stored as JSON inside the app. It was trained on a public natural family planning dataset (`FedCycleData071012.csv`, 148 participants, 1,490 cycles), using only what was known before each cycle started. Testing used 5-fold cross-validation grouped by person, so nobody appears in both training and testing.
 
-On held-out cycles, the model beats the recent-median baseline overall (MAE 2.20 vs 2.21 days, RMSE 3.18 vs 3.24 days) and during early history:
+On held-out cycles, the model and the recent median come out about even overall (MAE 2.20 vs 2.21 days, RMSE 3.18 vs 3.24 days). The model's real win is early on, when you have only one or two logged cycles:
 
 | Completed cycles | Next period from | Model (MAE / RMSE) | Recent median (MAE / RMSE) |
 |---|---|---|---|
@@ -84,3 +84,7 @@ Solene is licensed under the [GNU General Public License v3.0 or later](LICENSE)
 
 - [drip](https://gitlab.com/bloodyhealth/drip) by Bloody Health GbR, GPL-3.0-or-later. Solene started from its code, and the fertility status texts are drip's.
 - The fertility rules in `android/app/src/main/java/com/solene/app/data/fertility/Sympto.kt` are a port of [sympto](https://gitlab.com/bloodyhealth/sympto) by Julia Friesel, Marie Kochsiek and Tina Baumann, licensed AGPL-3.0-or-later. The port keeps that licence. It differs in one spot: when two dates fall in different months, sympto counts some cycle days in months, but the port counts real days.
+
+## How it's made
+
+I write long, detailed prompts describing what to build, Claude writes most of the code from them, and I review, test and ship it.
