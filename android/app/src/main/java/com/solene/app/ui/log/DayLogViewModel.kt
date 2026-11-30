@@ -13,6 +13,7 @@ import com.solene.app.domain.model.CervixState
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.MAX_TAG_LENGTH
+import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
@@ -53,6 +54,7 @@ data class DayLogUiState(
     val moods: Set<Mood> = emptySet(),
     val pain: Set<PainType> = emptySet(),
     val symptoms: Set<Symptom> = emptySet(),
+    val medication: Set<Medication> = emptySet(),
     val desire: DesireLevel? = null,
     val sex: SexActivity? = null,
     val ovulationTest: TestResult? = null,
@@ -116,6 +118,7 @@ class DayLogViewModel @Inject constructor(
                 moods = day?.moods.orEmpty().toSet(),
                 pain = day?.pain.orEmpty().toSet(),
                 symptoms = day?.symptoms.orEmpty().toSet(),
+                medication = day?.medication.orEmpty().toSet(),
                 desire = day?.desire,
                 sex = day?.sex,
                 ovulationTest = day?.ovulationTest,
@@ -178,6 +181,8 @@ class DayLogViewModel @Inject constructor(
 
     fun toggleSymptom(value: Symptom) = update { copy(symptoms = if (value in symptoms) symptoms - value else symptoms + value) }
 
+    fun toggleMedication(value: Medication) = update { copy(medication = if (value in medication) medication - value else medication + value) }
+
     fun toggleDesire(value: DesireLevel) = update { copy(desire = value.unlessSame(desire)) }
 
     fun toggleSex(value: SexActivity) = update { copy(sex = value.unlessSame(sex)) }
@@ -229,6 +234,7 @@ class DayLogViewModel @Inject constructor(
                 moods = Mood.entries.filter { it in state.moods },
                 pain = PainType.entries.filter { it in state.pain },
                 symptoms = Symptom.entries.filter { it in state.symptoms },
+                medication = Medication.entries.filter { it in state.medication },
                 desire = state.desire,
                 note = state.note.trim().ifEmpty { null },
                 tags = tagsForSave(state.tags, state.tagDraft, state.tagChoices),

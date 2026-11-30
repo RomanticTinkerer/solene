@@ -108,6 +108,7 @@ class ArticleRepository internal constructor(
             "tests" to ArticleTopic.CYCLE_AND_FERTILITY,
             "symptoms" to ArticleTopic.SYMPTOMS,
             "symptom" to ArticleTopic.SYMPTOMS,
+            "medication" to ArticleTopic.SYMPTOMS,
             "pain" to ArticleTopic.SYMPTOMS,
             "mood" to ArticleTopic.SYMPTOMS,
             "desire" to ArticleTopic.SYMPTOMS,

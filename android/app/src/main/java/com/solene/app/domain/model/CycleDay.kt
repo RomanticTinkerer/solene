@@ -22,6 +22,7 @@ data class CycleDay(
     val moods: List<Mood> = emptyList(),
     val pain: List<PainType> = emptyList(),
     val symptoms: List<Symptom> = emptyList(),
+    val medication: List<Medication> = emptyList(),
     val desire: DesireLevel? = null,
     val note: String? = null,
     /** The user's own labels for this day, never used in any calculation. */
@@ -34,7 +35,8 @@ data class CycleDay(
     fun hasData(): Boolean =
         bleeding != null || temperature != null || mucus != null ||
             (cervix != null && !cervix.isEmpty()) || moods.isNotEmpty() || pain.isNotEmpty() ||
-            symptoms.isNotEmpty() || desire != null || !note.isNullOrBlank() || tags.isNotEmpty() ||
+            symptoms.isNotEmpty() || medication.isNotEmpty() ||
+            desire != null || !note.isNullOrBlank() || tags.isNotEmpty() ||
             sex != null || ovulationTest != null || pregnancyTest != null
 }
 
@@ -72,6 +74,10 @@ enum class PainType {
 
 enum class Symptom {
     ACNE, CRAVINGS, CONSTIPATION, DIARRHEA, DIZZINESS, INSOMNIA, UNUSUAL_DISCHARGE
+}
+
+enum class Medication {
+    PAIN_RELIEF, COLD_AND_FLU, ANTIHISTAMINE, ANTIBIOTICS, EMERGENCY_CONTRACEPTION
 }
 
 enum class DesireLevel {
