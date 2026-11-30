@@ -325,6 +325,8 @@ def train_one(df: pd.DataFrame, next_target: str, source_col: str, cycle_length_
         "clamps": {"min": c_min, "max": c_max},
     }
     for out in [OUT_DIR, *APP_ASSETS]:
+        if stem == "ovulation_day" and out == APP_ASSETS[0]:
+            continue
         out.mkdir(parents=True, exist_ok=True)
         (out / f"{stem}_meta.json").write_text(json.dumps(meta, indent=2))
         export_booster(model, FEATURE_COLUMNS, out / f"{stem}.json", X.iloc[0])
