@@ -78,7 +78,16 @@ enum class PainType {
 }
 
 enum class Symptom {
-    ACNE, CRAVINGS, CONSTIPATION, DIARRHEA, DIZZINESS, INSOMNIA, UNUSUAL_DISCHARGE
+    ACNE,
+    CRAVINGS,
+    CONSTIPATION,
+    DIARRHEA,
+    DIZZINESS,
+    INSOMNIA,
+    UNUSUAL_DISCHARGE,
+    HOT_FLASHES,
+    NIGHT_SWEATS,
+    SWELLING,
 }
 
 enum class Medication {

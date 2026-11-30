@@ -69,11 +69,26 @@ class CycleDaySymptomsTest {
             val date = LocalDate.of(2026, 10, 3)
             val savedDay = CycleDay(
                 date = date,
-                symptoms = listOf(Symptom.CRAVINGS, Symptom.DIZZINESS),
+                symptoms = listOf(
+                    Symptom.CRAVINGS,
+                    Symptom.DIZZINESS,
+                    Symptom.HOT_FLASHES,
+                    Symptom.NIGHT_SWEATS,
+                    Symptom.SWELLING,
+                ),
             )
             prefs.saveLoggedCycleDays(listOf(savedDay))
             val reloaded = prefs.loggedCycleDays.first()!!.single()
-            assertEquals(listOf(Symptom.CRAVINGS, Symptom.DIZZINESS), reloaded.symptoms)
+            assertEquals(
+                listOf(
+                    Symptom.CRAVINGS,
+                    Symptom.DIZZINESS,
+                    Symptom.HOT_FLASHES,
+                    Symptom.NIGHT_SWEATS,
+                    Symptom.SWELLING,
+                ),
+                reloaded.symptoms,
+            )
         } finally {
             scope.cancel()
         }
