@@ -11,20 +11,24 @@ import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Healing
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -33,6 +37,7 @@ import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.ui.components.ArticleBottomSheet
 import com.solene.app.ui.components.SoleneButtonLarge
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.LocalDate
@@ -51,6 +56,9 @@ fun DayLogScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    var activeArticleId by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val articleRepository = remember(context) { ArticleRepository(context) }
     val unsaved = remember(uiState) { viewModel.hasUnsavedChanges() }
 
     LaunchedEffect(uiState.isDone) {
@@ -109,11 +117,19 @@ fun DayLogScreen(
     ) {
         DateHeader(date = uiState.date, cycleDayNumber = uiState.cycleDayNumber)
 
-        LogSection(title = "Bleeding", icon = Icons.Outlined.WaterDrop) {
+        LogSection(
+            title = "Bleeding",
+            icon = Icons.Outlined.WaterDrop,
+            onInfoClick = { activeArticleId = "bleeding" },
+        ) {
             ChoiceChips(BleedingIntensity.entries, { it == uiState.bleeding }, viewModel::toggleBleeding)
         }
 
-        LogSection(title = "Temperature", icon = Icons.Outlined.Thermostat) {
+        LogSection(
+            title = "Temperature",
+            icon = Icons.Outlined.Thermostat,
+            onInfoClick = { activeArticleId = "temperature" },
+        ) {
             OutlinedTextField(
                 value = uiState.temperature,
                 onValueChange = viewModel::setTemperature,
@@ -142,7 +158,11 @@ fun DayLogScreen(
             }
         }
 
-        LogSection(title = "Cervical mucus", icon = Icons.Outlined.Opacity) {
+        LogSection(
+            title = "Cervical mucus",
+            icon = Icons.Outlined.Opacity,
+            onInfoClick = { activeArticleId = "mucus" },
+        ) {
             SubLabel(
                 "The most fertile sign of the day. Dry: feels dry. Nothing: no feeling, nothing seen. " +
                     "Moist: feels moist, nothing seen. Egg white includes a slippery feeling.",
@@ -150,7 +170,11 @@ fun DayLogScreen(
             ChoiceChips(MucusQuality.entries, { it == uiState.mucus }, viewModel::toggleMucus)
         }
 
-        LogSection(title = "Cervix", icon = Icons.Outlined.Adjust) {
+        LogSection(
+            title = "Cervix",
+            icon = Icons.Outlined.Adjust,
+            onInfoClick = { activeArticleId = "cervix" },
+        ) {
             SubLabel("Opening")
             ChoiceChips(CervixOpening.entries, { it == uiState.cervixOpening }, viewModel::toggleCervixOpening)
             SubLabel("Firmness")
@@ -159,19 +183,35 @@ fun DayLogScreen(
             ChoiceChips(CervixPosition.entries, { it == uiState.cervixPosition }, viewModel::toggleCervixPosition)
         }
 
-        LogSection(title = "Mood", icon = Icons.Outlined.Mood) {
+        LogSection(
+            title = "Mood",
+            icon = Icons.Outlined.Mood,
+            onInfoClick = { activeArticleId = "mood" },
+        ) {
             ChoiceChips(Mood.entries, { it == uiState.mood }, viewModel::toggleMood)
         }
 
-        LogSection(title = "Pain", icon = Icons.Outlined.Healing) {
+        LogSection(
+            title = "Pain",
+            icon = Icons.Outlined.Healing,
+            onInfoClick = { activeArticleId = "pain" },
+        ) {
             ChoiceChips(PainType.entries, { it in uiState.pain }, viewModel::togglePain)
         }
 
-        LogSection(title = "Desire", icon = Icons.Outlined.FavoriteBorder) {
+        LogSection(
+            title = "Desire",
+            icon = Icons.Outlined.FavoriteBorder,
+            onInfoClick = { activeArticleId = "desire" },
+        ) {
             ChoiceChips(DesireLevel.entries, { it == uiState.desire }, viewModel::toggleDesire)
         }
 
-        LogSection(title = "Note", icon = Icons.Outlined.EditNote) {
+        LogSection(
+            title = "Note",
+            icon = Icons.Outlined.EditNote,
+            onInfoClick = { activeArticleId = "note" },
+        ) {
             OutlinedTextField(
                 value = uiState.note,
                 onValueChange = viewModel::setNote,
@@ -198,6 +238,14 @@ fun DayLogScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+
+    activeArticleId?.let { id ->
+        val article = remember(id, articleRepository) { articleRepository.getById(id) }
+        ArticleBottomSheet(
+            article = article,
+            onDismiss = { activeArticleId = null },
+        )
     }
 }
 
@@ -228,6 +276,7 @@ private fun DateHeader(date: LocalDate, cycleDayNumber: Int?) {
 private fun LogSection(
     title: String,
     icon: ImageVector,
+    onInfoClick: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -240,11 +289,24 @@ private fun LogSection(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onInfoClick) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = "About $title",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             content()
         }
