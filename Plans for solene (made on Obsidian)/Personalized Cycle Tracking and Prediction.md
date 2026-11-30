@@ -4,14 +4,14 @@ Granular tracking, XGBoost needs more derivatives of the NFP dataset to train on
 
 ---
 
-# Developed plan (October 2026)
+# Developed plan (October 2026, updated November 2026)
 
 ## Where it stands
 
 Shipped in the native app (`android/`):
 
 - Two XGBoost models, trained on `FedCycleData071012.csv` (159 people, 1,665 cycles): next cycle length and ovulation day.
-- `export_ondevice_models.py` exports the trees to JSON (`app/src/main/assets/models/`); `XgbOnDeviceModel.kt` walks them on the phone. No network, no native library.
+- `export_ondevice_models.py` exports the trees to JSON (`android/app/src/main/assets/models/`); `XgbOnDeviceModel.kt` walks them on the phone. No network, no native library.
 - Retrained in October 2026 with past-only features and 5-fold cross-validation split by person (details in the findings below). RMSE in days:
 
 | Model | Users with 1–2 cycles | Users with 3+ cycles | Fallback with 1–2 cycles | Fallback with 3+ cycles |
@@ -19,14 +19,71 @@ Shipped in the native app (`android/`):
 | Cycle length | 3.36 | 3.15 | 3.62 (own mean) | **3.05** (own mean) |
 | Ovulation day | 3.34 | 2.99 | 3.41 (14-day luteal rule) | **2.91** (14-day luteal rule) |
 
-- **How the app chooses** (`CyclePredictionEngine`):
+- **How the app chooses the cycle length** (`CyclePredictionEngine.predict`, `usesModel`):
   - with 1–2 completed cycles, the model;
   - from 3 cycles on, the user's own mean;
   - with none, the stated average.
-- An ovulation day or luteal length the user entered always beats the model.
+- **How the app chooses the ovulation day** (`CyclePredictionEngine.estimateOvulation`), first match wins:
+  1. a confirmed temperature shift in the current cycle, `PredictionSource.MEASURED`;
+  2. the mean of ovulation days measured in past cycles, `PredictionSource.USER_AVERAGE`;
+  3. an ovulation day the user entered, `PredictionSource.USER_ENTERED`;
+  4. a luteal length the user entered, counted back from the predicted period, `USER_ENTERED`;
+  5. the ovulation model, `MODEL`;
+  6. 14 days before the predicted period, `LUTEAL_ESTIMATE`.
+- Every ovulation day is clamped between cycle day 8 and `cycleLength - 1` (and to 40 for the model). Constants live in `CyclePredictionEngine.companion`.
+- Measured ovulation comes from `FertilityRules.measuredOvulationDays(loggedDays, periodStarts, secondary)`. It returns a `Map<LocalDate, Int>` keyed by cycle start: for every cycle with a confirmed shift, the cycle day of ovulation, which Sensiplan puts on the day before the first high measurement.
 - Predictions and Stats are built from logged bleeding, not just the onboarding answers.
 
 The models are modest. They help new users a little; after that, the user's own history does the work.
+
+One thing to keep in mind: `predictedNextPeriod` is still `cycleStart + predictedCycleLength`. A measured shift moves the ovulation marker but not the next-period estimate. See "Open questions".
+
+## What runs where
+
+| What | File |
+|---|---|
+| Trees on the phone | `data/prediction/XgbOnDeviceModel.kt`, `assets/models/*.json` |
+| Source choice | `data/prediction/CyclePredictionEngine.kt` |
+| Periods and completed cycles | `data/prediction/CycleHistory.kt` |
+| Sensiplan rules and measured ovulation | `data/fertility/Sympto.kt`, `data/fertility/FertilityRules.kt` |
+| Wiring and the snapshot | `data/repository/UserCycleRepository.kt` |
+| Stats | `ui/stats/StatsScreen.kt`, `ui/stats/StatsViewModel.kt` |
+| Calendar | `ui/calendar/CalendarScreen.kt`, `ui/calendar/CalendarViewModel.kt` |
+| Profile and settings keys | `data/datastore/UserPreferences.kt` |
+
+## Data model
+
+Everything that exists today already covers the three next steps. Two small additions, nothing more.
+
+**Existing, reused as is** (`data/datastore/UserPreferences.kt`): `UserProfile` with `lastPeriodDate`, `averageCycleLength`, `averagePeriodLength`, `priorCycleLengths`, `typicalOvulationDay`, `typicalLutealLength`, `nfpMethod`. Logged days are one JSON blob under the `logged_cycle_days` key.
+
+**Add 1: a prediction policy**, one new string key, default `AUTO`:
+
+```kotlin
+enum class PredictionPolicy { AUTO, PREFER_MODEL, PREFER_MEAN }
+```
+
+`AUTO` is exactly today's rule. The other two force one source. `usesModel(history)` becomes `usesModel(history, policy)`.
+
+**Add 2: an exclude flag on a bleeding day**, one boolean on `CycleDay` and on `StoredCycleDay`:
+
+```kotlin
+data class CycleDay(
+    // …
+    val bleedingExcluded: Boolean = false, // kept and shown, left out of cycle detection
+)
+```
+
+kotlinx.serialization fills the default for old JSON, so existing installs load unchanged. This mirrors `temperatureExcluded`, which already works this way (`domain/model/CycleDay.kt`).
+
+**Nothing new is stored for the backtest.** It is a pure function over data the app already has. The result of each run is thrown away and recomputed.
+
+## Screens and flows
+
+- **Home:** unchanged. The fertility card already shows the phase, the status text and "on-device model" when the model was used (`ui/home/HomeScreen.kt`).
+- **Stats:** one new card under "Cycle Details", titled "Prediction accuracy". It reads "Your predictions were within 2 days for 5 of your last 7 cycles", with a smaller line for the average miss in days. Hidden until there are at least 3 checked cycles.
+- **Calendar:** each day gets a thin underline in one of three tints for the rule phase. Legend gains "Rule phase 1", "Rule phase 2", "Rule phase 3". No new screen.
+- **Day Log:** one new switch, shown only with developer options on, under the bleeding row: "Exclude this bleeding from cycle detection". The existing "Exclude from fertility rules" switch (`ui/log/DayLogScreen.kt`) is the pattern to copy.
 
 ## Finding: the "derivatives" add nothing
 
@@ -108,21 +165,125 @@ One deliberate difference from drip: sympto counts cycle days for the minus-8 ru
 Still open:
 
 - **Done:** a confirmed temperature shift replaces the ovulation estimate for the current cycle (`PredictionSource.MEASURED`), and measured ovulation days from completed cycles supply the personal mean (`PredictionSource.USER_AVERAGE`) ahead of `typicalOvulationDay` and the model.
-- The calendar could show each day's phase; today only the Home card does.
-- drip lets bleeding be excluded from cycle detection; Solene does not yet (see [[Developer Options]]).
+- The calendar could show each day's phase; today only the Home card does. Plan below.
+- drip lets bleeding be excluded from cycle detection; Solene does not yet. Plan below.
 
-## Then: show the user how accurate their predictions are
+# Next: show the user how accurate their predictions are
 
 - Backtest on the user's own data: predict each logged cycle from the cycles before it. Show on Stats: "Your predictions were within ±2 days for 5 of your last 7 cycles."
 - It is a pure function over the existing `CycleHistory` output, so it needs no new storage.
 - Use the backtest to pick the model or the personal mean per user. This replaces the fixed "fewer than 3 cycles" rule.
 
-## Out of scope
+## How the backtest works
+
+One new file, `data/prediction/PredictionBacktest.kt`. It takes the same inputs the repository already builds in `UserCycleRepository.buildSnapshot`.
+
+```kotlin
+data class PredictionCheck(
+    val start: LocalDate,
+    val predictedNextPeriod: LocalDate,
+    val actualNextStart: LocalDate,
+    val predictedOvulationDay: Int?,
+    val actualOvulationDay: Int?,
+    val lengthSource: PredictionSource,
+)
+
+data class PredictionBacktest(
+    val checks: List<PredictionCheck>,   // newest last
+    val withinTwoDays: Int,
+    val meanAbsoluteError: Double,
+)
+
+object PredictionBacktest {
+    fun run(
+        cycles: List<CompletedCycle>,
+        profile: UserProfile,
+        loggedDays: List<CycleDay>,
+        engine: CyclePredictionEngine,
+    ): PredictionBacktest
+}
+```
+
+The loop, in words:
+
+1. Walk `cycles` from the second one on. The first cycle has nothing before it to predict from.
+2. Skip a target with `enteredAtSetup = true`. Its length was typed in at setup, so scoring it measures the typing, not the model. It still counts as history for later cycles.
+3. For target cycle `c`, cut `loggedDays` at `c.start` (`!it.date.isAfter(c.start)`). This is the app as it stood on day 1 of that cycle. Nothing from later in the cycle leaks in, including the cycle's own temperature shift.
+4. Call `engine.predict(profile, cutDays, c.start, c.start, history, earlierStarts)` where `history = cycles.take(i).map { it.length }` and `earlierStarts = cycles.take(i).map { it.start }`.
+5. Score the length as `|predictedCycleLength - cycles[i].length|`, with the actual next start as `cycles[i].start + length`.
+6. For ovulation, look up the truth in hindsight once: `FertilityRules.measuredOvulationDays(fullDays, fullStarts, secondary)[c.start]`. Only cycles with a confirmed shift count here.
+7. Keep the last 7 checks for the card. Aggregate over all of them.
+
+Two honest caveats to print nowhere and remember here:
+
+- On day 1 the engine sees one day of bleeding, not the seven the dataset uses. That is the real situation for a prediction made at the start of a cycle, so the score is a fair one.
+- `today` is passed as `c.start`, so age and the menses features are computed as of that day. Once the injected `Clock` lands ([[Developer Options]]), the repository and the backtest will agree on "today" by construction.
+
+## Milestones for the accuracy card
+
+Each is one PR. Order matters: 1 unlocks 2, 2 unlocks 3.
+
+**M1: the backtest function and its Stats card.**
+- `data/prediction/PredictionBacktest.kt`, `CycleRepository.getPredictionBacktest()`, the card in `ui/stats/StatsScreen.kt`.
+- Checks: (a) with 3 completed logged cycles the card shows a count out of 2; (b) with 1 cycle the card is hidden; (c) a cycle entered at setup is never counted as a target; (d) the number matches a hand-worked example.
+- Test: `PredictionBacktestTest` builds four cycles of 28, 29, 28 and 30 days and asserts that checks are 3, that each predicted start is within the engine's clamp, and that the entered-at-setup exclusion holds.
+
+**M2: the prediction policy.**
+- `PredictionPolicy` enum, one DataStore key, `usesModel(history, policy)`, repository passes the stored value.
+- Checks: (a) `AUTO` reproduces today's behaviour, so every existing test in `CyclePredictionEngineTest` still passes unchanged; (b) `PREFER_MEAN` reports `USER_AVERAGE` with a two-cycle history; (c) an unknown stored string falls back to `AUTO`.
+- Test: one new case in `CyclePredictionEngineTest` per policy, plus a test that the repository's default key yields `AUTO`.
+
+**M3: pick the policy from the backtest.**
+- Run `PredictionBacktest.run` twice, once with each policy, and store the winner only when it is at least 0.5 days better over 5 or more checks. Otherwise leave `AUTO`.
+- Checks: (a) fewer than 5 checks never changes the stored policy; (b) a clear winner flips it; (c) a 0.2-day difference leaves it alone; (d) the Stats card names the source that won.
+- Test: `PredictionBacktestTest` with two synthetic histories, one where the model clearly wins and one where it clearly loses by a small margin.
+
+# Next: the calendar shows each day's phase
+
+Today only the Home card shows a phase: `getFertilityStatus()` calls `FertilityRules.forDay` for today. The calendar holds bleeding days, logged days and predicted days only (`CalendarUiState`), so a day's phase has no way to reach the grid.
+
+The phase must come from the same rules, never from calendar arithmetic. `DayFertility.phase` is 1, 2 or 3, produced by `FertilityRules.describe`.
+
+## Milestone
+
+**M4: calendar phases.**
+- `FertilityRules.phasesForMonth(year, month, loggedDays, periodStarts, secondary): Map<LocalDate, Int>`, `CalendarViewModel` fills `phaseDays`, `CalendarDayCell` draws the underline, legend gains three items.
+- Checks: (a) with fertility signs off, no underlines; (b) with a full cycle of temperatures, days after the shift show phase 3; (c) the legend never says "infertile"; (d) days before the first known period have no underline.
+- Test: one case in `FertilityRulesTest` over a 30-day cycle with a shift on day 16: the day before the high reading is the fertile-end day (phase 2) and days after are phase 3.
+
+# Next: exclude bleeding from cycle detection
+
+drip lets a bleeding value be marked `exclude`, so a one-off bleed does not start a cycle. In Solene the detector is `CycleHistory.loggedPeriodStarts`, which only asks whether `it.bleeding != null`. A single excluded day currently starts a cycle, which throws off the length history and the personal mean for several months.
+
+## Milestone
+
+**M5: exclude bleeding from cycle detection.**
+- `CycleDay.bleedingExcluded`, `StoredCycleDay.bleedingExcluded`, `toCycleDay` / `toStored`, skip in `CycleHistory.loggedPeriodStarts`, treat as no bleeding in `CycleHistory.mensesRun`, switch in `DayLogScreen` behind developer options.
+- Checks: (a) one excluded bleeding day in the middle of a cycle starts no period; (b) an excluded day inside a period does not lengthen it; (c) the day still shows on the calendar and in the log; (d) old stored JSON loads.
+- Test: two cases in `CycleHistoryTest`, one for period starts and one for `periodLengths`.
+
+## Edge cases and risks
+
+- **A wrong shift poisons the mean.** One feverish reading accepted as a shift moves `USER_AVERAGE` for every later cycle. `temperatureExcluded` is the user-facing fix. A one-line guard in `estimateOvulation` would cap the average at the last 6 measured days; not planned until someone hits it.
+- **Two or three checks are noisy.** The card says "your last N cycles", so the user sees the sample size. Do not switch policy on fewer than 5.
+- **Remembered lengths.** `enteredAtSetup` cycles feed history but are never scored. Keep that rule; do not "fix" it later.
+- **Calendar cost.** `FertilityRules.forDay` rebuilds every cycle up to the requested day, so a month is about 31 rebuilds. Fine at a few hundred logged days. If it stutters, add the month-level builder both the calendar and the tests would use.
+- **A measured ovulation never moves the next-period estimate.** If the shift is late, the period estimate stays where the cycle length put it. This is deliberate today, but users may read it as a contradiction.
+
+# Ideas, not planned
+
+- Show the miss per source on Stats ("the model was 3.1 days off, your average 2.8"), so the policy switch is explainable.
+- Chart the error over time, one dot per cycle, next to the existing per-cycle bars.
+- Average only the last 6 measured ovulation days (see risks).
+
+# Out of scope
 
 - Training or fine-tuning trees on the phone. One person's dozen cycles cannot train XGBoost; backtest-based selection gets most of the benefit.
 - Cloud training, data donation, telemetry.
 
-## Risks
+# Open questions for the owner
 
-- Remembered cycle lengths from onboarding are weaker than logged ones. Keep the `enteredAtSetup` flag; down-weight them if the backtest shows they hurt.
-- The dataset comes from a single NFP study, so it may not represent irregular cycles, PCOS, or perimenopause. Personal history should keep winning for those users, and the backtest will show it.
+1. Should a measured temperature shift also move the next-period estimate (ovulation plus typical luteal length), or only the ovulation marker?
+2. Three checks before the accuracy card appears, or five?
+3. When the backtest clearly favours one source, switch automatically or ask ("Your own average was 0.8 days closer. Use it?")?
+4. Show ovulation accuracy on Stats too, or keep the card to cycle length?
