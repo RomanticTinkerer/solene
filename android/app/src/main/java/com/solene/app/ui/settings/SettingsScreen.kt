@@ -236,7 +236,9 @@ fun SettingsScreen(
                     Text(
                         "Original project: drip. by Bloody Health GbR\n" +
                             "Fertility rules: Kotlin port of sympto by Julia Friesel, Marie Kochsiek " +
-                            "and Tina Baumann, licensed AGPL-3.0-or-later",
+                            "and Tina Baumann, licensed AGPL-3.0-or-later\n" +
+                            "Health library: symptom texts adapted from drip. (GPL-3.0-or-later) " +
+                            "and bundled open-licensed articles (see each article for sources and licence)",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

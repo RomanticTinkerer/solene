@@ -118,7 +118,9 @@ private fun SoleneApp(
 
     // Hide shell chrome during onboarding
     val isOnboarding = currentRoute == SoleneRoutes.ONBOARDING
-    val isLogging = currentRoute == SoleneRoutes.LOG
+    val isSubScreen = currentRoute == SoleneRoutes.LOG ||
+        currentRoute == SoleneRoutes.LIBRARY ||
+        currentRoute == SoleneRoutes.ARTICLE
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -129,6 +131,8 @@ private fun SoleneApp(
         SoleneRoutes.YOU -> "You"
         SoleneRoutes.SETTINGS -> "Settings"
         SoleneRoutes.LOG -> "Log day"
+        SoleneRoutes.LIBRARY -> "Health Library"
+        SoleneRoutes.ARTICLE -> "Article"
         else -> "Solene"
     }
 
@@ -145,7 +149,7 @@ private fun SoleneApp(
             if (!isOnboarding) {
                 SoleneTopBar(
                     title = screenTitle,
-                    showBack = isLogging,
+                    showBack = isSubScreen,
                     // Through the dispatcher so the day log can ask before dropping edits.
                     onBackClick = { backDispatcher?.onBackPressed() },
                     scrollBehavior = scrollBehavior,
@@ -153,7 +157,7 @@ private fun SoleneApp(
             }
         },
         bottomBar = {
-            if (!isOnboarding && !isLogging) {
+            if (!isOnboarding && !isSubScreen) {
                 SoleneBottomNav(
                     currentRoute = currentRoute,
                     onNavigate = { route ->

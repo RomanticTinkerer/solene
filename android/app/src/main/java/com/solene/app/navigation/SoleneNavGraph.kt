@@ -1,5 +1,6 @@
 package com.solene.app.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
@@ -9,6 +10,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.solene.app.ui.calendar.CalendarScreen
 import com.solene.app.ui.home.HomeScreen
+import com.solene.app.ui.library.ArticleScreen
+import com.solene.app.ui.library.LibraryScreen
 import com.solene.app.ui.log.DayLogScreen
 import com.solene.app.ui.onboarding.OnboardingScreen
 import com.solene.app.ui.settings.SettingsScreen
@@ -28,8 +31,12 @@ object SoleneRoutes {
     const val SETTINGS = "settings"
     const val LOG_DATE_ARG = "date"
     const val LOG = "log/{$LOG_DATE_ARG}"
+    const val LIBRARY = "library"
+    const val ARTICLE_ID_ARG = "id"
+    const val ARTICLE = "article/{$ARTICLE_ID_ARG}"
 
     fun log(date: LocalDate) = "log/$date"
+    fun article(id: String) = "article/${Uri.encode(id)}"
 }
 
 @Composable
@@ -79,7 +86,22 @@ fun SoleneNavGraph(
         }
 
         composable(SoleneRoutes.YOU) {
-            YouScreen()
+            YouScreen(
+                onOpenLibrary = { navController.navigate(SoleneRoutes.LIBRARY) },
+            )
+        }
+
+        composable(SoleneRoutes.LIBRARY) {
+            LibraryScreen(
+                onArticleClick = { id -> navController.navigate(SoleneRoutes.article(id)) },
+            )
+        }
+
+        composable(
+            route = SoleneRoutes.ARTICLE,
+            arguments = listOf(navArgument(SoleneRoutes.ARTICLE_ID_ARG) { type = NavType.StringType }),
+        ) {
+            ArticleScreen()
         }
 
         composable(SoleneRoutes.SETTINGS) {
