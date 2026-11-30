@@ -2,6 +2,7 @@ package com.solene.app.data.articles
 
 import android.content.Context
 import java.io.InputStream
+import java.util.EnumMap
 
 /** Reads bundled Markdown health articles from `assets/articles/`, indexing only front matter at first. */
 class ArticleRepository internal constructor(
@@ -26,6 +27,27 @@ class ArticleRepository internal constructor(
                     }
                 }.getOrNull()
             }
+    }
+
+    fun groupedByTopic(): Map<ArticleTopic, List<ArticleMeta>> {
+        val byTopic = EnumMap<ArticleTopic, MutableList<ArticleMeta>>(ArticleTopic::class.java)
+        for (entry in entries) {
+            val topic = topicOf(entry.meta) ?: continue
+            byTopic.getOrPut(topic) { mutableListOf() }.add(entry.meta)
+        }
+        return ArticleTopic.entries.mapNotNull { topic ->
+            byTopic[topic]?.sortedBy { it.title }?.let { topic to it }
+        }.toMap()
+    }
+
+    internal fun topicOf(meta: ArticleMeta): ArticleTopic? {
+        val candidates = buildList {
+            meta.section?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let(::add)
+            meta.tags.forEach { tag ->
+                tag.trim().lowercase().takeIf { it.isNotEmpty() }?.let(::add)
+            }
+        }
+        return candidates.firstNotNullOfOrNull(TOPIC_BY_TAG::get)
     }
 
     fun getById(id: String): Article? {
@@ -67,5 +89,31 @@ class ArticleRepository internal constructor(
 
     private companion object {
         const val ARTICLES_DIR = "articles"
+
+        val TOPIC_BY_TAG = mapOf(
+            "pregnancy" to ArticleTopic.PREGNANCY,
+            "trimester" to ArticleTopic.PREGNANCY,
+            "prenatal" to ArticleTopic.PREGNANCY,
+            "well-being" to ArticleTopic.WELL_BEING,
+            "wellbeing" to ArticleTopic.WELL_BEING,
+            "cycle" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "fertility" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "bleeding" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "period" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "temperature" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "bbt" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "mucus" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "cervical-mucus" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "cervix" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "symptoms" to ArticleTopic.SYMPTOMS,
+            "symptom" to ArticleTopic.SYMPTOMS,
+            "pain" to ArticleTopic.SYMPTOMS,
+            "mood" to ArticleTopic.SYMPTOMS,
+            "desire" to ArticleTopic.SYMPTOMS,
+            "libido" to ArticleTopic.SYMPTOMS,
+            "note" to ArticleTopic.SYMPTOMS,
+            "notes" to ArticleTopic.SYMPTOMS,
+            "sex" to ArticleTopic.SYMPTOMS,
+        )
     }
 }
