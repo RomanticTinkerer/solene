@@ -6,58 +6,63 @@
     "MeanMensesLength",
     "MeanBleedingIntensity",
     "LengthofMenses",
-    "TotalMensesScore",
-    "MensesScoreDayOne",
-    "MensesScoreDayTwo",
-    "MensesScoreDayThree",
-    "MensesScoreDayFour",
-    "MensesScoreDayFive",
-    "MensesScoreDaySix",
-    "MensesScoreDaySeven",
-    "Age",
-    "Height",
-    "Weight",
-    "BMI",
-    "ReproductiveCategory",
-    "Numberpreg",
-    "Livingkids",
-    "Breastfeeding"
+    "TotalMensesScore"
   ],
   "feature_defaults": {
     "LengthofCycle": 29.0,
     "MeanCycleLength": 28.857142857142858,
-    "MeanMensesLength": 5.214285714285714,
-    "MeanBleedingIntensity": 9.857142857142858,
+    "MeanMensesLength": 5.2,
+    "MeanBleedingIntensity": 9.881944444444445,
     "LengthofMenses": 5.0,
-    "TotalMensesScore": 10.0,
-    "MensesScoreDayOne": 2.0,
-    "MensesScoreDayTwo": 3.0,
-    "MensesScoreDayThree": 2.0,
-    "MensesScoreDayFour": 1.0,
-    "MensesScoreDayFive": 1.0,
-    "MensesScoreDaySix": 1.0,
-    "MensesScoreDaySeven": 1.0,
-    "Age": 32.0,
-    "Height": 65.0,
-    "Weight": 141.0,
-    "BMI": 24.3635790800252,
-    "ReproductiveCategory": 0.0,
-    "Numberpreg": 3.0,
-    "Livingkids": 3.0,
-    "Breastfeeding": 0.0
+    "TotalMensesScore": 10.0
   },
   "metrics": {
-    "rmse": 3.189903744228679,
+    "rmse": 3.17540886761218,
+    "mae": 2.2013422818791946,
     "by_history": {
-      "all": 3.189903744228679,
-      "under_3_cycles": 3.357600934738686,
-      "3_plus_cycles": 3.149470612612527
+      "all": 3.17540886761218,
+      "h1": 3.4288127328211955,
+      "h2": 3.011173223031926,
+      "under_3_cycles": 3.2370856343716516,
+      "3_plus_cycles": 3.1608375535188613
+    },
+    "mae_by_history": {
+      "all": 2.2013422818791946,
+      "h1": 2.581081081081081,
+      "h2": 2.0970149253731343,
+      "under_3_cycles": 2.351063829787234,
+      "3_plus_cycles": 2.1663907284768213
     },
     "baselines": {
+      "recent_median": {
+        "all": 3.240577461175584,
+        "h1": 3.965220419216689,
+        "h2": 3.250717486818022,
+        "under_3_cycles": 3.6432196811872424,
+        "3_plus_cycles": 3.1391566758863103
+      },
       "personal_mean": {
         "all": 3.163652624575966,
+        "h1": 3.965220419216689,
+        "h2": 3.1942695892731447,
         "under_3_cycles": 3.6194167078362973,
         "3_plus_cycles": 3.0474598468837915
+      }
+    },
+    "baseline_mae": {
+      "recent_median": {
+        "all": 2.2140939597315437,
+        "h1": 2.7905405405405403,
+        "h2": 2.283582089552239,
+        "under_3_cycles": 2.549645390070922,
+        "3_plus_cycles": 2.1357615894039736
+      },
+      "personal_mean": {
+        "all": 2.2120423973102126,
+        "h1": 2.7905405405405403,
+        "h2": 2.2574626865671643,
+        "under_3_cycles": 2.5372340425531914,
+        "3_plus_cycles": 2.136128453635941
       }
     },
     "rows": 1490,
