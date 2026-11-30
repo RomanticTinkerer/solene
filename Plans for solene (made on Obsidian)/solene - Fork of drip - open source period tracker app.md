@@ -23,7 +23,7 @@ All work targets the native Kotlin app in `android/`.
 | [[Developer Options]] | Milestone 1: 7 taps on Settings → Version, on/off switch, test notification buttons | Injected `Clock` and simulated "today" |
 | [[Wearable Integration]] | Latest-vitals card on the You tab (Health Connect) | Daily history, temperature prefill |
 | [[Daily well-being plan]] | Not started (steps and sleep already readable) | Evening step check |
-| [[Health Content Library]] | Not started (note created) | Port drip's symptom-info texts |
+| [[Health Content Library]] | Milestone 1 done: 8 drip symptom articles ported, `ArticleParser`/`ArticleRepository`, `(i)` bottom sheets in `DayLogScreen` | `LibraryScreen`, `ArticleScreen`, and license attributions |
 | [[Pregnancy Tracking (Detailed)]] | Not started | Pregnancy mode, contraction timer, kick counter |
 | [[Partner Sharing]] | "Coming soon" placeholder | Role choice, then the v0 QR snapshot |
 

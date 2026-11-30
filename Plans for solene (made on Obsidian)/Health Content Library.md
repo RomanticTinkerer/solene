@@ -126,9 +126,9 @@ data class Article(
 
 ## 7. Milestones
 
-### Milestone 1: Article parser, drip port, and `(i)` sheet in `DayLogScreen`
+### Milestone 1: Article parser, drip port, and `(i)` sheet in `DayLogScreen` — Done
 
-Port the 8 matching entries from `i18n/en/symptom-info.js` into `android/app/src/main/assets/articles/`, add `ArticleParser` + `ArticleRepository`, and add `(i)` buttons to `LogSection` in `DayLogScreen.kt`.
+Ported the 8 matching entries from `i18n/en/symptom-info.js` into `android/app/src/main/assets/articles/`, added `ArticleParser` + `ArticleRepository` + `ArticleBottomSheet`, and wired `(i)` buttons on all 8 `LogSection` headers in `DayLogScreen.kt`.
 
 Acceptance checks:
 1. All 8 `LogSection` headers in `DayLogScreen` open their matching article in a `ModalBottomSheet`.
