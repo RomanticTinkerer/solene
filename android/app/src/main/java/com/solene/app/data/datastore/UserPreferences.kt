@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -60,6 +61,7 @@ data class UserProfile(
     /** Developer options "today" override; null means the real date. */
     val simulatedDate: LocalDate? = null,
     val pregnancyRecords: List<PregnancyRecord> = emptyList(),
+    val predictionPolicy: PredictionPolicy = PredictionPolicy.AUTO,
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
@@ -101,6 +103,7 @@ object PreferenceKeys {
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
     val PREGNANCY_RECORDS = stringPreferencesKey("pregnancy_records")
+    val PREDICTION_POLICY = stringPreferencesKey("prediction_policy")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -213,6 +216,8 @@ class UserPreferencesRepository(
                 runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }
                     .getOrDefault(emptyList())
             }.orEmpty(),
+            predictionPolicy = prefs[PreferenceKeys.PREDICTION_POLICY].toEnumOrNull<PredictionPolicy>()
+                ?: PredictionPolicy.AUTO,
         )
     }
 
@@ -349,6 +354,12 @@ class UserPreferencesRepository(
             } else {
                 prefs[PreferenceKeys.SIMULATED_DATE] = date.format(dateFormatter)
             }
+        }
+    }
+
+    suspend fun updatePredictionPolicy(policy: PredictionPolicy) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PREDICTION_POLICY] = policy.name
         }
     }
 

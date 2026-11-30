@@ -246,4 +246,25 @@ class CyclePredictionEngineTest {
         assertEquals(21, lutealEntered.predictedOvulationDay)
         assertEquals(PredictionSource.LUTEAL_ESTIMATE, lutealEntered.ovulationSource)
     }
+
+    @Test
+    fun autoPolicyKeepsTheDefaultRule() {
+        val auto = profile(history = listOf(26, 31)).copy(predictionPolicy = PredictionPolicy.AUTO)
+        assertEquals(PredictionSource.MODEL, predict(auto).lengthSource)
+        assertEquals(PredictionSource.USER_AVERAGE, predict(auto.copy(priorCycleLengths = listOf(28, 29, 30))).lengthSource)
+    }
+
+    @Test
+    fun preferMeanSkipsTheModelWithTwoCycles() {
+        val prediction = predict(profile(history = listOf(26, 31)).copy(predictionPolicy = PredictionPolicy.PREFER_MEAN))
+        assertEquals(PredictionSource.USER_AVERAGE, prediction.lengthSource)
+        assertEquals(29, prediction.predictedCycleLength)
+    }
+
+    @Test
+    fun preferModelUsesTheModelFromThreeCycles() {
+        val prediction = predict(profile(history = listOf(28, 29, 30)).copy(predictionPolicy = PredictionPolicy.PREFER_MODEL))
+        assertEquals(PredictionSource.MODEL, prediction.lengthSource)
+        assertEquals(PredictionSource.USER_AVERAGE, predict(profile().copy(predictionPolicy = PredictionPolicy.PREFER_MODEL)).lengthSource)
+    }
 }

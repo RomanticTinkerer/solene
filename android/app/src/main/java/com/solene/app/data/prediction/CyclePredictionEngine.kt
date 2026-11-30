@@ -26,6 +26,9 @@ enum class PredictionSource {
     LUTEAL_ESTIMATE,
 }
 
+/** Which cycle-length source to trust. AUTO is the model for 1-2 cycles, then the personal median. */
+enum class PredictionPolicy { AUTO, PREFER_MODEL, PREFER_MEAN }
+
 data class CyclePrediction(
     val predictedCycleLength: Int,
     val predictedOvulationDay: Int,
@@ -75,7 +78,7 @@ class CyclePredictionEngine internal constructor(
         val features = buildFeatures(profile, loggedDays, start, history, periodStarts)
 
         val modelLength = cycleLengthModel
-            ?.takeIf { usesModel(history) }
+            ?.takeIf { usesModel(history, profile.predictionPolicy) }
             ?.predict(features)
             ?.roundToInt()
         val cycleLength = (modelLength ?: baseLength).coerceIn(MIN_CYCLE_LENGTH, MAX_CYCLE_LENGTH)
@@ -140,7 +143,11 @@ class CyclePredictionEngine internal constructor(
             PredictionSource.LUTEAL_ESTIMATE
     }
 
-    private fun usesModel(history: List<Int>) = history.size in 1 until MIN_CYCLES_FOR_PERSONAL_MEAN
+    private fun usesModel(history: List<Int>, policy: PredictionPolicy) = when (policy) {
+        PredictionPolicy.AUTO -> history.size in 1 until MIN_CYCLES_FOR_PERSONAL_MEAN
+        PredictionPolicy.PREFER_MODEL -> history.isNotEmpty()
+        PredictionPolicy.PREFER_MEAN -> false
+    }
 
     fun buildFeatures(
         profile: UserProfile,

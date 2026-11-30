@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
@@ -305,6 +306,28 @@ class UserCycleRepositoryTest {
             assertTrue(prefs.loggedCycleDays.first()!!.single().bleedingExcluded)
         } finally {
             dataStoreScope.cancel()
+        }
+    }
+
+    @Test
+    fun predictionPolicyDefaultsToAutoAndIgnoresUnknownValues() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dir = tempFolder.newFolder("policy")
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = scope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            assertEquals(PredictionPolicy.AUTO, prefs.userProfile.first().predictionPolicy)
+
+            prefs.updatePredictionPolicy(PredictionPolicy.PREFER_MEAN)
+            assertEquals(PredictionPolicy.PREFER_MEAN, prefs.userProfile.first().predictionPolicy)
+
+            dataStore.edit { it[PreferenceKeys.PREDICTION_POLICY] = "SOMETHING_NEW" }
+            assertEquals(PredictionPolicy.AUTO, prefs.userProfile.first().predictionPolicy)
+        } finally {
+            scope.cancel()
         }
     }
 }
