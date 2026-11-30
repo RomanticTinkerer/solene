@@ -101,7 +101,8 @@ Keep `YouScreen.kt`'s `NOT_INSTALLED` message accurate for FOSS users too (Healt
      - Opening an empty day with a `BasalBodyTemperatureRecord` prefills the temperature text and shows `"Prefilled from Health Connect"`.
      - Opening a day that already has a logged temperature never overwrites it.
      - `BodyTemperatureRecord` and `SkinTemperatureRecord` never prefill the BBT field.
-3. **Resting HR and temperature cycle overlay chart:**
+3. **Resting HR and temperature cycle overlay chart (done):**
+   - Lives on the You tab as a **Cycle trends** card below Health Vitals. Pure maths in `data/healthconnect/WearableCycleTrend.kt` (`buildCycleTrend`), tested by `WearableBaselineTest`. Declares `READ_SKIN_TEMPERATURE`. Temperature uses basal readings when the cycle has 3 or more, otherwise skin temperature change, never both mixed.
    - Acceptance checks:
      - Plots daily resting HR and basal/skin temp delta by cycle day (`1..N`) against the user's own baseline.
      - Missing days show gaps instead of interpolated lines, and the card displays the last record timestamp.
