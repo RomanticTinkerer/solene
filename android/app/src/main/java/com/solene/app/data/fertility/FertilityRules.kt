@@ -40,6 +40,32 @@ object FertilityRules {
     }
 
     /**
+     * [DayFertility.phase] for every day of [year]/[month] on or after the first
+     * period start, as [forDay] would give it. Builds each cycle once for the month.
+     */
+    fun phasesForMonth(
+        year: Int,
+        month: Int,
+        loggedDays: List<CycleDay>,
+        periodStarts: List<LocalDate>,
+        secondary: SecondarySymptom,
+    ): Map<LocalDate, Int> {
+        val first = LocalDate.of(year, month, 1)
+        val last = first.plusMonths(1).minusDays(1)
+        val lastIndex = periodStarts.indexOfLast { !it.isAfter(last) }
+        if (lastIndex < 0) return emptyMap()
+        val cycles = cyclesUpTo(lastIndex, loggedDays, periodStarts)
+        val statuses = mutableMapOf<Int, SymptoStatus>()
+        return generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }
+            .mapNotNull { date ->
+                val index = periodStarts.indexOfLast { !it.isAfter(date) }.takeIf { it >= 0 } ?: return@mapNotNull null
+                val status = statuses.getOrPut(index) { statusAt(index, cycles, secondary) }
+                date to describe(date, status, cycles[index]).phase
+            }
+            .toMap()
+    }
+
+    /**
      * Cycle day (1-based) of the measured ovulation day for each cycle in [periodStarts]
      * that has a confirmed symptothermal shift.
      *

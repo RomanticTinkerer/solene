@@ -14,6 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -106,6 +108,7 @@ fun CalendarScreen(
             loggedDays = uiState.loggedDays,
             predictedDays = uiState.predictedBleedingDays,
             pregnancyWeekLabels = uiState.pregnancyWeekLabels,
+            phaseDays = uiState.phaseDays,
             onDayClick = onDayClick,
         )
 
@@ -122,7 +125,10 @@ fun CalendarScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // ── Legend ──
-        CalendarLegend(hasPregnancyWeeks = uiState.pregnancyWeekLabels.isNotEmpty())
+        CalendarLegend(
+            hasPregnancyWeeks = uiState.pregnancyWeekLabels.isNotEmpty(),
+            hasPhases = uiState.phaseDays.isNotEmpty(),
+        )
     }
 }
 
@@ -134,6 +140,7 @@ private fun CalendarGrid(
     loggedDays: Set<LocalDate>,
     predictedDays: Set<LocalDate>,
     pregnancyWeekLabels: Map<LocalDate, String>,
+    phaseDays: Map<LocalDate, Int>,
     onDayClick: (LocalDate) -> Unit,
 ) {
     val firstDayOfMonth = yearMonth.atDay(1)
@@ -169,6 +176,7 @@ private fun CalendarGrid(
                             hasOtherData = date in loggedDays && !isBleeding,
                             isPredicted = isPredicted,
                             weekLabel = pregnancyWeekLabels[date],
+                            phase = phaseDays[date],
                             onClick = { onDayClick(date) }.takeUnless { date.isAfter(today) },
                             modifier = Modifier.weight(1f),
                         )
@@ -189,8 +197,41 @@ private fun CalendarDayCell(
     hasOtherData: Boolean,
     isPredicted: Boolean,
     weekLabel: String?,
+    phase: Int?,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        CalendarDayCircle(day, isToday, isBleeding, hasOtherData, isPredicted, weekLabel, phase, onClick)
+        // Always reserve the underline's space so rows stay aligned.
+        Box(
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .fillMaxWidth(0.6f)
+                .height(3.dp)
+                .background(phase?.let { phaseColor(it) } ?: Color.Transparent, CircleShape),
+        )
+    }
+}
+
+/** Underline tint for a rule phase; the legend and the cell's state description carry the meaning too. */
+@Composable
+private fun phaseColor(phase: Int): Color = when (phase) {
+    1 -> MaterialTheme.colorScheme.secondary
+    2 -> MaterialTheme.colorScheme.primary
+    else -> MaterialTheme.colorScheme.tertiary
+}
+
+@Composable
+private fun CalendarDayCircle(
+    day: Int,
+    isToday: Boolean,
+    isBleeding: Boolean,
+    hasOtherData: Boolean,
+    isPredicted: Boolean,
+    weekLabel: String?,
+    phase: Int?,
+    onClick: (() -> Unit)?,
 ) {
     val backgroundColor = when {
         isBleeding -> MaterialTheme.colorScheme.tertiaryContainer
@@ -215,13 +256,14 @@ private fun CalendarDayCell(
     }
 
     Box(
-        modifier = modifier
+        modifier = Modifier
             .aspectRatio(1f)
             .padding(2.dp)
             .clip(CircleShape)
             .then(borderModifier)
             .background(backgroundColor, CircleShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (phase != null) Modifier.semantics { stateDescription = "Rule phase $phase" } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -257,7 +299,7 @@ private fun CalendarDayCell(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarLegend(hasPregnancyWeeks: Boolean = false) {
+private fun CalendarLegend(hasPregnancyWeeks: Boolean = false, hasPhases: Boolean = false) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
@@ -281,6 +323,9 @@ private fun CalendarLegend(hasPregnancyWeeks: Boolean = false) {
             label = "Predicted",
             hasBorder = true,
         )
+        if (hasPhases) {
+            (1..3).forEach { PhaseLegendItem(it) }
+        }
         if (hasPregnancyWeeks) {
             Text(
                 text = "W# Pregnancy week",
@@ -315,6 +360,21 @@ private fun LegendItem(
         Box(modifier = dotModifier)
         Text(
             text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PhaseLegendItem(phase: Int) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(modifier = Modifier.size(width = 12.dp, height = 3.dp).background(phaseColor(phase), CircleShape))
+        Text(
+            text = "Rule phase $phase",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

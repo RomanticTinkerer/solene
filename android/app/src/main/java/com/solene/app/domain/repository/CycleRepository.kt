@@ -55,6 +55,12 @@ interface CycleRepository {
     /** Get bleeding days for calendar marking. */
     fun getBleedingDays(): List<LocalDate>
 
+    /**
+     * Fertility-rule phase (1, 2 or 3) for each day of the month up to today.
+     * Empty with fertility signs off; days in a cycle that became a pregnancy are left out.
+     */
+    fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int>
+
     /** Get predicted bleeding days. */
     fun getPredictedBleedingDays(): List<LocalDate>
 

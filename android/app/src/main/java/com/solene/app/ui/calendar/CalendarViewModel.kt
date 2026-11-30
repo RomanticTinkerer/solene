@@ -23,6 +23,8 @@ data class CalendarUiState(
     val loggedDays: Set<LocalDate> = emptySet(),
     val predictedBleedingDays: Set<LocalDate> = emptySet(),
     val pregnancyWeekLabels: Map<LocalDate, String> = emptyMap(),
+    /** Fertility-rule phase (1 to 3) per day, from the same rules as the Home card. */
+    val phaseDays: Map<LocalDate, Int> = emptyMap(),
     val today: LocalDate,
 )
 
@@ -49,13 +51,15 @@ class CalendarViewModel @Inject constructor(
     private fun loadCalendarData() {
         val today = LocalDate.now(clock)
         val old = _uiState.value
+        val month = if (today == old.today) old.currentMonth else YearMonth.from(today)
         _uiState.value = old.copy(
             // Jump to the new month when "today" moves, e.g. a simulated date is set.
-            currentMonth = if (today == old.today) old.currentMonth else YearMonth.from(today),
+            currentMonth = month,
             bleedingDays = cycleRepository.getBleedingDays().toSet(),
             loggedDays = cycleRepository.getLoggedDays().map { it.date }.toSet(),
             predictedBleedingDays = cycleRepository.getPredictedBleedingDays().toSet(),
-            pregnancyWeekLabels = weekLabelsFor(if (today == old.today) old.currentMonth else YearMonth.from(today)),
+            pregnancyWeekLabels = weekLabelsFor(month),
+            phaseDays = cycleRepository.getFertilityPhasesForMonth(month.year, month.monthValue),
             today = today,
         )
     }
@@ -65,6 +69,7 @@ class CalendarViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             currentMonth = nextMonth,
             pregnancyWeekLabels = weekLabelsFor(nextMonth),
+            phaseDays = cycleRepository.getFertilityPhasesForMonth(nextMonth.year, nextMonth.monthValue),
         )
     }
 

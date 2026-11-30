@@ -264,6 +264,17 @@ class UserCycleRepository @Inject constructor(
             .sorted()
     }
 
+    override fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int> {
+        val secondary = FertilitySigns.fromSetting(profile().nfpMethod).secondary ?: return emptyMap()
+        val today = LocalDate.now(clock)
+        val starts = periodStarts()
+        val pregnancyStarts = profile().pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.lastPeriodDate) }
+        return FertilityRules.phasesForMonth(year, month, loggedDays(), starts, secondary).filterKeys { date ->
+            val cycleStart = starts.last { !it.isAfter(date) }
+            !date.isAfter(today) && pregnancyStarts.none { !it.isBefore(cycleStart) && !it.isAfter(date) }
+        }
+    }
+
     override fun getPredictedBleedingDays(): List<LocalDate> {
         val prediction = currentPrediction() ?: return emptyList()
         val today = LocalDate.now(clock)

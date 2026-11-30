@@ -54,4 +54,22 @@ class FertilityRulesTest {
         assertEquals(2, on(18, excluded).phase)
         assertTrue(on(18, excluded).text.contains("Log your waking temperature"))
     }
+
+    @Test
+    fun monthPhasesComeFromTheRules() {
+        // 30-day cycle starting 2 March, first high temperature on cycle day 16
+        val start = LocalDate.of(2026, 3, 2)
+        val days = cycle(start, 30, ovulation = 15)
+        val phases = FertilityRules.phasesForMonth(2026, 3, days, listOf(start), SecondarySymptom.MUCUS)
+        fun day(n: Int) = start.plusDays(n - 1L)
+
+        assertNull(phases[LocalDate.of(2026, 3, 1)]) // before the first known period
+        assertTrue(FertilityRules.phasesForMonth(2026, 2, days, listOf(start), SecondarySymptom.MUCUS).isEmpty())
+        assertEquals(2, phases[day(18)]) // third high reading: fertile phase ends that evening
+        assertTrue((19..30).all { phases[day(it)] == 3 })
+        // same answer as the Home card's per-day rules
+        (1..30).forEach { n ->
+            assertEquals(FertilityRules.forDay(day(n), days, listOf(start), SecondarySymptom.MUCUS)?.phase, phases[day(n)])
+        }
+    }
 }
