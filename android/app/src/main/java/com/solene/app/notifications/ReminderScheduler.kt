@@ -47,7 +47,7 @@ class ReminderScheduler @Inject constructor(
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
         val time = ReminderTime.parse(profile.reminderTime)
-        val active = profile.onboardingCompleted
+        val active = ReminderSchedule.remindersActive(profile)
 
         setAlarm(
             ACTION_DAILY,
@@ -70,6 +70,7 @@ class ReminderScheduler @Inject constructor(
     suspend fun onAlarm(action: String) {
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
+        if (!ReminderSchedule.remindersActive(profile)) return
         when (action) {
             ACTION_DAILY -> {
                 val alreadyLogged = cycleRepository.getTodayCycleDay()?.hasData() == true

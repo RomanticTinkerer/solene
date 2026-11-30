@@ -1,5 +1,6 @@
 package com.solene.app.notifications
 
+import com.solene.app.data.datastore.UserProfile
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -9,6 +10,10 @@ import java.util.Locale
 /** When reminders fire; kept free of Android types so it can be unit-tested. */
 object ReminderSchedule {
     const val PERIOD_REMINDER_DAYS_BEFORE = 3L
+
+    /** Real alarms stay off before onboarding and while a simulated date is set. */
+    fun remindersActive(profile: UserProfile): Boolean =
+        profile.onboardingCompleted && profile.simulatedDate == null
 
     /** The next time-of-day [time] strictly after [now]. */
     fun nextDaily(now: ZonedDateTime, time: LocalTime): ZonedDateTime {

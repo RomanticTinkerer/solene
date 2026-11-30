@@ -1,7 +1,10 @@
 package com.solene.app.notifications
 
+import com.solene.app.data.datastore.UserProfile
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -61,5 +64,14 @@ class ReminderScheduleTest {
         val time = LocalTime.of(21, 5)
         assertEquals("09:05 PM", ReminderTime.format(time))
         assertEquals(time, ReminderTime.parse(ReminderTime.format(time)))
+    }
+
+    @Test
+    fun remindersPauseWhileADateIsSimulatedAndComeBackOnReset() {
+        val profile = UserProfile(onboardingCompleted = true)
+        assertTrue(ReminderSchedule.remindersActive(profile))
+        assertFalse(ReminderSchedule.remindersActive(profile.copy(simulatedDate = LocalDate.of(2027, 1, 1))))
+        assertTrue(ReminderSchedule.remindersActive(profile.copy(simulatedDate = null)))
+        assertFalse(ReminderSchedule.remindersActive(UserProfile()))
     }
 }
