@@ -5,6 +5,8 @@ import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.model.FertilityStatus
+import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.PainType
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -76,6 +78,12 @@ interface CycleRepository {
      * recorded removes the entry. [updates] emits once the change is applied.
      */
     fun saveCycleDay(day: CycleDay)
+
+    /**
+     * Merges a quick-logged [mood] and/or [addPain] into today's [CycleDay]
+     * under the repository write lock without overwriting other fields.
+     */
+    suspend fun mergeTodaySymptom(mood: Mood? = null, addPain: PainType? = null)
 
     /** Currently active pregnancy record, or null when not in pregnancy mode. */
     fun getActivePregnancy(): PregnancyRecord?

@@ -56,7 +56,7 @@ enum class CervixFirmness { FIRM, MEDIUM, SOFT }
 enum class CervixPosition { LOW, MEDIUM, HIGH }
 
 enum class Mood {
-    HAPPY, SAD, ANXIOUS, ENERGETIC, TIRED, CALM, IRRITABLE
+    HAPPY, SAD, ANXIOUS, ENERGETIC, TIRED, CALM, IRRITABLE, UNMOTIVATED
 }
 
 enum class PainType {

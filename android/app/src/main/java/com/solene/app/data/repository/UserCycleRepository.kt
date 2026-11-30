@@ -17,7 +17,10 @@ import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.FertilityStatus
+import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.PainType
 import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.notifications.mergeCycleDaySymptom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -300,16 +303,37 @@ class UserCycleRepository @Inject constructor(
         scope.launch {
             writeLock.withLock {
                 val (profile, days) = readPersisted()
-                val others = days.filterNot { it.date == day.date }
-                val updated = if (day.hasData()) {
-                    (others + day.copy(cycleDayNumber = null)).sortedBy { it.date }
-                } else {
-                    others
-                }
-                snapshot.value = buildSnapshot(profile, updated)
-                userPrefs.saveLoggedCycleDays(updated)
+                persistCycleDay(profile, days, day)
             }
         }
+    }
+
+    override suspend fun mergeTodaySymptom(mood: Mood?, addPain: PainType?) {
+        if (mood == null && addPain == null) return
+        snapshot.filterNotNull().first()
+        writeLock.withLock {
+            val (profile, days) = readPersisted()
+            clock.simulatedDate = profile.simulatedDate
+            val today = LocalDate.now(clock)
+            val existing = days.find { it.date == today }
+            val merged = mergeCycleDaySymptom(existing, today, mood = mood, addPain = addPain)
+            persistCycleDay(profile, days, merged)
+        }
+    }
+
+    private suspend fun persistCycleDay(
+        profile: UserProfile,
+        days: List<CycleDay>,
+        day: CycleDay,
+    ) {
+        val others = days.filterNot { it.date == day.date }
+        val updated = if (day.hasData()) {
+            (others + day.copy(cycleDayNumber = null)).sortedBy { it.date }
+        } else {
+            others
+        }
+        snapshot.value = buildSnapshot(profile, updated)
+        userPrefs.saveLoggedCycleDays(updated)
     }
 
     override fun getActivePregnancy(): PregnancyRecord? = profile().activePregnancy

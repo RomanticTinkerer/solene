@@ -31,6 +31,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 import javax.inject.Inject
 
 enum class TimePickerTarget {
@@ -210,7 +211,14 @@ class SettingsViewModel @Inject constructor(
             val kicks = userPrefs.kickSessions.first()
             val data = when (_uiState.value.exportFormat) {
                 ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
-                ExportFormat.JSON -> buildJsonExport(days, pregnancies, contractions, kicks)
+                ExportFormat.JSON -> buildJsonExport(
+                    days = days,
+                    pregnancies = pregnancies,
+                    exportDate = LocalDate.now(clock),
+                    appVersion = _uiState.value.appVersion,
+                    contractionSessions = contractions,
+                    kickSessions = kicks,
+                )
             }
             _uiState.value = _uiState.value.copy(exportDataReady = data)
         }
@@ -386,172 +394,172 @@ class SettingsViewModel @Inject constructor(
             userPrefs.endPregnancy(endedDate, hideAfterEnd)
         }
     }
+}
 
-    private fun buildCsvExport(
-        days: List<CycleDay>,
-        pregnancies: List<PregnancyRecord>,
-        contractionSessions: List<ContractionSession>,
-        kickSessions: List<KickSession>,
-    ): String {
-        return buildString {
-            appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note")
-            days.forEach { day ->
-                // opening/firmness/position, with an empty slot for anything not recorded
-                val cervix = day.cervix?.let {
-                    listOf(it.opening, it.firmness, it.position)
-                        .joinToString("/") { part -> part?.name?.lowercase().orEmpty() }
-                }
-                val columns = listOf(
-                    day.date.toString(),
-                    day.cycleDayNumber?.toString(),
-                    day.bleeding?.name?.lowercase(),
-                    "true".takeIf { day.bleedingExcluded },
-                    day.temperature?.toString(),
-                    "true".takeIf { day.temperatureExcluded },
-                    day.mucus?.name?.lowercase(),
-                    cervix,
-                    day.mood?.name?.lowercase(),
-                    day.pain.joinToString(";") { it.name.lowercase() }.ifEmpty { null },
-                    day.desire?.name?.lowercase(),
-                    day.note,
+private val prettyExportJson = Json { prettyPrint = true }
+
+internal fun buildCsvExport(
+    days: List<CycleDay>,
+    pregnancies: List<PregnancyRecord>,
+    contractionSessions: List<ContractionSession> = emptyList(),
+    kickSessions: List<KickSession> = emptyList(),
+): String {
+    return buildString {
+        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note")
+        days.forEach { day ->
+            // opening/firmness/position, with an empty slot for anything not recorded
+            val cervix = day.cervix?.let {
+                listOf(it.opening, it.firmness, it.position)
+                    .joinToString("/") { part -> part?.name?.lowercase(Locale.ROOT).orEmpty() }
+            }
+            val columns = listOf(
+                day.date.toString(),
+                day.cycleDayNumber?.toString(),
+                day.bleeding?.name?.lowercase(Locale.ROOT),
+                "true".takeIf { day.bleedingExcluded },
+                day.temperature?.toString(),
+                "true".takeIf { day.temperatureExcluded },
+                day.mucus?.name?.lowercase(Locale.ROOT),
+                cervix,
+                day.mood?.name?.lowercase(Locale.ROOT),
+                day.pain.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
+                day.desire?.name?.lowercase(Locale.ROOT),
+                day.note,
+            )
+            appendLine(columns.joinToString(",") { csvField(it) })
+        }
+        if (pregnancies.isNotEmpty()) {
+            appendLine()
+            appendLine("pregnancy_id,last_period_date,due_date,ended_date,hide_after_end")
+            pregnancies.forEach { record ->
+                val cols = listOf(
+                    record.id,
+                    record.lastPeriodDate,
+                    record.dueDate,
+                    record.endedDate,
+                    record.hideAfterEnd.toString(),
                 )
-                appendLine(columns.joinToString(",") { csvField(it) })
+                appendLine(cols.joinToString(",") { csvField(it) })
             }
-            if (pregnancies.isNotEmpty()) {
-                appendLine()
-                appendLine("pregnancy_id,last_period_date,due_date,ended_date,hide_after_end")
-                pregnancies.forEach { record ->
-                    val cols = listOf(
-                        record.id,
-                        record.lastPeriodDate,
-                        record.dueDate,
-                        record.endedDate,
-                        record.hideAfterEnd.toString(),
-                    )
-                    appendLine(cols.joinToString(",") { csvField(it) })
-                }
-            }
-            if (contractionSessions.isNotEmpty()) {
-                appendLine()
-                appendLine("contraction_session_id,session_started_epoch_ms,start_epoch_ms,end_epoch_ms")
-                contractionSessions.forEach { session ->
-                    session.entries.forEach { entry ->
-                        val cols = listOf(
-                            session.id,
-                            session.startedAtEpochMs.toString(),
-                            entry.startEpochMs.toString(),
-                            entry.endEpochMs?.toString(),
-                        )
-                        appendLine(cols.joinToString(",") { csvField(it) })
-                    }
-                }
-            }
-            if (kickSessions.isNotEmpty()) {
-                appendLine()
-                appendLine("kick_session_id,started_at_epoch_ms,ended_at_epoch_ms,count")
-                kickSessions.forEach { session ->
+        }
+        if (contractionSessions.isNotEmpty()) {
+            appendLine()
+            appendLine("contraction_session_id,session_started_epoch_ms,start_epoch_ms,end_epoch_ms")
+            contractionSessions.forEach { session ->
+                session.entries.forEach { entry ->
                     val cols = listOf(
                         session.id,
                         session.startedAtEpochMs.toString(),
-                        session.endedAtEpochMs?.toString(),
-                        session.count.toString(),
+                        entry.startEpochMs.toString(),
+                        entry.endEpochMs?.toString(),
                     )
                     appendLine(cols.joinToString(",") { csvField(it) })
                 }
             }
         }
+        if (kickSessions.isNotEmpty()) {
+            appendLine()
+            appendLine("kick_session_id,started_at_epoch_ms,ended_at_epoch_ms,count")
+            kickSessions.forEach { session ->
+                val cols = listOf(
+                    session.id,
+                    session.startedAtEpochMs.toString(),
+                    session.endedAtEpochMs?.toString(),
+                    session.count.toString(),
+                )
+                appendLine(cols.joinToString(",") { csvField(it) })
+            }
+        }
     }
+}
 
-    private fun csvField(value: String?): String {
-        if (value == null) return ""
-        val needsQuotes = value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
-        return if (needsQuotes) "\"${value.replace("\"", "\"\"")}\"" else value
-    }
+private fun csvField(value: String?): String {
+    if (value == null) return ""
+    val needsQuotes = value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
+    return if (needsQuotes) "\"${value.replace("\"", "\"\"")}\"" else value
+}
 
-    private fun buildJsonExport(
-        days: List<CycleDay>,
-        pregnancies: List<PregnancyRecord>,
-        contractionSessions: List<ContractionSession>,
-        kickSessions: List<KickSession>,
-    ): String {
-        val export = buildJsonObject {
-            put("export_date", LocalDate.now(clock).toString())
-            put("app", "Solene")
-            put("version", _uiState.value.appVersion)
-            putJsonArray("cycle_days") {
-                days.forEach { day ->
+internal fun buildJsonExport(
+    days: List<CycleDay>,
+    pregnancies: List<PregnancyRecord>,
+    exportDate: LocalDate,
+    appVersion: String,
+    contractionSessions: List<ContractionSession> = emptyList(),
+    kickSessions: List<KickSession> = emptyList(),
+): String {
+    val export = buildJsonObject {
+        put("export_date", exportDate.toString())
+        put("app", "Solene")
+        put("version", appVersion)
+        putJsonArray("cycle_days") {
+            days.forEach { day ->
+                addJsonObject {
+                    put("date", day.date.toString())
+                    day.cycleDayNumber?.let { put("cycle_day", it) }
+                    day.bleeding?.let { put("bleeding", it.name.lowercase(Locale.ROOT)) }
+                    if (day.bleedingExcluded) put("bleeding_excluded", true)
+                    day.temperature?.let { put("temperature", it) }
+                    if (day.temperatureExcluded) put("temperature_excluded", true)
+                    day.mucus?.let { put("mucus", it.name.lowercase(Locale.ROOT)) }
+                    day.cervix?.let {
+                        putJsonObject("cervix") {
+                            it.opening?.let { value -> put("opening", value.name.lowercase(Locale.ROOT)) }
+                            it.firmness?.let { value -> put("firmness", value.name.lowercase(Locale.ROOT)) }
+                            it.position?.let { value -> put("position", value.name.lowercase(Locale.ROOT)) }
+                        }
+                    }
+                    day.mood?.let { put("mood", it.name.lowercase(Locale.ROOT)) }
+                    if (day.pain.isNotEmpty()) {
+                        putJsonArray("pain") { day.pain.forEach { add(it.name.lowercase(Locale.ROOT)) } }
+                    }
+                    day.desire?.let { put("desire", it.name.lowercase(Locale.ROOT)) }
+                    day.note?.let { put("note", it) }
+                }
+            }
+        }
+        if (pregnancies.isNotEmpty()) {
+            putJsonArray("pregnancies") {
+                pregnancies.forEach { record ->
                     addJsonObject {
-                        put("date", day.date.toString())
-                        day.cycleDayNumber?.let { put("cycle_day", it) }
-                        day.bleeding?.let { put("bleeding", it.name.lowercase()) }
-                        if (day.bleedingExcluded) put("bleeding_excluded", true)
-                        day.temperature?.let { put("temperature", it) }
-                        if (day.temperatureExcluded) put("temperature_excluded", true)
-                        day.mucus?.let { put("mucus", it.name.lowercase()) }
-                        day.cervix?.let {
-                            putJsonObject("cervix") {
-                                it.opening?.let { value -> put("opening", value.name.lowercase()) }
-                                it.firmness?.let { value -> put("firmness", value.name.lowercase()) }
-                                it.position?.let { value -> put("position", value.name.lowercase()) }
-                            }
-                        }
-                        day.mood?.let { put("mood", it.name.lowercase()) }
-                        if (day.pain.isNotEmpty()) {
-                            putJsonArray("pain") { day.pain.forEach { add(it.name.lowercase()) } }
-                        }
-                        day.desire?.let { put("desire", it.name.lowercase()) }
-                        day.note?.let { put("note", it) }
+                        put("id", record.id)
+                        put("last_period_date", record.lastPeriodDate)
+                        put("due_date", record.dueDate)
+                        record.endedDate?.let { put("ended_date", it) }
+                        put("hide_after_end", record.hideAfterEnd)
                     }
                 }
             }
-            if (pregnancies.isNotEmpty()) {
-                putJsonArray("pregnancies") {
-                    pregnancies.forEach { record ->
-                        addJsonObject {
-                            put("id", record.id)
-                            put("last_period_date", record.lastPeriodDate)
-                            put("due_date", record.dueDate)
-                            record.endedDate?.let { put("ended_date", it) }
-                            put("hide_after_end", record.hideAfterEnd)
-                        }
-                    }
-                }
-            }
-            if (contractionSessions.isNotEmpty()) {
-                putJsonArray("contraction_sessions") {
-                    contractionSessions.forEach { session ->
-                        addJsonObject {
-                            put("id", session.id)
-                            put("started_at_epoch_ms", session.startedAtEpochMs)
-                            putJsonArray("entries") {
-                                session.entries.forEach { entry ->
-                                    addJsonObject {
-                                        put("start_epoch_ms", entry.startEpochMs)
-                                        entry.endEpochMs?.let { put("end_epoch_ms", it) }
-                                    }
+        }
+        if (contractionSessions.isNotEmpty()) {
+            putJsonArray("contraction_sessions") {
+                contractionSessions.forEach { session ->
+                    addJsonObject {
+                        put("id", session.id)
+                        put("started_at_epoch_ms", session.startedAtEpochMs)
+                        putJsonArray("entries") {
+                            session.entries.forEach { entry ->
+                                addJsonObject {
+                                    put("start_epoch_ms", entry.startEpochMs)
+                                    entry.endEpochMs?.let { put("end_epoch_ms", it) }
                                 }
                             }
                         }
                     }
                 }
             }
-            if (kickSessions.isNotEmpty()) {
-                putJsonArray("kick_sessions") {
-                    kickSessions.forEach { session ->
-                        addJsonObject {
-                            put("id", session.id)
-                            put("started_at_epoch_ms", session.startedAtEpochMs)
-                            session.endedAtEpochMs?.let { put("ended_at_epoch_ms", it) }
-                            put("count", session.count)
-                        }
+        }
+        if (kickSessions.isNotEmpty()) {
+            putJsonArray("kick_sessions") {
+                kickSessions.forEach { session ->
+                    addJsonObject {
+                        put("id", session.id)
+                        put("started_at_epoch_ms", session.startedAtEpochMs)
+                        session.endedAtEpochMs?.let { put("ended_at_epoch_ms", it) }
+                        put("count", session.count)
                     }
                 }
             }
         }
-        return prettyJson.encodeToString(JsonObject.serializer(), export)
     }
-
-    private companion object {
-        val prettyJson = Json { prettyPrint = true }
-    }
+    return prettyExportJson.encodeToString(JsonObject.serializer(), export)
 }
