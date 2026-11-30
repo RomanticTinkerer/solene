@@ -20,10 +20,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.ui.components.CycleProgressRing
+import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneButtonXLarge
+import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneInfoCard
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 /**
  * Home screen — the main dashboard of Solene.
@@ -40,6 +43,21 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showDueDatePicker by remember { mutableStateOf(false) }
+
+    if (showDueDatePicker) {
+        uiState.activePregnancyDueDate?.let { currentDue ->
+            SoleneDatePickerDialog(
+                initialDate = currentDue,
+                confirmLabel = "Save",
+                onDateSelected = { picked ->
+                    viewModel.updateDueDate(picked)
+                    showDueDatePicker = false
+                },
+                onDismiss = { showDueDatePicker = false },
+            )
+        }
+    }
 
     if (uiState.isLoading) {
         Box(
@@ -67,112 +85,132 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        // ── Hero: Wavy Circular Progress Ring ──
-        if (uiState.cycleLength > 0 && uiState.cycleDayNumber > 0) {
-            CycleProgressRing(
-                progress = uiState.cycleProgress,
-                cycleDayNumber = uiState.cycleDayNumber,
-                totalDays = uiState.cycleLength,
-                modifier = Modifier.size(220.dp),
+        val activeDueDate = uiState.activePregnancyDueDate
+        if (activeDueDate != null) {
+            PregnancyHomeCard(
+                gestationalAgeText = uiState.gestationalAgeText.orEmpty(),
+                dueDate = activeDueDate,
+                onUpdateDueDate = { showDueDatePicker = true },
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = "Due dates are estimates, not medical advice.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         } else {
+            // ── Hero: Wavy Circular Progress Ring ──
+            if (uiState.cycleLength > 0 && uiState.cycleDayNumber > 0) {
+                CycleProgressRing(
+                    progress = uiState.cycleProgress,
+                    cycleDayNumber = uiState.cycleDayNumber,
+                    totalDays = uiState.cycleLength,
+                    modifier = Modifier.size(220.dp),
+                )
+            } else {
+                Text(
+                    text = if (uiState.awaitingPostPregnancyPeriod) {
+                        "Pregnancy ended. Log your next period to resume cycle tracking."
+                    } else {
+                        "Complete onboarding to see your personalized cycle"
+                    },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            // ── Fertility Status Card ──
+            uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertility ->
+                val fertilityIcon = when (fertility.status) {
+                    FertilityLevel.FERTILE -> Icons.Filled.FavoriteBorder
+                    else -> Icons.Filled.WaterDrop
+                }
+                val fertilityLabel = when (fertility.status) {
+                    FertilityLevel.FERTILE -> "Fertile"
+                    FertilityLevel.INFERTILE -> "Infertile"
+                    FertilityLevel.UNKNOWN -> "Unknown"
+                }
+
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Icon(
+                            imageVector = fertilityIcon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Phase ${fertility.phase} • $fertilityLabel",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = fertility.statusText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // ── Prediction Card (on-device XGBoost) ──
+            uiState.daysUntilNextPeriod?.let { days ->
+                SoleneInfoCard(
+                    title = "Next Period",
+                    value = when {
+                        days > 1 -> "in $days days"
+                        days == 1 -> "Tomorrow"
+                        days == 0 -> "Expected today"
+                        days == -1 -> "1 day late"
+                        else -> "${-days} days late"
+                    },
+                    subtitle = buildString {
+                        uiState.fertilityStatus?.predictedNextPeriod?.let {
+                            append("Predicted: ${it.monthValue}/${it.dayOfMonth}")
+                        }
+                        append(
+                            if (uiState.fertilityStatus?.usedOnDeviceModel == true) {
+                                " · on-device model"
+                            } else {
+                                " · from your cycle history"
+                            }
+                        )
+                    },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             Text(
-                text = "Complete onboarding to see your personalized cycle",
-                style = MaterialTheme.typography.bodyLarge,
+                text = "Period dates are estimates. Fertility status applies NFP (Sensiplan) rules to " +
+                    "what you log; it is not medical advice, so double-check it yourself.",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // ── Fertility Status Card ──
-        uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertility ->
-            val fertilityIcon = when (fertility.status) {
-                FertilityLevel.FERTILE -> Icons.Filled.FavoriteBorder
-                else -> Icons.Filled.WaterDrop
-            }
-            val fertilityLabel = when (fertility.status) {
-                FertilityLevel.FERTILE -> "Fertile"
-                FertilityLevel.INFERTILE -> "Infertile"
-                FertilityLevel.UNKNOWN -> "Unknown"
-            }
-
-            ElevatedCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(
-                        imageVector = fertilityIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.size(32.dp),
-                    )
-                    Column {
-                        Text(
-                            text = "Phase ${fertility.phase} • $fertilityLabel",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = fertility.statusText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // ── Prediction Card (on-device XGBoost) ──
-        uiState.daysUntilNextPeriod?.let { days ->
-            SoleneInfoCard(
-                title = "Next Period",
-                value = when {
-                    days > 1 -> "in $days days"
-                    days == 1 -> "Tomorrow"
-                    days == 0 -> "Expected today"
-                    days == -1 -> "1 day late"
-                    else -> "${-days} days late"
-                },
-                subtitle = buildString {
-                    uiState.fertilityStatus?.predictedNextPeriod?.let {
-                        append("Predicted: ${it.monthValue}/${it.dayOfMonth}")
-                    }
-                    append(
-                        if (uiState.fertilityStatus?.usedOnDeviceModel == true) {
-                            " · on-device model"
-                        } else {
-                            " · from your cycle history"
-                        }
-                    )
-                },
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = "Period dates are estimates. Fertility status applies NFP (Sensiplan) rules to " +
-                "what you log; it is not medical advice, so double-check it yourself.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
 
         Spacer(modifier = Modifier.height(32.dp))
 
@@ -194,5 +232,53 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun PregnancyHomeCard(
+    gestationalAgeText: String,
+    dueDate: LocalDate,
+    onUpdateDueDate: () -> Unit,
+) {
+    val dueDateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Pregnancy",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = gestationalAgeText,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Estimated due date: ${dueDate.format(dueDateFormatter)}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            SoleneButtonSmall(onClick = onUpdateDueDate) {
+                Text("Update due date")
+            }
+        }
     }
 }

@@ -22,6 +22,7 @@ data class CalendarUiState(
     /** Days with anything logged, bleeding or not. */
     val loggedDays: Set<LocalDate> = emptySet(),
     val predictedBleedingDays: Set<LocalDate> = emptySet(),
+    val pregnancyWeekLabels: Map<LocalDate, String> = emptyMap(),
     val today: LocalDate,
 )
 
@@ -54,13 +55,20 @@ class CalendarViewModel @Inject constructor(
             bleedingDays = cycleRepository.getBleedingDays().toSet(),
             loggedDays = cycleRepository.getLoggedDays().map { it.date }.toSet(),
             predictedBleedingDays = cycleRepository.getPredictedBleedingDays().toSet(),
+            pregnancyWeekLabels = weekLabelsFor(if (today == old.today) old.currentMonth else YearMonth.from(today)),
             today = today,
         )
     }
 
     fun navigateMonth(delta: Int) {
+        val nextMonth = _uiState.value.currentMonth.plusMonths(delta.toLong())
         _uiState.value = _uiState.value.copy(
-            currentMonth = _uiState.value.currentMonth.plusMonths(delta.toLong()),
+            currentMonth = nextMonth,
+            pregnancyWeekLabels = weekLabelsFor(nextMonth),
         )
     }
+
+    private fun weekLabelsFor(month: YearMonth): Map<LocalDate, String> =
+        cycleRepository.getPregnancyWeekStartsForMonth(month.year, month.monthValue)
+            .mapValues { (_, week) -> "W$week" }
 }

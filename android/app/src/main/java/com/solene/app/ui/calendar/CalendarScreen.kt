@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.DayOfWeek
@@ -104,6 +105,7 @@ fun CalendarScreen(
             bleedingDays = uiState.bleedingDays,
             loggedDays = uiState.loggedDays,
             predictedDays = uiState.predictedBleedingDays,
+            pregnancyWeekLabels = uiState.pregnancyWeekLabels,
             onDayClick = onDayClick,
         )
 
@@ -120,7 +122,7 @@ fun CalendarScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // ── Legend ──
-        CalendarLegend()
+        CalendarLegend(hasPregnancyWeeks = uiState.pregnancyWeekLabels.isNotEmpty())
     }
 }
 
@@ -131,6 +133,7 @@ private fun CalendarGrid(
     bleedingDays: Set<LocalDate>,
     loggedDays: Set<LocalDate>,
     predictedDays: Set<LocalDate>,
+    pregnancyWeekLabels: Map<LocalDate, String>,
     onDayClick: (LocalDate) -> Unit,
 ) {
     val firstDayOfMonth = yearMonth.atDay(1)
@@ -165,6 +168,7 @@ private fun CalendarGrid(
                             isBleeding = isBleeding,
                             hasOtherData = date in loggedDays && !isBleeding,
                             isPredicted = isPredicted,
+                            weekLabel = pregnancyWeekLabels[date],
                             onClick = { onDayClick(date) }.takeUnless { date.isAfter(today) },
                             modifier = Modifier.weight(1f),
                         )
@@ -184,6 +188,7 @@ private fun CalendarDayCell(
     isBleeding: Boolean,
     hasOtherData: Boolean,
     isPredicted: Boolean,
+    weekLabel: String?,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -219,17 +224,30 @@ private fun CalendarDayCell(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = "$day",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-            color = if (onClick == null) textColor.copy(alpha = 0.5f) else textColor,
-        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "$day",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
+                color = if (onClick == null) textColor.copy(alpha = 0.5f) else textColor,
+            )
+            if (weekLabel != null) {
+                Text(
+                    text = weekLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isToday) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
         if (hasOtherData) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 6.dp)
+                    .padding(bottom = 4.dp)
                     .size(4.dp)
                     .background(MaterialTheme.colorScheme.primary, CircleShape),
             )
@@ -239,7 +257,7 @@ private fun CalendarDayCell(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarLegend() {
+private fun CalendarLegend(hasPregnancyWeeks: Boolean = false) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
@@ -263,6 +281,14 @@ private fun CalendarLegend() {
             label = "Predicted",
             hasBorder = true,
         )
+        if (hasPregnancyWeeks) {
+            Text(
+                text = "W# Pregnancy week",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 

@@ -2,6 +2,7 @@ package com.solene.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,6 +28,9 @@ data class HomeUiState(
     val daysUntilNextPeriod: Int? = null,
     val predictionNote: String? = null,
     val todayLogged: Boolean = false,
+    val activePregnancyDueDate: LocalDate? = null,
+    val gestationalAgeText: String? = null,
+    val awaitingPostPregnancyPeriod: Boolean = false,
     val isLoading: Boolean = false,
 )
 
@@ -55,6 +59,10 @@ class HomeViewModel @Inject constructor(
         val cycleLength = cycleRepository.getCurrentCycleLength()
         val progress = cycleRepository.getCycleProgress()
         val fertility = cycleRepository.getFertilityStatus()
+        val activePregnancyDueDate = PregnancyDates.parseDate(cycleRepository.getActivePregnancy()?.dueDate)
+        val gestationalAgeText = activePregnancyDueDate?.let {
+            PregnancyDates.gestationalAge(it, today)?.format() ?: "Before week 0"
+        }
 
         _uiState.value = HomeUiState(
             today = today,
@@ -66,7 +74,14 @@ class HomeViewModel @Inject constructor(
             daysUntilNextPeriod = fertility.daysUntilNextPeriod,
             predictionNote = fertility.statusText,
             todayLogged = cycleRepository.getTodayCycleDay()?.hasData() == true,
+            activePregnancyDueDate = activePregnancyDueDate,
+            gestationalAgeText = gestationalAgeText,
+            awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
             isLoading = false,
         )
+    }
+
+    fun updateDueDate(dueDate: LocalDate) {
+        cycleRepository.updatePregnancyDueDate(dueDate)
     }
 }

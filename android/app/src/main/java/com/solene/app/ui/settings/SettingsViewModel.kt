@@ -2,9 +2,11 @@ package com.solene.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
@@ -56,6 +58,14 @@ data class SettingsUiState(
     val developerOptionsEnabled: Boolean = false,
     val simulatedDate: LocalDate? = null,
     val devTapFeedback: DevTapFeedback? = null,
+    // Pregnancy mode
+    val activePregnancy: PregnancyRecord? = null,
+    val activePregnancyAgeText: String? = null,
+    val activePregnancyDueDate: LocalDate? = null,
+    val lastPeriodDateForStart: LocalDate? = null,
+    val showStartPregnancyDialog: Boolean = false,
+    val showDueDatePicker: Boolean = false,
+    val showEndPregnancyDialog: Boolean = false,
 )
 
 data class DevTapFeedback(
@@ -129,6 +139,9 @@ class SettingsViewModel @Inject constructor(
                     _uiState.value.stepGoalInput
                 }
                 hasLoadedProfile = true
+                val active = profile.activePregnancy
+                val due = PregnancyDates.parseDate(active?.dueDate)
+                val ageText = due?.let { PregnancyDates.gestationalAge(it, LocalDate.now(clock))?.format() }
                 _uiState.value = _uiState.value.copy(
                     dailyReminderEnabled = profile.reminderEnabled,
                     periodReminderEnabled = profile.periodReminderEnabled,
@@ -144,6 +157,10 @@ class SettingsViewModel @Inject constructor(
                         ?: ExportFormat.CSV,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
                     simulatedDate = profile.simulatedDate,
+                    activePregnancy = active,
+                    activePregnancyAgeText = ageText,
+                    activePregnancyDueDate = due,
+                    lastPeriodDateForStart = profile.lastPeriodDate,
                 )
             }
         }
@@ -183,9 +200,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             cycleRepository.updates.first()
             val days = cycleRepository.getLoggedDays()
+            val pregnancies = userPrefs.userProfile.first().pregnancyRecords
             val data = when (_uiState.value.exportFormat) {
-                ExportFormat.CSV -> buildCsvExport(days)
-                ExportFormat.JSON -> buildJsonExport(days)
+                ExportFormat.CSV -> buildCsvExport(days, pregnancies)
+                ExportFormat.JSON -> buildJsonExport(days, pregnancies)
             }
             _uiState.value = _uiState.value.copy(exportDataReady = data)
         }
@@ -317,7 +335,52 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun buildCsvExport(days: List<CycleDay>): String {
+    fun openStartPregnancyDialog() {
+        _uiState.value = _uiState.value.copy(showStartPregnancyDialog = true)
+    }
+
+    fun dismissStartPregnancyDialog() {
+        _uiState.value = _uiState.value.copy(showStartPregnancyDialog = false)
+    }
+
+    fun startPregnancy(lastPeriodDate: LocalDate, dueDate: LocalDate) {
+        _uiState.value = _uiState.value.copy(showStartPregnancyDialog = false)
+        viewModelScope.launch {
+            userPrefs.startPregnancy(lastPeriodDate, dueDate)
+        }
+    }
+
+    fun openDueDatePicker() {
+        _uiState.value = _uiState.value.copy(showDueDatePicker = true)
+    }
+
+    fun dismissDueDatePicker() {
+        _uiState.value = _uiState.value.copy(showDueDatePicker = false)
+    }
+
+    fun updatePregnancyDueDate(dueDate: LocalDate) {
+        _uiState.value = _uiState.value.copy(showDueDatePicker = false)
+        viewModelScope.launch {
+            userPrefs.updatePregnancyDueDate(dueDate)
+        }
+    }
+
+    fun openEndPregnancyDialog() {
+        _uiState.value = _uiState.value.copy(showEndPregnancyDialog = true)
+    }
+
+    fun dismissEndPregnancyDialog() {
+        _uiState.value = _uiState.value.copy(showEndPregnancyDialog = false)
+    }
+
+    fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean) {
+        _uiState.value = _uiState.value.copy(showEndPregnancyDialog = false)
+        viewModelScope.launch {
+            userPrefs.endPregnancy(endedDate, hideAfterEnd)
+        }
+    }
+
+    private fun buildCsvExport(days: List<CycleDay>, pregnancies: List<PregnancyRecord>): String {
         return buildString {
             appendLine("date,cycle_day,bleeding,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note")
             days.forEach { day ->
@@ -341,6 +404,20 @@ class SettingsViewModel @Inject constructor(
                 )
                 appendLine(columns.joinToString(",") { csvField(it) })
             }
+            if (pregnancies.isNotEmpty()) {
+                appendLine()
+                appendLine("pregnancy_id,last_period_date,due_date,ended_date,hide_after_end")
+                pregnancies.forEach { record ->
+                    val cols = listOf(
+                        record.id,
+                        record.lastPeriodDate,
+                        record.dueDate,
+                        record.endedDate,
+                        record.hideAfterEnd.toString(),
+                    )
+                    appendLine(cols.joinToString(",") { csvField(it) })
+                }
+            }
         }
     }
 
@@ -350,7 +427,7 @@ class SettingsViewModel @Inject constructor(
         return if (needsQuotes) "\"${value.replace("\"", "\"\"")}\"" else value
     }
 
-    private fun buildJsonExport(days: List<CycleDay>): String {
+    private fun buildJsonExport(days: List<CycleDay>, pregnancies: List<PregnancyRecord>): String {
         val export = buildJsonObject {
             put("export_date", LocalDate.now(clock).toString())
             put("app", "Solene")
@@ -377,6 +454,19 @@ class SettingsViewModel @Inject constructor(
                         }
                         day.desire?.let { put("desire", it.name.lowercase()) }
                         day.note?.let { put("note", it) }
+                    }
+                }
+            }
+            if (pregnancies.isNotEmpty()) {
+                putJsonArray("pregnancies") {
+                    pregnancies.forEach { record ->
+                        addJsonObject {
+                            put("id", record.id)
+                            put("last_period_date", record.lastPeriodDate)
+                            put("due_date", record.dueDate)
+                            record.endedDate?.let { put("ended_date", it) }
+                            put("hide_after_end", record.hideAfterEnd)
+                        }
                     }
                 }
             }
