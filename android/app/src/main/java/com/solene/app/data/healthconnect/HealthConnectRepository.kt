@@ -5,13 +5,16 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.reflect.KClass
 
 /**
  * Health Connect integration for Solene.
@@ -43,10 +46,14 @@ enum class HealthConnectAvailability {
 class HealthConnectRepository(private val context: Context) {
 
     companion object {
+        val BASAL_TEMPERATURE_PERMISSION =
+            HealthPermission.getReadPermission(BasalBodyTemperatureRecord::class)
+
         val PERMISSIONS = setOf(
             HealthPermission.getReadPermission(HeartRateRecord::class),
             HealthPermission.getReadPermission(OxygenSaturationRecord::class),
             HealthPermission.getReadPermission(BodyTemperatureRecord::class),
+            BASAL_TEMPERATURE_PERMISSION,
             HealthPermission.getReadPermission(RestingHeartRateRecord::class),
             HealthPermission.getReadPermission(RespiratoryRateRecord::class),
             HealthPermission.getReadPermission(BloodPressureRecord::class),
@@ -80,6 +87,102 @@ class HealthConnectRepository(private val context: Context) {
         }
     }
 
+    suspend fun hasBasalTemperaturePermission(): Boolean {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
+        return try {
+            BASAL_TEMPERATURE_PERMISSION in getClient().permissionController.getGrantedPermissions()
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Reads the latest [BasalBodyTemperatureRecord] for [date] when permission is already granted.
+     * Never falls back to BodyTemperatureRecord or SkinTemperatureRecord.
+     */
+    suspend fun readBasalTemperatureForDate(date: LocalDate): TemperaturePrefill? {
+        if (!hasBasalTemperaturePermission()) return null
+        val client = getClient()
+        val defaultZone = ZoneId.systemDefault()
+        val range = TimeRangeFilter.between(
+            date.minusDays(1).atStartOfDay(defaultZone).toInstant(),
+            date.plusDays(2).atStartOfDay(defaultZone).toInstant(),
+        )
+        val samples = readAllRecords(client, BasalBodyTemperatureRecord::class, range).map {
+            InstantVitalSample(it.time, it.zoneOffset, it.temperature.inCelsius, it.metadata.dataOrigin.packageName)
+        }
+        return resolveTemperaturePrefill(
+            loggedTemperature = null,
+            basalRecords = samples,
+            targetDate = date,
+            fallbackZone = defaultZone,
+        )
+    }
+
+    /**
+     * Reads one [DailyWearableSummary] per calendar day for the last [days] days.
+     */
+    suspend fun readDailyHistory(days: Int): List<DailyWearableSummary> {
+        if (days <= 0) return emptyList()
+        val today = LocalDate.now()
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) {
+            return buildDailyWearableHistory(days = days, endDate = today)
+        }
+
+        val client = getClient()
+        val defaultZone = ZoneId.systemDefault()
+        val startDate = today.minusDays((days - 1).toLong())
+        // Pad +/- 1 day in system zone so records in any ZoneOffset falling on [startDate..today] are fetched.
+        val instantRange = TimeRangeFilter.between(
+            startDate.minusDays(1).atStartOfDay(defaultZone).toInstant(),
+            today.plusDays(2).atStartOfDay(defaultZone).toInstant(),
+        )
+
+        val restingHr = readAllRecords(client, RestingHeartRateRecord::class, instantRange).map {
+            InstantVitalSample(it.time, it.zoneOffset, it.beatsPerMinute, it.metadata.dataOrigin.packageName)
+        }
+        val basalTemp = readAllRecords(client, BasalBodyTemperatureRecord::class, instantRange).map {
+            InstantVitalSample(it.time, it.zoneOffset, it.temperature.inCelsius, it.metadata.dataOrigin.packageName)
+        }
+        val skinTemp = readAllRecords(client, SkinTemperatureRecord::class, instantRange).mapNotNull { record ->
+            val deltas = record.deltas
+            if (deltas.isEmpty()) {
+                null
+            } else {
+                IntervalVitalSample(
+                    startTime = record.startTime,
+                    startZoneOffset = record.startZoneOffset,
+                    endTime = record.endTime,
+                    endZoneOffset = record.endZoneOffset,
+                    value = deltas.map { it.delta.inCelsius }.average(),
+                    sourceApp = record.metadata.dataOrigin.packageName,
+                )
+            }
+        }
+        val sleep = readAllRecords(client, SleepSessionRecord::class, instantRange).map {
+            IntervalVitalSample(
+                startTime = it.startTime,
+                startZoneOffset = it.startZoneOffset,
+                endTime = it.endTime,
+                endZoneOffset = it.endZoneOffset,
+                value = ChronoUnit.MINUTES.between(it.startTime, it.endTime).coerceAtLeast(0),
+                sourceApp = it.metadata.dataOrigin.packageName,
+            )
+        }
+        val stepsByDate = readDailySteps(client, startDate, today)
+
+        return buildDailyWearableHistory(
+            days = days,
+            endDate = today,
+            restingHeartRate = restingHr,
+            basalTemperature = basalTemp,
+            skinTemperatureDelta = skinTemp,
+            sleepSessions = sleep,
+            stepsByDate = stepsByDate,
+            fallbackZone = defaultZone,
+        )
+    }
+
     /**
      * Reads the latest vitals from Health Connect, looking back up to 24 hours
      * for most records, and up to 7 days for steps and sleep.
@@ -111,6 +214,60 @@ class HealthConnectRepository(private val context: Context) {
             stepsToday = steps,
             sleepDurationMinutes = sleep,
         )
+    }
+
+    private suspend fun <T : Record> readAllRecords(
+        client: HealthConnectClient,
+        recordType: KClass<T>,
+        timeRangeFilter: TimeRangeFilter,
+    ): List<T> {
+        return try {
+            val all = mutableListOf<T>()
+            var pageToken: String? = null
+            do {
+                val response = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = recordType,
+                        timeRangeFilter = timeRangeFilter,
+                        pageToken = pageToken,
+                    ),
+                )
+                all.addAll(response.records)
+                pageToken = response.pageToken
+            } while (pageToken != null)
+            all
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun readDailySteps(
+        client: HealthConnectClient,
+        startDate: LocalDate,
+        endDate: LocalDate,
+    ): Map<LocalDate, Long> {
+        return try {
+            val buckets = client.aggregateGroupByPeriod(
+                AggregateGroupByPeriodRequest(
+                    metrics = setOf(StepsRecord.COUNT_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(
+                        startDate.atStartOfDay(),
+                        endDate.plusDays(1).atStartOfDay(),
+                    ),
+                    timeRangeSlicer = Period.ofDays(1),
+                ),
+            )
+            buildMap {
+                for (bucket in buckets) {
+                    val count = bucket.result[StepsRecord.COUNT_TOTAL]
+                    if (count != null && count > 0) {
+                        put(bucket.startTime.toLocalDate(), count)
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
     }
 
     private suspend fun readLatestHeartRate(
