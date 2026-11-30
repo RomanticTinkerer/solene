@@ -111,7 +111,7 @@ Verified by grep in `android/app/src/main/java/com/solene/app/`:
 ## Milestones
 
 1. **Done:** Unlock gesture (7 taps on Version), Developer options section shell, off switch, test notification buttons.
-2. **Injected `Clock` and simulated today:**
+2. **Done:** Injected `Clock` and simulated today (onboarding and Health Connect still read the real date):
    - Acceptance checks:
      - All 28 `.now()` call sites across the 16 files go through injected `Clock` (or `today` from ViewModel state).
      - Setting a simulated date in Developer options updates Home, Calendar, Stats, Day Log, and the global `"Simulated date: ..."` banner immediately.
