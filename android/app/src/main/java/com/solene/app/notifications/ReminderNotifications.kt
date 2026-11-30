@@ -41,6 +41,10 @@ class ReminderNotifications @Inject constructor(
                     .setName("Period reminder")
                     .setDescription("A heads-up a few days before your predicted period")
                     .build(),
+                NotificationChannelCompat.Builder(CHANNEL_WELLBEING, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName("Evening well-being check")
+                    .setDescription("An optional evening nudge based on your daily step goal")
+                    .build(),
             ),
         )
     }
@@ -74,6 +78,19 @@ class ReminderNotifications @Inject constructor(
                 .setContentText(
                     "Predicted for ${nextPeriod.format(DateTimeFormatter.ofPattern("MMM d"))}. This is an estimate.",
                 )
+                .build(),
+        )
+    }
+
+    fun showWellbeingReminder(copy: WellbeingNotificationCopy) {
+        val open = Intent(context, MainActivity::class.java)
+            .setAction(ACTION_LOG_TODAY)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        post(
+            id = ID_WELLBEING,
+            notification = builder(CHANNEL_WELLBEING, open)
+                .setContentTitle(copy.title)
+                .setContentText(copy.text)
                 .build(),
         )
     }
@@ -114,7 +131,9 @@ class ReminderNotifications @Inject constructor(
         const val ACTION_LOG_TODAY = "com.solene.app.action.LOG_TODAY"
         private const val CHANNEL_DAILY = "daily_log"
         private const val CHANNEL_PERIOD = "period"
+        private const val CHANNEL_WELLBEING = "wellbeing_check"
         private const val ID_DAILY = 1
         private const val ID_PERIOD = 2
+        private const val ID_WELLBEING = 3
     }
 }

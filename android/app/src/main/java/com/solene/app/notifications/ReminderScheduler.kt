@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ class ReminderScheduler @Inject constructor(
     private val cycleRepository: CycleRepository,
     private val notifications: ReminderNotifications,
     private val clock: Clock,
+    private val healthConnect: HealthConnectRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
@@ -64,6 +66,16 @@ class ReminderScheduler @Inject constructor(
                 null
             },
         )
+        val wellbeingTime = ReminderTime.parse(profile.wellbeingCheckTime, ReminderTime.WELLBEING_DEFAULT)
+        setAlarm(
+            ACTION_WELLBEING,
+            REQUEST_WELLBEING,
+            if (active && profile.wellbeingCheckEnabled && (profile.stepGoal ?: 0) > 0) {
+                ReminderSchedule.nextDaily(now, wellbeingTime)
+            } else {
+                null
+            },
+        )
     }
 
     /** Posts the reminder for a fired alarm unless it was turned off or is no longer needed. */
@@ -84,6 +96,24 @@ class ReminderScheduler @Inject constructor(
                     notifications.showPeriodReminder(nextPeriod, LocalDate.now(clock))
                     cycleStart?.let { userPrefs.markPeriodReminderSent(it) }
                 }
+            }
+            ACTION_WELLBEING -> {
+                val todayDay = cycleRepository.getTodayCycleDay()
+                val stepsToday = if (
+                    profile.wellbeingCheckEnabled &&
+                    (profile.stepGoal ?: 0) > 0 &&
+                    !shouldSkipWellbeingCheck(todayDay)
+                ) {
+                    healthConnect.readTodayStepsForWellbeing()
+                } else {
+                    null
+                }
+                evaluateEveningStepCheck(
+                    enabled = profile.wellbeingCheckEnabled,
+                    stepGoal = profile.stepGoal,
+                    today = todayDay,
+                    stepsToday = stepsToday,
+                )?.let { notifications.showWellbeingReminder(it) }
             }
         }
     }
@@ -108,7 +138,9 @@ class ReminderScheduler @Inject constructor(
     companion object {
         const val ACTION_DAILY = "com.solene.app.action.DAILY_REMINDER"
         const val ACTION_PERIOD = "com.solene.app.action.PERIOD_REMINDER"
+        const val ACTION_WELLBEING = "com.solene.app.action.WELLBEING_CHECK"
         private const val REQUEST_DAILY = 1
         private const val REQUEST_PERIOD = 2
+        private const val REQUEST_WELLBEING = 3
     }
 }

@@ -32,13 +32,14 @@ object ReminderSchedule {
 /** The reminder time as stored in preferences, e.g. "08:00 AM". */
 object ReminderTime {
     val DEFAULT: LocalTime = LocalTime.of(8, 0)
+    val WELLBEING_DEFAULT: LocalTime = LocalTime.of(19, 0)
     private val stored = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
 
-    fun parse(text: String): LocalTime {
+    fun parse(text: String, default: LocalTime = DEFAULT): LocalTime {
         val trimmed = text.trim()
         return runCatching { LocalTime.parse(trimmed.uppercase(Locale.US), stored) }
             .recoverCatching { LocalTime.parse(trimmed) }
-            .getOrDefault(DEFAULT)
+            .getOrDefault(default)
     }
 
     fun format(time: LocalTime): String = time.format(stored)

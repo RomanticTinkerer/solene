@@ -2,7 +2,9 @@ package com.solene.app.data.healthconnect
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
@@ -48,6 +50,10 @@ class HealthConnectRepository(private val context: Context) {
     companion object {
         val BASAL_TEMPERATURE_PERMISSION =
             HealthPermission.getReadPermission(BasalBodyTemperatureRecord::class)
+        val STEPS_PERMISSION =
+            HealthPermission.getReadPermission(StepsRecord::class)
+        const val BACKGROUND_READ_PERMISSION =
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
 
         val PERMISSIONS = setOf(
             HealthPermission.getReadPermission(HeartRateRecord::class),
@@ -57,7 +63,7 @@ class HealthConnectRepository(private val context: Context) {
             HealthPermission.getReadPermission(RestingHeartRateRecord::class),
             HealthPermission.getReadPermission(RespiratoryRateRecord::class),
             HealthPermission.getReadPermission(BloodPressureRecord::class),
-            HealthPermission.getReadPermission(StepsRecord::class),
+            STEPS_PERMISSION,
             HealthPermission.getReadPermission(SleepSessionRecord::class),
         )
     }
@@ -93,6 +99,64 @@ class HealthConnectRepository(private val context: Context) {
             BASAL_TEMPERATURE_PERMISSION in getClient().permissionController.getGrantedPermissions()
         } catch (e: Exception) {
             false
+        }
+    }
+
+    @OptIn(ExperimentalFeatureAvailabilityApi::class)
+    fun isBackgroundReadAvailable(): Boolean {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
+        return runCatching {
+            getClient().features.getFeatureStatus(
+                HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND,
+            ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        }.getOrDefault(false)
+    }
+
+    fun wellbeingPermissions(): Set<String> =
+        if (isBackgroundReadAvailable()) {
+            setOf(STEPS_PERMISSION, BACKGROUND_READ_PERMISSION)
+        } else {
+            setOf(STEPS_PERMISSION)
+        }
+
+    suspend fun missingWellbeingPermissions(): Set<String> {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return emptySet()
+        return try {
+            val required = wellbeingPermissions()
+            val granted = getClient().permissionController.getGrantedPermissions()
+            if (required.all { it in granted }) emptySet() else required
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    suspend fun canReadStepsInBackground(): Boolean {
+        if (!isBackgroundReadAvailable()) return false
+        return try {
+            val granted = getClient().permissionController.getGrantedPermissions()
+            STEPS_PERMISSION in granted && BACKGROUND_READ_PERMISSION in granted
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Reads today's step total from a background context, or null when unavailable or denied.
+     */
+    suspend fun readTodayStepsForWellbeing(): Long? {
+        if (!canReadStepsInBackground()) return null
+        return try {
+            val now = Instant.now()
+            val startOfDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+            val response = getClient().aggregate(
+                AggregateRequest(
+                    metrics = setOf(StepsRecord.COUNT_TOTAL),
+                    timeRangeFilter = TimeRangeFilter.between(startOfDay, now),
+                ),
+            )
+            response[StepsRecord.COUNT_TOTAL] ?: 0L
+        } catch (_: Exception) {
+            null
         }
     }
 

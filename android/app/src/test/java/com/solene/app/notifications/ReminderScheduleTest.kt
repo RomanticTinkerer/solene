@@ -57,6 +57,7 @@ class ReminderScheduleTest {
         assertEquals(LocalTime.of(19, 30), ReminderTime.parse("07:30 pm"))
         assertEquals(LocalTime.of(19, 45), ReminderTime.parse("19:45"))
         assertEquals(ReminderTime.DEFAULT, ReminderTime.parse("not a time"))
+        assertEquals(ReminderTime.WELLBEING_DEFAULT, ReminderTime.parse("not a time", ReminderTime.WELLBEING_DEFAULT))
     }
 
     @Test
