@@ -14,6 +14,9 @@ data class DailyWearableSummary(
     val sleepMinutes: Long? = null,
     val steps: Long? = null,
     val activeCaloriesKcal: Double? = null,
+    val restingHeartRateAt: Instant? = null,
+    val basalTemperatureAt: Instant? = null,
+    val skinTemperatureAt: Instant? = null,
 )
 
 data class TemperaturePrefill(
@@ -73,7 +76,7 @@ fun buildDailyWearableHistory(
     val rhrByDate = latestInstantByDate(restingHeartRate, fallbackZone) { it > 0 }
     val basalByDate = latestInstantByDate(basalTemperature, fallbackZone) {
         it.isFinite() && it in MIN_BASAL_TEMP_CELSIUS..MAX_BASAL_TEMP_CELSIUS
-    }.mapValues { (_, v) -> roundTwoDecimals(v) }
+    }
     val skinByDate = latestIntervalByDate(skinTemperatureDelta, fallbackZone) { it.isFinite() }
     val sleepByDate = sleepMinutesByDate(sleepSessions, fallbackZone)
 
@@ -82,11 +85,14 @@ fun buildDailyWearableHistory(
         val date = endDate.minusDays(daysAgo.toLong())
         DailyWearableSummary(
             date = date,
-            restingHeartRateBpm = rhrByDate[date],
-            basalTemperatureCelsius = basalByDate[date],
-            skinTemperatureDeltaCelsius = skinByDate[date],
+            restingHeartRateBpm = rhrByDate[date]?.value,
+            basalTemperatureCelsius = basalByDate[date]?.value?.let(::roundTwoDecimals),
+            skinTemperatureDeltaCelsius = skinByDate[date]?.value,
             sleepMinutes = sleepByDate[date],
             steps = stepsByDate[date]?.takeIf { it > 0 },
+            restingHeartRateAt = rhrByDate[date]?.time,
+            basalTemperatureAt = basalByDate[date]?.time,
+            skinTemperatureAt = skinByDate[date]?.endTime,
         )
     }
 }
@@ -118,7 +124,7 @@ private fun <T> latestInstantByDate(
     samples: List<InstantVitalSample<T>>,
     fallbackZone: ZoneId,
     isValid: (T) -> Boolean,
-): Map<LocalDate, T> {
+): Map<LocalDate, InstantVitalSample<T>> {
     return samples
         .asSequence()
         .filter { isValid(it.value) }
@@ -126,7 +132,6 @@ private fun <T> latestInstantByDate(
         .mapValues { (_, daySamples) ->
             daySamples
                 .maxWith(compareBy<InstantVitalSample<T>> { it.time }.thenBy { it.sourceApp.orEmpty() })
-                .value
         }
 }
 
@@ -134,7 +139,7 @@ private fun <T> latestIntervalByDate(
     samples: List<IntervalVitalSample<T>>,
     fallbackZone: ZoneId,
     isValid: (T) -> Boolean,
-): Map<LocalDate, T> {
+): Map<LocalDate, IntervalVitalSample<T>> {
     return samples
         .asSequence()
         .filter { isValid(it.value) }
@@ -142,7 +147,6 @@ private fun <T> latestIntervalByDate(
         .mapValues { (_, daySamples) ->
             daySamples
                 .maxWith(compareBy<IntervalVitalSample<T>> { it.endTime }.thenBy { it.sourceApp.orEmpty() })
-                .value
         }
 }
 
