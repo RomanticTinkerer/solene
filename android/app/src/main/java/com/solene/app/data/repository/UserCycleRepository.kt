@@ -63,11 +63,21 @@ class UserCycleRepository @Inject constructor(
 
     init {
         scope.launch {
-            combine(userPrefs.userProfile, userPrefs.loggedCycleDays) { profile, stored ->
-                // Installs from before onboarding saved its period have nothing stored yet.
-                buildSnapshot(profile, stored ?: buildOnboardingBleedingDays(profile))
-            }.collect { snapshot.value = it }
+            combine(userPrefs.userProfile, userPrefs.loggedCycleDays) { _, _ -> }
+                .collect {
+                    writeLock.withLock {
+                        val (profile, days) = readPersisted()
+                        snapshot.value = buildSnapshot(profile, days)
+                    }
+                }
         }
+    }
+
+    private suspend fun readPersisted(): Pair<UserProfile, List<CycleDay>> {
+        val profile = userPrefs.userProfile.first()
+        // Installs from before onboarding saved its period have nothing stored yet.
+        val days = userPrefs.loggedCycleDays.first() ?: buildOnboardingBleedingDays(profile)
+        return profile to days
     }
 
     private fun buildSnapshot(profile: UserProfile, days: List<CycleDay>): Snapshot {
@@ -212,14 +222,14 @@ class UserCycleRepository @Inject constructor(
     override fun saveCycleDay(day: CycleDay) {
         scope.launch {
             writeLock.withLock {
-                val current = snapshot.filterNotNull().first()
-                val others = current.loggedDays.filterNot { it.date == day.date }
+                val (profile, days) = readPersisted()
+                val others = days.filterNot { it.date == day.date }
                 val updated = if (day.hasData()) {
                     (others + day.copy(cycleDayNumber = null)).sortedBy { it.date }
                 } else {
                     others
                 }
-                snapshot.value = buildSnapshot(current.profile, updated)
+                snapshot.value = buildSnapshot(profile, updated)
                 userPrefs.saveLoggedCycleDays(updated)
             }
         }
