@@ -223,17 +223,20 @@ Two honest caveats to print nowhere and remember here:
 
 Each is one PR. Order matters: 1 unlocks 2, 2 unlocks 3.
 
-**M1: the backtest function and its Stats card.**
+**M1: the backtest function and its Stats card (done).**
+- Shipped as `PredictionBacktest.run` (`data/prediction/PredictionBacktest.kt`), computed once per snapshot in `UserCycleRepository` and read through `CycleRepository.getPredictionBacktest()`. Only the last 7 eligible cycles are replayed. The card reads "Estimates were within 2 days for 5 of your last 7 cycles" with "Off by 1.4 days on average" below. It shows from 2 checks (`MIN_CHECKS_TO_SHOW`), which is what check (a) needs, not the 3 in "Screens and flows". Ovulation fields were left out of `PredictionCheck` until open question 4 is answered.
 - `data/prediction/PredictionBacktest.kt`, `CycleRepository.getPredictionBacktest()`, the card in `ui/stats/StatsScreen.kt`.
 - Checks: (a) with 3 completed logged cycles the card shows a count out of 2; (b) with 1 cycle the card is hidden; (c) a cycle entered at setup is never counted as a target; (d) the number matches a hand-worked example.
 - Test: `PredictionBacktestTest` builds four cycles of 28, 29, 28 and 30 days and asserts that checks are 3, that each predicted start is within the engine's clamp, and that the entered-at-setup exclusion holds.
 
-**M2: the prediction policy.**
+**M2: the prediction policy (done).**
+- `PredictionPolicy` sits next to `PredictionSource`. It is stored under `prediction_policy` and read into `UserProfile.predictionPolicy`, so the engine takes it from the profile it already gets. `PREFER_MODEL` uses the model whenever there is at least one completed cycle; `PREFER_MEAN` means the recent median (the engine no longer uses a plain mean).
 - `PredictionPolicy` enum, one DataStore key, `usesModel(history, policy)`, repository passes the stored value.
 - Checks: (a) `AUTO` reproduces today's behaviour, so every existing test in `CyclePredictionEngineTest` still passes unchanged; (b) `PREFER_MEAN` reports `USER_AVERAGE` with a two-cycle history; (c) an unknown stored string falls back to `AUTO`.
 - Test: one new case in `CyclePredictionEngineTest` per policy, plus a test that the repository's default key yields `AUTO`.
 
-**M3: pick the policy from the backtest.**
+**M3: pick the policy from the backtest (done).**
+- `PredictionBacktest.pickPolicy` runs the last 7 checks with `PREFER_MODEL` and with `PREFER_MEAN`. `UserCycleRepository.buildSnapshot` stores the winner when it differs from the stored policy. With no clear winner nothing is written, so an earlier choice stays. The card adds "Now using your own average. It was closer than the on-device model." (or the model version) when a policy was picked.
 - Run `PredictionBacktest.run` twice, once with each policy, and store the winner only when it is at least 0.5 days better over 5 or more checks. Otherwise leave `AUTO`.
 - Checks: (a) fewer than 5 checks never changes the stored policy; (b) a clear winner flips it; (c) a 0.2-day difference leaves it alone; (d) the Stats card names the source that won.
 - Test: `PredictionBacktestTest` with two synthetic histories, one where the model clearly wins and one where it clearly loses by a small margin.
