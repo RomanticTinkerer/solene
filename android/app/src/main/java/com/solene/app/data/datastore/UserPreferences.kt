@@ -15,6 +15,7 @@ import com.solene.app.domain.model.CervixState
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Medication
+import com.solene.app.domain.model.Exercise
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
@@ -174,6 +175,7 @@ private data class StoredCycleDay(
     val pain: List<String> = emptyList(),
     val symptoms: List<String> = emptyList(),
     val medication: List<String> = emptyList(),
+    val exercise: List<String> = emptyList(),
     val desire: String? = null,
     val note: String? = null,
     val tags: List<String> = emptyList(),
@@ -204,6 +206,7 @@ private fun StoredCycleDay.toCycleDay(): CycleDay? {
         pain = pain.mapNotNull { it.toEnumOrNull<PainType>() },
         symptoms = symptoms.mapNotNull { it.toEnumOrNull<Symptom>() },
         medication = medication.mapNotNull { it.toEnumOrNull<Medication>() },
+        exercise = exercise.mapNotNull { it.toEnumOrNull<Exercise>() },
         desire = desire.toEnumOrNull<DesireLevel>(),
         note = note,
         tags = tags,
@@ -229,6 +232,7 @@ private fun CycleDay.toStored() = StoredCycleDay(
     pain = pain.map { it.name },
     symptoms = symptoms.map { it.name },
     medication = medication.map { it.name },
+    exercise = exercise.map { it.name },
     desire = desire?.name,
     note = note,
     tags = tags,

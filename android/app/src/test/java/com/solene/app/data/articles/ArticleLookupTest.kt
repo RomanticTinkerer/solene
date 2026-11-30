@@ -26,7 +26,7 @@ class ArticleLookupTest {
         val repo = bundledRepo()
         val ids = listOf(
             "bleeding", "temperature", "mucus", "cervix", "mood", "pain", "medication",
-            "desire", "sex", "tests", "tags", "note",
+            "desire", "exercise", "sex", "tests", "tags", "note",
         )
 
         for (id in ids) {

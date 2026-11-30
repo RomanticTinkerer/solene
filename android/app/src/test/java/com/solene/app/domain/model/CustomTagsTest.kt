@@ -103,8 +103,8 @@ class CustomTagsTest {
         val day = CycleDay(date = date, note = "ok", tags = listOf("gym", "rest, then walk", "say \"hi\""))
 
         val rows = buildCsvExport(listOf(day), emptyList()).trim().lines()
-        assertTrue(rows[0].endsWith(",note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products"))
-        assertEquals("2026-10-12,,,,,,,,,,,ok,\"gym;rest, then walk;say \"\"hi\"\"\",,,,,,", rows[1])
+        assertTrue(rows[0].endsWith(",note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise"))
+        assertEquals("2026-10-12,,,,,,,,,,,ok,\"gym;rest, then walk;say \"\"hi\"\"\",,,,,,,", rows[1])
 
         val json = Json.parseToJsonElement(
             buildJsonExport(listOf(day, CycleDay(date = date.plusDays(1), note = "x")), emptyList(), date, "1.0.0"),

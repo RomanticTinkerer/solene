@@ -90,10 +90,10 @@ class CycleDayPeriodProductsTest {
 
         val csvRows = buildCsvExport(listOf(day), emptyList()).trim().lines()
         assertEquals(
-            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products",
+            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise",
             csvRows[0],
         )
-        assertEquals("2026-10-12,,medium,,,,,,,,,,,,,,,,cup;period_underwear", csvRows[1])
+        assertEquals("2026-10-12,,medium,,,,,,,,,,,,,,,,cup;period_underwear,", csvRows[1])
 
         val jsonText = buildJsonExport(listOf(day), emptyList(), exportDate = date, appVersion = "1.0.0")
         val dayObj = Json.parseToJsonElement(jsonText).jsonObject["cycle_days"]!!.jsonArray[0].jsonObject

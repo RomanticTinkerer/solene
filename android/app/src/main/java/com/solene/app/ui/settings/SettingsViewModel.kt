@@ -444,7 +444,7 @@ internal fun buildCsvExport(
     kickSessions: List<KickSession> = emptyList(),
 ): String {
     return buildString {
-        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products")
+        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise")
         days.forEach { day ->
             // opening/firmness/position, with an empty slot for anything not recorded
             val cervix = day.cervix?.let {
@@ -471,6 +471,7 @@ internal fun buildCsvExport(
                 day.symptoms.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.medication.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.periodProducts.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
+                day.exercise.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
             )
             appendLine(columns.joinToString(",") { csvField(it) })
         }
@@ -565,6 +566,9 @@ internal fun buildJsonExport(
                     }
                     if (day.medication.isNotEmpty()) {
                         putJsonArray("medication") { day.medication.forEach { add(it.name.lowercase(Locale.ROOT)) } }
+                    }
+                    if (day.exercise.isNotEmpty()) {
+                        putJsonArray("exercise") { day.exercise.forEach { add(it.name.lowercase(Locale.ROOT)) } }
                     }
                     day.desire?.let { put("desire", it.name.lowercase(Locale.ROOT)) }
                     day.note?.let { put("note", it) }

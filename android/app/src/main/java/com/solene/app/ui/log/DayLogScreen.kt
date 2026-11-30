@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Medication as MedicationIcon
@@ -43,6 +44,7 @@ import com.solene.app.domain.model.CervixOpening
 import com.solene.app.domain.model.CervixPosition
 import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Medication
+import com.solene.app.domain.model.Exercise
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
@@ -288,6 +290,14 @@ fun DayLogScreen(
             ChoiceChips(TestResult.entries, { it == uiState.ovulationTest }, viewModel::toggleOvulationTest)
             SubLabel("Pregnancy test")
             ChoiceChips(TestResult.entries, { it == uiState.pregnancyTest }, viewModel::togglePregnancyTest)
+        }
+
+        LogSection(
+            title = "Exercise",
+            icon = Icons.Outlined.FitnessCenter,
+            onInfoClick = { activeArticleId = "exercise" },
+        ) {
+            ChoiceChips(Exercise.entries, { it in uiState.exercise }, viewModel::toggleExercise)
         }
 
         LogSection(
