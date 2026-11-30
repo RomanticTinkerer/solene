@@ -132,12 +132,15 @@ class CyclePredictionEngine internal constructor(
                 PredictionSource.USER_AVERAGE
         }
 
-        profile.typicalOvulationDay?.let {
-            return it.coerceIn(MIN_OVULATION_DAY, latest) to PredictionSource.USER_ENTERED
-        }
-        profile.typicalLutealLength?.let {
-            return (cycleLength - it).coerceIn(MIN_OVULATION_DAY, latest) to
-                PredictionSource.USER_ENTERED
+        // Drop onboarding guesses once enough completed cycles exist to supersede them.
+        if (history.size < MIN_CYCLES_FOR_PERSONAL_MEAN) {
+            profile.typicalOvulationDay?.let {
+                return it.coerceIn(MIN_OVULATION_DAY, latest) to PredictionSource.USER_ENTERED
+            }
+            profile.typicalLutealLength?.let {
+                return (cycleLength - it).coerceIn(MIN_OVULATION_DAY, latest) to
+                    PredictionSource.USER_ENTERED
+            }
         }
 
         val modelDay = ovulationModel

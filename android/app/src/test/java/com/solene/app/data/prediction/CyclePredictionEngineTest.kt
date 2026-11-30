@@ -218,4 +218,29 @@ class CyclePredictionEngineTest {
         )
         assertEquals(14, ovPrediction.predictedOvulationDay)
     }
+
+    @Test
+    fun dropsOnboardingOvulationAndLutealGuessesOncePersonalHistoryReachesThreeCycles() {
+        val ovEntered = requireNotNull(
+            engine.predict(
+                profile(average = 28, history = listOf(35, 36, 34), ovulationDay = 14),
+                emptyList(),
+                start,
+                today,
+            ),
+        )
+        assertEquals(21, ovEntered.predictedOvulationDay)
+        assertEquals(PredictionSource.LUTEAL_ESTIMATE, ovEntered.ovulationSource)
+
+        val lutealEntered = requireNotNull(
+            engine.predict(
+                profile(average = 28, history = listOf(35, 36, 34), lutealLength = 10),
+                emptyList(),
+                start,
+                today,
+            ),
+        )
+        assertEquals(21, lutealEntered.predictedOvulationDay)
+        assertEquals(PredictionSource.LUTEAL_ESTIMATE, lutealEntered.ovulationSource)
+    }
 }
