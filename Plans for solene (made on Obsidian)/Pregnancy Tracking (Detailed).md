@@ -149,9 +149,9 @@ data class KickSession(
 
 Build order matches [[solene - Fork of drip - open source period tracker app]]: pregnancy mode first, 3D torso last.
 
-### Milestone 1: Pregnancy mode, cycle pause, and due date editing
+### Milestone 1: Pregnancy mode, cycle pause, and due date editing (Done)
 
-Add `PregnancyRecord` to `UserPreferences.kt`, Developer options toggle + start/update/end flows in `SettingsScreen.kt`, cycle pause in `UserCycleRepository.kt` and `CycleHistory.kt`, alarm cancellation in `ReminderScheduler.kt`, and Pregnancy card + week labels on `HomeScreen` / `CalendarScreen`.
+Implemented: `PregnancyRecord` in `UserPreferences.kt`, `PregnancyDates.kt`, Developer options toggle + start/update/end flows in `SettingsScreen.kt` / `SettingsViewModel.kt`, cycle pause and resumption in `UserCycleRepository.kt` and `CycleHistory.kt`, period reminder pause/cancellation in `ReminderScheduler.kt`, Pregnancy card with due date editing on `HomeScreen.kt`, and gestational week labels on `CalendarScreen.kt`, plus `CycleHistoryPregnancyTest` and `PregnancyDatesTest`.
 
 Acceptance checks:
 1. Starting pregnancy mode pauses period predictions, hides predicted bleeding on `CalendarScreen`, and cancels `ACTION_PERIOD`.
