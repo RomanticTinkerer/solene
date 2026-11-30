@@ -107,7 +107,7 @@ One deliberate difference from drip: sympto counts cycle days for the minus-8 ru
 
 Still open:
 
-- A confirmed temperature shift should replace the model's ovulation estimate for the current cycle, and measured ovulation days should feed `typicalOvulationDay` (the personal mean beats every model, see the table above).
+- **Done:** a confirmed temperature shift replaces the ovulation estimate for the current cycle (`PredictionSource.MEASURED`), and measured ovulation days from completed cycles supply the personal mean (`PredictionSource.USER_AVERAGE`) ahead of `typicalOvulationDay` and the model.
 - The calendar could show each day's phase; today only the Home card does.
 - drip lets bleeding be excluded from cycle detection; Solene does not yet (see [[Developer Options]]).
 
