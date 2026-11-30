@@ -8,7 +8,7 @@ Developer Options enabled by clicking the "Settings" tab 7 times to enable in th
 
 ## Where it stands
 
-Milestone 1 is shipped:
+Milestones 1 to 3 are shipped: the unlock, a simulated "today" through one injected `Clock` (`data/time/SoleneClock.kt`), and the read-only Prediction internals dialog. The pregnancy mode toggle also lives here for now. Milestone 1 in detail:
 
 - **Preferences (`android/app/src/main/java/com/solene/app/data/datastore/UserPreferences.kt`):** `UserProfile.developerOptionsEnabled` (default `false`), `PreferenceKeys.DEVELOPER_OPTIONS_ENABLED`, and `UserPreferencesRepository.updateDeveloperOptions(enabled)`.
 - **Unlock and actions (`android/app/src/main/java/com/solene/app/ui/settings/SettingsViewModel.kt`):** `evaluateDeveloperTap` counts 7 taps (`DEVELOPER_TAP_TARGET = 7`), shows a countdown toast from tap 4 (`DEVELOPER_TAP_COUNTDOWN_START = 4`), `onVersionTap` unlocks and persists the flag, `disableDeveloperOptions` turns it off, and `sendTestDailyReminder` / `sendTestPeriodReminder` trigger `ReminderNotifications`.
@@ -17,7 +17,7 @@ Milestone 1 is shipped:
 - **Unit test (`android/app/src/test/java/com/solene/app/ui/settings/DeveloperOptionsUnlockTest.kt`):** Covers the 7-tap countdown and already-unlocked message.
 - **Predictions (`android/app/src/main/java/com/solene/app/data/prediction/CyclePredictionEngine.kt`, `XgbOnDeviceModel.kt`):** `CyclePrediction` already returns `lengthSource` and `ovulationSource` (`PredictionSource`, including `MEASURED`), `buildFeatures(...)` builds the feature map, and `XgbOnDeviceModel.rmse` exposes held-out RMSE from `meta.metrics`.
 
-Not built yet: simulated "today" (`Clock` injection), cycle editing, pregnancy mode toggle, and demo data / reset actions.
+Not built yet: cycle editing and demo data / reset actions (Milestone 4).
 
 ## Data model
 
