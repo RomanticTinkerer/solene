@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.fertility.FertilitySigns
+import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
@@ -28,13 +29,21 @@ import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
 
+enum class TimePickerTarget {
+    REMINDER,
+    WELLBEING,
+}
+
 data class SettingsUiState(
     val dailyReminderEnabled: Boolean = false,
     val periodReminderEnabled: Boolean = false,
+    val wellbeingCheckEnabled: Boolean = false,
+    val wellbeingCheckTime: LocalTime = ReminderTime.WELLBEING_DEFAULT,
+    val stepGoalInput: String = "",
     val exportFormat: ExportFormat = ExportFormat.CSV,
     val isExportDropdownExpanded: Boolean = false,
     val reminderTime: LocalTime = ReminderTime.DEFAULT,
-    val showTimePicker: Boolean = false,
+    val timePickerTarget: TimePickerTarget? = null,
     val nfpMethod: String = FertilitySigns.MUCUS.label,
     val isNfpDropdownExpanded: Boolean = false,
     val appVersion: String = "1.0.0",
@@ -100,6 +109,7 @@ class SettingsViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
     private val reminderNotifications: ReminderNotifications,
     private val clock: Clock,
+    private val healthConnect: HealthConnectRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -107,13 +117,27 @@ class SettingsViewModel @Inject constructor(
 
     private var versionTapCount = 0
     private var feedbackSequence = 0
+    private var hasLoadedProfile = false
 
     init {
         viewModelScope.launch {
             userPrefs.userProfile.collect { profile ->
+                val currentParsedGoal = _uiState.value.stepGoalInput.toIntOrNull()?.takeIf { it > 0 }
+                val stepGoalInput = if (!hasLoadedProfile || profile.stepGoal != currentParsedGoal) {
+                    profile.stepGoal?.toString().orEmpty()
+                } else {
+                    _uiState.value.stepGoalInput
+                }
+                hasLoadedProfile = true
                 _uiState.value = _uiState.value.copy(
                     dailyReminderEnabled = profile.reminderEnabled,
                     periodReminderEnabled = profile.periodReminderEnabled,
+                    wellbeingCheckEnabled = profile.wellbeingCheckEnabled,
+                    wellbeingCheckTime = ReminderTime.parse(
+                        profile.wellbeingCheckTime,
+                        ReminderTime.WELLBEING_DEFAULT,
+                    ),
+                    stepGoalInput = stepGoalInput,
                     reminderTime = ReminderTime.parse(profile.reminderTime),
                     nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
@@ -171,15 +195,55 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(exportDataReady = null)
     }
 
-    fun toggleTimePicker() {
-        _uiState.value = _uiState.value.copy(showTimePicker = !_uiState.value.showTimePicker)
+    fun openTimePicker(target: TimePickerTarget) {
+        _uiState.value = _uiState.value.copy(timePickerTarget = target)
     }
 
-    fun setReminderTime(hour: Int, minute: Int) {
+    fun dismissTimePicker() {
+        _uiState.value = _uiState.value.copy(timePickerTarget = null)
+    }
+
+    fun setTimePickerValue(hour: Int, minute: Int) {
+        val target = _uiState.value.timePickerTarget ?: return
         val time = LocalTime.of(hour, minute)
-        _uiState.value = _uiState.value.copy(reminderTime = time, showTimePicker = false)
+        when (target) {
+            TimePickerTarget.REMINDER -> {
+                _uiState.value = _uiState.value.copy(reminderTime = time, timePickerTarget = null)
+                viewModelScope.launch {
+                    userPrefs.updateReminder(_uiState.value.dailyReminderEnabled, ReminderTime.format(time))
+                }
+            }
+            TimePickerTarget.WELLBEING -> {
+                _uiState.value = _uiState.value.copy(wellbeingCheckTime = time, timePickerTarget = null)
+                viewModelScope.launch {
+                    userPrefs.updateWellbeingCheck(_uiState.value.wellbeingCheckEnabled, ReminderTime.format(time))
+                }
+            }
+        }
+    }
+
+    fun getHealthPermissionContract() = healthConnect.getPermissionContract()
+
+    fun setWellbeingCheckEnabled(
+        enabled: Boolean,
+        onMissingHealthPermissions: (Set<String>) -> Unit = {},
+    ) {
+        _uiState.value = _uiState.value.copy(wellbeingCheckEnabled = enabled)
         viewModelScope.launch {
-            userPrefs.updateReminder(_uiState.value.dailyReminderEnabled, ReminderTime.format(time))
+            userPrefs.updateWellbeingCheck(enabled, ReminderTime.format(_uiState.value.wellbeingCheckTime))
+            if (enabled) {
+                val missing = healthConnect.missingWellbeingPermissions()
+                if (missing.isNotEmpty()) onMissingHealthPermissions(missing)
+            }
+        }
+    }
+
+    fun setStepGoalInput(input: String) {
+        val digits = input.filter { it.isDigit() }.take(6)
+        _uiState.value = _uiState.value.copy(stepGoalInput = digits)
+        val goal = digits.toIntOrNull()?.takeIf { it > 0 }
+        viewModelScope.launch {
+            userPrefs.updateStepGoal(goal)
         }
     }
 

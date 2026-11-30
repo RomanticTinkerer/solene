@@ -13,8 +13,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -83,6 +86,11 @@ fun SettingsScreen(
             enable()
         }
     }
+    val healthPermissionLauncher = rememberLauncherForActivityResult(
+        contract = viewModel.getHealthPermissionContract(),
+    ) { _ ->
+        // Background reads fall back to a neutral prompt when permissions are not granted.
+    }
 
     var activeToast by remember { mutableStateOf<Toast?>(null) }
     val showShortToast: (String) -> Unit = { message ->
@@ -120,23 +128,32 @@ fun SettingsScreen(
     }
 
     // Time Picker dialog
-    if (uiState.showTimePicker) {
+    uiState.timePickerTarget?.let { target ->
+        val initial = if (target == TimePickerTarget.WELLBEING) {
+            uiState.wellbeingCheckTime
+        } else {
+            uiState.reminderTime
+        }
         val timePickerState = rememberTimePickerState(
-            initialHour = uiState.reminderTime.hour,
-            initialMinute = uiState.reminderTime.minute,
+            initialHour = initial.hour,
+            initialMinute = initial.minute,
             is24Hour = DateFormat.is24HourFormat(context),
         )
         AlertDialog(
-            onDismissRequest = { viewModel.toggleTimePicker() },
+            onDismissRequest = { viewModel.dismissTimePicker() },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.setReminderTime(timePickerState.hour, timePickerState.minute)
+                    viewModel.setTimePickerValue(timePickerState.hour, timePickerState.minute)
                 }) { Text("OK") }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.toggleTimePicker() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.dismissTimePicker() }) { Text("Cancel") }
             },
-            title = { Text("Set Reminder Time") },
+            title = {
+                Text(
+                    if (target == TimePickerTarget.WELLBEING) "Set Check Time" else "Set Reminder Time",
+                )
+            },
             text = {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
@@ -341,12 +358,86 @@ fun SettingsScreen(
                     Icon(Icons.Outlined.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 },
                 trailingContent = {
-                    TextButton(onClick = { viewModel.toggleTimePicker() }) { Text("Change") }
+                    TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) }) { Text("Change") }
                 },
-                modifier = Modifier.clickable { viewModel.toggleTimePicker() },
+                modifier = Modifier.clickable { viewModel.openTimePicker(TimePickerTarget.REMINDER) },
             )
 
-            val wantsReminders = uiState.dailyReminderEnabled || uiState.periodReminderEnabled || permissionDenied
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+            val wellbeingTimeText = uiState.wellbeingCheckTime
+                .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+            ListItem(
+                headlineContent = {
+                    Text("Evening well-being check", style = MaterialTheme.typography.bodyLarge)
+                },
+                supportingContent = {
+                    Text(
+                        "Optional step check at $wellbeingTimeText",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = {
+                    Switch(
+                        checked = uiState.wellbeingCheckEnabled,
+                        onCheckedChange = { checked ->
+                            if (checked) {
+                                enableReminder {
+                                    viewModel.setWellbeingCheckEnabled(true) { missing ->
+                                        healthPermissionLauncher.launch(missing)
+                                    }
+                                }
+                            } else {
+                                viewModel.setWellbeingCheckEnabled(false)
+                            }
+                        },
+                    )
+                },
+            )
+
+            if (uiState.wellbeingCheckEnabled) {
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+                ListItem(
+                    headlineContent = { Text("Check time", style = MaterialTheme.typography.bodyLarge) },
+                    supportingContent = {
+                        Text(
+                            wellbeingTimeText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingContent = {
+                        TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) }) { Text("Change") }
+                    },
+                    modifier = Modifier.clickable { viewModel.openTimePicker(TimePickerTarget.WELLBEING) },
+                )
+
+                OutlinedTextField(
+                    value = uiState.stepGoalInput,
+                    onValueChange = { viewModel.setStepGoalInput(it) },
+                    label = { Text("Daily step goal") },
+                    placeholder = { Text("7000") },
+                    supportingText = { Text("Leave blank to turn step check off") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 56.dp, end = 16.dp, bottom = 12.dp),
+                )
+            }
+
+            val wantsReminders = uiState.dailyReminderEnabled ||
+                uiState.periodReminderEnabled ||
+                uiState.wellbeingCheckEnabled ||
+                permissionDenied
             if (!notificationsAllowed && wantsReminders) {
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 ListItem(
