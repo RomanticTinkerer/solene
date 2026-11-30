@@ -280,7 +280,7 @@ fun SettingsScreen(
 
     if (uiState.showStartPregnancyDialog) {
         StartPregnancyDialog(
-            initialLastPeriod = uiState.lastPeriodDateForStart ?: LocalDate.now(),
+            initialLastPeriod = uiState.lastPeriodDateForStart ?: uiState.today,
             onConfirm = { lastPeriod, due -> viewModel.startPregnancy(lastPeriod, due) },
             onDismiss = { viewModel.dismissStartPregnancyDialog() },
         )
@@ -299,7 +299,7 @@ fun SettingsScreen(
 
     if (uiState.showEndPregnancyDialog) {
         EndPregnancyDialog(
-            initialEndDate = LocalDate.now(),
+            initialEndDate = uiState.today,
             onConfirm = { endedDate, hideAfterEnd -> viewModel.endPregnancy(endedDate, hideAfterEnd) },
             onDismiss = { viewModel.dismissEndPregnancyDialog() },
         )

@@ -300,7 +300,7 @@ class UserCycleRepository @Inject constructor(
             profile().pregnancyRecords.any { it.endedDate != null }
 
     override fun getPregnancyWeekStartsForMonth(year: Int, month: Int): Map<LocalDate, Int> =
-        PregnancyDates.weekStartsInMonth(profile().pregnancyRecords, year, month, LocalDate.now())
+        PregnancyDates.weekStartsInMonth(profile().pregnancyRecords, year, month, LocalDate.now(clock))
 
     override fun updatePregnancyDueDate(dueDate: LocalDate) {
         scope.launch {

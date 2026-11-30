@@ -234,7 +234,7 @@ class UserCycleRepositoryTest {
             prefs.saveLoggedCycleDays(initialDays)
             prefs.startPregnancy(lastPeriodDate = p3, dueDate = p3.plusDays(280))
 
-            val repo = UserCycleRepository(prefs, engine)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
             repo.updates.first()
 
             // Active pregnancy: predictions and predicted bleeding paused; stats frozen at pre-pregnancy cycles

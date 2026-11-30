@@ -57,6 +57,7 @@ data class SettingsUiState(
     // Developer options
     val developerOptionsEnabled: Boolean = false,
     val simulatedDate: LocalDate? = null,
+    val today: LocalDate,
     val devTapFeedback: DevTapFeedback? = null,
     // Pregnancy mode
     val activePregnancy: PregnancyRecord? = null,
@@ -122,7 +123,7 @@ class SettingsViewModel @Inject constructor(
     private val healthConnect: HealthConnectRepository,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SettingsUiState())
+    private val _uiState = MutableStateFlow(SettingsUiState(today = LocalDate.now(clock)))
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     private var versionTapCount = 0
@@ -139,9 +140,10 @@ class SettingsViewModel @Inject constructor(
                     _uiState.value.stepGoalInput
                 }
                 hasLoadedProfile = true
+                val today = LocalDate.now(clock)
                 val active = profile.activePregnancy
                 val due = PregnancyDates.parseDate(active?.dueDate)
-                val ageText = due?.let { PregnancyDates.gestationalAge(it, LocalDate.now(clock))?.format() }
+                val ageText = due?.let { PregnancyDates.gestationalAge(it, today)?.format() }
                 _uiState.value = _uiState.value.copy(
                     dailyReminderEnabled = profile.reminderEnabled,
                     periodReminderEnabled = profile.periodReminderEnabled,
@@ -157,6 +159,7 @@ class SettingsViewModel @Inject constructor(
                         ?: ExportFormat.CSV,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
                     simulatedDate = profile.simulatedDate,
+                    today = today,
                     activePregnancy = active,
                     activePregnancyAgeText = ageText,
                     activePregnancyDueDate = due,
