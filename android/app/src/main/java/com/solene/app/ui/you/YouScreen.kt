@@ -153,6 +153,14 @@ fun YouScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            if (uiState.restingHeartRateTrend != null || uiState.temperatureTrend != null) {
+                CycleTrendsCard(
+                    restingHeartRate = uiState.restingHeartRateTrend,
+                    temperature = uiState.temperatureTrend,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
             // ── Health Library Card ──
             Card(
                 onClick = onOpenLibrary,
@@ -693,7 +701,7 @@ private fun EmptyHealthState(
 // ─── Shared Section Card ─────────────────────────────────────────────
 
 @Composable
-private fun SectionCard(
+internal fun SectionCard(
     title: String,
     icon: ImageVector,
     content: @Composable ColumnScope.() -> Unit,

@@ -3,9 +3,13 @@ package com.solene.app.ui.you
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.healthconnect.CycleTrend
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.HealthVitals
+import com.solene.app.data.healthconnect.TrendMetric
+import com.solene.app.data.healthconnect.buildCycleTrend
+import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import javax.inject.Inject
 
@@ -33,12 +38,15 @@ data class YouUiState(
     val healthVitals: HealthVitals = HealthVitals(),
     val isLoadingHealth: Boolean = false,
     val healthError: String? = null,
+    val restingHeartRateTrend: CycleTrend? = null,
+    val temperatureTrend: CycleTrend? = null,
 )
 
 @HiltViewModel
 class YouViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val healthConnect: HealthConnectRepository,
+    private val cycleRepository: CycleRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -107,8 +115,11 @@ class YouViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoadingHealth = true, healthError = null)
             try {
                 val vitals = healthConnect.readVitals()
+                val (restingHr, temperature) = runCatching { loadCycleTrends() }.getOrDefault(null to null)
                 _uiState.value = _uiState.value.copy(
                     healthVitals = vitals,
+                    restingHeartRateTrend = restingHr,
+                    temperatureTrend = temperature,
                     isLoadingHealth = false,
                 )
             } catch (e: Exception) {
@@ -118,6 +129,26 @@ class YouViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /**
+     * Cycle days follow the app clock (which may be simulated), while Health Connect history
+     * ends on the real date, so the read covers cycle start up to the real today.
+     */
+    private suspend fun loadCycleTrends(): Pair<CycleTrend?, CycleTrend?> {
+        cycleRepository.updates.first()
+        val cycleDay = cycleRepository.getCurrentCycleDayNumber() ?: return null to null
+        val cycleToday = LocalDate.now(clock)
+        val cycleStart = cycleToday.minusDays(cycleDay - 1L)
+        val days = ChronoUnit.DAYS.between(cycleStart, LocalDate.now()).toInt() + 1
+        if (days <= 0) return null to null
+        // ponytail: reads at most 90 days, so very long cycles start with empty days.
+        val history = healthConnect.readDailyHistory(days.coerceAtMost(90))
+        val length = cycleRepository.getCurrentCycleLength()
+        fun trend(metric: TrendMetric) = buildCycleTrend(history, cycleStart, cycleToday, length, metric)
+        // Basal and skin readings are never mixed: basal wins when the cycle has enough of it.
+        return trend(TrendMetric.RESTING_HEART_RATE) to
+            (trend(TrendMetric.BASAL_TEMPERATURE) ?: trend(TrendMetric.SKIN_TEMPERATURE))
     }
 
     fun getPermissionContract() = healthConnect.getPermissionContract()
