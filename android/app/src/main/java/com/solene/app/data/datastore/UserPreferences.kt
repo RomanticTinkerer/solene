@@ -57,6 +57,7 @@ data class UserProfile(
     val livingChildren: Int? = null,
     val breastfeeding: Boolean = false,
     val tracksPeakDays: Boolean = true,
+    val developerOptionsEnabled: Boolean = false,
 )
 
 object PreferenceKeys {
@@ -83,6 +84,7 @@ object PreferenceKeys {
     val BREASTFEEDING = booleanPreferencesKey("breastfeeding")
     val TRACKS_PEAK_DAYS = booleanPreferencesKey("tracks_peak_days")
     val LOGGED_CYCLE_DAYS = stringPreferencesKey("logged_cycle_days")
+    val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -186,6 +188,7 @@ class UserPreferencesRepository(
             livingChildren = prefs[PreferenceKeys.LIVING_CHILDREN],
             breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,
             tracksPeakDays = prefs[PreferenceKeys.TRACKS_PEAK_DAYS] ?: true,
+            developerOptionsEnabled = prefs[PreferenceKeys.DEVELOPER_OPTIONS_ENABLED] ?: false,
         )
     }
 
@@ -297,6 +300,12 @@ class UserPreferencesRepository(
     suspend fun updateExportFormat(format: String) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.EXPORT_FORMAT] = format
+        }
+    }
+
+    suspend fun updateDeveloperOptions(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.DEVELOPER_OPTIONS_ENABLED] = enabled
         }
     }
 }
