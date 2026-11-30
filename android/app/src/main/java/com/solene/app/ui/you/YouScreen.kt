@@ -137,11 +137,15 @@ fun YouScreen(
             HealthVitalsCard(
                 availability = uiState.healthConnectAvailability,
                 permissionsGranted = uiState.healthPermissionsGranted,
+                basalTempPermissionGranted = uiState.basalTempPermissionGranted,
                 vitals = uiState.healthVitals,
                 isLoading = uiState.isLoadingHealth,
                 error = uiState.healthError,
                 onRequestPermissions = {
                     permissionLauncher.launch(viewModel.getRequiredPermissions())
+                },
+                onRequestBasalTempPermission = {
+                    permissionLauncher.launch(viewModel.getBasalTemperaturePermission())
                 },
                 onRefresh = { viewModel.refreshHealthData() },
             )
@@ -282,10 +286,12 @@ fun YouScreen(
 private fun HealthVitalsCard(
     availability: HealthConnectAvailability,
     permissionsGranted: Boolean,
+    basalTempPermissionGranted: Boolean,
     vitals: HealthVitals,
     isLoading: Boolean,
     error: String?,
     onRequestPermissions: () -> Unit,
+    onRequestBasalTempPermission: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     SectionCard(title = "Health Vitals", icon = Icons.Outlined.MonitorHeart) {
@@ -299,7 +305,7 @@ private fun HealthVitalsCard(
             availability == HealthConnectAvailability.NOT_INSTALLED -> {
                 EmptyHealthState(
                     icon = Icons.Outlined.DownloadForOffline,
-                    message = "Install Health Connect from Google Play to sync your vitals",
+                    message = "Install Health Connect to sync your vitals",
                 )
             }
             !permissionsGranted -> {
@@ -349,6 +355,24 @@ private fun HealthVitalsCard(
             else -> {
                 // Show vitals grid
                 HealthVitalsGrid(vitals = vitals, onRefresh = onRefresh)
+                if (!basalTempPermissionGranted) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Allow basal temperature to prefill day log",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onRequestBasalTempPermission) {
+                            Text("Allow")
+                        }
+                    }
+                }
             }
         }
     }

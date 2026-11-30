@@ -28,6 +28,7 @@ data class YouUiState(
     // Health Connect
     val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.NOT_SUPPORTED,
     val healthPermissionsGranted: Boolean = false,
+    val basalTempPermissionGranted: Boolean = false,
     val healthVitals: HealthVitals = HealthVitals(),
     val isLoadingHealth: Boolean = false,
     val healthError: String? = null,
@@ -66,7 +67,11 @@ class YouViewModel @Inject constructor(
         if (availability == HealthConnectAvailability.AVAILABLE) {
             viewModelScope.launch {
                 val hasPerms = healthConnect.hasAnyPermission()
-                _uiState.value = _uiState.value.copy(healthPermissionsGranted = hasPerms)
+                val hasBasalTemp = healthConnect.hasBasalTemperaturePermission()
+                _uiState.value = _uiState.value.copy(
+                    healthPermissionsGranted = hasPerms,
+                    basalTempPermissionGranted = hasBasalTemp,
+                )
                 if (hasPerms) {
                     loadHealthData()
                 }
@@ -76,9 +81,16 @@ class YouViewModel @Inject constructor(
 
     fun onPermissionsResult(granted: Set<String>) {
         val hasPerms = HealthConnectRepository.PERMISSIONS.any { it in granted }
-        _uiState.value = _uiState.value.copy(healthPermissionsGranted = hasPerms)
-        if (hasPerms) {
-            loadHealthData()
+        viewModelScope.launch {
+            val hasBasalTemp = HealthConnectRepository.BASAL_TEMPERATURE_PERMISSION in granted ||
+                healthConnect.hasBasalTemperaturePermission()
+            _uiState.value = _uiState.value.copy(
+                healthPermissionsGranted = hasPerms || _uiState.value.healthPermissionsGranted,
+                basalTempPermissionGranted = hasBasalTemp,
+            )
+            if (hasPerms) {
+                loadHealthData()
+            }
         }
     }
 
@@ -109,6 +121,8 @@ class YouViewModel @Inject constructor(
     fun getPermissionContract() = healthConnect.getPermissionContract()
 
     fun getRequiredPermissions() = HealthConnectRepository.PERMISSIONS
+
+    fun getBasalTemperaturePermission() = setOf(HealthConnectRepository.BASAL_TEMPERATURE_PERMISSION)
 
     fun updateHeight(value: String) {
         _uiState.value = _uiState.value.copy(heightCm = value)

@@ -3,6 +3,7 @@ package com.solene.app.ui.log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -31,6 +32,7 @@ data class DayLogUiState(
     val bleeding: BleedingIntensity? = null,
     val temperature: String = "",
     val temperatureError: String? = null,
+    val isTemperaturePrefilled: Boolean = false,
     val temperatureExcluded: Boolean = false,
     val mucus: MucusQuality? = null,
     val cervixOpening: CervixOpening? = null,
@@ -53,6 +55,7 @@ data class DayLogUiState(
 class DayLogViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val cycleRepository: CycleRepository,
+    private val healthConnectRepository: HealthConnectRepository,
 ) : ViewModel() {
 
     private val date: LocalDate = run {
@@ -90,13 +93,30 @@ class DayLogViewModel @Inject constructor(
                 isLoading = false,
             )
             loaded = state
-            _uiState.value = state
+            val prefill = if (day?.temperature == null) {
+                runCatching { healthConnectRepository.readBasalTemperatureForDate(date) }.getOrNull()
+            } else {
+                null
+            }
+            _uiState.value = if (prefill != null) {
+                state.copy(
+                    temperature = prefill.celsius.toString(),
+                    isTemperaturePrefilled = true,
+                )
+            } else {
+                state
+            }
         }
     }
 
     fun hasUnsavedChanges(): Boolean {
         val state = _uiState.value
-        return !state.isDone && loaded?.let { it != state.copy(temperatureError = null) } == true
+        val comparable = if (state.isTemperaturePrefilled) {
+            state.copy(temperature = loaded?.temperature.orEmpty(), isTemperaturePrefilled = false)
+        } else {
+            state
+        }
+        return !state.isDone && loaded?.let { it != comparable.copy(temperatureError = null) } == true
     }
 
     private fun update(transform: DayLogUiState.() -> DayLogUiState) {
@@ -122,7 +142,11 @@ class DayLogViewModel @Inject constructor(
 
     fun toggleDesire(value: DesireLevel) = update { copy(desire = value.unlessSame(desire)) }
 
-    fun setTemperature(text: String) = update { copy(temperature = text, temperatureError = null) }
+    fun setTemperature(text: String) =
+        update { copy(temperature = text, temperatureError = null, isTemperaturePrefilled = false) }
+
+    fun clearTemperaturePrefill() =
+        update { copy(temperature = "", temperatureError = null, isTemperaturePrefilled = false) }
 
     fun setTemperatureExcluded(excluded: Boolean) = update { copy(temperatureExcluded = excluded) }
 

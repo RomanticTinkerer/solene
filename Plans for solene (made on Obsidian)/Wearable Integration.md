@@ -89,13 +89,13 @@ Keep `YouScreen.kt`'s `NOT_INSTALLED` message accurate for FOSS users too (Healt
 
 ## Milestones
 
-1. **Daily history series in `HealthConnectRepository`:**
+1. **Daily history series in `HealthConnectRepository` (done):**
    - Add `readDailyHistory(days: Int): List<DailyWearableSummary>` using `aggregate` for steps and deduplicated per-day grouping for resting HR, basal/skin temp, and sleep, assigning overnight records to the wake-up date using each record's own `ZoneOffset`.
    - Acceptance checks:
      - Returns one entry per calendar day for the last `days` days with `null` for missing metrics (no zero-filling or interpolation).
      - Overnight sleep or temperature records belong to the wake-up `LocalDate` in the record's zone offset.
      - Overlapping step sources use Health Connect aggregation (`StepsRecord.COUNT_TOTAL`).
-2. **Basal temperature prefill in `DayLogViewModel` / `DayLogScreen`:**
+2. **Basal temperature prefill in `DayLogViewModel` / `DayLogScreen` (done):**
    - Declare `READ_BASAL_BODY_TEMPERATURE` in `AndroidManifest.xml` and add an optional permission prompt in `YouScreen` (or a small link in `DayLogScreen` to grant it).
    - Acceptance checks:
      - Opening an empty day with a `BasalBodyTemperatureRecord` prefills the temperature text and shows `"Prefilled from Health Connect"`.
