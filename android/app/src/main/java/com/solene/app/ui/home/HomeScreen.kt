@@ -40,6 +40,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun HomeScreen(
     onLogDay: (LocalDate) -> Unit,
+    onOpenKickCounter: () -> Unit = {},
+    onOpenContractions: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,6 +93,8 @@ fun HomeScreen(
                 gestationalAgeText = uiState.gestationalAgeText.orEmpty(),
                 dueDate = activeDueDate,
                 onUpdateDueDate = { showDueDatePicker = true },
+                onOpenKickCounter = onOpenKickCounter,
+                onOpenContractions = onOpenContractions,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
@@ -240,6 +244,8 @@ private fun PregnancyHomeCard(
     gestationalAgeText: String,
     dueDate: LocalDate,
     onUpdateDueDate: () -> Unit,
+    onOpenKickCounter: () -> Unit,
+    onOpenContractions: () -> Unit,
 ) {
     val dueDateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
     ElevatedCard(
@@ -278,6 +284,28 @@ private fun PregnancyHomeCard(
             Spacer(modifier = Modifier.height(16.dp))
             SoleneButtonSmall(onClick = onUpdateDueDate) {
                 Text("Update due date")
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onOpenKickCounter,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("Kick counter", textAlign = TextAlign.Center)
+                }
+                FilledTonalButton(
+                    onClick = onOpenContractions,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp),
+                ) {
+                    Text("Contraction timer", textAlign = TextAlign.Center)
+                }
             }
         }
     }

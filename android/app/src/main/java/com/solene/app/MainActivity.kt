@@ -120,7 +120,9 @@ private fun SoleneApp(
     val isOnboarding = currentRoute == SoleneRoutes.ONBOARDING
     val isSubScreen = currentRoute == SoleneRoutes.LOG ||
         currentRoute == SoleneRoutes.LIBRARY ||
-        currentRoute == SoleneRoutes.ARTICLE
+        currentRoute == SoleneRoutes.ARTICLE ||
+        currentRoute == SoleneRoutes.CONTRACTIONS ||
+        currentRoute == SoleneRoutes.KICK_COUNTER
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -133,6 +135,8 @@ private fun SoleneApp(
         SoleneRoutes.LOG -> "Log day"
         SoleneRoutes.LIBRARY -> "Health Library"
         SoleneRoutes.ARTICLE -> "Article"
+        SoleneRoutes.CONTRACTIONS -> "Contraction timer"
+        SoleneRoutes.KICK_COUNTER -> "Kick counter"
         else -> "Solene"
     }
 

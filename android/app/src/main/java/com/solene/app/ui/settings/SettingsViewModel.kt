@@ -2,6 +2,8 @@ package com.solene.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.ContractionSession
+import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.fertility.FertilitySigns
@@ -204,9 +206,11 @@ class SettingsViewModel @Inject constructor(
             cycleRepository.updates.first()
             val days = cycleRepository.getLoggedDays()
             val pregnancies = userPrefs.userProfile.first().pregnancyRecords
+            val contractions = userPrefs.contractionSessions.first()
+            val kicks = userPrefs.kickSessions.first()
             val data = when (_uiState.value.exportFormat) {
-                ExportFormat.CSV -> buildCsvExport(days, pregnancies)
-                ExportFormat.JSON -> buildJsonExport(days, pregnancies)
+                ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
+                ExportFormat.JSON -> buildJsonExport(days, pregnancies, contractions, kicks)
             }
             _uiState.value = _uiState.value.copy(exportDataReady = data)
         }
@@ -383,7 +387,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun buildCsvExport(days: List<CycleDay>, pregnancies: List<PregnancyRecord>): String {
+    private fun buildCsvExport(
+        days: List<CycleDay>,
+        pregnancies: List<PregnancyRecord>,
+        contractionSessions: List<ContractionSession>,
+        kickSessions: List<KickSession>,
+    ): String {
         return buildString {
             appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note")
             days.forEach { day ->
@@ -422,6 +431,34 @@ class SettingsViewModel @Inject constructor(
                     appendLine(cols.joinToString(",") { csvField(it) })
                 }
             }
+            if (contractionSessions.isNotEmpty()) {
+                appendLine()
+                appendLine("contraction_session_id,session_started_epoch_ms,start_epoch_ms,end_epoch_ms")
+                contractionSessions.forEach { session ->
+                    session.entries.forEach { entry ->
+                        val cols = listOf(
+                            session.id,
+                            session.startedAtEpochMs.toString(),
+                            entry.startEpochMs.toString(),
+                            entry.endEpochMs?.toString(),
+                        )
+                        appendLine(cols.joinToString(",") { csvField(it) })
+                    }
+                }
+            }
+            if (kickSessions.isNotEmpty()) {
+                appendLine()
+                appendLine("kick_session_id,started_at_epoch_ms,ended_at_epoch_ms,count")
+                kickSessions.forEach { session ->
+                    val cols = listOf(
+                        session.id,
+                        session.startedAtEpochMs.toString(),
+                        session.endedAtEpochMs?.toString(),
+                        session.count.toString(),
+                    )
+                    appendLine(cols.joinToString(",") { csvField(it) })
+                }
+            }
         }
     }
 
@@ -431,7 +468,12 @@ class SettingsViewModel @Inject constructor(
         return if (needsQuotes) "\"${value.replace("\"", "\"\"")}\"" else value
     }
 
-    private fun buildJsonExport(days: List<CycleDay>, pregnancies: List<PregnancyRecord>): String {
+    private fun buildJsonExport(
+        days: List<CycleDay>,
+        pregnancies: List<PregnancyRecord>,
+        contractionSessions: List<ContractionSession>,
+        kickSessions: List<KickSession>,
+    ): String {
         val export = buildJsonObject {
             put("export_date", LocalDate.now(clock).toString())
             put("app", "Solene")
@@ -471,6 +513,36 @@ class SettingsViewModel @Inject constructor(
                             put("due_date", record.dueDate)
                             record.endedDate?.let { put("ended_date", it) }
                             put("hide_after_end", record.hideAfterEnd)
+                        }
+                    }
+                }
+            }
+            if (contractionSessions.isNotEmpty()) {
+                putJsonArray("contraction_sessions") {
+                    contractionSessions.forEach { session ->
+                        addJsonObject {
+                            put("id", session.id)
+                            put("started_at_epoch_ms", session.startedAtEpochMs)
+                            putJsonArray("entries") {
+                                session.entries.forEach { entry ->
+                                    addJsonObject {
+                                        put("start_epoch_ms", entry.startEpochMs)
+                                        entry.endEpochMs?.let { put("end_epoch_ms", it) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (kickSessions.isNotEmpty()) {
+                putJsonArray("kick_sessions") {
+                    kickSessions.forEach { session ->
+                        addJsonObject {
+                            put("id", session.id)
+                            put("started_at_epoch_ms", session.startedAtEpochMs)
+                            session.endedAtEpochMs?.let { put("ended_at_epoch_ms", it) }
+                            put("count", session.count)
                         }
                     }
                 }

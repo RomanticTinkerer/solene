@@ -14,6 +14,8 @@ import com.solene.app.ui.library.ArticleScreen
 import com.solene.app.ui.library.LibraryScreen
 import com.solene.app.ui.log.DayLogScreen
 import com.solene.app.ui.onboarding.OnboardingScreen
+import com.solene.app.ui.pregnancy.ContractionTimerScreen
+import com.solene.app.ui.pregnancy.KickCounterScreen
 import com.solene.app.ui.settings.SettingsScreen
 import com.solene.app.ui.stats.StatsScreen
 import com.solene.app.ui.you.YouScreen
@@ -34,6 +36,8 @@ object SoleneRoutes {
     const val LIBRARY = "library"
     const val ARTICLE_ID_ARG = "id"
     const val ARTICLE = "article/{$ARTICLE_ID_ARG}"
+    const val CONTRACTIONS = "contractions"
+    const val KICK_COUNTER = "kick_counter"
 
     fun log(date: LocalDate) = "log/$date"
     fun article(id: String) = "article/${Uri.encode(id)}"
@@ -63,6 +67,8 @@ fun SoleneNavGraph(
         composable(SoleneRoutes.HOME) {
             HomeScreen(
                 onLogDay = { navController.navigate(SoleneRoutes.log(it)) },
+                onOpenKickCounter = { navController.navigate(SoleneRoutes.KICK_COUNTER) },
+                onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
             )
         }
 
@@ -102,6 +108,14 @@ fun SoleneNavGraph(
             arguments = listOf(navArgument(SoleneRoutes.ARTICLE_ID_ARG) { type = NavType.StringType }),
         ) {
             ArticleScreen()
+        }
+
+        composable(SoleneRoutes.CONTRACTIONS) {
+            ContractionTimerScreen()
+        }
+
+        composable(SoleneRoutes.KICK_COUNTER) {
+            KickCounterScreen()
         }
 
         composable(SoleneRoutes.SETTINGS) {
