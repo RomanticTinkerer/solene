@@ -20,6 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -294,9 +295,10 @@ class RealDataReplayTest {
         val file = listOf(
             File("../../Training Data (headstart)/FedCycleData071012.csv"),
             File("Training Data (headstart)/FedCycleData071012.csv"),
-        ).firstOrNull { it.exists() } ?: error("FedCycleData071012.csv not found")
+        ).firstOrNull { it.exists() }
+        assumeTrue("FedCycleData071012.csv not found", file != null)
 
-        val lines = file.readLines(Charsets.UTF_8).filter { it.isNotBlank() }
+        val lines = file!!.readLines(Charsets.UTF_8).filter { it.isNotBlank() }
         val headers = parseCsvLine(lines.first().removePrefix("\uFEFF")).mapIndexed { idx, name -> name to idx }.toMap()
 
         fun cell(cols: List<String>, name: String): String? =
