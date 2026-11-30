@@ -92,7 +92,7 @@ Reuse `CycleDay` and `UserProfile` (`android/app/src/main/java/com/solene/app/da
      - Check is off by default; when enabled with a step goal, fires once per day at the chosen time.
      - Posts nothing if the step goal is met or if today already has pain or tiredness logged.
      - Falls back to a neutral prompt when background Health Connect reads are unavailable.
-2. **Quick-log actions on notification and Home card:**
+2. **Quick-log actions on notification and Home card (Done):**
    - Add `Mood.UNMOTIVATED`, `mergeTodaySymptom`, the three notification action broadcasts in `ReminderReceiver`, and the Home evening card.
    - Acceptance checks:
      - Tapping **Cramps**, **Tired**, or **Low motivation** on the notification merges into today's `CycleDay` without overwriting bleeding, temperature, mucus, or notes, and dismisses the notification.
