@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.Color
 // — Primary Purple family —
 val SolenePurple = Color(0xFF6750A4)
 val SolenePurpleLight = Color(0xFF938EB2)
-val SolenePurpleDark = Color(0xFF3A2671)
+val SolenePurpleDark = Color(0xFF311C62)
 val SoleneOnPurple = Color(0xFFFFFFFF)
 
 // — Secondary Turquoise family —
