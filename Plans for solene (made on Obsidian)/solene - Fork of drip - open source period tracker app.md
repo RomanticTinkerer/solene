@@ -20,7 +20,7 @@ All work targets the native Kotlin app in `android/`.
 | Plan | In the app today | Next step |
 |---|---|---|
 | [[Personalized Cycle Tracking and Prediction]] | On-device XGBoost; measured ovulation from a confirmed temperature shift (`MEASURED`) and the mean of past measured days (`USER_AVERAGE`) ahead of the model; Stats, logging, reminders; drip's symptothermal rules; calendar rule phases; bleeding can be excluded from cycle detection; a Prediction accuracy card on Stats that backtests the user's own cycles and picks the model or their own average | Prediction internals in Developer options |
-| [[Developer Options]] | Milestones 1 and 2: 7 taps on Settings → Version, on/off switch, test notification buttons, simulated "today" with a global banner | Prediction internals view |
+| [[Developer Options]] | Milestones 1 to 3: 7 taps on Settings → Version, on/off switch, test notification buttons, simulated "today" with a global banner, a read-only Prediction internals view | Cycle editing and demo/reset |
 | [[Wearable Integration]] | Latest-vitals card on the You tab, daily history series, Day Log basal temperature prefill, and a Cycle trends chart of resting HR and temperature on the You tab (Health Connect) | One-time period import |
 | [[Daily well-being plan]] | Milestones 1 and 2 done: evening step check in Settings, notification quick-log actions, and Home evening card | Active calories |
 | [[Health Content Library]] | Milestones 1 and 2 done: 8 drip symptom articles, `(i)` sheets, `LibraryScreen` from You tab, `ArticleScreen`, license attributions | Review-status banner and yearly staleness check |

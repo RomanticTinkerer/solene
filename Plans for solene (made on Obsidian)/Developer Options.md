@@ -17,7 +17,7 @@ Milestone 1 is shipped:
 - **Unit test (`android/app/src/test/java/com/solene/app/ui/settings/DeveloperOptionsUnlockTest.kt`):** Covers the 7-tap countdown and already-unlocked message.
 - **Predictions (`android/app/src/main/java/com/solene/app/data/prediction/CyclePredictionEngine.kt`, `XgbOnDeviceModel.kt`):** `CyclePrediction` already returns `lengthSource` and `ovulationSource` (`PredictionSource`, including `MEASURED`), `buildFeatures(...)` builds the feature map, and `XgbOnDeviceModel.rmse` exposes held-out RMSE from `meta.metrics`.
 
-Not built yet: simulated "today" (`Clock` injection), prediction internals view, cycle editing, pregnancy mode toggle, and demo data / reset actions.
+Not built yet: simulated "today" (`Clock` injection), cycle editing, pregnancy mode toggle, and demo data / reset actions.
 
 ## Data model
 
@@ -27,8 +27,9 @@ Add only the minimum keys needed on `UserProfile` and `PreferenceKeys` in `UserP
   - `PreferenceKeys.SIMULATED_DATE = stringPreferencesKey("simulated_date")` (ISO `LocalDate`, absent/null when off).
   - `UserProfile.simulatedDate: LocalDate? = null`.
   - `UserPreferencesRepository.updateSimulatedDate(date: LocalDate?)` (removes the key when `null`).
-- **Milestone 3 (prediction internals):** No DataStore change. Add one lightweight read-only snapshot class in `CyclePredictionEngine.kt` / `CycleRepository.kt`:
-  - `PredictionDebugInfo(cycleStart: LocalDate, prediction: CyclePrediction?, baseLength: Int?, personalMeanLength: Double?, modelLength: Double?, modelOvulation: Double?, lengthRmse: Double?, ovulationRmse: Double?, features: Map<String, Double?>)` exposed via `CycleRepository.getPredictionDebugInfo(): PredictionDebugInfo?`.
+- **Milestone 3 (prediction internals):** No DataStore change. One read-only snapshot class in `CyclePredictionEngine.kt`:
+  - `PredictionInternals(policy, completedCycles, prediction, modelLength, recentMedian, features, heldOut, backtest)` plus a `lengthReason` line, built by `CyclePredictionEngine.internals(...)` from the same inputs as `predict` and exposed via `CycleRepository.getPredictionInternals(): PredictionInternals?`.
+  - `heldOut` is `ModelMetrics` (MAE and RMSE) read from `assets/models/cycle_length_meta.json`.
 - **Milestone 4 (cycle editing):**
   - Reuse `UserProfile.lastPeriodDate` and `UserProfile.priorCycleLengths` with one new update method `updateOnboardingCycleData(lastPeriodDate: LocalDate, priorCycleLengths: List<Int>)` in `UserPreferencesRepository`.
   - Extend `CycleDay` (`domain/model/CycleDay.kt`) and `StoredCycleDay` (`UserPreferences.kt`) with two optional booleans defaulting to `false`:
@@ -51,13 +52,15 @@ Add only the minimum keys needed on `UserProfile` and `PreferenceKeys` in `UserP
 3. When `simulatedDate` is set, a slim `Surface` banner renders at the top of `SoleneApp` in `MainActivity.kt` (under the top bar on every screen except onboarding): `"Simulated date: 14 Nov 2026"` with a **Reset** text button.
 4. Home, Calendar, Stats, Day Log, onboarding validation, and JSON export all use that date as "today". Scheduled daily and period alarms are cancelled while the override is active.
 
-### Prediction internals (Milestone 3)
+### Prediction internals (Milestone 3, shipped)
 
 1. In Developer options, tap **Prediction internals**.
-2. Opens a full-screen dialog or sheet (no new bottom-nav route needed) showing:
-   - Chosen `lengthSource` and `ovulationSource`, with one-line reason (e.g. "Personal mean used: 3 completed cycles >= 3").
-   - Personal mean vs. XGBoost output vs. RMSE (`cycle_length` and `ovulation_day`).
-   - Scrollable key-value list of `features` passed to `XgbOnDeviceModel` (marking `null` values as "default median used").
+2. A scrollable dialog (`ui/settings/PredictionInternalsDialog.kt`, no new route) shows:
+   - Active `PredictionPolicy` and why (e.g. "Auto: recent median from 3 completed cycles, you have 4").
+   - `lengthSource` and `ovulationSource` (MEASURED, USER_AVERAGE, USER_ENTERED or LUTEAL_ESTIMATE; there is no ovulation model).
+   - The cycle-length model output when it ran or would run (marked used or not used), and the recent median.
+   - Every `buildFeatures` input for the current cycle. A `null` shows as "missing": the model takes each tree's learned missing branch, there are no training medians.
+   - Held-out MAE and RMSE from `cycle_length_meta.json`, and the backtest summary (policy, checks, within 2 days, mean miss).
 
 ### Complete cycle modification and reset (Milestone 4)
 
@@ -116,10 +119,10 @@ Verified by grep in `android/app/src/main/java/com/solene/app/`:
      - All 28 `.now()` call sites across the 16 files go through injected `Clock` (or `today` from ViewModel state).
      - Setting a simulated date in Developer options updates Home, Calendar, Stats, Day Log, and the global `"Simulated date: ..."` banner immediately.
      - Daily and period reminder alarms cancel while simulated date is active and re-arm when reset or when Developer options are turned off.
-3. **Prediction internals (read-only):**
+3. **Done:** Prediction internals (read-only):
    - Acceptance checks:
-     - Tapping `Prediction internals` shows personal mean, XGBoost outputs, held-out RMSEs, active `PredictionSource`, and all `buildFeatures` inputs for the current cycle.
-     - Null features clearly show that training medians were used.
+     - Tapping `Prediction internals` shows the active policy and why, both `PredictionSource`s, the model output, the recent median, held-out MAE and RMSE, the backtest summary, and all `buildFeatures` inputs for the current cycle.
+     - Null features show as "missing" (each tree's learned missing branch).
 4. **Complete cycle modification + demo/reset:**
    - Acceptance checks:
      - Developer options can edit `lastPeriodDate` and `priorCycleLengths`, reset onboarding, and wipe all data (each destructive action offers export first).
@@ -135,7 +138,7 @@ Plain JUnit tests under `android/app/src/test/java/com/solene/app/`:
   - `SoleneClockTest`: verifies `LocalDate.now(clock)`, `YearMonth.now(clock)`, and `ZonedDateTime.now(clock)` return the simulated date when set and return to the delegate clock when cleared.
   - `ReminderScheduleTest` / `ReminderScheduler` logic test: verifies `simulatedDate != null` yields no scheduled alarms (`null`) and prevents `onAlarm` from posting.
 - **Milestone 3:**
-  - `CyclePredictionEngineTest`: add one test verifying `PredictionDebugInfo` exposes the exact `PredictionSource`, personal mean, and model `rmse` for 0, 1, and 3 cycles.
+  - `CyclePredictionEngineTest.internalsReportTheSourcesUsedForTwoAndFourCycles`: 2 cycles report MODEL and LUTEAL_ESTIMATE, 4 cycles report USER_AVERAGE, the recent median, a missing feature and the held-out MAE.
 - **Milestone 4:**
   - `CycleHistoryTest`: add tests for `bleedingExcluded = true` (does not start a period) and `manualCycleStart = true` (starts a cycle even with no bleeding).
 
