@@ -67,6 +67,7 @@ data class UserProfile(
     val hideAppContent: Boolean = true,
     val pregnancyRecords: List<PregnancyRecord> = emptyList(),
     val predictionPolicy: PredictionPolicy = PredictionPolicy.AUTO,
+    val plainAppIcon: Boolean = true,
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
@@ -143,6 +144,7 @@ object PreferenceKeys {
     val CONTRACTION_SESSIONS = stringPreferencesKey("contraction_sessions")
     val CONTRACTION_ALERT_RULE = stringPreferencesKey("contraction_alert_rule")
     val KICK_SESSIONS = stringPreferencesKey("kick_sessions")
+    val PLAIN_APP_ICON = booleanPreferencesKey("plain_app_icon")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -262,6 +264,7 @@ class UserPreferencesRepository(
             }.orEmpty(),
             predictionPolicy = prefs[PreferenceKeys.PREDICTION_POLICY].toEnumOrNull<PredictionPolicy>()
                 ?: PredictionPolicy.AUTO,
+            plainAppIcon = prefs[PreferenceKeys.PLAIN_APP_ICON] ?: true,
         )
     }
 
@@ -436,6 +439,12 @@ class UserPreferencesRepository(
             } else {
                 prefs[PreferenceKeys.SIMULATED_DATE] = date.format(dateFormatter)
             }
+        }
+    }
+
+    suspend fun updatePlainAppIcon(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PLAIN_APP_ICON] = enabled
         }
     }
 

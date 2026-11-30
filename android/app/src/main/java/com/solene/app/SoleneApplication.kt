@@ -1,8 +1,15 @@
 package com.solene.app
 
 import android.app.Application
+import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.notifications.ReminderScheduler
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
@@ -17,8 +24,16 @@ class SoleneApplication : Application() {
     @Inject
     lateinit var reminderScheduler: ReminderScheduler
 
+    @Inject
+    lateinit var userPrefs: UserPreferencesRepository
+
     override fun onCreate() {
         super.onCreate()
         reminderScheduler.start()
+        // The saved setting decides the launcher icon, on start and whenever it changes.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            userPrefs.userProfile.map { it.plainAppIcon }.distinctUntilChanged()
+                .collect { LauncherIcon.apply(this@SoleneApplication, it) }
+        }
     }
 }

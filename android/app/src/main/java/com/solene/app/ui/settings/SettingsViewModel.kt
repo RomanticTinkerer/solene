@@ -43,6 +43,7 @@ enum class TimePickerTarget {
 data class SettingsUiState(
     val dailyReminderEnabled: Boolean = false,
     val periodReminderEnabled: Boolean = false,
+    val plainAppIcon: Boolean = true,
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: LocalTime = ReminderTime.WELLBEING_DEFAULT,
     val discreetNotifications: Boolean = true,
@@ -159,6 +160,7 @@ class SettingsViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     dailyReminderEnabled = profile.reminderEnabled,
                     periodReminderEnabled = profile.periodReminderEnabled,
+                    plainAppIcon = profile.plainAppIcon,
                     wellbeingCheckEnabled = profile.wellbeingCheckEnabled,
                     wellbeingCheckTime = ReminderTime.parse(
                         profile.wellbeingCheckTime,
@@ -208,6 +210,14 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(hideAppContent = enabled)
         viewModelScope.launch {
             userPrefs.updateHideAppContent(enabled)
+        }
+    }
+
+    /** SoleneApplication swaps the launcher icon when this setting changes. */
+    fun setPlainAppIcon(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(plainAppIcon = enabled)
+        viewModelScope.launch {
+            userPrefs.updatePlainAppIcon(enabled)
         }
     }
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain lined page, kept inside the 66dp safe zone of the adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF757575"
+        android:fillType="evenOdd"
+        android:pathData="M40,30H68A4,4 0,0 1,72 34V74A4,4 0,0 1,68 78H40A4,4 0,0 1,36 74V34A4,4 0,0 1,40 30Z
+            M42,42H66V45H42Z M42,51H66V54H42Z M42,60H58V63H42Z" />
+</vector>

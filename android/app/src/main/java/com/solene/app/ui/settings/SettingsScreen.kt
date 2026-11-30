@@ -566,6 +566,32 @@ fun SettingsScreen(
                     )
                 },
             )
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            ListItem(
+                headlineContent = {
+                    Text("Plain app icon", style = MaterialTheme.typography.bodyLarge)
+                },
+                supportingContent = {
+                    Text(
+                        "Swaps Solene's icon for a plain one. Your launcher can take a few seconds to update, " +
+                            "and you may need to add home screen shortcuts again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.Outlined.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = {
+                    Switch(
+                        checked = uiState.plainAppIcon,
+                        onCheckedChange = { viewModel.setPlainAppIcon(it) },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Plain app icon"
+                        },
+                    )
+                },
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

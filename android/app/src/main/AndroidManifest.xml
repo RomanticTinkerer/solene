@@ -41,16 +41,42 @@
             android:theme="@style/Theme.Solene"
             android:launchMode="singleTop"
             android:enableOnBackInvokedCallback="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Health Connect on Android 13 and lower refuses to show its
                  permission screen unless an activity handles this action. -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
             </intent-filter>
         </activity>
+
+        <!-- Two launcher entries; LauncherIcon keeps exactly one enabled to match
+             the "Plain app icon" setting. The plain one is on for a fresh install. -->
+        <activity-alias
+            android:name=".LauncherDefault"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherPlain"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_plain"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/ic_launcher_plain"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Declare that Solene reads Health Connect data.
              Required for the Health Connect permission flow to recognize this app. -->

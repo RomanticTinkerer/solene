@@ -5,4 +5,6 @@
     <color name="solene_primary">#FF6750A4</color>
     <color name="solene_surface">#FFFEF7FF</color>
     <color name="solene_on_surface">#FF1D1B20</color>
+    <!-- Background of the plain launcher icon. -->
+    <color name="launcher_plain_background">#FFF2F2F2</color>
 </resources>
