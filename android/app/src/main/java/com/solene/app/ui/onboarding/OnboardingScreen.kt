@@ -35,7 +35,7 @@ import java.time.format.DateTimeFormatter
  * 1 Last period start date (required, no default offset)
  * 2 Day-by-day bleeding intensity for that period
  * 3 Cycle length + optional prior lengths (user-entered only)
- * 4 Optional fertility / reproductive context for the model
+ * 4 Optional ovulation day and luteal length
  */
 @Composable
 fun OnboardingScreen(
@@ -118,21 +118,11 @@ fun OnboardingScreen(
                         onCycleLengthChange = { viewModel.setCycleLength(it) },
                         onPriorLengthsChange = { viewModel.setPriorCycleLengthsText(it) },
                     )
-                    4 -> FertilityContextPage(
+                    4 -> OvulationTimingPage(
                         ovulationDay = uiState.typicalOvulationDay,
                         lutealLength = uiState.typicalLutealLength,
-                        reproductiveCategory = uiState.reproductiveCategory,
-                        pregnancies = uiState.numberOfPregnancies,
-                        livingChildren = uiState.livingChildren,
-                        breastfeeding = uiState.breastfeeding,
-                        tracksPeakDays = uiState.tracksPeakDays,
                         onOvulationChange = { viewModel.setTypicalOvulationDay(it) },
                         onLutealChange = { viewModel.setTypicalLutealLength(it) },
-                        onReproductiveCategory = { viewModel.setReproductiveCategory(it) },
-                        onPregnancies = { viewModel.setNumberOfPregnancies(it) },
-                        onLivingChildren = { viewModel.setLivingChildren(it) },
-                        onBreastfeeding = { viewModel.setBreastfeeding(it) },
-                        onTracksPeak = { viewModel.setTracksPeakDays(it) },
                     )
                 }
             }
@@ -476,21 +466,11 @@ private fun CycleInfoPage(
 }
 
 @Composable
-private fun FertilityContextPage(
+private fun OvulationTimingPage(
     ovulationDay: Int?,
     lutealLength: Int?,
-    reproductiveCategory: Int,
-    pregnancies: String,
-    livingChildren: String,
-    breastfeeding: Boolean,
-    tracksPeakDays: Boolean,
     onOvulationChange: (Int?) -> Unit,
     onLutealChange: (Int?) -> Unit,
-    onReproductiveCategory: (Int) -> Unit,
-    onPregnancies: (String) -> Unit,
-    onLivingChildren: (String) -> Unit,
-    onBreastfeeding: (Boolean) -> Unit,
-    onTracksPeak: (Boolean) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -506,13 +486,13 @@ private fun FertilityContextPage(
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Model context (optional)",
+            text = "Ovulation timing",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "These map to NFP features the on-device XGBoost model was trained on.",
+            text = "Both are optional and only used until you have logged 3 cycles.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -534,50 +514,5 @@ private fun FertilityContextPage(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = pregnancies,
-            onValueChange = onPregnancies,
-            label = { Text("Number of pregnancies") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = livingChildren,
-            onValueChange = onLivingChildren,
-            label = { Text("Living children") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text("Reproductive category", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0, 1, 2).forEach { value ->
-                FilterChip(
-                    selected = reproductiveCategory == value,
-                    onClick = { onReproductiveCategory(value) },
-                    label = { Text("$value") },
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Currently breastfeeding")
-            Switch(checked = breastfeeding, onCheckedChange = onBreastfeeding)
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("I track peak / fertile days")
-            Switch(checked = tracksPeakDays, onCheckedChange = onTracksPeak)
-        }
     }
 }

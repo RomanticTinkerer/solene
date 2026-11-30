@@ -31,14 +31,9 @@ data class OnboardingUiState(
     // Page 3: cycle length — null until chosen; no silent 28-day default.
     val averageCycleLength: Int? = null,
     val priorCycleLengthsText: String = "",
-    // Page 4: optional ovulation / luteal / reproductive context.
+    // Page 4: optional ovulation and luteal timing.
     val typicalOvulationDay: Int? = null,
     val typicalLutealLength: Int? = null,
-    val reproductiveCategory: Int = 0,
-    val numberOfPregnancies: String = "",
-    val livingChildren: String = "",
-    val breastfeeding: Boolean = false,
-    val tracksPeakDays: Boolean = true,
     val isCompleted: Boolean = false,
     val validationMessage: String? = null,
 ) {
@@ -141,26 +136,6 @@ class OnboardingViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(typicalLutealLength = days, validationMessage = null)
     }
 
-    fun setReproductiveCategory(value: Int) {
-        _uiState.value = _uiState.value.copy(reproductiveCategory = value.coerceIn(0, 5))
-    }
-
-    fun setNumberOfPregnancies(value: String) {
-        _uiState.value = _uiState.value.copy(numberOfPregnancies = value)
-    }
-
-    fun setLivingChildren(value: String) {
-        _uiState.value = _uiState.value.copy(livingChildren = value)
-    }
-
-    fun setBreastfeeding(value: Boolean) {
-        _uiState.value = _uiState.value.copy(breastfeeding = value)
-    }
-
-    fun setTracksPeakDays(value: Boolean) {
-        _uiState.value = _uiState.value.copy(tracksPeakDays = value)
-    }
-
     fun completeOnboarding() {
         val state = _uiState.value
         val message = validationForCompletion(state)
@@ -221,11 +196,6 @@ class OnboardingViewModel @Inject constructor(
                 priorCycleLengths = state.priorCycleLengths,
                 typicalOvulationDay = state.typicalOvulationDay,
                 typicalLutealLength = state.typicalLutealLength,
-                reproductiveCategory = state.reproductiveCategory,
-                numberOfPregnancies = state.numberOfPregnancies.trim().toIntOrNull(),
-                livingChildren = state.livingChildren.trim().toIntOrNull(),
-                breastfeeding = state.breastfeeding,
-                tracksPeakDays = state.tracksPeakDays,
             )
             _uiState.value = state.copy(isCompleted = true, validationMessage = null)
         }
