@@ -3,6 +3,7 @@ package com.solene.app.ui.log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
@@ -32,6 +33,9 @@ data class DayLogUiState(
     val isToday: Boolean = false,
     val cycleDayNumber: Int? = null,
     val bleeding: BleedingIntensity? = null,
+    val bleedingExcluded: Boolean = false,
+    /** The bleeding exclude switch shows with developer options on, or when a day is already excluded. */
+    val showBleedingExclude: Boolean = false,
     val temperature: String = "",
     val temperatureError: String? = null,
     val isTemperaturePrefilled: Boolean = false,
@@ -58,6 +62,7 @@ class DayLogViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val cycleRepository: CycleRepository,
     private val healthConnectRepository: HealthConnectRepository,
+    private val userPrefs: UserPreferencesRepository,
     clock: Clock,
 ) : ViewModel() {
 
@@ -84,6 +89,9 @@ class DayLogViewModel @Inject constructor(
                 isToday = date == today,
                 cycleDayNumber = day?.cycleDayNumber,
                 bleeding = day?.bleeding,
+                bleedingExcluded = day?.bleedingExcluded == true,
+                showBleedingExclude = day?.bleedingExcluded == true ||
+                    userPrefs.userProfile.first().developerOptionsEnabled,
                 temperature = day?.temperature?.toString().orEmpty(),
                 temperatureExcluded = day?.temperatureExcluded == true,
                 mucus = day?.mucus,
@@ -155,6 +163,8 @@ class DayLogViewModel @Inject constructor(
 
     fun setTemperatureExcluded(excluded: Boolean) = update { copy(temperatureExcluded = excluded) }
 
+    fun setBleedingExcluded(excluded: Boolean) = update { copy(bleedingExcluded = excluded) }
+
     fun setNote(text: String) = update { copy(note = text) }
 
     fun save() {
@@ -167,6 +177,7 @@ class DayLogViewModel @Inject constructor(
             CycleDay(
                 date = date,
                 bleeding = state.bleeding,
+                bleedingExcluded = state.bleeding != null && state.bleedingExcluded,
                 temperature = temperature,
                 temperatureExcluded = temperature != null && state.temperatureExcluded,
                 mucus = state.mucus,

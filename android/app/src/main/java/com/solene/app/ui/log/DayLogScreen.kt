@@ -123,6 +123,21 @@ fun DayLogScreen(
             onInfoClick = { activeArticleId = "bleeding" },
         ) {
             ChoiceChips(BleedingIntensity.entries, { it == uiState.bleeding }, viewModel::toggleBleeding)
+            if (uiState.showBleedingExclude && uiState.bleeding != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Exclude this bleeding from cycle detection", style = MaterialTheme.typography.bodyLarge)
+                        SubLabel("Still shown and exported, but it won't start or lengthen a period")
+                    }
+                    Switch(
+                        checked = uiState.bleedingExcluded,
+                        onCheckedChange = viewModel::setBleedingExcluded,
+                    )
+                }
+            }
         }
 
         LogSection(

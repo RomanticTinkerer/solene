@@ -12,6 +12,8 @@ data class CycleDay(
     val date: LocalDate,
     val cycleDayNumber: Int? = null,
     val bleeding: BleedingIntensity? = null,
+    /** Kept and shown, but left out of cycle detection (a one-off bleed that is not a period). */
+    val bleedingExcluded: Boolean = false,
     val temperature: Double? = null,
     /** Kept and shown, but left out of the fertility rules (fever, late or disturbed reading). */
     val temperatureExcluded: Boolean = false,

@@ -385,7 +385,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun buildCsvExport(days: List<CycleDay>, pregnancies: List<PregnancyRecord>): String {
         return buildString {
-            appendLine("date,cycle_day,bleeding,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note")
+            appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note")
             days.forEach { day ->
                 // opening/firmness/position, with an empty slot for anything not recorded
                 val cervix = day.cervix?.let {
@@ -396,6 +396,7 @@ class SettingsViewModel @Inject constructor(
                     day.date.toString(),
                     day.cycleDayNumber?.toString(),
                     day.bleeding?.name?.lowercase(),
+                    "true".takeIf { day.bleedingExcluded },
                     day.temperature?.toString(),
                     "true".takeIf { day.temperatureExcluded },
                     day.mucus?.name?.lowercase(),
@@ -441,6 +442,7 @@ class SettingsViewModel @Inject constructor(
                         put("date", day.date.toString())
                         day.cycleDayNumber?.let { put("cycle_day", it) }
                         day.bleeding?.let { put("bleeding", it.name.lowercase()) }
+                        if (day.bleedingExcluded) put("bleeding_excluded", true)
                         day.temperature?.let { put("temperature", it) }
                         if (day.temperatureExcluded) put("temperature_excluded", true)
                         day.mucus?.let { put("mucus", it.name.lowercase()) }

@@ -10,7 +10,8 @@ import java.time.temporal.ChronoUnit
 /**
  * Derives periods and completed cycles from logged days, the way drip does:
  * bleeding days separated by at most one dry day form one period, and a
- * period made only of spotting does not start a cycle.
+ * period made only of spotting does not start a cycle. Bleeding marked
+ * [CycleDay.bleedingExcluded] is ignored here.
  */
 object CycleHistory {
     const val MAX_BREAK_IN_BLEEDING = 1
@@ -84,7 +85,7 @@ object CycleHistory {
      */
     fun mensesRun(loggedDays: List<CycleDay>, cycleStart: LocalDate): List<CycleDay> {
         val bleeding = loggedDays
-            .filter { it.bleeding != null && !it.date.isBefore(cycleStart) }
+            .filter { it.bleeding != null && !it.bleedingExcluded && !it.date.isBefore(cycleStart) }
             .sortedBy { it.date }
         if (bleeding.firstOrNull()?.date != cycleStart) return emptyList()
 
@@ -111,7 +112,7 @@ object CycleHistory {
 
     private fun loggedPeriodStarts(days: List<CycleDay>, today: LocalDate): List<LocalDate> {
         val bleeding = days
-            .filter { it.bleeding != null && !it.date.isAfter(today) }
+            .filter { it.bleeding != null && !it.bleedingExcluded && !it.date.isAfter(today) }
             .sortedBy { it.date }
 
         val starts = mutableListOf<LocalDate>()

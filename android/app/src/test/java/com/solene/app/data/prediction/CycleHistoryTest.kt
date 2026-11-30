@@ -131,4 +131,27 @@ class CycleHistoryTest {
         val splitPeriod = listOf(0, 1, 4, 5).map { bleeding(it) }
         assertEquals(listOf(start), CycleHistory.periodStarts(splitPeriod, setupStart = null, today = today))
     }
+
+    @Test
+    fun excludedBleedingStartsNoPeriod() {
+        val oneOffBleed = bleeding(20).copy(bleedingExcluded = true)
+        val days = period(0) + oneOffBleed + period(50)
+        // without the flag, day 20 would start a period (20 days after the first)
+        assertEquals(
+            listOf(start, start.plusDays(20), start.plusDays(50)),
+            CycleHistory.periodStarts(days.map { it.copy(bleedingExcluded = false) }, setupStart = null, today = today),
+        )
+        assertEquals(
+            listOf(start, start.plusDays(50)),
+            CycleHistory.periodStarts(days, setupStart = null, today = today),
+        )
+    }
+
+    @Test
+    fun excludedBleedingDoesNotLengthenAPeriod() {
+        val days = period(0) + bleeding(5).copy(bleedingExcluded = true) + period(29)
+        val starts = listOf(start, start.plusDays(29))
+        assertEquals(4, CycleHistory.mensesRun(days, start).size)
+        assertEquals(mapOf(start to 4, start.plusDays(29) to 4), CycleHistory.periodLengths(days, starts, today))
+    }
 }

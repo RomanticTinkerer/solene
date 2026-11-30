@@ -1,6 +1,8 @@
 package com.solene.app.data.repository
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.time.SoleneClock
@@ -16,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -277,6 +280,29 @@ class UserCycleRepositoryTest {
             }
             assertEquals(listOf(28, 28, 28), repo.getCycleStats()?.cycleLengths)
             assertEquals(p4.plusDays(28), repo.getFertilityStatus().predictedNextPeriod)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
+    fun bleedingExcludedLoadsFromOldJsonAndRoundTrips() = runBlocking {
+        val dir = tempFolder.newFolder("bleeding_excluded")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            // stored before the flag existed
+            dataStore.edit { it[PreferenceKeys.LOGGED_CYCLE_DAYS] = """[{"date":"2026-06-01","bleeding":"MEDIUM"}]""" }
+            val old = prefs.loggedCycleDays.first()!!.single()
+            assertEquals(BleedingIntensity.MEDIUM, old.bleeding)
+            assertFalse(old.bleedingExcluded)
+
+            prefs.saveLoggedCycleDays(listOf(old.copy(bleedingExcluded = true)))
+            assertTrue(prefs.loggedCycleDays.first()!!.single().bleedingExcluded)
         } finally {
             dataStoreScope.cancel()
         }
