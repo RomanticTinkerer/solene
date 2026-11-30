@@ -511,6 +511,40 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Privacy Section
+        SettingsSection(title = "Privacy") {
+            ListItem(
+                headlineContent = {
+                    Text("Discreet notifications", style = MaterialTheme.typography.bodyLarge)
+                },
+                supportingContent = {
+                    Text(
+                        "Hide cycle details and quick-log buttons in notifications.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(
+                        Icons.Outlined.VisibilityOff,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                trailingContent = {
+                    Switch(
+                        checked = uiState.discreetNotifications,
+                        onCheckedChange = { viewModel.setDiscreetNotifications(it) },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Discreet notifications"
+                        },
+                    )
+                },
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         // ── Data Management Section ──
         SettingsSection(title = "Data Management") {
             // Export Data

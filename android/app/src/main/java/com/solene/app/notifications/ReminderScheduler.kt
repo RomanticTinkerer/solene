@@ -87,14 +87,20 @@ class ReminderScheduler @Inject constructor(
         when (action) {
             ACTION_DAILY -> {
                 val alreadyLogged = cycleRepository.getTodayCycleDay()?.hasData() == true
-                if (profile.reminderEnabled && !alreadyLogged) notifications.showDailyReminder()
+                if (profile.reminderEnabled && !alreadyLogged) {
+                    notifications.showDailyReminder(discreet = profile.discreetNotifications)
+                }
             }
             ACTION_PERIOD -> {
                 val nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod
                 val cycleStart = currentCycleStart()
                 // A later prediction can move the alarm forward again within the same cycle.
                 if (profile.periodReminderEnabled && profile.activePregnancy == null && nextPeriod != null && cycleStart != profile.periodReminderSentFor) {
-                    notifications.showPeriodReminder(nextPeriod, LocalDate.now(clock))
+                    notifications.showPeriodReminder(
+                        nextPeriod = nextPeriod,
+                        today = LocalDate.now(clock),
+                        discreet = profile.discreetNotifications,
+                    )
                     cycleStart?.let { userPrefs.markPeriodReminderSent(it) }
                 }
             }
@@ -115,7 +121,7 @@ class ReminderScheduler @Inject constructor(
                     stepGoal = profile.stepGoal,
                     today = todayDay,
                     stepsToday = stepsToday,
-                )?.let { notifications.showWellbeingReminder(it) }
+                )?.let { notifications.showWellbeingReminder(it, discreet = profile.discreetNotifications) }
             }
         }
     }

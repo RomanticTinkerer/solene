@@ -45,6 +45,7 @@ data class SettingsUiState(
     val periodReminderEnabled: Boolean = false,
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: LocalTime = ReminderTime.WELLBEING_DEFAULT,
+    val discreetNotifications: Boolean = true,
     val stepGoalInput: String = "",
     val exportFormat: ExportFormat = ExportFormat.CSV,
     val isExportDropdownExpanded: Boolean = false,
@@ -162,6 +163,7 @@ class SettingsViewModel @Inject constructor(
                         profile.wellbeingCheckTime,
                         ReminderTime.WELLBEING_DEFAULT,
                     ),
+                    discreetNotifications = profile.discreetNotifications,
                     stepGoalInput = stepGoalInput,
                     reminderTime = ReminderTime.parse(profile.reminderTime),
                     nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
@@ -190,6 +192,13 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(periodReminderEnabled = enabled)
         viewModelScope.launch {
             userPrefs.updatePeriodReminder(enabled)
+        }
+    }
+
+    fun setDiscreetNotifications(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(discreetNotifications = enabled)
+        viewModelScope.launch {
+            userPrefs.updateDiscreetNotifications(enabled)
         }
     }
 
@@ -344,7 +353,7 @@ class SettingsViewModel @Inject constructor(
 
     fun sendTestDailyReminder() {
         reminderNotifications.createChannels()
-        reminderNotifications.showDailyReminder()
+        reminderNotifications.showDailyReminder(discreet = _uiState.value.discreetNotifications)
     }
 
     fun sendTestPeriodReminder() {
@@ -353,7 +362,11 @@ class SettingsViewModel @Inject constructor(
             val nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod
                 ?: LocalDate.now(clock).plusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE)
             reminderNotifications.createChannels()
-            reminderNotifications.showPeriodReminder(nextPeriod, LocalDate.now(clock))
+            reminderNotifications.showPeriodReminder(
+                nextPeriod = nextPeriod,
+                today = LocalDate.now(clock),
+                discreet = _uiState.value.discreetNotifications,
+            )
         }
     }
 

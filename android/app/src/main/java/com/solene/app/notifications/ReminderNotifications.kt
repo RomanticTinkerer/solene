@@ -49,52 +49,50 @@ class ReminderNotifications @Inject constructor(
         )
     }
 
-    fun showDailyReminder() {
+    fun showDailyReminder(discreet: Boolean = true) {
+        val copy = selectNotificationCopy(ReminderNotificationSpec.Daily, discreet)
         val open = Intent(context, MainActivity::class.java)
             .setAction(ACTION_LOG_TODAY)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         post(
             id = ID_DAILY,
             notification = builder(CHANNEL_DAILY, open)
-                .setContentTitle("Time to log today")
-                .setContentText("Bleeding, temperature or how you feel — it only takes a moment.")
+                .setContentTitle(copy.title)
+                .setContentText(copy.text)
                 .build(),
         )
     }
 
-    fun showPeriodReminder(nextPeriod: LocalDate, today: LocalDate) {
-        val days = ChronoUnit.DAYS.between(today, nextPeriod)
-        val title = when {
-            days > 1 -> "Your period may start in $days days"
-            days == 1L -> "Your period may start tomorrow"
-            else -> "Your period may start today"
-        }
+    fun showPeriodReminder(nextPeriod: LocalDate, today: LocalDate, discreet: Boolean = true) {
+        val copy = selectNotificationCopy(ReminderNotificationSpec.Period(nextPeriod, today), discreet)
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         post(
             id = ID_PERIOD,
             notification = builder(CHANNEL_PERIOD, open)
-                .setContentTitle(title)
-                .setContentText(
-                    "Predicted for ${nextPeriod.format(DateTimeFormatter.ofPattern("MMM d"))}. This is an estimate.",
-                )
+                .setContentTitle(copy.title)
+                .setContentText(copy.text)
                 .build(),
         )
     }
 
-    fun showWellbeingReminder(copy: WellbeingNotificationCopy) {
+    fun showWellbeingReminder(copy: WellbeingNotificationCopy, discreet: Boolean = true) {
+        val selected = selectNotificationCopy(ReminderNotificationSpec.Wellbeing(copy), discreet)
         val open = Intent(context, MainActivity::class.java)
             .setAction(ACTION_LOG_TODAY)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        post(
-            id = ID_WELLBEING,
-            notification = builder(CHANNEL_WELLBEING, open)
-                .setContentTitle(copy.title)
-                .setContentText(copy.text)
+        val notification = builder(CHANNEL_WELLBEING, open)
+            .setContentTitle(selected.title)
+            .setContentText(selected.text)
+        if (selected.includeWellbeingActions) {
+            notification
                 .addAction(0, "Cramps", quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS))
                 .addAction(0, "Tired", quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED))
                 .addAction(0, "Low motivation", quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED))
-                .build(),
+        }
+        post(
+            id = ID_WELLBEING,
+            notification = notification.build(),
         )
     }
 
@@ -156,5 +154,55 @@ class ReminderNotifications @Inject constructor(
         private const val REQUEST_QUICK_LOG_CRAMPS = 101
         private const val REQUEST_QUICK_LOG_TIRED = 102
         private const val REQUEST_QUICK_LOG_UNMOTIVATED = 103
+    }
+}
+
+internal sealed interface ReminderNotificationSpec {
+    data object Daily : ReminderNotificationSpec
+    data class Period(val nextPeriod: LocalDate, val today: LocalDate) : ReminderNotificationSpec
+    data class Wellbeing(val copy: WellbeingNotificationCopy) : ReminderNotificationSpec
+}
+
+internal data class NotificationCopy(
+    val title: String,
+    val text: String,
+    val includeWellbeingActions: Boolean = false,
+)
+
+/** Selects neutral copy when [discreet] is on, or the full reminder text when off. */
+internal fun selectNotificationCopy(
+    spec: ReminderNotificationSpec,
+    discreet: Boolean,
+): NotificationCopy = when (spec) {
+    ReminderNotificationSpec.Daily -> if (discreet) {
+        NotificationCopy(title = "Solene", text = "Time to check in")
+    } else {
+        NotificationCopy(
+            title = "Time to log today",
+            text = "Bleeding, temperature or how you feel — it only takes a moment.",
+        )
+    }
+    is ReminderNotificationSpec.Period -> if (discreet) {
+        NotificationCopy(title = "Solene", text = "You have a reminder")
+    } else {
+        val days = ChronoUnit.DAYS.between(spec.today, spec.nextPeriod)
+        val title = when {
+            days > 1 -> "Your period may start in $days days"
+            days == 1L -> "Your period may start tomorrow"
+            else -> "Your period may start today"
+        }
+        NotificationCopy(
+            title = title,
+            text = "Predicted for ${spec.nextPeriod.format(DateTimeFormatter.ofPattern("MMM d"))}. This is an estimate.",
+        )
+    }
+    is ReminderNotificationSpec.Wellbeing -> if (discreet) {
+        NotificationCopy(title = "Solene", text = "Time to check in", includeWellbeingActions = false)
+    } else {
+        NotificationCopy(
+            title = spec.copy.title,
+            text = spec.copy.text,
+            includeWellbeingActions = true,
+        )
     }
 }
