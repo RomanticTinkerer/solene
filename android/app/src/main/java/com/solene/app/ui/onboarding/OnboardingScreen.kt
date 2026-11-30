@@ -100,6 +100,7 @@ fun OnboardingScreen(
                     0 -> WelcomePage()
                     1 -> PeriodDatePage(
                         selectedDate = uiState.lastPeriodDate,
+                        today = uiState.today,
                         showDatePicker = uiState.showDatePicker,
                         onToggleDatePicker = { viewModel.toggleDatePicker() },
                         onDateSelected = { viewModel.setLastPeriodDate(it) },
@@ -437,13 +438,14 @@ private fun WelcomePage() {
 @Composable
 private fun PeriodDatePage(
     selectedDate: LocalDate?,
+    today: LocalDate,
     showDatePicker: Boolean,
     onToggleDatePicker: () -> Unit,
     onDateSelected: (LocalDate) -> Unit,
 ) {
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (selectedDate ?: LocalDate.now())
+            initialSelectedDateMillis = (selectedDate ?: today)
                 .atStartOfDay(ZoneId.systemDefault())
                 .toInstant()
                 .toEpochMilli()

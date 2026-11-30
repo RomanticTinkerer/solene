@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.roundToInt
@@ -23,6 +24,7 @@ enum class BleedingScore(val score: Int, val label: String) {
 data class OnboardingUiState(
     val currentPage: Int = 0,
     val totalPages: Int = 5,
+    val today: LocalDate,
     // Page 1: last period start — null until the user picks a date (no stock offset).
     val lastPeriodDate: LocalDate? = null,
     val showDatePicker: Boolean = false,
@@ -64,9 +66,10 @@ private val LUTEAL_LENGTH_RANGE = 8..20
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
+    private val clock: Clock,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(OnboardingUiState())
+    private val _uiState = MutableStateFlow(OnboardingUiState(today = LocalDate.now(clock)))
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     fun nextPage() {
@@ -204,7 +207,7 @@ class OnboardingViewModel @Inject constructor(
     private fun validationForPage(page: Int, state: OnboardingUiState): String? = when (page) {
         1 -> when {
             state.lastPeriodDate == null -> "Pick the real start date of your last period"
-            state.lastPeriodDate.isAfter(LocalDate.now()) -> "Period start cannot be in the future"
+            state.lastPeriodDate.isAfter(LocalDate.now(clock)) -> "Period start cannot be in the future"
             else -> null
         }
         2 -> if (state.periodDayScores.none { it > 0 }) {
