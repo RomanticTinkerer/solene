@@ -2,6 +2,8 @@ package com.solene.app.data.prediction
 
 import android.content.Context
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.fertility.FertilityRules
+import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,9 +16,11 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 enum class PredictionSource {
+    /** Confirmed by a symptothermal shift in the current cycle. */
+    MEASURED,
     /** On-device XGBoost model, used while the user has one or two completed cycles. */
     MODEL,
-    /** The user's own average or prior cycle lengths. */
+    /** The user's own average or prior cycle lengths or measured ovulation days. */
     USER_AVERAGE,
     /** A typical ovulation day or luteal length the user entered. */
     USER_ENTERED,
@@ -83,7 +87,21 @@ class CyclePredictionEngine internal constructor(
         val cycleLength = (modelLength ?: baseLength).coerceIn(MIN_CYCLE_LENGTH, MAX_CYCLE_LENGTH)
         val lengthSource = if (modelLength != null) PredictionSource.MODEL else PredictionSource.USER_AVERAGE
 
-        val (ovulationDay, ovulationSource) = estimateOvulation(profile, history, features, cycleLength)
+        val allStarts = (periodStarts + start).distinct().sorted()
+        val measured = FertilitySigns.fromSetting(profile.nfpMethod).secondary?.let { secondary ->
+            FertilityRules.measuredOvulationDays(loggedDays, allStarts, secondary)
+        }.orEmpty()
+        val currentMeasuredOvulation = measured[start]
+        val pastMeasuredOvulations = allStarts.filter { it.isBefore(start) }.mapNotNull { measured[it] }
+
+        val (ovulationDay, ovulationSource) = estimateOvulation(
+            profile = profile,
+            history = history,
+            features = features,
+            cycleLength = cycleLength,
+            currentMeasuredOvulation = currentMeasuredOvulation,
+            pastMeasuredOvulations = pastMeasuredOvulations,
+        )
 
         return CyclePrediction(
             predictedCycleLength = cycleLength,
@@ -99,8 +117,20 @@ class CyclePredictionEngine internal constructor(
         history: List<Int>,
         features: Map<String, Double?>,
         cycleLength: Int,
+        currentMeasuredOvulation: Int?,
+        pastMeasuredOvulations: List<Int>,
     ): Pair<Int, PredictionSource> {
+        currentMeasuredOvulation?.let {
+            return it to PredictionSource.MEASURED
+        }
+
         val latest = (cycleLength - 1).coerceAtLeast(MIN_OVULATION_DAY)
+
+        // Personal mean of measured ovulation days beats every model and static onboarding guess.
+        pastMeasuredOvulations.takeIf { it.isNotEmpty() }?.let {
+            return it.average().roundToInt().coerceIn(MIN_OVULATION_DAY, latest) to
+                PredictionSource.USER_AVERAGE
+        }
 
         profile.typicalOvulationDay?.let {
             return it.coerceIn(MIN_OVULATION_DAY, latest) to PredictionSource.USER_ENTERED

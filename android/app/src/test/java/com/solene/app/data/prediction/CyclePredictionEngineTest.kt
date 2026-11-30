@@ -3,6 +3,7 @@ package com.solene.app.data.prediction
 import com.solene.app.data.datastore.UserProfile
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.MucusQuality
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +35,20 @@ class CyclePredictionEngineTest {
 
     private fun bleedingOn(offset: Int, intensity: BleedingIntensity = BleedingIntensity.MEDIUM) =
         CycleDay(date = start.plusDays(offset.toLong()), bleeding = intensity)
+
+    private fun symptoCycle(cycleStart: LocalDate, days: Int, ovulationDay: Int): List<CycleDay> =
+        (1..days).map { day ->
+            CycleDay(
+                date = cycleStart.plusDays(day - 1L),
+                bleeding = BleedingIntensity.MEDIUM.takeIf { day <= 4 },
+                temperature = if (day <= ovulationDay) 36.4 else 36.8,
+                mucus = when {
+                    day <= 4 -> null
+                    day in ovulationDay - 2..ovulationDay -> MucusQuality.EGG_WHITE
+                    else -> MucusQuality.DRY
+                },
+            )
+        }
 
     @Test
     fun keepsTheUsersOwnLengthWithoutEnoughHistory() {
@@ -143,5 +158,44 @@ class CyclePredictionEngineTest {
         assertEquals(1.5, features.getValue("MeanMensesLength")!!, 0.0)
         assertEquals(1.0, features.getValue("TotalMensesScore")!!, 0.0)
         assertEquals(3.5, features.getValue("MeanBleedingIntensity")!!, 0.0)
+    }
+
+    @Test
+    fun usesMeasuredShiftInCurrentCycleAndMeanOfPastMeasuredDaysOverModel() {
+        val cycle1 = start.minusDays(58)
+        val cycle2 = start.minusDays(29)
+        val pastDays = symptoCycle(cycle1, days = 29, ovulationDay = 13) +
+            symptoCycle(cycle2, days = 29, ovulationDay = 15)
+        val starts = listOf(cycle1, cycle2, start)
+
+        // Past measured days (13 and 15) -> mean 14 beats both the model and typicalOvulationDay.
+        val fromPast = requireNotNull(
+            engine.predict(
+                profile = profile(average = 29, history = listOf(29, 29), ovulationDay = 19),
+                loggedDays = pastDays,
+                cycleStart = start,
+                today = today,
+                history = listOf(29, 29),
+                periodStarts = starts,
+            ),
+        )
+        assertEquals(PredictionSource.MODEL, fromPast.lengthSource)
+        assertEquals(14, fromPast.predictedOvulationDay)
+        assertEquals(PredictionSource.USER_AVERAGE, fromPast.ovulationSource)
+
+        // Confirmed shift in current cycle -> measured ovulation day (17) wins with MEASURED.
+        val withCurrentShift = pastDays + symptoCycle(start, days = 21, ovulationDay = 17)
+        val measured = requireNotNull(
+            engine.predict(
+                profile = profile(average = 29, history = listOf(29, 29), ovulationDay = 19),
+                loggedDays = withCurrentShift,
+                cycleStart = start,
+                today = start.plusDays(20),
+                history = listOf(29, 29),
+                periodStarts = starts,
+            ),
+        )
+        assertEquals(17, measured.predictedOvulationDay)
+        assertEquals(PredictionSource.MEASURED, measured.ovulationSource)
     }
 }
