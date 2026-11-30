@@ -38,7 +38,6 @@ data class SettingsUiState(
     val isNfpDropdownExpanded: Boolean = false,
     val appVersion: String = "1.0.0",
     // Dialogs
-    val showAboutDialog: Boolean = false,
     val showLicenseDialog: Boolean = false,
     val showPrivacyDialog: Boolean = false,
     // Export trigger
@@ -191,10 +190,6 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPrefs.updateNfpMethod(method)
         }
-    }
-
-    fun toggleAboutDialog() {
-        _uiState.value = _uiState.value.copy(showAboutDialog = !_uiState.value.showAboutDialog)
     }
 
     fun toggleLicenseDialog() {

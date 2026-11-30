@@ -45,7 +45,7 @@ import java.time.format.FormatStyle
  * - Daily and period reminders; enabling one asks for notification permission
  * - Reminder time → TimePicker dialog starting at the saved time
  * - SplitButton for NFP Method → dropdown selection
- * - Clickable About → AlertDialog
+ * - Static About Solene row (drip attribution, offline-only)
  * - Clickable License → AlertDialog with GPL-3.0 summary
  * - Clickable Privacy → AlertDialog
  */
@@ -141,40 +141,6 @@ fun SettingsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     TimePicker(state = timePickerState)
-                }
-            },
-        )
-    }
-
-    // About dialog
-    if (uiState.showAboutDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.toggleAboutDialog() },
-            confirmButton = {
-                TextButton(onClick = { viewModel.toggleAboutDialog() }) { Text("Close") }
-            },
-            icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
-            title = { Text("About Solene") },
-            text = {
-                Column {
-                    Text(
-                        "Version ${uiState.appVersion}",
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.clickable { viewModel.onVersionTap() },
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "Solene is a free and open-source menstrual cycle tracking app, " +
-                            "forked from drip. Your data never leaves your device.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        "Built with Jetpack Compose & Material 3 Expressive.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             },
         )
@@ -488,7 +454,7 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // ── About Section — clickable items ──
+        // ── About Section ──
         SettingsSection(title = "About") {
             ListItem(
                 headlineContent = { Text("About Solene", style = MaterialTheme.typography.bodyLarge) },
@@ -496,9 +462,12 @@ fun SettingsScreen(
                     Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 supportingContent = {
-                    Text("Free and open-source cycle tracker", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Free and open-source cycle tracker, forked from drip. Your data never leaves your device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 },
-                modifier = Modifier.clickable { viewModel.toggleAboutDialog() },
             )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
