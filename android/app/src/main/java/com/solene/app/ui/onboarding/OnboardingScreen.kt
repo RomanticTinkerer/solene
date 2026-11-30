@@ -36,7 +36,6 @@ import java.time.format.DateTimeFormatter
  * 2 Day-by-day bleeding intensity for that period
  * 3 Cycle length + optional prior lengths (user-entered only)
  * 4 Optional fertility / reproductive context for the model
- * 5 Optional personal profile
  */
 @Composable
 fun OnboardingScreen(
@@ -135,16 +134,6 @@ fun OnboardingScreen(
                         onBreastfeeding = { viewModel.setBreastfeeding(it) },
                         onTracksPeak = { viewModel.setTracksPeakDays(it) },
                     )
-                    5 -> PersonalInfoPage(
-                        heightCm = uiState.heightCm,
-                        weightKg = uiState.weightKg,
-                        birthDate = uiState.birthDate,
-                        showDatePicker = uiState.showBirthDatePicker,
-                        onHeightChange = { viewModel.updateHeight(it) },
-                        onWeightChange = { viewModel.updateWeight(it) },
-                        onToggleDatePicker = { viewModel.toggleBirthDatePicker() },
-                        onDateSelected = { viewModel.setBirthDate(it) },
-                    )
                 }
             }
         }
@@ -178,7 +167,7 @@ fun OnboardingScreen(
             when {
                 uiState.currentPage == uiState.totalPages - 1 -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { viewModel.skipPersonalAndComplete() }) {
+                        TextButton(onClick = { viewModel.skipAndComplete() }) {
                             Text("Skip")
                         }
                         Button(onClick = { viewModel.completeOnboarding() }) {
@@ -589,116 +578,6 @@ private fun FertilityContextPage(
         ) {
             Text("I track peak / fertile days")
             Switch(checked = tracksPeakDays, onCheckedChange = onTracksPeak)
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PersonalInfoPage(
-    heightCm: String,
-    weightKg: String,
-    birthDate: LocalDate?,
-    showDatePicker: Boolean,
-    onHeightChange: (String) -> Unit,
-    onWeightChange: (String) -> Unit,
-    onToggleDatePicker: () -> Unit,
-    onDateSelected: (LocalDate) -> Unit,
-) {
-    if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = birthDate?.let {
-                it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            }
-        )
-        DatePickerDialog(
-            onDismissRequest = onToggleDatePicker,
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val date = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneId.systemDefault())
-                            .toLocalDate()
-                        onDateSelected(date)
-                    }
-                }) { Text("OK") }
-            },
-            dismissButton = {
-                TextButton(onClick = onToggleDatePicker) { Text("Cancel") }
-            },
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Person,
-            contentDescription = null,
-            modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        Text(
-            text = "About you",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Optional — age, height, and weight improve on-device predictions",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(32.dp))
-        OutlinedTextField(
-            value = heightCm,
-            onValueChange = onHeightChange,
-            label = { Text("Height (cm)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = { Icon(Icons.Outlined.Height, contentDescription = null) },
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = weightKg,
-            onValueChange = onWeightChange,
-            label = { Text("Weight (kg)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-            leadingIcon = { Icon(Icons.Outlined.MonitorWeight, contentDescription = null) },
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        ElevatedCard(
-            onClick = onToggleDatePicker,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(
-                    Icons.Outlined.Cake,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = birthDate?.format(DateTimeFormatter.ofPattern("MMMM d, yyyy"))
-                        ?: "Set birth date",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (birthDate != null) MaterialTheme.colorScheme.onSurface
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
         }
     }
 }

@@ -22,7 +22,7 @@ enum class BleedingScore(val score: Int, val label: String) {
 
 data class OnboardingUiState(
     val currentPage: Int = 0,
-    val totalPages: Int = 6,
+    val totalPages: Int = 5,
     // Page 1: last period start — null until the user picks a date (no stock offset).
     val lastPeriodDate: LocalDate? = null,
     val showDatePicker: Boolean = false,
@@ -39,11 +39,6 @@ data class OnboardingUiState(
     val livingChildren: String = "",
     val breastfeeding: Boolean = false,
     val tracksPeakDays: Boolean = true,
-    // Page 5: personal (optional)
-    val heightCm: String = "",
-    val weightKg: String = "",
-    val birthDate: LocalDate? = null,
-    val showBirthDatePicker: Boolean = false,
     val isCompleted: Boolean = false,
     val validationMessage: String? = null,
 ) {
@@ -166,24 +161,6 @@ class OnboardingViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(tracksPeakDays = value)
     }
 
-    fun updateHeight(value: String) {
-        _uiState.value = _uiState.value.copy(heightCm = value)
-    }
-
-    fun updateWeight(value: String) {
-        _uiState.value = _uiState.value.copy(weightKg = value)
-    }
-
-    fun setBirthDate(date: LocalDate) {
-        _uiState.value = _uiState.value.copy(birthDate = date, showBirthDatePicker = false)
-    }
-
-    fun toggleBirthDatePicker() {
-        _uiState.value = _uiState.value.copy(
-            showBirthDatePicker = !_uiState.value.showBirthDatePicker
-        )
-    }
-
     fun completeOnboarding() {
         val state = _uiState.value
         val message = validationForCompletion(state)
@@ -194,8 +171,18 @@ class OnboardingViewModel @Inject constructor(
         persist(state)
     }
 
-    fun skipPersonalAndComplete() {
-        completeOnboarding()
+    fun skipAndComplete() {
+        val state = _uiState.value.copy(
+            typicalOvulationDay = null,
+            typicalLutealLength = null,
+        )
+        _uiState.value = state
+        val message = validationForCompletion(state)
+        if (message != null) {
+            _uiState.value = state.copy(validationMessage = message)
+            return
+        }
+        persist(state)
     }
 
     private fun persist(state: OnboardingUiState) {
@@ -230,9 +217,6 @@ class OnboardingViewModel @Inject constructor(
                 lastPeriodDate = start,
                 avgCycleLength = cycleLength,
                 avgPeriodLength = periodLength,
-                birthDate = state.birthDate,
-                heightCm = state.heightCm.trim().toIntOrNull(),
-                weightKg = state.weightKg.trim().replace(',', '.').toFloatOrNull(),
                 lastPeriodDailyScores = state.periodDayScores.take(periodLength),
                 priorCycleLengths = state.priorCycleLengths,
                 typicalOvulationDay = state.typicalOvulationDay,
@@ -272,14 +256,11 @@ class OnboardingViewModel @Inject constructor(
                 "Typical luteal length must be between 8 and 20 days"
             else -> null
         }
-        5 -> if (state.birthDate?.isAfter(LocalDate.now()) == true) {
-            "Birth date cannot be in the future"
-        } else null
         else -> null
     }
 
     private fun validationForCompletion(state: OnboardingUiState): String? {
-        for (page in 1..5) {
+        for (page in 1 until state.totalPages) {
             validationForPage(page, state)?.let { return it }
         }
         return null
