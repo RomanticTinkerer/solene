@@ -1,46 +1,71 @@
+@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+
 package com.solene.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
+import com.solene.app.R
 
 /**
- * Solene Typography — 5-size expressive scale.
+ * Solene Typography — 5-size expressive scale in Google Sans Flex.
  *
- * Maps the M3 type roles to a clear five-tier hierarchy:
  *   XLarge (display)  → Hero headings, splash text
  *   Large  (headline) → Screen titles, major sections
  *   Medium (title)    → Card titles, section headers
  *   Small  (body)     → Body copy, descriptions
  *   XSmall (label)    → Captions, button labels, overlines
+ *
+ * The font is bundled (res/font, OFL licence in assets/licenses), so it works
+ * without Play Services. Each role is tuned on the font's variable axes:
+ * headlines heavy, wide and round, body near the defaults, labels extra round.
  */
 
-private val googleFontProvider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = com.solene.app.R.array.com_google_android_gms_fonts_certs
-)
+private val buckets = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
 
-private val outfitFont = GoogleFont("Outfit")
+private fun bucketOf(weight: Int) = buckets.last { it.weight <= weight.coerceAtLeast(400) }
 
-private val OutfitFamily = FontFamily(
-    Font(googleFont = outfitFont, fontProvider = googleFontProvider, weight = FontWeight.Light),
-    Font(googleFont = outfitFont, fontProvider = googleFontProvider, weight = FontWeight.Normal),
-    Font(googleFont = outfitFont, fontProvider = googleFontProvider, weight = FontWeight.Medium),
-    Font(googleFont = outfitFont, fontProvider = googleFontProvider, weight = FontWeight.SemiBold),
-    Font(googleFont = outfitFont, fontProvider = googleFontProvider, weight = FontWeight.Bold),
-)
-
-// Fallback to default sans-serif if Google Fonts unavailable
-private val AppFontFamily = try {
-    OutfitFamily
-} catch (_: Exception) {
-    FontFamily.Default
+/**
+ * One family per text style. The style's own weight sits in its bucket, and the
+ * other buckets keep their real weights, so `fontWeight = ...` overrides still
+ * render at that weight instead of falling back to fake bold.
+ */
+private fun gsFlex(weight: Int, width: Float, round: Float, opticalSize: Float): FontFamily {
+    val own = bucketOf(weight)
+    return FontFamily(
+        buckets.map { bucket ->
+            Font(
+                R.font.google_sans_flex,
+                weight = bucket,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(if (bucket == own) weight else bucket.weight),
+                    FontVariation.width(width),
+                    FontVariation.Setting("ROND", round),
+                    FontVariation.Setting("opsz", opticalSize),
+                ),
+            )
+        },
+    )
 }
+
+private fun style(
+    weight: Int,
+    width: Float,
+    round: Float,
+    size: Int,
+    lineHeight: Int,
+    letterSpacing: Float = 0f,
+) = TextStyle(
+    fontFamily = gsFlex(weight, width, round, size.toFloat()),
+    fontWeight = bucketOf(weight),
+    fontSize = size.sp,
+    lineHeight = lineHeight.sp,
+    letterSpacing = letterSpacing.sp,
+)
 
 /**
  * Five-size expressive button scale dimensions for reuse across the app.
@@ -53,119 +78,25 @@ object ButtonScale {
     val xLarge = 56.sp   // Hero buttons on home screen
 }
 
+// Sizes are Solene's own, so screens keep their layout. Axes follow LastWave per role.
 val SoleneTypography = Typography(
-    // XLarge — Display: Hero headings
-    displayLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 48.sp,
-        letterSpacing = (-0.25).sp,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 34.sp,
-        lineHeight = 42.sp,
-        letterSpacing = 0.sp,
-    ),
-    displaySmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.sp,
-    ),
+    displayLarge = style(760, 122f, 42f, 40, 48, -0.25f),
+    displayMedium = style(740, 120f, 40f, 34, 42),
+    displaySmall = style(720, 118f, 38f, 28, 36),
 
-    // Large — Headline: Screen titles
-    headlineLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 34.sp,
-        letterSpacing = 0.sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 30.sp,
-        letterSpacing = 0.sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp,
-    ),
+    headlineLarge = style(800, 122f, 40f, 26, 34),
+    headlineMedium = style(780, 120f, 38f, 22, 30),
+    headlineSmall = style(760, 116f, 36f, 20, 28),
 
-    // Medium — Title: Card headers, section headers
-    titleLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
+    titleLarge = style(640, 110f, 30f, 18, 26),
+    titleMedium = style(600, 106f, 28f, 16, 24, 0.15f),
+    titleSmall = style(580, 105f, 26f, 14, 20, 0.1f),
 
-    // Small — Body: Text content
-    bodyLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
-    ),
+    bodyLarge = style(440, 102f, 18f, 16, 24, 0.5f),
+    bodyMedium = style(430, 102f, 18f, 14, 20, 0.25f),
+    bodySmall = style(420, 100f, 16f, 12, 16, 0.4f),
 
-    // XSmall — Label: Buttons, captions
-    labelLarge = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = AppFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.5.sp,
-    ),
+    labelLarge = style(680, 108f, 46f, 14, 20, 0.1f),
+    labelMedium = style(660, 108f, 44f, 12, 16, 0.5f),
+    labelSmall = style(660, 108f, 44f, 10, 14, 0.5f),
 )
