@@ -21,6 +21,8 @@ data class PredictionCheck(
 data class PredictionBacktest(
     /** At most [RECENT_CHECKS], newest last. */
     val checks: List<PredictionCheck>,
+    /** The policy the checks were run with. */
+    val policy: PredictionPolicy = PredictionPolicy.AUTO,
 ) {
     val withinTwoDays: Int get() = checks.count { it.missDays <= 2 }
     val meanAbsoluteError: Double get() = checks.map { it.missDays }.average()
@@ -29,6 +31,8 @@ data class PredictionBacktest(
         const val RECENT_CHECKS = 7
         /** Stats shows the card from this many checks, so three completed cycles are enough. */
         const val MIN_CHECKS_TO_SHOW = 2
+        const val MIN_CHECKS_TO_SWITCH = 5
+        const val MIN_GAIN_DAYS = 0.5
 
         /**
          * Replays the engine on each logged cycle as it stood on that cycle's day 1:
@@ -60,7 +64,31 @@ data class PredictionBacktest(
                     lengthSource = prediction.lengthSource,
                 )
             }
-            return PredictionBacktest(checks)
+            return PredictionBacktest(checks, profile.predictionPolicy)
+        }
+
+        /**
+         * Replays the recent cycles once with the model and once with the personal median.
+         * Returns the source that was at least [MIN_GAIN_DAYS] closer over
+         * [MIN_CHECKS_TO_SWITCH] or more checks, or null to keep the stored policy.
+         */
+        fun pickPolicy(
+            cycles: List<CompletedCycle>,
+            profile: UserProfile,
+            loggedDays: List<CycleDay>,
+            engine: CyclePredictionEngine,
+        ): PredictionPolicy? = choose(
+            model = run(cycles, profile.copy(predictionPolicy = PredictionPolicy.PREFER_MODEL), loggedDays, engine),
+            mean = run(cycles, profile.copy(predictionPolicy = PredictionPolicy.PREFER_MEAN), loggedDays, engine),
+        )
+
+        internal fun choose(model: PredictionBacktest, mean: PredictionBacktest): PredictionPolicy? {
+            if (minOf(model.checks.size, mean.checks.size) < MIN_CHECKS_TO_SWITCH) return null
+            return when {
+                model.meanAbsoluteError + MIN_GAIN_DAYS <= mean.meanAbsoluteError -> PredictionPolicy.PREFER_MODEL
+                mean.meanAbsoluteError + MIN_GAIN_DAYS <= model.meanAbsoluteError -> PredictionPolicy.PREFER_MEAN
+                else -> null
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.prediction.PredictionBacktest
+import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.ui.components.SoleneWavyLoader
@@ -272,6 +273,17 @@ private fun AccuracyCard(backtest: PredictionBacktest) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            when (backtest.policy) {
+                PredictionPolicy.PREFER_MODEL -> "Now using the on-device model. It was closer than your own average."
+                PredictionPolicy.PREFER_MEAN -> "Now using your own average. It was closer than the on-device model."
+                PredictionPolicy.AUTO -> null
+            }?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

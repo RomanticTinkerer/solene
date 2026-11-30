@@ -117,6 +117,10 @@ class UserCycleRepository @Inject constructor(
                 periodStarts = starts,
             )
         }
+        // A write here re-runs buildSnapshot through the collector, which then finds nothing to change.
+        PredictionBacktest.pickPolicy(cycles, profile, days, predictionEngine)
+            ?.takeIf { it != profile.predictionPolicy }
+            ?.let { scope.launch { userPrefs.updatePredictionPolicy(it) } }
         return Snapshot(
             profile = profile,
             loggedDays = days,
