@@ -13,13 +13,14 @@ past cycles only, never from the person's whole series.
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import xgboost as xgb
-from sklearn.metrics import mean_squared_error
+from sklearn.metrics import mean_absolute_error, mean_squared_error
 from sklearn.model_selection import GroupKFold
 
 ROOT = Path(__file__).resolve().parent
@@ -29,28 +30,27 @@ APP_ASSETS = [
     ROOT.parent / "assets" / "models",
 ]
 
-MENSES_SCORE_COLUMNS = [
-    f"MensesScoreDay{day}" for day in ["One", "Two", "Three", "Four", "Five", "Six", "Seven"]
-]
-# Describe the period that opens the cycle being predicted; the app knows it by then.
-MENSES_COLUMNS = ["LengthofMenses", "TotalMensesScore"] + MENSES_SCORE_COLUMNS
-# Only filled on each person's first row in the CSV.
-PERSON_COLUMNS = [
-    "Age", "Height", "Weight", "BMI",
-    "ReproductiveCategory", "Numberpreg", "Livingkids", "Breastfeeding",
-]
-# Mirrors CyclePredictionEngine.buildFeatures. Ovulation day, luteal length and
-# peak day stay out until the app measures them (symptothermal port).
+# Completed-cycle features only: opening-period days are incomplete on day 1,
+# and optional profile/demographic fields are usually absent at prediction time.
 FEATURE_COLUMNS = [
     "LengthofCycle",
     "MeanCycleLength",
     "MeanMensesLength",
     "MeanBleedingIntensity",
-] + MENSES_COLUMNS + PERSON_COLUMNS
+    "LengthofMenses",
+    "TotalMensesScore",
+]
 
-# The app uses the model below this many completed cycles, the personal mean from it on.
+# The app uses the cycle-length model below this many completed cycles, recentMedian from it on.
 MIN_CYCLES_FOR_PERSONAL_MEAN = 3
 TYPICAL_LUTEAL_LENGTH = 14
+RECENT_HISTORY_WINDOW = 6
+OUTLIER_MEDIAN_MULTIPLIER = 1.5
+
+CLAMPS = {
+    "Next_LengthofCycle": (18, 60),
+    "Next_EstimatedDayofOvulation": (8, 40),
+}
 
 TARGETS = {
     "Next_LengthofCycle": "LengthofCycle",
@@ -71,15 +71,47 @@ def load_frames() -> pd.DataFrame:
         raise SystemExit("FedCycleData071012.csv not found.")
     df = pd.read_csv(path)
     df = df.replace([" ", ""], np.nan)
-    numeric = ["CycleNumber", "LengthofCycle", "EstimatedDayofOvulation"] + MENSES_COLUMNS + PERSON_COLUMNS
+    numeric = ["CycleNumber", "LengthofCycle", "EstimatedDayofOvulation", "LengthofMenses", "TotalMensesScore"]
     df[numeric] = df[numeric].apply(pd.to_numeric, errors="coerce")
     df = df.drop_duplicates(subset=["ClientID", "CycleNumber"], keep="first")
     df = df.sort_values(by=["ClientID", "CycleNumber"])
     return df.reset_index(drop=True)
 
 
+def round_half_up(value: float) -> int:
+    return int(math.floor(value + 0.5))
+
+
+def recent_median(values: list[float]) -> float:
+    """Port of CyclePredictionEngine's recentMedian (last 6, drop > 1.5x median)."""
+    if not values:
+        return float("nan")
+    recent = values[-RECENT_HISTORY_WINDOW:]
+    s = sorted(recent)
+    mid = len(s) // 2
+    med = float(s[mid]) if len(s) % 2 == 1 else (s[mid - 1] + s[mid]) / 2.0
+    cutoff = med * OUTLIER_MEDIAN_MULTIPLIER
+    filtered = [v for v in recent if v <= cutoff] or recent
+    sf = sorted(filtered)
+    fmid = len(sf) // 2
+    fmed = float(sf[fmid]) if len(sf) % 2 == 1 else (sf[fmid - 1] + sf[fmid]) / 2.0
+    return float(round_half_up(fmed))
+
+
+def running_recent_median(series: pd.Series, groups: pd.Series) -> pd.Series:
+    out = np.full(len(series), np.nan)
+    for _, idx in series.groupby(groups, sort=False).groups.items():
+        history: list[float] = []
+        for pos in idx:
+            val = series.iloc[pos]
+            if pd.notna(val):
+                history.append(float(val))
+            out[pos] = recent_median(history)
+    return pd.Series(out, index=series.index)
+
+
 def training_rows(df: pd.DataFrame, source_col: str) -> pd.DataFrame:
-    """One row per completed cycle: features known when the next one starts, plus its target."""
+    """One row per completed cycle: features known from completed cycles only, plus target."""
     by_person = df.groupby("ClientID")
 
     def running_mean(col: str) -> pd.Series:
@@ -88,13 +120,14 @@ def training_rows(df: pd.DataFrame, source_col: str) -> pd.DataFrame:
     rows = pd.DataFrame({"ClientID": df["ClientID"]})
     rows["LengthofCycle"] = df["LengthofCycle"]
     rows["MeanCycleLength"] = running_mean("LengthofCycle")
-    # The opening period of the next cycle, and means that include it, as in the app.
-    rows[MENSES_COLUMNS] = by_person[MENSES_COLUMNS].shift(-1)
-    rows["MeanMensesLength"] = running_mean("LengthofMenses").groupby(df["ClientID"]).shift(-1)
-    rows["MeanBleedingIntensity"] = running_mean("TotalMensesScore").groupby(df["ClientID"]).shift(-1)
-    rows[PERSON_COLUMNS] = by_person[PERSON_COLUMNS].ffill()
+    rows["LengthofMenses"] = df["LengthofMenses"]
+    rows["TotalMensesScore"] = df["TotalMensesScore"]
+    rows["MeanMensesLength"] = running_mean("LengthofMenses")
+    rows["MeanBleedingIntensity"] = running_mean("TotalMensesScore")
     rows["CompletedCycles"] = by_person.cumcount() + 1
+    rows["RecentMedianLength"] = running_recent_median(df["LengthofCycle"], df["ClientID"])
     rows["MeanOvulationDay"] = running_mean("EstimatedDayofOvulation")
+    rows["RecentMedianOvulationDay"] = running_recent_median(df["EstimatedDayofOvulation"], df["ClientID"])
     rows["target"] = by_person[source_col].shift(-1)
 
     next_is_consecutive = by_person["CycleNumber"].shift(-1) == df["CycleNumber"] + 1
@@ -117,6 +150,15 @@ def new_model() -> xgb.XGBRegressor:
 def rmse(pred: np.ndarray, y: np.ndarray) -> float:
     ok = ~np.isnan(pred)
     return float(np.sqrt(mean_squared_error(y[ok], pred[ok])))
+
+
+def mae(pred: np.ndarray, y: np.ndarray) -> float:
+    ok = ~np.isnan(pred)
+    return float(mean_absolute_error(y[ok], pred[ok]))
+
+
+def clamp_and_round(pred: np.ndarray, low: int, high: int) -> np.ndarray:
+    return np.array([float(round_half_up(min(high, max(low, float(v))))) for v in pred])
 
 
 def parse_base_score(model: xgb.XGBRegressor) -> float:
@@ -183,40 +225,77 @@ def export_booster(
     print(f"Wrote {path} ({path.stat().st_size} bytes, {len(trees)} trees)")
 
 
-def train_one(df: pd.DataFrame, next_target: str, source_col: str) -> None:
-    rows = training_rows(df, source_col)
+def oof_predictions(rows: pd.DataFrame) -> np.ndarray:
+    """Out-of-fold predictions: every person is scored by a model that never saw them."""
     X, y = rows[FEATURE_COLUMNS], rows["target"].to_numpy()
-    few = (rows["CompletedCycles"] < MIN_CYCLES_FOR_PERSONAL_MEAN).to_numpy()
-
-    # Out-of-fold predictions: every person is scored by a model that never saw them.
     pred = np.zeros(len(y))
     for train_idx, test_idx in GroupKFold(n_splits=5).split(X, y, rows["ClientID"]):
         fold = new_model()
         fold.fit(X.iloc[train_idx], y[train_idx])
         pred[test_idx] = fold.predict(X.iloc[test_idx])
+    return pred
 
-    # What the app falls back to without the model.
+
+def train_one(df: pd.DataFrame, next_target: str, source_col: str, cycle_length_oof: np.ndarray | None = None) -> np.ndarray:
+    rows = training_rows(df, source_col)
+    X, y = rows[FEATURE_COLUMNS], rows["target"].to_numpy()
+    c_min, c_max = CLAMPS[next_target]
+    raw_pred = oof_predictions(rows)
+    pred = clamp_and_round(raw_pred, c_min, c_max)
+
+    h1 = (rows["CompletedCycles"] == 1).to_numpy()
+    h2 = (rows["CompletedCycles"] == 2).to_numpy()
+    few = (rows["CompletedCycles"] < MIN_CYCLES_FOR_PERSONAL_MEAN).to_numpy()
+    masks = {
+        "all": np.ones(len(y), dtype=bool),
+        "h1": h1,
+        "h2": h2,
+        f"under_{MIN_CYCLES_FOR_PERSONAL_MEAN}_cycles": few,
+        f"{MIN_CYCLES_FOR_PERSONAL_MEAN}_plus_cycles": ~few,
+    }
+
     mean_so_far = rows["MeanCycleLength"].to_numpy()
-    baselines = {"personal_mean": mean_so_far}
-    if source_col == "EstimatedDayofOvulation":
+    recent_med = rows["RecentMedianLength"].to_numpy()
+    if source_col == "LengthofCycle":
         baselines = {
+            "recent_median": recent_med,
+            "personal_mean": mean_so_far,
+        }
+    else:
+        cl_min, cl_max = CLAMPS["Next_LengthofCycle"]
+        luteal_recent = np.clip(recent_med - TYPICAL_LUTEAL_LENGTH, c_min, np.maximum(c_min, recent_med - 1))
+        baselines = {
+            "luteal_from_recent_median": luteal_recent,
             "luteal_estimate": mean_so_far - TYPICAL_LUTEAL_LENGTH,
+            "measured_ovulation_median": rows["RecentMedianOvulationDay"].to_numpy(),
             "measured_ovulation_mean": rows["MeanOvulationDay"].to_numpy(),
         }
+        if cycle_length_oof is not None:
+            # Align cycle-length OOF predictions by ClientID + CompletedCycles.
+            cl_rows = training_rows(df, "LengthofCycle")
+            cl_map = {
+                (cid, int(cc)): clamp_and_round(np.array([p]), cl_min, cl_max)[0]
+                for cid, cc, p in zip(cl_rows["ClientID"], cl_rows["CompletedCycles"], cycle_length_oof)
+            }
+            pred_cl = np.array([cl_map[(cid, int(cc))] for cid, cc in zip(rows["ClientID"], rows["CompletedCycles"])])
+            baselines["luteal_from_predicted_length"] = np.clip(pred_cl - TYPICAL_LUTEAL_LENGTH, c_min, np.maximum(c_min, pred_cl - 1))
 
-    def scores(p: np.ndarray) -> dict[str, float]:
-        return {
-            "all": rmse(p, y),
-            f"under_{MIN_CYCLES_FOR_PERSONAL_MEAN}_cycles": rmse(p[few], y[few]),
-            f"{MIN_CYCLES_FOR_PERSONAL_MEAN}_plus_cycles": rmse(p[~few], y[~few]),
-        }
+    def score_dict(p: np.ndarray, metric_fn) -> dict[str, float]:
+        return {k: metric_fn(p[m], y[m]) for k, m in masks.items()}
 
-    model_scores = scores(pred)
-    baseline_scores = {name: scores(p) for name, p in baselines.items()}
+    model_rmse = score_dict(pred, rmse)
+    model_mae = score_dict(pred, mae)
+    baseline_rmse = {name: score_dict(p, rmse) for name, p in baselines.items()}
+    baseline_mae = {name: score_dict(p, mae) for name, p in baselines.items()}
+
     print(f"\n=== {next_target} ===")
-    print(f"{len(rows)} rows / {rows['ClientID'].nunique()} people, 5-fold by person, RMSE in days")
-    for name, s in {"model": model_scores, **baseline_scores}.items():
-        print(f"  {name:26}" + "  ".join(f"{k}={v:.2f}" for k, v in s.items()))
+    print(f"{len(rows)} rows / {rows['ClientID'].nunique()} people, 5-fold by person (identical day 1 / day 10)")
+    for name, rs, ms in [
+        ("model", model_rmse, model_mae),
+        *[(n, baseline_rmse[n], baseline_mae[n]) for n in baselines],
+    ]:
+        parts = "  ".join(f"{k}={ms[k]:.3f}/{rs[k]:.3f}" for k in ["h1", "h2", f"under_{MIN_CYCLES_FOR_PERSONAL_MEAN}_cycles", "all"])
+        print(f"  {name:30} (MAE/RMSE) {parts}")
 
     model = new_model()
     model.fit(X, y)
@@ -232,30 +311,31 @@ def train_one(df: pd.DataFrame, next_target: str, source_col: str) -> None:
         "feature_names": FEATURE_COLUMNS,
         "feature_defaults": defaults,
         "metrics": {
-            "rmse": model_scores["all"],
-            "by_history": model_scores,
-            "baselines": baseline_scores,
+            "rmse": model_rmse["all"],
+            "mae": model_mae["all"],
+            "by_history": model_rmse,
+            "mae_by_history": model_mae,
+            "baselines": baseline_rmse,
+            "baseline_mae": baseline_mae,
             "rows": int(len(rows)),
             "clients": int(rows["ClientID"].nunique()),
             "split": "5-fold grouped by person",
             "dataset": "FedCycleData071012.csv",
         },
-        "clamps": {
-            "Next_LengthofCycle": {"min": 18, "max": 60},
-            "Next_EstimatedDayofOvulation": {"min": 8, "max": 40},
-        }.get(next_target, {"min": 1, "max": 60}),
+        "clamps": {"min": c_min, "max": c_max},
     }
     for out in [OUT_DIR, *APP_ASSETS]:
         out.mkdir(parents=True, exist_ok=True)
         (out / f"{stem}_meta.json").write_text(json.dumps(meta, indent=2))
         export_booster(model, FEATURE_COLUMNS, out / f"{stem}.json", X.iloc[0])
+    return raw_pred
 
 
 def main() -> None:
     os.chdir(ROOT)
     df = load_frames()
-    for next_target, source in TARGETS.items():
-        train_one(df, next_target, source)
+    cl_oof = train_one(df, "Next_LengthofCycle", "LengthofCycle")
+    train_one(df, "Next_EstimatedDayofOvulation", "EstimatedDayofOvulation", cycle_length_oof=cl_oof)
     print(f"\nModels written to {', '.join(str(p) for p in APP_ASSETS)}")
     print("Run make_reference_fixture.py to refresh the shared runtime test fixture.")
 
