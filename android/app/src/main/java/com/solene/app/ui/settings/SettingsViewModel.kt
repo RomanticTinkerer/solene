@@ -45,6 +45,7 @@ data class SettingsUiState(
     val exportDataReady: String? = null,
     // Developer options
     val developerOptionsEnabled: Boolean = false,
+    val simulatedDate: LocalDate? = null,
     val devTapFeedback: DevTapFeedback? = null,
 )
 
@@ -118,6 +119,7 @@ class SettingsViewModel @Inject constructor(
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
+                    simulatedDate = profile.simulatedDate,
                 )
             }
         }
@@ -227,6 +229,12 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(developerOptionsEnabled = false)
         viewModelScope.launch {
             userPrefs.updateDeveloperOptions(false)
+        }
+    }
+
+    fun setSimulatedDate(date: LocalDate?) {
+        viewModelScope.launch {
+            userPrefs.updateSimulatedDate(date)
         }
     }
 

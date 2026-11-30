@@ -83,6 +83,8 @@ class UserCycleRepository @Inject constructor(
     }
 
     private fun buildSnapshot(profile: UserProfile, days: List<CycleDay>): Snapshot {
+        // Every screen reads after this snapshot, so syncing the clock here covers them all.
+        clock.simulatedDate = profile.simulatedDate
         val today = LocalDate.now(clock)
         val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today)
         val cycles = CycleHistory.completedCycles(starts, profile.priorCycleLengths, profile.lastPeriodDate)

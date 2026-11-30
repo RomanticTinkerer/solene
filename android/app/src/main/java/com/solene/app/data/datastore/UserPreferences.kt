@@ -53,6 +53,8 @@ data class UserProfile(
     val typicalOvulationDay: Int? = null,
     val typicalLutealLength: Int? = null,
     val developerOptionsEnabled: Boolean = false,
+    /** Developer options "today" override; null means the real date. */
+    val simulatedDate: LocalDate? = null,
 )
 
 object PreferenceKeys {
@@ -75,6 +77,7 @@ object PreferenceKeys {
     val TYPICAL_LUTEAL_LENGTH = intPreferencesKey("typical_luteal_length")
     val LOGGED_CYCLE_DAYS = stringPreferencesKey("logged_cycle_days")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
+    val SIMULATED_DATE = stringPreferencesKey("simulated_date")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -174,6 +177,9 @@ class UserPreferencesRepository(
             typicalOvulationDay = prefs[PreferenceKeys.TYPICAL_OVULATION_DAY],
             typicalLutealLength = prefs[PreferenceKeys.TYPICAL_LUTEAL_LENGTH],
             developerOptionsEnabled = prefs[PreferenceKeys.DEVELOPER_OPTIONS_ENABLED] ?: false,
+            simulatedDate = prefs[PreferenceKeys.SIMULATED_DATE]?.let {
+                runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
+            },
         )
     }
 
@@ -281,6 +287,18 @@ class UserPreferencesRepository(
     suspend fun updateDeveloperOptions(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.DEVELOPER_OPTIONS_ENABLED] = enabled
+            // Turning them off must not leave the app stuck on a fake date.
+            if (!enabled) prefs.remove(PreferenceKeys.SIMULATED_DATE)
+        }
+    }
+
+    suspend fun updateSimulatedDate(date: LocalDate?) {
+        dataStore.edit { prefs ->
+            if (date == null) {
+                prefs.remove(PreferenceKeys.SIMULATED_DATE)
+            } else {
+                prefs[PreferenceKeys.SIMULATED_DATE] = date.format(dateFormatter)
+            }
         }
     }
 }

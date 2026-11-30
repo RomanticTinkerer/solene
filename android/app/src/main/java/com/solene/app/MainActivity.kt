@@ -6,14 +6,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -27,8 +36,12 @@ import com.solene.app.ui.components.SoleneBottomNav
 import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.theme.SoleneTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import javax.inject.Inject
 
 /**
@@ -90,6 +103,9 @@ private fun SoleneApp(
     // Observe onboarding completion state
     val isOnboardingCompleted by userPrefsRepo.isOnboardingCompleted
         .collectAsStateWithLifecycle(initialValue = null)
+    val simulatedDate by remember { userPrefsRepo.userProfile.map { it.simulatedDate } }
+        .collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
 
     // Don't render anything until we know the onboarding state
     if (isOnboardingCompleted == null) return
@@ -153,11 +169,19 @@ private fun SoleneApp(
             }
         },
     ) { innerPadding ->
-        SoleneNavGraph(
-            navController = navController,
-            startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding),
-        )
+        Column(modifier = Modifier.padding(innerPadding)) {
+            simulatedDate?.takeIf { !isOnboarding }?.let { date ->
+                SimulatedDateBanner(
+                    date = date,
+                    onReset = { scope.launch { userPrefsRepo.updateSimulatedDate(null) } },
+                )
+            }
+            SoleneNavGraph(
+                navController = navController,
+                startDestination = startDestination,
+                modifier = Modifier.weight(1f),
+            )
+        }
 
         // Must sit after the NavHost in this slot so its graph is set before navigating.
         LaunchedEffect(logTodayRequested) {
@@ -166,6 +190,26 @@ private fun SoleneApp(
                 navController.navigate(SoleneRoutes.log(LocalDate.now(clock))) { launchSingleTop = true }
             }
             onLogTodayHandled()
+        }
+    }
+}
+
+@Composable
+private fun SimulatedDateBanner(date: LocalDate, onReset: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Simulated date: ${date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onReset) { Text("Reset") }
         }
     }
 }

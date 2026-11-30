@@ -34,6 +34,8 @@ import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneSplitButton
+import java.time.Instant
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -144,6 +146,37 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+
+    var showSimulatedDatePicker by remember { mutableStateOf(false) }
+    if (showSimulatedDatePicker) {
+        // The Material date picker works in UTC midnight millis.
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = uiState.simulatedDate
+                ?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showSimulatedDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            viewModel.setSimulatedDate(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                        }
+                        showSimulatedDatePicker = false
+                    },
+                    enabled = datePickerState.selectedDateMillis != null,
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.setSimulatedDate(null)
+                    showSimulatedDatePicker = false
+                }) { Text("Reset to real date") }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
     }
 
     // License dialog
@@ -538,6 +571,28 @@ fun SettingsScreen(
                             },
                         )
                     },
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+                ListItem(
+                    headlineContent = { Text("Simulated today", style = MaterialTheme.typography.bodyLarge) },
+                    supportingContent = {
+                        Text(
+                            uiState.simulatedDate
+                                ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                                ?: "Off (real date)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(Icons.Outlined.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingContent = {
+                        TextButton(onClick = { showSimulatedDatePicker = true }) { Text("Change") }
+                    },
+                    modifier = Modifier.clickable { showSimulatedDatePicker = true },
                 )
 
                 HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
