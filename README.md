@@ -17,24 +17,27 @@ Solene is a period and fertility tracker for Android, and everything stays on yo
 
 - **Day log:** bleeding, basal temperature, cervical mucus, cervix, mood, pain, desire and a note. Took your temperature while sick or after a bad night? You can exclude it from the fertility rules, and it still stays in your log.
 - **Fertility status:** a Kotlin port of drip's symptothermal (Sensiplan) rules. It finds the temperature shift, the mucus or cervix shift, and the infertile days at the start and end of your cycle. In Settings you pick temperature + mucus, temperature + cervix, or turn it off and just track periods.
-- **Period and ovulation prediction:** an on-device XGBoost model while your history is short, then your own average (more on that below).
+- **Period and ovulation prediction:** an on-device XGBoost model while your history is short, then your recent median. Ovulation uses measured shifts, your past measured days, or cycle length minus 14 (more below).
 - **Calendar and stats:** logged and predicted bleeding, cycle lengths, variation and period lengths. Stats come from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
 - **Reminders:** a daily logging reminder and a "period expected soon" reminder. Both start switched off.
 - **Vitals:** the You tab shows your latest Health Connect readings.
 
 ## How prediction works
 
-Solene ships with two small XGBoost models, one for cycle length and one for ovulation day. They're stored as JSON inside the app and run on the phone. They were trained on a public natural family planning dataset (`FedCycleData071012.csv`, 159 participants), using only what was known before each cycle started. Testing used 5-fold cross-validation grouped by person, so nobody shows up in both training and testing. Hence the error numbers below are honest.
+Solene ships with one on-device XGBoost model for cycle length, stored as JSON inside the app. It was trained on a public natural family planning dataset (`FedCycleData071012.csv`, 148 participants, 1,490 cycles), using only what was known before each cycle started. Testing used 5-fold cross-validation grouped by person, so nobody appears in both training and testing.
 
-Which estimate you get depends on how much history you have:
+On held-out cycles, the model beats the recent-median baseline overall (MAE 2.20 vs 2.21 days, RMSE 3.18 vs 3.24 days) and during early history:
 
-| Completed cycles you have logged | Next period from |
-|---|---|
-| none | the average cycle length you entered at setup |
-| 1–2 | the model (cross-validated error 3.36 days, vs 3.62 for your own average) |
-| 3 or more | your own average (3.05 days, vs 3.15 for the model) |
+| Completed cycles | Next period from | Model (MAE / RMSE) | Recent median (MAE / RMSE) |
+|---|---|---|---|
+| none | the average cycle length entered at setup | - | - |
+| 1 | the model | 2.58 / 3.43 days | 2.79 / 3.97 days |
+| 2 | the model | 2.10 / 3.01 days | 2.28 / 3.25 days |
+| 3 or more | your recent median | 2.17 / 3.16 days | 2.14 / 3.14 days |
 
-Actually, if you know your usual ovulation day or luteal phase length, enter it. Solene then uses that for the ovulation estimate instead of the model.
+Once you have at least five scored cycles, Solene runs a backtest on your own history and picks the model or your recent median if one is closer by at least 0.5 days.
+
+For ovulation day, Solene uses a measured temperature shift from the current cycle first. If none is measured yet, it uses the recent median of your past measured ovulation days, any typical ovulation day or luteal length you entered early on, or predicted cycle length minus 14.
 
 ## Building
 
@@ -64,23 +67,15 @@ You can check a downloaded APK with `apksigner verify --print-certs solene-*.apk
 
 To regenerate the fertility reference cases, run `node scripts/make-sympto-fixture.js` (it needs `npm install` first).
 
-## Retraining the models
+## Retraining the model
 
-```sh
-cd "Training Data (headstart)"
-python -m venv venv && venv/bin/pip install pandas scikit-learn xgboost
-venv/bin/python export_ondevice_models.py
-```
-
-This prints the cross-validation results next to the simple baselines and writes the models to `android/app/src/main/assets/models/`. After that, run `venv/bin/python make_reference_fixture.py` to refresh the fixture the tests compare against.
+The training dataset and scripts are kept outside this repository. The Android app ships the exported model and its metadata in `android/app/src/main/assets/models/`.
 
 ## Repository layout
 
 - `android/`: the Solene app (Kotlin, Jetpack Compose, Hilt, DataStore).
-- `Training Data (headstart)/`: the dataset and the training scripts.
 - `test/`: drip's JavaScript tests and the fixtures shared with the Android tests.
 - `scripts/make-sympto-fixture.js`: generates the fertility reference cases.
-- `Plans for solene (made on Obsidian)/`: the roadmap. Next up are developer options, wearable temperature history, a daily well-being check, a health article library, pregnancy tracking and partner sharing.
 - Everything else at the top level (`components/`, `lib/`, `db/`, `ios/`, …) is drip's original React Native app. It stays around for reference and for its tests, but it isn't built anymore. `CONTRIBUTING.md`, `RELEASE.md` and `CHANGELOG.md` are still drip's too.
 
 ## Credits and licence
