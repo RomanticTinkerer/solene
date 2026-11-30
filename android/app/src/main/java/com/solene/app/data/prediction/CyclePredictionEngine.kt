@@ -75,7 +75,7 @@ class CyclePredictionEngine internal constructor(
         periodStarts: List<LocalDate> = listOfNotNull(cycleStart),
     ): CyclePrediction? {
         val start = cycleStart ?: return null
-        val baseLength = history.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
+        val baseLength = recentMedian(history)
             ?: profile.averageCycleLength.takeIf { it > 0 }
             ?: return null
         val features = buildFeatures(profile, loggedDays, start, today, history, periodStarts)
@@ -126,9 +126,9 @@ class CyclePredictionEngine internal constructor(
 
         val latest = (cycleLength - 1).coerceAtLeast(MIN_OVULATION_DAY)
 
-        // Personal mean of measured ovulation days beats every model and static onboarding guess.
-        pastMeasuredOvulations.takeIf { it.isNotEmpty() }?.let {
-            return it.average().roundToInt().coerceIn(MIN_OVULATION_DAY, latest) to
+        // Robust recent median of measured ovulation days beats every model and static onboarding guess.
+        recentMedian(pastMeasuredOvulations)?.let {
+            return it.coerceIn(MIN_OVULATION_DAY, latest) to
                 PredictionSource.USER_AVERAGE
         }
 
@@ -262,6 +262,27 @@ class CyclePredictionEngine internal constructor(
             val sumOfSquares = values.sumOf { (it - mean) * (it - mean) }
             return sqrt(sumOfSquares / (values.size - 1))
         }
+    }
+}
+
+private const val RECENT_HISTORY_WINDOW = 6
+private const val OUTLIER_MEDIAN_MULTIPLIER = 1.5
+
+private fun recentMedian(values: List<Int>): Int? {
+    if (values.isEmpty()) return null
+    val recent = values.takeLast(RECENT_HISTORY_WINDOW)
+    val cutoff = median(recent) * OUTLIER_MEDIAN_MULTIPLIER
+    val filtered = recent.filter { it <= cutoff }.ifEmpty { recent }
+    return median(filtered).roundToInt()
+}
+
+private fun median(values: List<Int>): Double {
+    val sorted = values.sorted()
+    val mid = sorted.size / 2
+    return if (sorted.size % 2 == 1) {
+        sorted[mid].toDouble()
+    } else {
+        (sorted[mid - 1] + sorted[mid]) / 2.0
     }
 }
 

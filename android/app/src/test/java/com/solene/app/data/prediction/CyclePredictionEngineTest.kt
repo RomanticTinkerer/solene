@@ -198,4 +198,24 @@ class CyclePredictionEngineTest {
         assertEquals(17, measured.predictedOvulationDay)
         assertEquals(PredictionSource.MEASURED, measured.ovulationSource)
     }
+
+    @Test
+    fun dropsOutlierGapsAndUsesOnlyTheLastSixCycles() {
+        assertEquals(28, predict(profile(history = listOf(28, 28, 56, 28, 28))).predictedCycleLength)
+        assertEquals(29, predict(profile(history = listOf(120, 29, 28))).predictedCycleLength)
+        assertEquals(
+            30,
+            predict(profile(history = listOf(22, 22, 22, 22, 22, 22, 30, 30, 30, 30, 30, 30))).predictedCycleLength,
+        )
+
+        val starts = listOf(start.minusDays(135), start.minusDays(105), start.minusDays(60), start.minusDays(30), start)
+        val pastDays = symptoCycle(starts[0], 30, 14) +
+            symptoCycle(starts[1], 45, 30) +
+            symptoCycle(starts[2], 30, 14) +
+            symptoCycle(starts[3], 30, 14)
+        val ovPrediction = requireNotNull(
+            engine.predict(profile(history = listOf(30, 45, 30, 30)), pastDays, start, today, listOf(30, 45, 30, 30), starts),
+        )
+        assertEquals(14, ovPrediction.predictedOvulationDay)
+    }
 }
