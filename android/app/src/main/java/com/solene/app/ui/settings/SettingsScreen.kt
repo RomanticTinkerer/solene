@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -20,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
@@ -28,6 +31,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.notifications.ReminderSchedule
+import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneSplitButton
 import java.time.format.DateTimeFormatter
@@ -75,6 +79,27 @@ fun SettingsScreen(
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             enable()
+        }
+    }
+
+    var activeToast by remember { mutableStateOf<Toast?>(null) }
+    val showShortToast: (String) -> Unit = { message ->
+        activeToast?.cancel()
+        activeToast = Toast.makeText(context, message, Toast.LENGTH_SHORT).also { it.show() }
+    }
+    LaunchedEffect(uiState.devTapFeedback) {
+        val feedback = uiState.devTapFeedback ?: return@LaunchedEffect
+        showShortToast(feedback.message)
+        viewModel.clearDevTapFeedback()
+    }
+    val sendTestNotification: (() -> Unit) -> Unit = { send ->
+        enableReminder {
+            if (areNotificationsAllowed(context)) {
+                send()
+            } else {
+                permissionDenied = true
+                showShortToast("Notifications are off in system settings")
+            }
         }
     }
 
@@ -132,7 +157,11 @@ fun SettingsScreen(
             title = { Text("About Solene") },
             text = {
                 Column {
-                    Text("Version ${uiState.appVersion}", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Version ${uiState.appVersion}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.clickable { viewModel.onVersionTap() },
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "Solene is a free and open-source menstrual cycle tracking app, " +
@@ -467,7 +496,7 @@ fun SettingsScreen(
                     Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 supportingContent = {
-                    Text("Version ${uiState.appVersion}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Free and open-source cycle tracker", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 },
                 modifier = Modifier.clickable { viewModel.toggleAboutDialog() },
             )
@@ -497,6 +526,73 @@ fun SettingsScreen(
                 },
                 modifier = Modifier.clickable { viewModel.togglePrivacyDialog() },
             )
+
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+            ListItem(
+                headlineContent = { Text("Version", style = MaterialTheme.typography.bodyLarge) },
+                supportingContent = {
+                    Text(uiState.appVersion, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                },
+                leadingContent = {
+                    Icon(Icons.Outlined.Code, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                },
+                modifier = Modifier.clickable { viewModel.onVersionTap() },
+            )
+        }
+
+        if (uiState.developerOptionsEnabled) {
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // ── Developer options Section ──
+            SettingsSection(title = "Developer options") {
+                ListItem(
+                    headlineContent = { Text("Developer options", style = MaterialTheme.typography.bodyLarge) },
+                    supportingContent = {
+                        Text(
+                            "Turn off to hide this section",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    leadingContent = {
+                        Icon(Icons.Outlined.DeveloperMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingContent = {
+                        Switch(
+                            checked = uiState.developerOptionsEnabled,
+                            onCheckedChange = { checked ->
+                                if (!checked) viewModel.disableDeveloperOptions()
+                            },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Developer options"
+                            },
+                        )
+                    },
+                )
+
+                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SoleneButtonMedium(
+                        onClick = { sendTestNotification { viewModel.sendTestDailyReminder() } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Send daily reminder now")
+                    }
+                    SoleneButtonMedium(
+                        onClick = { sendTestNotification { viewModel.sendTestPeriodReminder() } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Send period reminder now")
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))

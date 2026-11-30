@@ -6,6 +6,8 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.notifications.ReminderNotifications
+import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,7 +43,48 @@ data class SettingsUiState(
     val showPrivacyDialog: Boolean = false,
     // Export trigger
     val exportDataReady: String? = null,
+    // Developer options
+    val developerOptionsEnabled: Boolean = false,
+    val devTapFeedback: DevTapFeedback? = null,
 )
+
+data class DevTapFeedback(
+    val id: Int,
+    val message: String,
+)
+
+internal data class DeveloperTapOutcome(
+    val nextCount: Int,
+    val unlocked: Boolean,
+    val message: String?,
+)
+
+internal const val DEVELOPER_TAP_TARGET = 7
+internal const val DEVELOPER_TAP_COUNTDOWN_START = 4
+
+internal fun evaluateDeveloperTap(currentCount: Int, alreadyUnlocked: Boolean): DeveloperTapOutcome {
+    if (alreadyUnlocked) {
+        return DeveloperTapOutcome(nextCount = 0, unlocked = true, message = "Developer options are already on")
+    }
+    val next = currentCount + 1
+    return when {
+        next >= DEVELOPER_TAP_TARGET -> DeveloperTapOutcome(
+            nextCount = 0,
+            unlocked = true,
+            message = "Developer options unlocked",
+        )
+        next >= DEVELOPER_TAP_COUNTDOWN_START -> {
+            val remaining = DEVELOPER_TAP_TARGET - next
+            val noun = if (remaining == 1) "tap" else "taps"
+            DeveloperTapOutcome(
+                nextCount = next,
+                unlocked = false,
+                message = "$remaining $noun away from developer options",
+            )
+        }
+        else -> DeveloperTapOutcome(nextCount = next, unlocked = false, message = null)
+    }
+}
 
 enum class ExportFormat(val label: String) {
     CSV("CSV"),
@@ -54,10 +97,14 @@ val nfpMethods = FertilitySigns.entries.map { it.label }
 class SettingsViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val cycleRepository: CycleRepository,
+    private val reminderNotifications: ReminderNotifications,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+
+    private var versionTapCount = 0
+    private var feedbackSequence = 0
 
     init {
         viewModelScope.launch {
@@ -69,6 +116,7 @@ class SettingsViewModel @Inject constructor(
                     nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
+                    developerOptionsEnabled = profile.developerOptionsEnabled,
                 )
             }
         }
@@ -155,6 +203,49 @@ class SettingsViewModel @Inject constructor(
 
     fun togglePrivacyDialog() {
         _uiState.value = _uiState.value.copy(showPrivacyDialog = !_uiState.value.showPrivacyDialog)
+    }
+
+    fun onVersionTap() {
+        val wasUnlocked = _uiState.value.developerOptionsEnabled
+        val outcome = evaluateDeveloperTap(versionTapCount, wasUnlocked)
+        versionTapCount = outcome.nextCount
+        val feedback = outcome.message?.let { DevTapFeedback(++feedbackSequence, it) }
+        _uiState.value = _uiState.value.copy(
+            developerOptionsEnabled = outcome.unlocked,
+            devTapFeedback = feedback ?: _uiState.value.devTapFeedback,
+        )
+        if (outcome.unlocked && !wasUnlocked) {
+            viewModelScope.launch {
+                userPrefs.updateDeveloperOptions(true)
+            }
+        }
+    }
+
+    fun clearDevTapFeedback() {
+        _uiState.value = _uiState.value.copy(devTapFeedback = null)
+    }
+
+    fun disableDeveloperOptions() {
+        versionTapCount = 0
+        _uiState.value = _uiState.value.copy(developerOptionsEnabled = false)
+        viewModelScope.launch {
+            userPrefs.updateDeveloperOptions(false)
+        }
+    }
+
+    fun sendTestDailyReminder() {
+        reminderNotifications.createChannels()
+        reminderNotifications.showDailyReminder()
+    }
+
+    fun sendTestPeriodReminder() {
+        viewModelScope.launch {
+            cycleRepository.updates.first()
+            val nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod
+                ?: LocalDate.now().plusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE)
+            reminderNotifications.createChannels()
+            reminderNotifications.showPeriodReminder(nextPeriod)
+        }
     }
 
     private fun buildCsvExport(days: List<CycleDay>): String {
