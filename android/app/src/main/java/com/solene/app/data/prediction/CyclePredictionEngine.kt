@@ -8,10 +8,8 @@ import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
-import java.time.Period
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -44,14 +42,14 @@ data class CyclePrediction(
  * On-device personalized cycle prediction backbone.
  *
  * Person-grouped cross-validation (export_ondevice_models.py) shows the
- * models beat the user's own mean only while they have one or two completed
- * cycles; from MIN_CYCLES_FOR_PERSONAL_MEAN on, the mean is as good or
- * better, so it wins. With no completed cycle the stated average is used.
+ * cycle-length model beats recentMedian while the user has one or two
+ * completed cycles; from MIN_CYCLES_FOR_PERSONAL_MEAN on, recentMedian wins.
+ * With no completed cycle the stated average is used.
  */
 @Singleton
 class CyclePredictionEngine internal constructor(
     loadCycleLengthModel: () -> XgbOnDeviceModel?,
-    loadOvulationModel: () -> XgbOnDeviceModel?,
+    @Suppress("UNUSED_PARAMETER") loadOvulationModel: () -> XgbOnDeviceModel? = { null },
 ) {
     @Inject constructor(@ApplicationContext context: Context) : this(
         { loadModel(context, "models/cycle_length.json", "models/cycle_length_meta.json") },
@@ -59,7 +57,6 @@ class CyclePredictionEngine internal constructor(
     )
 
     private val cycleLengthModel: XgbOnDeviceModel? by lazy(loadCycleLengthModel)
-    private val ovulationModel: XgbOnDeviceModel? by lazy(loadOvulationModel)
 
     /**
      * @param history completed cycle lengths, oldest first: the ones entered at
@@ -97,7 +94,6 @@ class CyclePredictionEngine internal constructor(
         val (ovulationDay, ovulationSource) = estimateOvulation(
             profile = profile,
             history = history,
-            features = features,
             cycleLength = cycleLength,
             currentMeasuredOvulation = currentMeasuredOvulation,
             pastMeasuredOvulations = pastMeasuredOvulations,
@@ -115,7 +111,6 @@ class CyclePredictionEngine internal constructor(
     private fun estimateOvulation(
         profile: UserProfile,
         history: List<Int>,
-        features: Map<String, Double?>,
         cycleLength: Int,
         currentMeasuredOvulation: Int?,
         pastMeasuredOvulations: List<Int>,
@@ -143,14 +138,7 @@ class CyclePredictionEngine internal constructor(
             }
         }
 
-        val modelDay = ovulationModel
-            ?.takeIf { usesModel(history) }
-            ?.predict(features)
-            ?.roundToInt()
-        if (modelDay != null) {
-            return modelDay.coerceIn(MIN_OVULATION_DAY, min(MAX_OVULATION_DAY, latest)) to
-                PredictionSource.MODEL
-        }
+        // Out-of-fold CV shows cycleLength - TYPICAL_LUTEAL_LENGTH beats the ovulation model at 1 and 2 cycles.
         return (cycleLength - TYPICAL_LUTEAL_LENGTH).coerceIn(MIN_OVULATION_DAY, latest) to
             PredictionSource.LUTEAL_ESTIMATE
     }
@@ -161,81 +149,38 @@ class CyclePredictionEngine internal constructor(
         profile: UserProfile,
         loggedDays: List<CycleDay>,
         cycleStart: LocalDate,
-        today: LocalDate,
+        @Suppress("UNUSED_PARAMETER") today: LocalDate,
         history: List<Int> = profile.priorCycleLengths,
         periodStarts: List<LocalDate> = listOf(cycleStart),
     ): Map<String, Double?> {
-        val menses = CycleHistory.mensesRun(loggedDays, cycleStart)
-        val mensesScores = (0 until 7).map { offset ->
-            val date = cycleStart.plusDays(offset.toLong())
-            menses.find { it.date == date }?.bleeding.toMensesScore()
-        }
-
-        val lengthOfMenses = when {
-            menses.isNotEmpty() -> menses.size.toDouble()
-            profile.averagePeriodLength > 0 -> profile.averagePeriodLength.toDouble()
-            else -> null
-        }
-        val totalMensesScore = totalScore(menses)
-
-        val pastPeriods = periodStarts
+        // Completed periods only: the opening period of cycleStart is still ongoing on day 1.
+        val priorPeriods = periodStarts
+            .filter { it.isBefore(cycleStart) }
             .map { CycleHistory.mensesRun(loggedDays, it) }
             .filter { it.isNotEmpty() }
-        val meanMensesLength = pastPeriods.map { it.size }.takeIf { it.isNotEmpty() }?.average()
+        val lastPeriod = priorPeriods.lastOrNull()
+
+        val lengthOfMenses = lastPeriod?.size?.toDouble()
+            ?: profile.averagePeriodLength.takeIf { it > 0 }?.toDouble()
+        val totalMensesScore = lastPeriod?.let(::totalScore)
+        val meanMensesLength = priorPeriods.map { it.size }.takeIf { it.isNotEmpty() }?.average()
             ?: lengthOfMenses
         // The dataset's MeanBleedingIntensity is the mean of per-cycle total scores.
-        val meanBleedingIntensity = pastPeriods.mapNotNull { totalScore(it) }
+        val meanBleedingIntensity = priorPeriods.mapNotNull(::totalScore)
             .takeIf { it.isNotEmpty() }
             ?.average()
-            ?: totalMensesScore
-
-        val age = profile.birthDate?.let {
-            Period.between(it, today).years.toDouble()
-        }
-
-        // The NFP dataset records height in inches and weight in pounds.
-        val heightCm = profile.heightCm?.toDouble()
-        val weightKg = profile.weightKg?.toDouble()
-        val bmi = if (heightCm != null && weightKg != null && heightCm > 0) {
-            val meters = heightCm / 100.0
-            weightKg / (meters * meters)
-        } else {
-            null
-        }
 
         val statedLength = profile.averageCycleLength.takeIf { it > 0 }?.toDouble()
         val lastLength = history.lastOrNull()?.toDouble() ?: statedLength
         val meanLength = history.takeIf { it.isNotEmpty() }?.average() ?: statedLength
 
-        val lutealGuess = profile.typicalLutealLength?.toDouble()
-        val ovulationGuess = profile.typicalOvulationDay?.toDouble()
-            ?: lastLength?.let { it - TYPICAL_LUTEAL_LENGTH }
-
         return mapOf(
             "LengthofCycle" to lastLength,
             "MeanCycleLength" to meanLength,
-            "EstimatedDayofOvulation" to ovulationGuess,
-            "LengthofLutealPhase" to lutealGuess,
             "LengthofMenses" to lengthOfMenses,
             "MeanMensesLength" to meanMensesLength,
             "TotalMensesScore" to totalMensesScore,
             "MeanBleedingIntensity" to meanBleedingIntensity,
-            "MensesScoreDayOne" to mensesScores[0],
-            "MensesScoreDayTwo" to mensesScores[1],
-            "MensesScoreDayThree" to mensesScores[2],
-            "MensesScoreDayFour" to mensesScores[3],
-            "MensesScoreDayFive" to mensesScores[4],
-            "MensesScoreDaySix" to mensesScores[5],
-            "MensesScoreDaySeven" to mensesScores[6],
-            "Age" to age,
-            "Height" to heightCm?.let { it * INCHES_PER_CM },
-            "Weight" to weightKg?.let { it * POUNDS_PER_KG },
-            "BMI" to bmi,
-            "CycleWithPeakorNot" to if (profile.tracksPeakDays) 1.0 else 0.0,
-            "ReproductiveCategory" to profile.reproductiveCategory.toDouble(),
-            "Numberpreg" to profile.numberOfPregnancies?.toDouble(),
-            "Livingkids" to profile.livingChildren?.toDouble(),
-            "Breastfeeding" to if (profile.breastfeeding) 1.0 else 0.0,
         )
     }
 
@@ -246,8 +191,6 @@ class CyclePredictionEngine internal constructor(
         const val MAX_CYCLE_LENGTH = 60
         const val MIN_OVULATION_DAY = 8
         const val MAX_OVULATION_DAY = 40
-        private const val INCHES_PER_CM = 0.393701
-        private const val POUNDS_PER_KG = 2.20462
 
         private fun loadModel(context: Context, modelAsset: String, metaAsset: String): XgbOnDeviceModel? {
             return try {

@@ -70,7 +70,7 @@ class CyclePredictionEngineTest {
         for (history in listOf(listOf(40), listOf(26, 31))) {
             val prediction = predict(profile(average = 30, history = history))
             assertEquals(PredictionSource.MODEL, prediction.lengthSource)
-            assertEquals(PredictionSource.MODEL, prediction.ovulationSource)
+            assertEquals(PredictionSource.LUTEAL_ESTIMATE, prediction.ovulationSource)
             assertTrue(prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CyclePredictionEngine.MAX_CYCLE_LENGTH)
         }
     }
@@ -102,30 +102,33 @@ class CyclePredictionEngineTest {
     }
 
     @Test
-    fun encodesProfileAndBleedingOnTheTrainingScales() {
+    fun encodesCompletedCycleBleedingOnTheTrainingScales() {
+        val earlier = start.minusDays(28)
         val days = listOf(
             BleedingIntensity.HEAVY,
             BleedingIntensity.MEDIUM,
             BleedingIntensity.LIGHT,
             BleedingIntensity.SPOTTING,
-        ).mapIndexed { offset, intensity -> bleedingOn(offset, intensity) }
+        ).mapIndexed { offset, intensity ->
+            CycleDay(date = earlier.plusDays(offset.toLong()), bleeding = intensity)
+        } + bleedingOn(0, BleedingIntensity.HEAVY)
+
         val features = engine.buildFeatures(
-            profile().copy(heightCm = 165, weightKg = 60f),
+            profile(),
             days,
             start,
             today,
+            history = listOf(28),
+            periodStarts = listOf(earlier, start),
         )
 
-        assertEquals(65.0, features.getValue("Height")!!, 0.1)
-        assertEquals(132.3, features.getValue("Weight")!!, 0.1)
-        assertEquals(22.0, features.getValue("BMI")!!, 0.1)
-        assertEquals(3.0, features.getValue("MensesScoreDayOne")!!, 0.0)
-        assertEquals(2.0, features.getValue("MensesScoreDayTwo")!!, 0.0)
-        assertEquals(1.0, features.getValue("MensesScoreDayThree")!!, 0.0)
-        assertEquals(1.0, features.getValue("MensesScoreDayFour")!!, 0.0)
+        assertEquals(6, features.size)
+        assertEquals(28.0, features.getValue("LengthofCycle")!!, 0.0)
+        assertEquals(28.0, features.getValue("MeanCycleLength")!!, 0.0)
         assertEquals(7.0, features.getValue("TotalMensesScore")!!, 0.0)
         assertEquals(7.0, features.getValue("MeanBleedingIntensity")!!, 0.0)
         assertEquals(4.0, features.getValue("LengthofMenses")!!, 0.0)
+        assertEquals(4.0, features.getValue("MeanMensesLength")!!, 0.0)
     }
 
     @Test
@@ -138,20 +141,22 @@ class CyclePredictionEngineTest {
     }
 
     @Test
-    fun averagesMensesFeaturesOverEveryLoggedPeriod() {
+    fun averagesMensesFeaturesOverCompletedLoggedPeriodsOnly() {
+        val earliest = start.minusDays(58)
         val earlier = start.minusDays(30)
         val days = listOf(
-            CycleDay(date = earlier, bleeding = BleedingIntensity.HEAVY),
-            CycleDay(date = earlier.plusDays(1), bleeding = BleedingIntensity.HEAVY),
-            bleedingOn(0, BleedingIntensity.LIGHT),
+            CycleDay(date = earliest, bleeding = BleedingIntensity.HEAVY),
+            CycleDay(date = earliest.plusDays(1), bleeding = BleedingIntensity.HEAVY),
+            CycleDay(date = earlier, bleeding = BleedingIntensity.LIGHT),
+            bleedingOn(0, BleedingIntensity.HEAVY),
         )
         val features = engine.buildFeatures(
             profile(),
             days,
             start,
             today,
-            history = listOf(30),
-            periodStarts = listOf(earlier, start),
+            history = listOf(28, 30),
+            periodStarts = listOf(earliest, earlier, start),
         )
 
         assertEquals(1.0, features.getValue("LengthofMenses")!!, 0.0)
