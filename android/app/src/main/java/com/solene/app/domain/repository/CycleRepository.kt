@@ -89,6 +89,12 @@ interface CycleRepository {
      */
     suspend fun mergeTodaySymptom(mood: Mood? = null, addPain: PainType? = null)
 
+    /**
+     * Save [days] whose dates have no logged data yet in a single write.
+     * Returns the number of newly saved days.
+     */
+    suspend fun saveMissingCycleDays(days: List<CycleDay>): Int
+
     /** Currently active pregnancy record, or null when not in pregnancy mode. */
     fun getActivePregnancy(): PregnancyRecord?
 

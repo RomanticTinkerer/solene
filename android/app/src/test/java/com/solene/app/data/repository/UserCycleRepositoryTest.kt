@@ -9,6 +9,7 @@ import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.Mood
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -328,6 +329,49 @@ class UserCycleRepositoryTest {
             assertEquals(PredictionPolicy.AUTO, prefs.userProfile.first().predictionPolicy)
         } finally {
             scope.cancel()
+        }
+    }
+
+    @Test
+    fun saveMissingCycleDaysWritesNewDaysInOneBatchAndKeepsExisting() = runBlocking {
+        val dir = tempFolder.newFolder("bulk_import")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val day1 = LocalDate.of(2026, 10, 1)
+            val day2 = LocalDate.of(2026, 10, 2)
+            val day3 = LocalDate.of(2026, 10, 3)
+            prefs.saveLoggedCycleDays(
+                listOf(
+                    CycleDay(date = day1, bleeding = BleedingIntensity.SPOTTING),
+                    CycleDay(date = day2, mood = Mood.CALM, note = "keep me"),
+                ),
+            )
+
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+
+            val savedCount = repo.saveMissingCycleDays(
+                listOf(
+                    CycleDay(date = day1, bleeding = BleedingIntensity.HEAVY),
+                    CycleDay(date = day2, bleeding = BleedingIntensity.MEDIUM),
+                    CycleDay(date = day3, bleeding = BleedingIntensity.LIGHT),
+                ),
+            )
+
+            assertEquals(1, savedCount)
+            val stored = prefs.loggedCycleDays.first().orEmpty().associateBy { it.date }
+            assertEquals(BleedingIntensity.SPOTTING, stored.getValue(day1).bleeding)
+            assertNull(stored.getValue(day2).bleeding)
+            assertEquals(Mood.CALM, stored.getValue(day2).mood)
+            assertEquals("keep me", stored.getValue(day2).note)
+            assertEquals(BleedingIntensity.LIGHT, stored.getValue(day3).bleeding)
+        } finally {
+            dataStoreScope.cancel()
         }
     }
 }

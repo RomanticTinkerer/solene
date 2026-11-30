@@ -50,6 +50,8 @@ class HealthConnectRepository(private val context: Context) {
     companion object {
         val BASAL_TEMPERATURE_PERMISSION =
             HealthPermission.getReadPermission(BasalBodyTemperatureRecord::class)
+        val MENSTRUATION_PERMISSION =
+            HealthPermission.getReadPermission(MenstruationFlowRecord::class)
         val STEPS_PERMISSION =
             HealthPermission.getReadPermission(StepsRecord::class)
         const val BACKGROUND_READ_PERMISSION =
@@ -101,6 +103,32 @@ class HealthConnectRepository(private val context: Context) {
         } catch (e: Exception) {
             false
         }
+    }
+
+    suspend fun hasMenstruationPermission(): Boolean {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
+        return try {
+            MENSTRUATION_PERMISSION in getClient().permissionController.getGrantedPermissions()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Reads all [MenstruationFlowRecord] and [MenstruationPeriodRecord] entries accessible
+     * to Solene. Returns empty lists when permission is missing.
+     */
+    suspend fun readMenstruationRecords(): Pair<List<MenstruationFlowSample>, List<MenstruationPeriodSample>> {
+        if (!hasMenstruationPermission()) return emptyList<MenstruationFlowSample>() to emptyList()
+        val client = getClient()
+        val range = TimeRangeFilter.between(Instant.EPOCH, Instant.now().plus(1, ChronoUnit.DAYS))
+        val flows = readAllRecords(client, MenstruationFlowRecord::class, range).map {
+            MenstruationFlowSample(it.time, it.zoneOffset, it.flow)
+        }
+        val periods = readAllRecords(client, MenstruationPeriodRecord::class, range).map {
+            MenstruationPeriodSample(it.startTime, it.startZoneOffset, it.endTime, it.endZoneOffset)
+        }
+        return flows to periods
     }
 
     @OptIn(ExperimentalFeatureAvailabilityApi::class)

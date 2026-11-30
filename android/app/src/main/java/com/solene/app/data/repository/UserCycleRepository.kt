@@ -25,6 +25,7 @@ import com.solene.app.notifications.mergeCycleDaySymptom
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -348,6 +349,26 @@ class UserCycleRepository @Inject constructor(
         }
         snapshot.value = buildSnapshot(profile, updated)
         userPrefs.saveLoggedCycleDays(updated)
+    }
+
+    override suspend fun saveMissingCycleDays(days: List<CycleDay>): Int {
+        val candidates = days.filter { it.hasData() }
+        if (candidates.isEmpty()) return 0
+        return scope.async {
+            writeLock.withLock {
+                val (profile, existing) = readPersisted()
+                val existingDates = existing.filter { it.hasData() }.mapTo(hashSetOf()) { it.date }
+                val added = candidates
+                    .distinctBy { it.date }
+                    .filter { it.date !in existingDates }
+                    .map { it.copy(cycleDayNumber = null) }
+                if (added.isEmpty()) return@withLock 0
+                val updated = (existing + added).sortedBy { it.date }
+                snapshot.value = buildSnapshot(profile, updated)
+                userPrefs.saveLoggedCycleDays(updated)
+                added.size
+            }
+        }.await()
     }
 
     override fun getActivePregnancy(): PregnancyRecord? = profile().activePregnancy
