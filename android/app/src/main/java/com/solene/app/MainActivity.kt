@@ -2,6 +2,7 @@ package com.solene.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
@@ -36,6 +37,7 @@ import com.solene.app.ui.components.SoleneBottomNav
 import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.theme.SoleneTheme
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -68,6 +70,17 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) logTodayRequested = intent.requestsLogToday()
 
         setContent {
+            val hideAppContent by remember {
+                userPrefsRepo.userProfile.map { it.hideAppContent }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = true)
+            LaunchedEffect(hideAppContent) {
+                if (hideAppContent) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
             SoleneTheme {
                 SoleneApp(
                     userPrefsRepo = userPrefsRepo,

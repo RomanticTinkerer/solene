@@ -64,6 +64,7 @@ data class UserProfile(
     val developerOptionsEnabled: Boolean = false,
     /** Developer options "today" override; null means the real date. */
     val simulatedDate: LocalDate? = null,
+    val hideAppContent: Boolean = true,
     val pregnancyRecords: List<PregnancyRecord> = emptyList(),
     val predictionPolicy: PredictionPolicy = PredictionPolicy.AUTO,
 ) {
@@ -136,6 +137,7 @@ object PreferenceKeys {
     val LOGGED_CYCLE_DAYS = stringPreferencesKey("logged_cycle_days")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
+    val HIDE_APP_CONTENT = booleanPreferencesKey("hide_app_content")
     val PREGNANCY_RECORDS = stringPreferencesKey("pregnancy_records")
     val PREDICTION_POLICY = stringPreferencesKey("prediction_policy")
     val CONTRACTION_SESSIONS = stringPreferencesKey("contraction_sessions")
@@ -253,6 +255,7 @@ class UserPreferencesRepository(
             simulatedDate = prefs[PreferenceKeys.SIMULATED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
+            hideAppContent = prefs[PreferenceKeys.HIDE_APP_CONTENT] ?: true,
             pregnancyRecords = prefs[PreferenceKeys.PREGNANCY_RECORDS]?.let { raw ->
                 runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }
                     .getOrDefault(emptyList())
@@ -417,6 +420,12 @@ class UserPreferencesRepository(
             prefs[PreferenceKeys.DEVELOPER_OPTIONS_ENABLED] = enabled
             // Turning them off must not leave the app stuck on a fake date.
             if (!enabled) prefs.remove(PreferenceKeys.SIMULATED_DATE)
+        }
+    }
+
+    suspend fun updateHideAppContent(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.HIDE_APP_CONTENT] = enabled
         }
     }
 

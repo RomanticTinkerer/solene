@@ -53,6 +53,7 @@ data class SettingsUiState(
     val timePickerTarget: TimePickerTarget? = null,
     val nfpMethod: String = FertilitySigns.MUCUS.label,
     val isNfpDropdownExpanded: Boolean = false,
+    val hideAppContent: Boolean = true,
     val appVersion: String = "1.0.0",
     // Dialogs
     val showLicenseDialog: Boolean = false,
@@ -169,6 +170,7 @@ class SettingsViewModel @Inject constructor(
                     nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
+                    hideAppContent = profile.hideAppContent,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
                     simulatedDate = profile.simulatedDate,
                     today = today,
@@ -199,6 +201,13 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(discreetNotifications = enabled)
         viewModelScope.launch {
             userPrefs.updateDiscreetNotifications(enabled)
+        }
+    }
+
+    fun setHideAppContent(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(hideAppContent = enabled)
+        viewModelScope.launch {
+            userPrefs.updateHideAppContent(enabled)
         }
     }
 

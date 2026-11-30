@@ -526,7 +526,7 @@ fun SettingsScreen(
                 },
                 leadingContent = {
                     Icon(
-                        Icons.Outlined.VisibilityOff,
+                        Icons.Outlined.NotificationsOff,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -537,6 +537,31 @@ fun SettingsScreen(
                         onCheckedChange = { viewModel.setDiscreetNotifications(it) },
                         modifier = Modifier.semantics {
                             contentDescription = "Discreet notifications"
+                        },
+                    )
+                },
+            )
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            ListItem(
+                headlineContent = {
+                    Text("Hide app content", style = MaterialTheme.typography.bodyLarge)
+                },
+                supportingContent = {
+                    Text(
+                        "Hides Solene in the recent-apps screen and blocks screenshots.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = {
+                    Switch(
+                        checked = uiState.hideAppContent,
+                        onCheckedChange = { viewModel.setHideAppContent(it) },
+                        modifier = Modifier.semantics {
+                            contentDescription = "Hide app content"
                         },
                     )
                 },
