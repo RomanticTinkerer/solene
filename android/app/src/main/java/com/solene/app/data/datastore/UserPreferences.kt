@@ -5,6 +5,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.solene.app.data.prediction.PredictionPolicy
+import com.solene.app.data.pregnancy.ContractionStats
+import com.solene.app.data.pregnancy.KickSessions
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -78,6 +80,34 @@ data class PregnancyRecord(
     val isActive: Boolean get() = endedDate == null
 }
 
+@Serializable
+data class ContractionEntry(
+    val startEpochMs: Long,
+    val endEpochMs: Long? = null, // null while active
+)
+
+@Serializable
+data class ContractionSession(
+    val id: String,
+    val startedAtEpochMs: Long,
+    val entries: List<ContractionEntry> = emptyList(),
+)
+
+@Serializable
+data class ContractionAlertRule(
+    val maxIntervalMinutes: Int,
+    val minDurationSeconds: Int,
+    val sustainedMinutes: Int,
+)
+
+@Serializable
+data class KickSession(
+    val id: String,
+    val startedAtEpochMs: Long,
+    val endedAtEpochMs: Long? = null,
+    val count: Int = 0,
+)
+
 object PreferenceKeys {
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     val LAST_PERIOD_DATE = stringPreferencesKey("last_period_date")
@@ -104,6 +134,9 @@ object PreferenceKeys {
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
     val PREGNANCY_RECORDS = stringPreferencesKey("pregnancy_records")
     val PREDICTION_POLICY = stringPreferencesKey("prediction_policy")
+    val CONTRACTION_SESSIONS = stringPreferencesKey("contraction_sessions")
+    val CONTRACTION_ALERT_RULE = stringPreferencesKey("contraction_alert_rule")
+    val KICK_SESSIONS = stringPreferencesKey("kick_sessions")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -231,6 +264,26 @@ class UserPreferencesRepository(
         runCatching { json.decodeFromString<List<StoredCycleDay>>(raw) }
             .getOrDefault(emptyList())
             .mapNotNull { it.toCycleDay() }
+    }
+
+    val contractionSessions: Flow<List<ContractionSession>> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.CONTRACTION_SESSIONS]?.let { raw ->
+            runCatching { json.decodeFromString<List<ContractionSession>>(raw) }
+                .getOrDefault(emptyList())
+        }.orEmpty()
+    }
+
+    val contractionAlertRule: Flow<ContractionAlertRule?> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.CONTRACTION_ALERT_RULE]?.let { raw ->
+            runCatching { json.decodeFromString<ContractionAlertRule>(raw) }.getOrNull()
+        }
+    }
+
+    val kickSessions: Flow<List<KickSession>> = dataStore.data.map { prefs ->
+        prefs[PreferenceKeys.KICK_SESSIONS]?.let { raw ->
+            runCatching { json.decodeFromString<List<KickSession>>(raw) }
+                .getOrDefault(emptyList())
+        }.orEmpty()
     }
 
     suspend fun completeOnboarding(
@@ -396,6 +449,72 @@ class UserPreferencesRepository(
                 runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }.getOrDefault(emptyList())
             }.orEmpty()
             prefs[PreferenceKeys.PREGNANCY_RECORDS] = json.encodeToString(transform(current))
+        }
+    }
+
+    suspend fun startContraction(nowEpochMs: Long) {
+        editContractionSessions { sessions ->
+            ContractionStats.startContraction(sessions, UUID.randomUUID().toString(), nowEpochMs)
+        }
+    }
+
+    suspend fun stopActiveContraction(nowEpochMs: Long) {
+        editContractionSessions { sessions ->
+            ContractionStats.stopActiveContraction(sessions, nowEpochMs)
+        }
+    }
+
+    suspend fun startNewContractionSession(nowEpochMs: Long) {
+        editContractionSessions { sessions ->
+            ContractionStats.startNewSession(sessions, UUID.randomUUID().toString(), nowEpochMs)
+        }
+    }
+
+    suspend fun updateContractionAlertRule(rule: ContractionAlertRule?) {
+        dataStore.edit { prefs ->
+            if (rule == null) {
+                prefs.remove(PreferenceKeys.CONTRACTION_ALERT_RULE)
+            } else {
+                prefs[PreferenceKeys.CONTRACTION_ALERT_RULE] = json.encodeToString(rule)
+            }
+        }
+    }
+
+    private suspend fun editContractionSessions(
+        transform: (List<ContractionSession>) -> List<ContractionSession>,
+    ) {
+        dataStore.edit { prefs ->
+            val current = prefs[PreferenceKeys.CONTRACTION_SESSIONS]?.let { raw ->
+                runCatching { json.decodeFromString<List<ContractionSession>>(raw) }.getOrDefault(emptyList())
+            }.orEmpty()
+            prefs[PreferenceKeys.CONTRACTION_SESSIONS] = json.encodeToString(transform(current))
+        }
+    }
+
+    suspend fun startKickSession(nowEpochMs: Long) {
+        editKickSessions { sessions ->
+            KickSessions.startSession(sessions, UUID.randomUUID().toString(), nowEpochMs)
+        }
+    }
+
+    suspend fun incrementKickCount() {
+        editKickSessions { sessions ->
+            KickSessions.incrementActiveSession(sessions)
+        }
+    }
+
+    suspend fun finishKickSession(nowEpochMs: Long) {
+        editKickSessions { sessions ->
+            KickSessions.finishActiveSession(sessions, nowEpochMs)
+        }
+    }
+
+    private suspend fun editKickSessions(transform: (List<KickSession>) -> List<KickSession>) {
+        dataStore.edit { prefs ->
+            val current = prefs[PreferenceKeys.KICK_SESSIONS]?.let { raw ->
+                runCatching { json.decodeFromString<List<KickSession>>(raw) }.getOrDefault(emptyList())
+            }.orEmpty()
+            prefs[PreferenceKeys.KICK_SESSIONS] = json.encodeToString(transform(current))
         }
     }
 }
