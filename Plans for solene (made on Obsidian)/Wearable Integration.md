@@ -107,11 +107,11 @@ Keep `YouScreen.kt`'s `NOT_INSTALLED` message accurate for FOSS users too (Healt
      - Plots daily resting HR and basal/skin temp delta by cycle day (`1..N`) against the user's own baseline.
      - Missing days show gaps instead of interpolated lines, and the card displays the last record timestamp.
      - No population thresholds or medical claims appear in copy.
-4. **One-time period import:**
-   - Declare `READ_MENSTRUATION` in `AndroidManifest.xml`.
+4. **One-time period import (done):**
+   - Declares `READ_MENSTRUATION` in `AndroidManifest.xml`, adds pure mapping and merge/skip logic in `data/healthconnect/MenstruationImporter.kt` (tested by `MenstruationImportTest`), `readMenstruationRecords` in `HealthConnectRepository`, `saveMissingCycleDays` in `CycleRepository` / `UserCycleRepository`, and an **Import periods from Health Connect** row with confirmation summary dialog in `YouScreen` / `YouViewModel`.
    - Acceptance checks:
-     - Imports `MenstruationFlowRecord` (mapping flow levels to `BleedingIntensity`) without overwriting already-logged `CycleDay` entries.
-     - Shows a confirmation summary before saving.
+     - Imports `MenstruationFlowRecord` (mapping flow levels to `BleedingIntensity`, with `MenstruationPeriodRecord` fallback) without overwriting already-logged `CycleDay` entries.
+     - Shows a confirmation summary (days, periods, date range, skipped count) before saving.
 5. **Opt-in period write-back:**
    - Declare `WRITE_MENSTRUATION` in `AndroidManifest.xml` and add `healthConnectWritePeriods` in `UserPreferences.kt`.
    - Acceptance checks:
