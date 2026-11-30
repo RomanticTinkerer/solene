@@ -46,6 +46,7 @@ data class ClampRange(
 @Serializable
 data class ModelMetrics(
     val rmse: Double,
+    val mae: Double? = null,
 )
 
 class XgbOnDeviceModel(
@@ -54,6 +55,9 @@ class XgbOnDeviceModel(
 ) {
     /** Held-out RMSE in days, or null for models exported without metrics. */
     val rmse: Double? get() = meta.metrics?.rmse
+
+    /** Held-out scores from the meta file, or null for models exported without metrics. */
+    val metrics: ModelMetrics? get() = meta.metrics
 
     /** Passes missing features through so each split takes its learned missing branch, then clamps. */
     fun predict(rawFeatures: Map<String, Double?>): Double =

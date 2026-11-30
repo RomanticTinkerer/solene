@@ -40,6 +40,35 @@ data class CyclePrediction(
         get() = lengthSource == PredictionSource.MODEL
 }
 
+/** Read-only view of how the current prediction was made, for Developer options. */
+data class PredictionInternals(
+    val policy: PredictionPolicy,
+    val completedCycles: Int,
+    val prediction: CyclePrediction,
+    /** What the model says for this cycle, or null when it did not load or there is no completed cycle. */
+    val modelLength: Double?,
+    val recentMedian: Int?,
+    /** Every buildFeatures input; null means missing and takes each tree's learned missing branch. */
+    val features: Map<String, Double?>,
+    /** Out-of-fold scores from cycle_length_meta.json. */
+    val heldOut: ModelMetrics?,
+    val backtest: PredictionBacktest?,
+) {
+    val lengthReason: String
+        get() = when {
+            prediction.lengthSource == PredictionSource.MODEL && policy == PredictionPolicy.PREFER_MODEL ->
+                "Backtest picked the model: it was closer on your own cycles"
+            prediction.lengthSource == PredictionSource.MODEL ->
+                "Auto: the model covers 1 or 2 completed cycles, you have $completedCycles"
+            completedCycles == 0 -> "No completed cycle yet, so your stated average is used"
+            policy == PredictionPolicy.PREFER_MEAN ->
+                "Backtest picked your recent median: it was closer on your own cycles"
+            policy == PredictionPolicy.AUTO && completedCycles >= CyclePredictionEngine.MIN_CYCLES_FOR_PERSONAL_MEAN ->
+                "Auto: recent median from ${CyclePredictionEngine.MIN_CYCLES_FOR_PERSONAL_MEAN} completed cycles, you have $completedCycles"
+            else -> "The model did not load, so your recent median is used"
+        }
+}
+
 /**
  * On-device personalized cycle prediction backbone.
  *
@@ -105,6 +134,30 @@ class CyclePredictionEngine internal constructor(
             predictedNextPeriod = start.plusDays(cycleLength.toLong()),
             lengthSource = lengthSource,
             ovulationSource = ovulationSource,
+        )
+    }
+
+    /** Same inputs as [predict]; recomputes nothing new, only exposes the pieces. */
+    fun internals(
+        profile: UserProfile,
+        loggedDays: List<CycleDay>,
+        cycleStart: LocalDate,
+        today: LocalDate,
+        history: List<Int>,
+        periodStarts: List<LocalDate>,
+        backtest: PredictionBacktest? = null,
+    ): PredictionInternals? {
+        val prediction = predict(profile, loggedDays, cycleStart, today, history, periodStarts) ?: return null
+        val features = buildFeatures(profile, loggedDays, cycleStart, history, periodStarts)
+        return PredictionInternals(
+            policy = profile.predictionPolicy,
+            completedCycles = history.size,
+            prediction = prediction,
+            modelLength = cycleLengthModel?.takeIf { history.isNotEmpty() }?.predict(features),
+            recentMedian = recentMedian(history),
+            features = features,
+            heldOut = cycleLengthModel?.metrics,
+            backtest = backtest,
         )
     }
 

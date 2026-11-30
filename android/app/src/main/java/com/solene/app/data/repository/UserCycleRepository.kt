@@ -9,6 +9,7 @@ import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.CyclePrediction
 import com.solene.app.data.prediction.CyclePredictionEngine
 import com.solene.app.data.prediction.PredictionBacktest
+import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
@@ -259,6 +260,19 @@ class UserCycleRepository @Inject constructor(
     }
 
     override fun getPredictionBacktest(): PredictionBacktest? = snapshot.value?.backtest
+
+    override fun getPredictionInternals(): PredictionInternals? {
+        val current = snapshot.value?.takeIf { it.prediction != null } ?: return null
+        return predictionEngine.internals(
+            profile = current.profile,
+            loggedDays = current.loggedDays,
+            cycleStart = current.cycleStart ?: return null,
+            today = LocalDate.now(clock),
+            history = current.cycles.map { it.length },
+            periodStarts = current.periodStarts,
+            backtest = current.backtest,
+        )
+    }
 
     override fun getCycleDaysForMonth(year: Int, month: Int): List<CycleDay> {
         val firstDay = LocalDate.of(year, month, 1)

@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 class CyclePredictionEngineTest {
 
@@ -266,5 +267,27 @@ class CyclePredictionEngineTest {
         val prediction = predict(profile(history = listOf(28, 29, 30)).copy(predictionPolicy = PredictionPolicy.PREFER_MODEL))
         assertEquals(PredictionSource.MODEL, prediction.lengthSource)
         assertEquals(PredictionSource.USER_AVERAGE, predict(profile().copy(predictionPolicy = PredictionPolicy.PREFER_MODEL)).lengthSource)
+    }
+
+    @Test
+    fun internalsReportTheSourcesUsedForTwoAndFourCycles() {
+        fun internals(history: List<Int>) = requireNotNull(
+            engine.internals(profile(history = history), emptyList(), start, today, history, listOf(start)),
+        )
+
+        val two = internals(listOf(29, 31))
+        assertEquals(PredictionSource.MODEL, two.prediction.lengthSource)
+        assertEquals(PredictionSource.LUTEAL_ESTIMATE, two.prediction.ovulationSource)
+        assertEquals(two.prediction.predictedCycleLength, two.modelLength!!.roundToInt())
+        assertTrue(two.lengthReason.startsWith("Auto: the model"))
+
+        val four = internals(listOf(28, 30, 29, 31))
+        assertEquals(PredictionSource.USER_AVERAGE, four.prediction.lengthSource)
+        assertEquals(PredictionSource.LUTEAL_ESTIMATE, four.prediction.ovulationSource)
+        assertEquals(30, four.recentMedian)
+        assertTrue(four.lengthReason.startsWith("Auto: recent median"))
+        assertEquals(6, four.features.size)
+        assertEquals(null, four.features["TotalMensesScore"])
+        assertEquals(2.2013422818791946, four.heldOut!!.mae!!, 1e-9)
     }
 }

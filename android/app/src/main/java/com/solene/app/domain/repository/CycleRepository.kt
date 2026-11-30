@@ -2,6 +2,7 @@ package com.solene.app.domain.repository
 
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.prediction.PredictionBacktest
+import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.model.FertilityStatus
@@ -54,6 +55,9 @@ interface CycleRepository {
 
     /** The engine replayed on the user's recent logged cycles, or null before data loads. */
     fun getPredictionBacktest(): PredictionBacktest?
+
+    /** How the current prediction was made, or null when there is none (no period, pregnancy). */
+    fun getPredictionInternals(): PredictionInternals?
 
     /** Get all cycle days for a given month (for calendar display). */
     fun getCycleDaysForMonth(year: Int, month: Int): List<CycleDay>
