@@ -60,6 +60,7 @@ class HealthConnectRepository(private val context: Context) {
             HealthPermission.getReadPermission(OxygenSaturationRecord::class),
             HealthPermission.getReadPermission(BodyTemperatureRecord::class),
             BASAL_TEMPERATURE_PERMISSION,
+            HealthPermission.getReadPermission(SkinTemperatureRecord::class),
             HealthPermission.getReadPermission(RestingHeartRateRecord::class),
             HealthPermission.getReadPermission(RespiratoryRateRecord::class),
             HealthPermission.getReadPermission(BloodPressureRecord::class),
