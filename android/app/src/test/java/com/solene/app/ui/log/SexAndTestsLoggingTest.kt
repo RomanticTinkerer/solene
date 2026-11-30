@@ -8,6 +8,7 @@ import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
+import com.solene.app.testutil.parseCsv
 import com.solene.app.ui.settings.buildCsvExport
 import com.solene.app.ui.settings.buildJsonExport
 import kotlinx.coroutines.CoroutineScope
@@ -93,14 +94,16 @@ class SexAndTestsLoggingTest {
         )
         val empty = CycleDay(date = date.plusDays(1))
 
-        val csvRows = buildCsvExport(listOf(populated, empty), emptyList()).trim().lines()
-        assertEquals(3, csvRows.size)
-        assertEquals(
-            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise",
-            csvRows[0],
-        )
-        assertEquals("2026-10-14,,,,,,,,,,,,,protected,negative,positive,,,,", csvRows[1])
-        assertEquals("2026-10-15,,,,,,,,,,,,,,,,,,,", csvRows[2])
+        val csv = parseCsv(buildCsvExport(listOf(populated, empty), emptyList()))
+        assertEquals(2, csv.rows.size)
+        assertEquals("2026-10-14", csv.rows[0]["date"])
+        assertEquals("protected", csv.rows[0]["sex"])
+        assertEquals("negative", csv.rows[0]["ovulation_test"])
+        assertEquals("positive", csv.rows[0]["pregnancy_test"])
+        assertEquals("2026-10-15", csv.rows[1]["date"])
+        assertEquals("", csv.rows[1]["sex"])
+        assertEquals("", csv.rows[1]["ovulation_test"])
+        assertEquals("", csv.rows[1]["pregnancy_test"])
 
         val jsonText = buildJsonExport(
             listOf(populated, empty),

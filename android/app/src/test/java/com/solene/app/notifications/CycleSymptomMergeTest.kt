@@ -15,6 +15,7 @@ import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.testutil.parseCsv
 import com.solene.app.ui.settings.buildCsvExport
 import com.solene.app.ui.settings.buildJsonExport
 import kotlinx.coroutines.CoroutineScope
@@ -143,10 +144,13 @@ class CycleSymptomMergeTest {
     fun csvAndJsonExportIncludeUnmotivatedMoodCleanly() {
         val day = CycleDay(date = date, cycleDayNumber = 5, moods = listOf(Mood.TIRED, Mood.UNMOTIVATED))
 
-        val csv = buildCsvExport(listOf(day), emptyList())
-        val csvRows = csv.trim().lines()
-        assertEquals(2, csvRows.size)
-        assertEquals("2026-10-12,5,,,,,,,tired;unmotivated,,,,,,,,,,,", csvRows[1])
+        val csv = parseCsv(buildCsvExport(listOf(day), emptyList()))
+        assertEquals(1, csv.rows.size)
+        val row = csv.rows[0]
+        assertEquals("2026-10-12", row["date"])
+        assertEquals("5", row["cycle_day"])
+        assertEquals("tired;unmotivated", row["mood"])
+        assertEquals("", row["pain"])
 
         val jsonText = buildJsonExport(listOf(day), emptyList(), exportDate = date, appVersion = "1.0.0")
         val jsonObj = Json.parseToJsonElement(jsonText).jsonObject

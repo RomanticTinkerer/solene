@@ -7,6 +7,7 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.repository.UserCycleRepository
 import com.solene.app.data.time.SoleneClock
+import com.solene.app.testutil.parseCsv
 import com.solene.app.ui.settings.buildCsvExport
 import com.solene.app.ui.settings.buildJsonExport
 import kotlinx.coroutines.CoroutineScope
@@ -102,9 +103,13 @@ class CustomTagsTest {
     fun exportsTagsInCsvAndJson() {
         val day = CycleDay(date = date, note = "ok", tags = listOf("gym", "rest, then walk", "say \"hi\""))
 
-        val rows = buildCsvExport(listOf(day), emptyList()).trim().lines()
-        assertTrue(rows[0].endsWith(",note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise"))
-        assertEquals("2026-10-12,,,,,,,,,,,ok,\"gym;rest, then walk;say \"\"hi\"\"\",,,,,,,", rows[1])
+        val csv = parseCsv(buildCsvExport(listOf(day), emptyList()))
+        assertEquals(1, csv.rows.size)
+        val row = csv.rows[0]
+        assertEquals("2026-10-12", row["date"])
+        assertEquals("ok", row["note"])
+        assertEquals("gym;rest, then walk;say \"hi\"", row["tags"])
+        assertEquals("", row["sex"])
 
         val json = Json.parseToJsonElement(
             buildJsonExport(listOf(day, CycleDay(date = date.plusDays(1), note = "x")), emptyList(), date, "1.0.0"),

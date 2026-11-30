@@ -6,6 +6,7 @@ import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Medication
+import com.solene.app.testutil.parseCsv
 import com.solene.app.ui.settings.buildCsvExport
 import com.solene.app.ui.settings.buildJsonExport
 import kotlinx.coroutines.CoroutineScope
@@ -90,12 +91,11 @@ class CycleDayMedicationTest {
             medication = listOf(Medication.PAIN_RELIEF, Medication.EMERGENCY_CONTRACEPTION),
         )
 
-        val csvRows = buildCsvExport(listOf(day), emptyList()).trim().lines()
-        assertEquals(
-            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise",
-            csvRows[0],
-        )
-        assertEquals("2026-10-12,,,,,,,,,,,,,,,,,pain_relief;emergency_contraception,,", csvRows[1])
+        val csv = parseCsv(buildCsvExport(listOf(day), emptyList()))
+        assertEquals(1, csv.rows.size)
+        val row = csv.rows[0]
+        assertEquals("2026-10-12", row["date"])
+        assertEquals("pain_relief;emergency_contraception", row["medication"])
 
         val jsonText = buildJsonExport(listOf(day), emptyList(), exportDate = date, appVersion = "1.0.0")
         val dayObj = Json.parseToJsonElement(jsonText).jsonObject["cycle_days"]!!.jsonArray[0].jsonObject
