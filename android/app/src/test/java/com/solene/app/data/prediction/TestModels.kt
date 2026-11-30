@@ -11,8 +11,5 @@ object TestModels {
         File(dir, "${name}_meta.json").readText(),
     )
 
-    fun engine() = CyclePredictionEngine(
-        { load("cycle_length") },
-        { load("ovulation_day") },
-    )
+    fun engine() = CyclePredictionEngine { load("cycle_length") }
 }

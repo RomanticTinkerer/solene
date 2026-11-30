@@ -117,7 +117,6 @@ class CyclePredictionEngineTest {
             profile(),
             days,
             start,
-            today,
             history = listOf(28),
             periodStarts = listOf(earlier, start),
         )
@@ -154,7 +153,6 @@ class CyclePredictionEngineTest {
             profile(),
             days,
             start,
-            today,
             history = listOf(28, 30),
             periodStarts = listOf(earliest, earlier, start),
         )

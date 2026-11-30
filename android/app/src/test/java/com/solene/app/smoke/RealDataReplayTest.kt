@@ -25,7 +25,6 @@ import java.nio.file.Files
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 class RealDataReplayTest {
@@ -63,16 +62,13 @@ class RealDataReplayTest {
         val lengthSource: PredictionSource,
         val ovulationSource: PredictionSource,
         val rawModelLength: Double?,
-        val rawModelOvulation: Double?,
         val personSd: Double,
         val recentShift: Double?,
     )
 
     private val engine = TestModels.engine()
     private val cycleLengthModel = TestModels.load("cycle_length")
-    private val ovulationModel = TestModels.load("ovulation_day")
     private val cycleLengthDefaults by lazy { loadFeatureDefaults("cycle_length_meta.json") }
-    private val ovulationDefaults by lazy { loadFeatureDefaults("ovulation_day_meta.json") }
 
     @Test
     fun realRepositoryMatchesBuildSnapshotReplay() = runBlocking {
@@ -165,13 +161,10 @@ class RealDataReplayTest {
                         val starts = CycleHistory.periodStarts(visibleDays, profile.lastPeriodDate, today)
                         val completed = CycleHistory.completedCycles(starts, profile.priorCycleLengths, profile.lastPeriodDate)
                         val history = completed.map { it.length }
-                        val features = engine.buildFeatures(profile, visibleDays, start, today, history, starts)
+                        val features = engine.buildFeatures(profile, visibleDays, start, history, starts)
 
                         val rawCl = if (history.size in 1 until CyclePredictionEngine.MIN_CYCLES_FOR_PERSONAL_MEAN) {
                             cycleLengthModel.rawMargin(applyDefaults(features, cycleLengthDefaults))
-                        } else null
-                        val rawOv = if (history.size in 1 until CyclePredictionEngine.MIN_CYCLES_FOR_PERSONAL_MEAN) {
-                            ovulationModel.rawMargin(applyDefaults(features, ovulationDefaults))
                         } else null
 
                         val recentShift = if (priorLengths.size >= 5) {
@@ -194,7 +187,6 @@ class RealDataReplayTest {
                             lengthSource = prediction.lengthSource,
                             ovulationSource = prediction.ovulationSource,
                             rawModelLength = rawCl,
-                            rawModelOvulation = rawOv,
                             personSd = personSd,
                             recentShift = recentShift,
                         )
@@ -417,15 +409,12 @@ class RealDataReplayTest {
         val label: String,
         val h1LenMae: Double,
         val h2LenMae: Double,
-        val h1OvMae: Double,
-        val h2OvMae: Double,
     )
 
     private fun runDiagnosticVariants(clients: Map<String, List<CsvCycle>>): List<DiagSummary> {
         val clMeta = Json.parseToJsonElement(File("src/main/assets/models/cycle_length_meta.json").readText()).jsonObject
-        val ovMeta = Json.parseToJsonElement(File("src/main/assets/models/ovulation_day_meta.json").readText()).jsonObject
         val clNames = clMeta.getValue("feature_names").toString()
-        assertTrue(clNames.isNotEmpty() && ovMeta.isNotEmpty())
+        assertTrue(clNames.isNotEmpty())
 
         data class Variant(val label: String, val evalDay: Int, val fillDefaults: Boolean, val useCsvDemographics: Boolean)
         val variants = listOf(
@@ -437,7 +426,6 @@ class RealDataReplayTest {
 
         return variants.map { v ->
             val lenErrs = mutableMapOf(1 to mutableListOf<Int>(), 2 to mutableListOf())
-            val ovErrs = mutableMapOf(1 to mutableListOf<Int>(), 2 to mutableListOf())
             for ((_, cycles) in clients) {
                 val start0 = LocalDate.of(2024, 1, 1)
                 val starts = buildCycleStarts(cycles, start0)
@@ -467,25 +455,18 @@ class RealDataReplayTest {
                     val visStarts = CycleHistory.periodStarts(visible, profile.lastPeriodDate, today)
                     val completed = CycleHistory.completedCycles(visStarts, profile.priorCycleLengths, profile.lastPeriodDate)
                     val history = completed.map { it.length }
-                    val feats = engine.buildFeatures(profile, visible, starts[k], today, history, visStarts)
+                    val feats = engine.buildFeatures(profile, visible, starts[k], history, visStarts)
 
                     val predLenRaw = if (v.fillDefaults) cycleLengthModel.predict(feats) else cycleLengthModel.rawMargin(feats).coerceIn(18.0, 60.0)
                     val predLen = predLenRaw.roundToInt().coerceIn(18, 60)
-                    val predOvRaw = if (v.fillDefaults) ovulationModel.predict(feats) else ovulationModel.rawMargin(feats).coerceIn(8.0, 40.0)
-                    val predOv = predOvRaw.roundToInt().coerceIn(8, min(40, predLen - 1))
 
                     lenErrs.getValue(k) += abs(predLen - cycles[k].lengthOfCycle)
-                    cycles[k].estimatedDayOfOvulation?.let { actualOv ->
-                        ovErrs.getValue(k) += abs(predOv - actualOv)
-                    }
                 }
             }
             DiagSummary(
                 label = v.label,
                 h1LenMae = lenErrs.getValue(1).average(),
                 h2LenMae = lenErrs.getValue(2).average(),
-                h1OvMae = ovErrs.getValue(1).average(),
-                h2OvMae = ovErrs.getValue(2).average(),
             )
         }
     }
@@ -506,11 +487,9 @@ class RealDataReplayTest {
         appendLine()
 
         val metaCl = File("src/main/assets/models/cycle_length_meta.json").readText()
-        val metaOv = File("src/main/assets/models/ovulation_day_meta.json").readText()
         appendLine("## Shipped Meta 5-Fold Person-Grouped CV (from `*_meta.json`, full menses + CSV demographics)")
         appendLine()
         appendLine("- `cycle_length_meta.json`: `under_3_cycles` RMSE = ${extractMetric(metaCl, "under_3_cycles")} vs `personal_mean` = ${extractBaselineMetric(metaCl, "personal_mean", "under_3_cycles")}; `3_plus_cycles` = ${extractMetric(metaCl, "3_plus_cycles")} vs `personal_mean` = ${extractBaselineMetric(metaCl, "personal_mean", "3_plus_cycles")}")
-        appendLine("- `ovulation_day_meta.json`: `under_3_cycles` RMSE = ${extractMetric(metaOv, "under_3_cycles")} vs `luteal_estimate` = ${extractBaselineMetric(metaOv, "luteal_estimate", "under_3_cycles")}; `3_plus_cycles` = ${extractMetric(metaOv, "3_plus_cycles")} vs `luteal_estimate` = ${extractBaselineMetric(metaOv, "luteal_estimate", "3_plus_cycles")} vs `measured_ovulation_mean` = ${extractBaselineMetric(metaOv, "measured_ovulation_mean", "3_plus_cycles")}")
         appendLine()
 
         val buckets = listOf(
@@ -584,9 +563,7 @@ class RealDataReplayTest {
         }
         val clampedOv = day1.filter {
             it.predictedOvulation == CyclePredictionEngine.MIN_OVULATION_DAY ||
-                it.predictedOvulation == CyclePredictionEngine.MAX_OVULATION_DAY ||
-                it.predictedOvulation == it.predictedLength - 1 ||
-                (it.rawModelOvulation != null && (it.rawModelOvulation < 8.0 || it.rawModelOvulation > 40.0))
+                it.predictedOvulation == it.predictedLength - 1
         }
         appendLine("- Clamped cycle lengths (Day 1): ${clampedLen.size}; clamped ovulation days (Day 1): ${clampedOv.size}")
 
@@ -666,10 +643,10 @@ class RealDataReplayTest {
 
         appendLine("### Diagnostic Feature Variants (`h=1` and `h=2`, in-sample)")
         appendLine()
-        appendLine("| Variant | h=1 Len MAE | h=2 Len MAE | h=1 Ov MAE | h=2 Ov MAE |")
-        appendLine("|---|---:|---:|---:|---:|")
+        appendLine("| Variant | h=1 Len MAE | h=2 Len MAE |")
+        appendLine("|---|---:|---:|")
         for (d in nativeVsDefaultsDiag) {
-            appendLine("| ${d.label} | ${fmt(d.h1LenMae)} | ${fmt(d.h2LenMae)} | ${fmt(d.h1OvMae)} | ${fmt(d.h2OvMae)} |")
+            appendLine("| ${d.label} | ${fmt(d.h1LenMae)} | ${fmt(d.h2LenMae)} |")
         }
     }
 

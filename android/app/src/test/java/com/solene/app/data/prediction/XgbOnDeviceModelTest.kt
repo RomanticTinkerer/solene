@@ -19,30 +19,26 @@ class XgbOnDeviceModelTest {
     ).jsonObject
 
     @Test
-    fun matchesThePythonReferenceForBothModels() {
-        val assets = mapOf("cycleLength" to "cycle_length", "ovulationDay" to "ovulation_day")
-        for ((name, asset) in assets) {
-            val model = TestModels.load(asset)
-            val cases = reference.getValue(name).jsonObject.getValue("cases").jsonArray
-            for (case in cases) {
-                val entry = case.jsonObject
-                val features = entry.getValue("features").jsonObject
-                    .mapValues { it.value.jsonPrimitive.doubleOrNull }
-                val expected = entry.getValue("expected").jsonPrimitive.double
-                assertEquals(
-                    "$name / ${entry["label"]}",
-                    expected,
-                    model.rawMargin(features),
-                    1e-6,
-                )
-            }
+    fun matchesThePythonReference() {
+        val model = TestModels.load("cycle_length")
+        val cases = reference.getValue("cycleLength").jsonObject.getValue("cases").jsonArray
+        for (case in cases) {
+            val entry = case.jsonObject
+            val features = entry.getValue("features").jsonObject
+                .mapValues { it.value.jsonPrimitive.doubleOrNull }
+            val expected = entry.getValue("expected").jsonPrimitive.double
+            assertEquals(
+                "cycleLength / ${entry["label"]}",
+                expected,
+                model.rawMargin(features),
+                1e-6,
+            )
         }
     }
 
     @Test
     fun readsTheHeldOutErrorFromTheMetadata() {
         assertNotNull(TestModels.load("cycle_length").rmse)
-        assertNotNull(TestModels.load("ovulation_day").rmse)
     }
 
     @Test
