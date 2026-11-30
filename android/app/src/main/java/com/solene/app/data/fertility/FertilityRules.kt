@@ -35,17 +35,51 @@ object FertilityRules {
     ): DayFertility? {
         val index = periodStarts.indexOfLast { !it.isAfter(date) }
         if (index < 0) return null
-        fun cycle(i: Int) = symptoCycle(periodStarts[i], periodStarts.getOrNull(i + 1), loggedDays)
-
-        val current = cycle(index)
-        val status = Sympto.status(
-            cycle = current,
-            previousCycle = if (index > 0) cycle(index - 1) else null,
-            earlierCycles = (0 until index - 1).map(::cycle),
-            secondary = secondary,
-        )
-        return describe(date, status, current)
+        val cycles = cyclesUpTo(index, loggedDays, periodStarts)
+        return describe(date, statusAt(index, cycles, secondary), cycles[index])
     }
+
+    /**
+     * Cycle day (1-based) of the measured ovulation day for each cycle in [periodStarts]
+     * that has a confirmed symptothermal shift.
+     *
+     * Standard Sensiplan convention: the day before the first high temperature
+     * measurement (`firstHighMeasurementDay - 1`).
+     */
+    fun measuredOvulationDays(
+        loggedDays: List<CycleDay>,
+        periodStarts: List<LocalDate>,
+        secondary: SecondarySymptom,
+    ): Map<LocalDate, Int> {
+        if (periodStarts.isEmpty()) return emptyMap()
+        val cycles = cyclesUpTo(periodStarts.lastIndex, loggedDays, periodStarts)
+        return buildMap {
+            for (i in periodStarts.indices) {
+                val shift = statusAt(i, cycles, secondary).temperatureShift ?: continue
+                // Sensiplan convention: ovulation falls the day before the first high temperature.
+                val day = ChronoUnit.DAYS.between(periodStarts[i], shift.firstHighMeasurementDay.date).toInt()
+                put(periodStarts[i], day.coerceAtLeast(1))
+            }
+        }
+    }
+
+    private fun cyclesUpTo(
+        lastIndex: Int,
+        loggedDays: List<CycleDay>,
+        periodStarts: List<LocalDate>,
+    ): List<List<SymptoDay>> =
+        (0..lastIndex).map { i -> symptoCycle(periodStarts[i], periodStarts.getOrNull(i + 1), loggedDays) }
+
+    private fun statusAt(
+        index: Int,
+        cycles: List<List<SymptoDay>>,
+        secondary: SecondarySymptom,
+    ): SymptoStatus = Sympto.status(
+        cycle = cycles[index],
+        previousCycle = cycles.getOrNull(index - 1),
+        earlierCycles = cycles.take((index - 1).coerceAtLeast(0)),
+        secondary = secondary,
+    )
 
     private fun describe(date: LocalDate, status: SymptoStatus, cycle: List<SymptoDay>): DayFertility {
         val pre = status.preOvulatory
@@ -93,6 +127,7 @@ object FertilityRules {
     private fun symptoCycle(start: LocalDate, nextStart: LocalDate?, days: List<CycleDay>): List<SymptoDay> {
         val logged = days
             .filter { !it.date.isBefore(start) && (nextStart == null || it.date.isBefore(nextStart)) }
+            .sortedBy { it.date }
             .map { it.toSympto() }
         val first = logged.firstOrNull()?.takeIf { it.date == start }
         val head = (first ?: SymptoDay(start)).copy(bleeding = first?.bleeding ?: 0)
