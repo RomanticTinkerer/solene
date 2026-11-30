@@ -174,4 +174,33 @@ class UserCycleRepositoryTest {
             dataStoreScope.cancel()
         }
     }
+
+    @Test
+    fun latePeriodShiftsPredictedBleedingDaysToStartToday() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("late_period")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            prefs.completeOnboarding(
+                lastPeriodDate = today.minusDays(33),
+                avgCycleLength = 28,
+                avgPeriodLength = 5,
+            )
+
+            val repo = UserCycleRepository(prefs, engine)
+            repo.updates.first()
+
+            val expected = (0L until 5L).map { today.plusDays(it) }
+            assertEquals(expected, repo.getPredictedBleedingDays())
+            assertEquals(today.minusDays(5), repo.getFertilityStatus().predictedNextPeriod)
+            assertEquals(-5, repo.getFertilityStatus().daysUntilNextPeriod)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
 }

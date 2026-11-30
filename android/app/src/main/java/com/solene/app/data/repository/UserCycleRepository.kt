@@ -212,8 +212,11 @@ class UserCycleRepository @Inject constructor(
 
     override fun getPredictedBleedingDays(): List<LocalDate> {
         val prediction = currentPrediction() ?: return emptyList()
+        val today = LocalDate.now()
+        // When a period is late, keep predicted days starting from today instead of in the past.
+        val start = if (prediction.predictedNextPeriod.isBefore(today)) today else prediction.predictedNextPeriod
         val periodLength = typicalPeriodLength().coerceIn(1, 10)
-        return (0 until periodLength).map { prediction.predictedNextPeriod.plusDays(it.toLong()) }
+        return (0 until periodLength).map { start.plusDays(it.toLong()) }
     }
 
     override fun getLoggedDays(): List<CycleDay> =
