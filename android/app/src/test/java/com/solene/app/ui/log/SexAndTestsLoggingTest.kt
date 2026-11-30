@@ -96,11 +96,11 @@ class SexAndTestsLoggingTest {
         val csvRows = buildCsvExport(listOf(populated, empty), emptyList()).trim().lines()
         assertEquals(3, csvRows.size)
         assertEquals(
-            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test",
+            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms",
             csvRows[0],
         )
-        assertEquals("2026-10-14,,,,,,,,,,,,,protected,negative,positive", csvRows[1])
-        assertEquals("2026-10-15,,,,,,,,,,,,,,,", csvRows[2])
+        assertEquals("2026-10-14,,,,,,,,,,,,,protected,negative,positive,", csvRows[1])
+        assertEquals("2026-10-15,,,,,,,,,,,,,,,,", csvRows[2])
 
         val jsonText = buildJsonExport(
             listOf(populated, empty),

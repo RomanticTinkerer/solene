@@ -19,6 +19,7 @@ import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
+import com.solene.app.domain.model.Symptom
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -166,6 +167,7 @@ private data class StoredCycleDay(
     val cervixPosition: String? = null,
     val mood: String? = null,
     val pain: List<String> = emptyList(),
+    val symptoms: List<String> = emptyList(),
     val desire: String? = null,
     val note: String? = null,
     val tags: List<String> = emptyList(),
@@ -193,6 +195,7 @@ private fun StoredCycleDay.toCycleDay(): CycleDay? {
         cervix = CervixState(opening, firmness, position).takeUnless { it.isEmpty() },
         mood = mood.toEnumOrNull<Mood>(),
         pain = pain.mapNotNull { it.toEnumOrNull<PainType>() },
+        symptoms = symptoms.mapNotNull { it.toEnumOrNull<Symptom>() },
         desire = desire.toEnumOrNull<DesireLevel>(),
         note = note,
         tags = tags,
@@ -215,6 +218,7 @@ private fun CycleDay.toStored() = StoredCycleDay(
     cervixPosition = cervix?.position?.name,
     mood = mood?.name,
     pain = pain.map { it.name },
+    symptoms = symptoms.map { it.name },
     desire = desire?.name,
     note = note,
     tags = tags,

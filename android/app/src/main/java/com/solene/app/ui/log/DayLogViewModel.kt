@@ -19,6 +19,7 @@ import com.solene.app.domain.model.distinctSortedTags
 import com.solene.app.domain.model.normalizeTag
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
+import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.navigation.SoleneRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,6 +51,7 @@ data class DayLogUiState(
     val cervixPosition: CervixPosition? = null,
     val mood: Mood? = null,
     val pain: Set<PainType> = emptySet(),
+    val symptoms: Set<Symptom> = emptySet(),
     val desire: DesireLevel? = null,
     val sex: SexActivity? = null,
     val ovulationTest: TestResult? = null,
@@ -110,6 +112,7 @@ class DayLogViewModel @Inject constructor(
                 cervixPosition = day?.cervix?.position,
                 mood = day?.mood,
                 pain = day?.pain.orEmpty().toSet(),
+                symptoms = day?.symptoms.orEmpty().toSet(),
                 desire = day?.desire,
                 sex = day?.sex,
                 ovulationTest = day?.ovulationTest,
@@ -168,6 +171,8 @@ class DayLogViewModel @Inject constructor(
 
     fun togglePain(value: PainType) = update { copy(pain = if (value in pain) pain - value else pain + value) }
 
+    fun toggleSymptom(value: Symptom) = update { copy(symptoms = if (value in symptoms) symptoms - value else symptoms + value) }
+
     fun toggleDesire(value: DesireLevel) = update { copy(desire = value.unlessSame(desire)) }
 
     fun toggleSex(value: SexActivity) = update { copy(sex = value.unlessSame(sex)) }
@@ -216,6 +221,7 @@ class DayLogViewModel @Inject constructor(
                     .takeUnless { it.isEmpty() },
                 mood = state.mood,
                 pain = PainType.entries.filter { it in state.pain },
+                symptoms = Symptom.entries.filter { it in state.symptoms },
                 desire = state.desire,
                 note = state.note.trim().ifEmpty { null },
                 tags = distinctSortedTags(state.tags),

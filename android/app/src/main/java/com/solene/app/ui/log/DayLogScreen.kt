@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Sell
@@ -46,6 +47,7 @@ import com.solene.app.domain.model.MAX_TAG_LENGTH
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
+import com.solene.app.domain.model.Symptom
 import com.solene.app.ui.components.ArticleBottomSheet
 import com.solene.app.ui.components.SoleneButtonLarge
 import com.solene.app.ui.components.SoleneWavyLoader
@@ -237,6 +239,14 @@ fun DayLogScreen(
             onInfoClick = { activeArticleId = "pain" },
         ) {
             ChoiceChips(PainType.entries, { it in uiState.pain }, viewModel::togglePain)
+        }
+
+        LogSection(
+            title = "Symptoms",
+            icon = Icons.Outlined.MonitorHeart,
+            onInfoClick = { activeArticleId = "symptoms" },
+        ) {
+            ChoiceChips(Symptom.entries, { it in uiState.symptoms }, viewModel::toggleSymptom)
         }
 
         LogSection(
