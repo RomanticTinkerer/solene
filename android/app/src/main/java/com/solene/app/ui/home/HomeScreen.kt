@@ -17,8 +17,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.PainType
+import com.solene.app.notifications.WellbeingNotificationCopy
 import com.solene.app.ui.components.CycleProgressRing
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneButtonXLarge
@@ -46,6 +50,11 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDueDatePicker by remember { mutableStateOf(false) }
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
 
     if (showDueDatePicker) {
         uiState.activePregnancyDueDate?.let { currentDue ->
@@ -205,6 +214,18 @@ fun HomeScreen(
                 )
             }
 
+            uiState.eveningCheckIn?.let { checkIn ->
+                Spacer(modifier = Modifier.height(12.dp))
+                EveningCheckInCard(
+                    copy = checkIn,
+                    onQuickLogCramps = { viewModel.quickLogWellbeing(pain = PainType.CRAMPS) },
+                    onQuickLogTired = { viewModel.quickLogWellbeing(mood = Mood.TIRED) },
+                    onQuickLogUnmotivated = { viewModel.quickLogWellbeing(mood = Mood.UNMOTIVATED) },
+                    onLogToday = { uiState.today?.let(onLogDay) },
+                    onDismiss = viewModel::dismissEveningCheckIn,
+                )
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
@@ -305,6 +326,67 @@ private fun PregnancyHomeCard(
                         .defaultMinSize(minHeight = 48.dp),
                 ) {
                     Text("Contraction timer", textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EveningCheckInCard(
+    copy: WellbeingNotificationCopy,
+    onQuickLogCramps: () -> Unit,
+    onQuickLogTired: () -> Unit,
+    onQuickLogUnmotivated: () -> Unit,
+    onLogToday: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Evening check-in",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = copy.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = copy.text,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AssistChip(onClick = onQuickLogCramps, label = { Text("Cramps") })
+                AssistChip(onClick = onQuickLogTired, label = { Text("Tired") })
+                AssistChip(onClick = onQuickLogUnmotivated, label = { Text("Low motivation") })
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text("Dismiss")
+                }
+                TextButton(onClick = onLogToday) {
+                    Text("Log day")
                 }
             }
         }

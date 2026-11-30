@@ -146,19 +146,35 @@ class HealthConnectRepository(private val context: Context) {
      */
     suspend fun readTodayStepsForWellbeing(): Long? {
         if (!canReadStepsInBackground()) return null
-        return try {
-            val now = Instant.now()
-            val startOfDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-            val response = getClient().aggregate(
-                AggregateRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
-                    timeRangeFilter = TimeRangeFilter.between(startOfDay, now),
-                ),
-            )
-            response[StepsRecord.COUNT_TOTAL] ?: 0L
+        return aggregateStepsToday()
+    }
+
+    /**
+     * Reads today's step total in the foreground when steps permission is granted, else null.
+     */
+    suspend fun readTodayStepsForHome(): Long? {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return null
+        val granted = try {
+            getClient().permissionController.getGrantedPermissions()
         } catch (_: Exception) {
-            null
+            return null
         }
+        if (STEPS_PERMISSION !in granted) return null
+        return aggregateStepsToday()
+    }
+
+    private suspend fun aggregateStepsToday(): Long? = try {
+        val now = Instant.now()
+        val startOfDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+        val response = getClient().aggregate(
+            AggregateRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(startOfDay, now),
+            ),
+        )
+        response[StepsRecord.COUNT_TOTAL] ?: 0L
+    } catch (_: Exception) {
+        null
     }
 
     /**

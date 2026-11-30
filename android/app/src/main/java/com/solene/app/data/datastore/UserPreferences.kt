@@ -52,6 +52,7 @@ data class UserProfile(
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: String = "07:00 PM",
     val stepGoal: Int? = null,
+    val wellbeingDismissedDate: LocalDate? = null,
     val exportFormat: String = "CSV",
     /** Daily bleeding scores for the most recent period (1=spotting … 4=heavy, 0=none). */
     val lastPeriodDailyScores: List<Int> = emptyList(),
@@ -124,6 +125,7 @@ object PreferenceKeys {
     val WELLBEING_CHECK_ENABLED = booleanPreferencesKey("wellbeing_check_enabled")
     val WELLBEING_CHECK_TIME = stringPreferencesKey("wellbeing_check_time")
     val STEP_GOAL = intPreferencesKey("step_goal")
+    val WELLBEING_DISMISSED_DATE = stringPreferencesKey("wellbeing_dismissed_date")
     val EXPORT_FORMAT = stringPreferencesKey("export_format")
     val LAST_PERIOD_DAILY_SCORES = stringPreferencesKey("last_period_daily_scores")
     val PRIOR_CYCLE_LENGTHS = stringPreferencesKey("prior_cycle_lengths")
@@ -230,6 +232,9 @@ class UserPreferencesRepository(
             wellbeingCheckEnabled = prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] ?: false,
             wellbeingCheckTime = prefs[PreferenceKeys.WELLBEING_CHECK_TIME] ?: "07:00 PM",
             stepGoal = prefs[PreferenceKeys.STEP_GOAL],
+            wellbeingDismissedDate = prefs[PreferenceKeys.WELLBEING_DISMISSED_DATE]?.let {
+                runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
+            },
             exportFormat = prefs[PreferenceKeys.EXPORT_FORMAT] ?: "CSV",
             lastPeriodDailyScores = prefs[PreferenceKeys.LAST_PERIOD_DAILY_SCORES]
                 ?.split(",")
@@ -383,6 +388,12 @@ class UserPreferencesRepository(
             } else {
                 prefs.remove(PreferenceKeys.STEP_GOAL)
             }
+        }
+    }
+
+    suspend fun dismissWellbeingForDate(date: LocalDate) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.WELLBEING_DISMISSED_DATE] = date.format(dateFormatter)
         }
     }
 

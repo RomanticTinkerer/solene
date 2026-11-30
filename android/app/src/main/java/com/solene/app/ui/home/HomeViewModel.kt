@@ -2,16 +2,30 @@ package com.solene.app.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.FertilityStatus
+import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.PainType
 import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.notifications.ReminderNotifications
+import com.solene.app.notifications.ReminderTime
+import com.solene.app.notifications.WellbeingNotificationCopy
+import com.solene.app.notifications.evaluateEveningCheckInCard
+import com.solene.app.notifications.shouldSkipWellbeingCheck
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
@@ -28,6 +42,7 @@ data class HomeUiState(
     val daysUntilNextPeriod: Int? = null,
     val predictionNote: String? = null,
     val todayLogged: Boolean = false,
+    val eveningCheckIn: WellbeingNotificationCopy? = null,
     val activePregnancyDueDate: LocalDate? = null,
     val gestationalAgeText: String? = null,
     val awaitingPostPregnancyPeriod: Boolean = false,
@@ -40,20 +55,32 @@ data class HomeUiState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
+    private val userPrefs: UserPreferencesRepository,
+    private val healthConnect: HealthConnectRepository,
+    private val reminderNotifications: ReminderNotifications,
     private val clock: Clock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val refreshTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     init {
         viewModelScope.launch {
-            cycleRepository.updates.collect { loadHomeData() }
+            merge(cycleRepository.updates, refreshTrigger).collectLatest {
+                cycleRepository.updates.first()
+                loadHomeData()
+            }
         }
     }
 
-    private fun loadHomeData() {
+    fun refresh() {
+        refreshTrigger.tryEmit(Unit)
+    }
+
+    private suspend fun loadHomeData() {
         val today = LocalDate.now(clock)
+        val nowTime = LocalTime.now(clock)
         val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
         val dayNumber = cycleRepository.getCurrentCycleDayNumber() ?: 0
         val cycleLength = cycleRepository.getCurrentCycleLength()
@@ -63,6 +90,27 @@ class HomeViewModel @Inject constructor(
         val gestationalAgeText = activePregnancyDueDate?.let {
             PregnancyDates.gestationalAge(it, today)?.format() ?: "Before week 0"
         }
+        val todayDay = cycleRepository.getTodayCycleDay()
+        val profile = userPrefs.userProfile.first()
+        val checkTime = ReminderTime.parse(profile.wellbeingCheckTime, ReminderTime.WELLBEING_DEFAULT)
+        val shouldReadSteps = profile.wellbeingCheckEnabled &&
+            (profile.stepGoal ?: 0) > 0 &&
+            activePregnancyDueDate == null &&
+            profile.wellbeingDismissedDate != today &&
+            !nowTime.isBefore(checkTime) &&
+            !shouldSkipWellbeingCheck(todayDay)
+        val stepsToday = if (shouldReadSteps) healthConnect.readTodayStepsForHome() else null
+        val eveningCheckIn = evaluateEveningCheckInCard(
+            enabled = profile.wellbeingCheckEnabled,
+            stepGoal = profile.stepGoal,
+            today = today,
+            nowTime = nowTime,
+            checkTime = checkTime,
+            todayDay = todayDay,
+            stepsToday = stepsToday,
+            dismissedDate = profile.wellbeingDismissedDate,
+            isPregnant = activePregnancyDueDate != null,
+        )
 
         _uiState.value = HomeUiState(
             today = today,
@@ -73,12 +121,27 @@ class HomeViewModel @Inject constructor(
             fertilityStatus = fertility,
             daysUntilNextPeriod = fertility.daysUntilNextPeriod,
             predictionNote = fertility.statusText,
-            todayLogged = cycleRepository.getTodayCycleDay()?.hasData() == true,
+            todayLogged = todayDay?.hasData() == true,
+            eveningCheckIn = eveningCheckIn,
             activePregnancyDueDate = activePregnancyDueDate,
             gestationalAgeText = gestationalAgeText,
             awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
             isLoading = false,
         )
+    }
+
+    fun quickLogWellbeing(mood: Mood? = null, pain: PainType? = null) {
+        viewModelScope.launch {
+            cycleRepository.mergeTodaySymptom(mood = mood, addPain = pain)
+            reminderNotifications.cancelWellbeingReminder()
+        }
+    }
+
+    fun dismissEveningCheckIn() {
+        viewModelScope.launch {
+            userPrefs.dismissWellbeingForDate(LocalDate.now(clock))
+            reminderNotifications.cancelWellbeingReminder()
+        }
     }
 
     fun updateDueDate(dueDate: LocalDate) {
