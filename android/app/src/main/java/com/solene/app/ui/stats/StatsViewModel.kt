@@ -2,6 +2,7 @@ package com.solene.app.ui.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,6 +20,8 @@ import javax.inject.Inject
  */
 data class StatsUiState(
     val stats: CycleStats? = null,
+    /** Covers all logged cycles, whatever the time range. */
+    val backtest: PredictionBacktest? = null,
     val selectedTimeRange: TimeRange = TimeRange.ALL_TIME,
     val isLoading: Boolean = false,
 )
@@ -53,6 +56,7 @@ class StatsViewModel @Inject constructor(
     private fun loadStats(range: TimeRange = _uiState.value.selectedTimeRange) {
         _uiState.value = _uiState.value.copy(
             stats = cycleRepository.getCycleStats(range.since(LocalDate.now(clock))),
+            backtest = cycleRepository.getPredictionBacktest(),
             selectedTimeRange = range,
             isLoading = false,
         )

@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.ui.components.SoleneWavyLoader
@@ -90,6 +91,10 @@ fun StatsScreen(
             Spacer(modifier = Modifier.height(24.dp))
             DetailsCard(stats)
             Spacer(modifier = Modifier.height(24.dp))
+            uiState.backtest?.takeIf { it.checks.size >= PredictionBacktest.MIN_CHECKS_TO_SHOW }?.let {
+                AccuracyCard(it)
+                Spacer(modifier = Modifier.height(24.dp))
+            }
             CyclesCard(stats.cycles)
         }
 
@@ -234,6 +239,39 @@ private fun DetailsCard(stats: CycleStats) {
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             StatRow(label = "Cycles counted", value = "${stats.numberOfCycles}")
+        }
+    }
+}
+
+@Composable
+private fun AccuracyCard(backtest: PredictionBacktest) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "Prediction accuracy",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Estimates were within 2 days for ${backtest.withinTwoDays} of your last ${backtest.checks.size} cycles",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Off by %.1f days on average".format(backtest.meanAbsoluteError),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

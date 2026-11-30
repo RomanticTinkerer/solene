@@ -8,6 +8,7 @@ import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.CyclePrediction
 import com.solene.app.data.prediction.CyclePredictionEngine
+import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
@@ -56,6 +57,7 @@ class UserCycleRepository @Inject constructor(
         val cycleStart: LocalDate?,
         val cycles: List<CompletedCycle>,
         val prediction: CyclePrediction?,
+        val backtest: PredictionBacktest,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -122,6 +124,7 @@ class UserCycleRepository @Inject constructor(
             cycleStart = cycleStart,
             cycles = cycles,
             prediction = prediction,
+            backtest = PredictionBacktest.run(cycles, profile, days, predictionEngine),
         )
     }
 
@@ -247,6 +250,8 @@ class UserCycleRepository @Inject constructor(
             averagePeriodLength = periodLengths.takeIf { it.isNotEmpty() }?.average()?.roundTo(1),
         )
     }
+
+    override fun getPredictionBacktest(): PredictionBacktest? = snapshot.value?.backtest
 
     override fun getCycleDaysForMonth(year: Int, month: Int): List<CycleDay> {
         val firstDay = LocalDate.of(year, month, 1)
