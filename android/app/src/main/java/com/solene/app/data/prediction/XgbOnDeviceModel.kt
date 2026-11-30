@@ -55,15 +55,9 @@ class XgbOnDeviceModel(
     /** Held-out RMSE in days, or null for models exported without metrics. */
     val rmse: Double? get() = meta.metrics?.rmse
 
-    /** Fills unknown features with the training medians and clamps the result. */
-    fun predict(rawFeatures: Map<String, Double?>): Double {
-        val features = LinkedHashMap<String, Double?>()
-        for (name in payload.featureNames) {
-            val provided = rawFeatures[name]?.takeUnless { it.isNaN() }
-            features[name] = provided ?: meta.featureDefaults[name]
-        }
-        return min(meta.clamps.max, max(meta.clamps.min, rawMargin(features)))
-    }
+    /** Passes missing features through so each split takes its learned missing branch, then clamps. */
+    fun predict(rawFeatures: Map<String, Double?>): Double =
+        min(meta.clamps.max, max(meta.clamps.min, rawMargin(rawFeatures)))
 
     /** Booster output as-is: null or NaN features take each node's missing branch. */
     fun rawMargin(features: Map<String, Double?>): Double {

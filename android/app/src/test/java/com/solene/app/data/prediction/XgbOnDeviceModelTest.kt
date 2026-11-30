@@ -44,4 +44,11 @@ class XgbOnDeviceModelTest {
         assertNotNull(TestModels.load("cycle_length").rmse)
         assertNotNull(TestModels.load("ovulation_day").rmse)
     }
+
+    @Test
+    fun predictRoutesMissingFeaturesDownMissingBranchesWithoutDefaultFill() {
+        val model = TestModels.load("cycle_length")
+        val partial = mapOf("LengthofCycle" to 38.0, "MeanCycleLength" to 38.0)
+        assertEquals(model.rawMargin(partial), model.predict(partial), 1e-6)
+    }
 }
