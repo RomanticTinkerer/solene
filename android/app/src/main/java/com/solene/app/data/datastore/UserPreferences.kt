@@ -166,6 +166,7 @@ private data class StoredCycleDay(
     val pain: List<String> = emptyList(),
     val desire: String? = null,
     val note: String? = null,
+    val tags: List<String> = emptyList(),
 )
 
 private inline fun <reified T : Enum<T>> String?.toEnumOrNull(): T? =
@@ -189,6 +190,7 @@ private fun StoredCycleDay.toCycleDay(): CycleDay? {
         pain = pain.mapNotNull { it.toEnumOrNull<PainType>() },
         desire = desire.toEnumOrNull<DesireLevel>(),
         note = note,
+        tags = tags,
     )
 }
 
@@ -207,6 +209,7 @@ private fun CycleDay.toStored() = StoredCycleDay(
     pain = pain.map { it.name },
     desire = desire?.name,
     note = note,
+    tags = tags,
 )
 
 /**

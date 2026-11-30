@@ -113,6 +113,7 @@ class ArticleRepository internal constructor(
             "libido" to ArticleTopic.SYMPTOMS,
             "note" to ArticleTopic.SYMPTOMS,
             "notes" to ArticleTopic.SYMPTOMS,
+            "tags" to ArticleTopic.SYMPTOMS,
             "sex" to ArticleTopic.SYMPTOMS,
         )
     }

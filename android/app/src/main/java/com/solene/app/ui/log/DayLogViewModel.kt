@@ -15,6 +15,8 @@ import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.distinctSortedTags
+import com.solene.app.domain.model.normalizeTag
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.navigation.SoleneRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,6 +50,9 @@ data class DayLogUiState(
     val pain: Set<PainType> = emptySet(),
     val desire: DesireLevel? = null,
     val note: String = "",
+    val tags: Set<String> = emptySet(),
+    /** Tags to offer as chips: every tag used on any day, plus ones added here. */
+    val tagChoices: List<String> = emptyList(),
     val hasSavedEntry: Boolean = false,
     val isLoading: Boolean = true,
     val isDone: Boolean = false,
@@ -102,6 +107,8 @@ class DayLogViewModel @Inject constructor(
                 pain = day?.pain.orEmpty().toSet(),
                 desire = day?.desire,
                 note = day?.note.orEmpty(),
+                tags = day?.tags.orEmpty().toSet(),
+                tagChoices = cycleRepository.getUsedTags(),
                 hasSavedEntry = day?.hasData() == true,
                 isLoading = false,
             )
@@ -129,7 +136,7 @@ class DayLogViewModel @Inject constructor(
         } else {
             state
         }
-        return !state.isDone && loaded?.let { it != comparable.copy(temperatureError = null) } == true
+        return !state.isDone && loaded?.let { it != comparable.copy(temperatureError = null, tagChoices = it.tagChoices) } == true
     }
 
     private fun update(transform: DayLogUiState.() -> DayLogUiState) {
@@ -167,6 +174,14 @@ class DayLogViewModel @Inject constructor(
 
     fun setNote(text: String) = update { copy(note = text) }
 
+    fun toggleTag(tag: String) = update { copy(tags = if (tag in tags) tags - tag else tags + tag) }
+
+    /** Adds a typed tag to this day, reusing an existing spelling that matches ignoring case. */
+    fun addTag(text: String) = update {
+        val tag = normalizeTag(text, tagChoices) ?: return@update this
+        copy(tags = tags + tag, tagChoices = distinctSortedTags(tagChoices + tag))
+    }
+
     fun save() {
         val state = _uiState.value
         val temperature = parseTemperature(state.temperature).getOrElse {
@@ -187,6 +202,7 @@ class DayLogViewModel @Inject constructor(
                 pain = PainType.entries.filter { it in state.pain },
                 desire = state.desire,
                 note = state.note.trim().ifEmpty { null },
+                tags = distinctSortedTags(state.tags),
             ),
         )
         update { copy(isDone = true) }

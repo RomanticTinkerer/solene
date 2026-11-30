@@ -8,6 +8,7 @@ import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.distinctSortedTags
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
@@ -76,6 +77,9 @@ interface CycleRepository {
 
     /** All days the user has logged, oldest first, numbered within their cycles. */
     fun getLoggedDays(): List<CycleDay>
+
+    /** Every tag used on any logged day, sorted alphabetically. */
+    fun getUsedTags(): List<String> = distinctSortedTags(getLoggedDays().flatMap { it.tags })
 
     /**
      * Replace whatever was logged on [CycleDay.date]. A day with nothing

@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.EditNote
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.outlined.Healing
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Opacity
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.*
@@ -24,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -36,6 +40,7 @@ import com.solene.app.domain.model.CervixPosition
 import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
+import com.solene.app.domain.model.MAX_TAG_LENGTH
 import com.solene.app.domain.model.PainType
 import com.solene.app.ui.components.ArticleBottomSheet
 import com.solene.app.ui.components.SoleneButtonLarge
@@ -239,6 +244,14 @@ fun DayLogScreen(
         }
 
         LogSection(
+            title = "Tags",
+            icon = Icons.Outlined.Sell,
+            onInfoClick = { activeArticleId = "tags" },
+        ) {
+            TagEditor(uiState.tagChoices, uiState.tags, viewModel::toggleTag, viewModel::addTag)
+        }
+
+        LogSection(
             title = "Note",
             icon = Icons.Outlined.EditNote,
             onInfoClick = { activeArticleId = "note" },
@@ -383,4 +396,52 @@ private fun <T : Enum<T>> ChoiceChips(
 private fun Enum<*>.label(): String = when (this) {
     Mood.UNMOTIVATED -> "Low motivation"
     else -> name.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
+}
+
+/** The user's own tags as chips, plus a field to add a new one. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagEditor(
+    choices: List<String>,
+    selected: Set<String>,
+    onToggle: (String) -> Unit,
+    onAdd: (String) -> Unit,
+) {
+    var newTag by rememberSaveable { mutableStateOf("") }
+    val add = {
+        onAdd(newTag)
+        newTag = ""
+    }
+    if (choices.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEach { tag ->
+                val isSelected = tag in selected
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { onToggle(tag) },
+                    label = { Text(tag) },
+                    leadingIcon = if (isSelected) {
+                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else {
+                        null
+                    },
+                )
+            }
+        }
+    }
+    OutlinedTextField(
+        value = newTag,
+        onValueChange = { newTag = it.take(MAX_TAG_LENGTH) },
+        label = { Text("Add tag") },
+        placeholder = { Text("Like travel or gym") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { add() }),
+        trailingIcon = {
+            IconButton(onClick = add, enabled = newTag.isNotBlank()) {
+                Icon(Icons.Filled.Add, contentDescription = "Add tag")
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }

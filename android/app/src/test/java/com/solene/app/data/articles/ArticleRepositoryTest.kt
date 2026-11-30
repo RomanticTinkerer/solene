@@ -31,7 +31,7 @@ class ArticleRepositoryTest {
             grouped[ArticleTopic.CYCLE_AND_FERTILITY]?.map { it.id }?.toSet(),
         )
         assertEquals(
-            setOf("desire", "mood", "note", "pain"),
+            setOf("desire", "mood", "note", "pain", "tags"),
             grouped[ArticleTopic.SYMPTOMS]?.map { it.id }?.toSet(),
         )
         assertFalse(ArticleTopic.WELL_BEING in grouped)
