@@ -479,7 +479,7 @@ private fun CycleInfoPage(
             label = { Text("Prior completed cycle lengths (optional)") },
             placeholder = { Text("e.g. 27, 29, 28") },
             supportingText = {
-                Text("Oldest first, only lengths you actually remember. With one or two, the on-device model fills in; from three on, your own average is used.")
+                Text("Oldest first, only lengths you actually remember. With 1 or 2, the on-device model fills in. From 3 on, the median of your recent cycles is used.")
             },
             modifier = Modifier.fillMaxWidth(),
         )
