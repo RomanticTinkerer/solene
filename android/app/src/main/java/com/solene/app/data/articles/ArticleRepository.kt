@@ -105,6 +105,7 @@ class ArticleRepository internal constructor(
             "mucus" to ArticleTopic.CYCLE_AND_FERTILITY,
             "cervical-mucus" to ArticleTopic.CYCLE_AND_FERTILITY,
             "cervix" to ArticleTopic.CYCLE_AND_FERTILITY,
+            "tests" to ArticleTopic.CYCLE_AND_FERTILITY,
             "symptoms" to ArticleTopic.SYMPTOMS,
             "symptom" to ArticleTopic.SYMPTOMS,
             "pain" to ArticleTopic.SYMPTOMS,

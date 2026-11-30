@@ -16,6 +16,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Sell
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.*
@@ -42,6 +44,8 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.MAX_TAG_LENGTH
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.SexActivity
+import com.solene.app.domain.model.TestResult
 import com.solene.app.ui.components.ArticleBottomSheet
 import com.solene.app.ui.components.SoleneButtonLarge
 import com.solene.app.ui.components.SoleneWavyLoader
@@ -241,6 +245,25 @@ fun DayLogScreen(
             onInfoClick = { activeArticleId = "desire" },
         ) {
             ChoiceChips(DesireLevel.entries, { it == uiState.desire }, viewModel::toggleDesire)
+        }
+
+        LogSection(
+            title = "Sex",
+            icon = Icons.Outlined.People,
+            onInfoClick = { activeArticleId = "sex" },
+        ) {
+            ChoiceChips(SexActivity.entries, { it == uiState.sex }, viewModel::toggleSex)
+        }
+
+        LogSection(
+            title = "Tests",
+            icon = Icons.Outlined.Science,
+            onInfoClick = { activeArticleId = "tests" },
+        ) {
+            SubLabel("Ovulation test (LH)")
+            ChoiceChips(TestResult.entries, { it == uiState.ovulationTest }, viewModel::toggleOvulationTest)
+            SubLabel("Pregnancy test")
+            ChoiceChips(TestResult.entries, { it == uiState.pregnancyTest }, viewModel::togglePregnancyTest)
         }
 
         LogSection(

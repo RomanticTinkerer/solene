@@ -24,7 +24,10 @@ class ArticleLookupTest {
     @Test
     fun resolvesAllDayLogSectionsById() {
         val repo = bundledRepo()
-        val ids = listOf("bleeding", "temperature", "mucus", "cervix", "mood", "pain", "desire", "tags", "note")
+        val ids = listOf(
+            "bleeding", "temperature", "mucus", "cervix", "mood", "pain", "desire",
+            "sex", "tests", "tags", "note",
+        )
 
         for (id in ids) {
             val article = repo.getById(id)

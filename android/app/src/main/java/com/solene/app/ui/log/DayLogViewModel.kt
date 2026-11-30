@@ -17,6 +17,8 @@ import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.distinctSortedTags
 import com.solene.app.domain.model.normalizeTag
+import com.solene.app.domain.model.SexActivity
+import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.navigation.SoleneRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -49,6 +51,9 @@ data class DayLogUiState(
     val mood: Mood? = null,
     val pain: Set<PainType> = emptySet(),
     val desire: DesireLevel? = null,
+    val sex: SexActivity? = null,
+    val ovulationTest: TestResult? = null,
+    val pregnancyTest: TestResult? = null,
     val note: String = "",
     val tags: Set<String> = emptySet(),
     /** Tags to offer as chips: every tag used on any day, plus ones added here. */
@@ -106,6 +111,9 @@ class DayLogViewModel @Inject constructor(
                 mood = day?.mood,
                 pain = day?.pain.orEmpty().toSet(),
                 desire = day?.desire,
+                sex = day?.sex,
+                ovulationTest = day?.ovulationTest,
+                pregnancyTest = day?.pregnancyTest,
                 note = day?.note.orEmpty(),
                 tags = day?.tags.orEmpty().toSet(),
                 tagChoices = cycleRepository.getUsedTags(),
@@ -162,6 +170,14 @@ class DayLogViewModel @Inject constructor(
 
     fun toggleDesire(value: DesireLevel) = update { copy(desire = value.unlessSame(desire)) }
 
+    fun toggleSex(value: SexActivity) = update { copy(sex = value.unlessSame(sex)) }
+
+    fun toggleOvulationTest(value: TestResult) =
+        update { copy(ovulationTest = value.unlessSame(ovulationTest)) }
+
+    fun togglePregnancyTest(value: TestResult) =
+        update { copy(pregnancyTest = value.unlessSame(pregnancyTest)) }
+
     fun setTemperature(text: String) =
         update { copy(temperature = text, temperatureError = null, isTemperaturePrefilled = false) }
 
@@ -203,6 +219,9 @@ class DayLogViewModel @Inject constructor(
                 desire = state.desire,
                 note = state.note.trim().ifEmpty { null },
                 tags = distinctSortedTags(state.tags),
+                sex = state.sex,
+                ovulationTest = state.ovulationTest,
+                pregnancyTest = state.pregnancyTest,
             ),
         )
         update { copy(isDone = true) }

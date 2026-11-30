@@ -17,6 +17,8 @@ import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.SexActivity
+import com.solene.app.domain.model.TestResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -167,6 +169,9 @@ private data class StoredCycleDay(
     val desire: String? = null,
     val note: String? = null,
     val tags: List<String> = emptyList(),
+    val sex: String? = null,
+    val ovulationTest: String? = null,
+    val pregnancyTest: String? = null,
 )
 
 private inline fun <reified T : Enum<T>> String?.toEnumOrNull(): T? =
@@ -191,6 +196,9 @@ private fun StoredCycleDay.toCycleDay(): CycleDay? {
         desire = desire.toEnumOrNull<DesireLevel>(),
         note = note,
         tags = tags,
+        sex = sex.toEnumOrNull<SexActivity>(),
+        ovulationTest = ovulationTest.toEnumOrNull<TestResult>(),
+        pregnancyTest = pregnancyTest.toEnumOrNull<TestResult>(),
     )
 }
 
@@ -210,6 +218,9 @@ private fun CycleDay.toStored() = StoredCycleDay(
     desire = desire?.name,
     note = note,
     tags = tags,
+    sex = sex?.name,
+    ovulationTest = ovulationTest?.name,
+    pregnancyTest = pregnancyTest?.name,
 )
 
 /**

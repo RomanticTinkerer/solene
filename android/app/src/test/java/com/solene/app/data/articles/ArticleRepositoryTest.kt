@@ -27,11 +27,11 @@ class ArticleRepositoryTest {
         val grouped = bundledRepo().groupedByTopic()
 
         assertEquals(
-            setOf("bleeding", "cervix", "mucus", "temperature"),
+            setOf("bleeding", "cervix", "mucus", "temperature", "tests"),
             grouped[ArticleTopic.CYCLE_AND_FERTILITY]?.map { it.id }?.toSet(),
         )
         assertEquals(
-            setOf("desire", "mood", "note", "pain", "tags"),
+            setOf("desire", "mood", "note", "pain", "sex", "tags"),
             grouped[ArticleTopic.SYMPTOMS]?.map { it.id }?.toSet(),
         )
         assertFalse(ArticleTopic.WELL_BEING in grouped)

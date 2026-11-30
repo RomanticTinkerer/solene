@@ -25,12 +25,16 @@ data class CycleDay(
     val note: String? = null,
     /** The user's own labels for this day, never used in any calculation. */
     val tags: List<String> = emptyList(),
+    val sex: SexActivity? = null,
+    val ovulationTest: TestResult? = null,
+    val pregnancyTest: TestResult? = null,
 ) {
     /** False when nothing was recorded, so the day can be dropped from storage. */
     fun hasData(): Boolean =
         bleeding != null || temperature != null || mucus != null ||
             (cervix != null && !cervix.isEmpty()) || mood != null || pain.isNotEmpty() ||
-            desire != null || !note.isNullOrBlank() || tags.isNotEmpty()
+            desire != null || !note.isNullOrBlank() || tags.isNotEmpty() ||
+            sex != null || ovulationTest != null || pregnancyTest != null
 }
 
 enum class BleedingIntensity {
@@ -67,4 +71,12 @@ enum class PainType {
 
 enum class DesireLevel {
     LOW, MEDIUM, HIGH
+}
+
+enum class SexActivity {
+    PROTECTED, UNPROTECTED
+}
+
+enum class TestResult {
+    POSITIVE, NEGATIVE, UNCLEAR
 }
