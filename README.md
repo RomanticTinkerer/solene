@@ -15,12 +15,46 @@ Solene is a period and fertility tracker for Android, and everything stays on yo
 
 ## Features
 
-- **Day log:** bleeding, basal temperature, cervical mucus, cervix, mood, pain, desire and a note. Took your temperature while sick or after a bad night? You can exclude it from the fertility rules, and it still stays in your log.
+### Getting started
+
+- **Onboarding:** five short steps in Material 3 Expressive. You enter your last period start, how heavy each day of it was, your cycle length (or a few past cycle lengths) and, if you know it, your usual ovulation timing.
+
+### Logging
+
+- **Day log:** bleeding, basal temperature, cervical mucus, cervix, mood, pain, desire and a note. Tap the (i) next to any section to read what it means.
+- **Leaving odd days out:** took your temperature while sick or after a bad night? You can exclude it from the fertility rules, and it still stays in your log. With Developer options on, a bleeding day can also be left out of cycle detection, for example a one-off bleed that isn't a period.
+- **Health Library:** drip's articles about bleeding, temperature, mucus and more, grouped by topic. You open it from the You tab, and it works offline.
+
+### Cycles and fertility
+
 - **Fertility status:** a Kotlin port of drip's symptothermal (Sensiplan) rules. It finds the temperature shift, the mucus or cervix shift, and the infertile days at the start and end of your cycle. In Settings you pick temperature + mucus, temperature + cervix, or turn it off and just track periods.
+- **Calendar:** shows logged and predicted bleeding. When the fertility rules are on, each day also gets a colored underline for its rule phase, with a legend below.
 - **Period and ovulation prediction:** an on-device XGBoost model while your history is short, then your recent median. Ovulation uses measured shifts, your past measured days, or cycle length minus 14 (more below).
-- **Calendar and stats:** logged and predicted bleeding, cycle lengths, variation and period lengths. Stats come from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
+- **Stats:** cycle lengths, variation and period lengths. They come from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
+- **Prediction accuracy:** a Stats card that checks past estimates against the periods that really came, so you see how far off they usually were. With enough history it also picks the model or your recent median, whichever has been closer for you.
+
+### Health Connect (optional, read-only)
+
+- **Vitals:** the You tab shows your latest readings, like resting heart rate, temperature, steps and sleep.
+- **Temperature prefill:** if a basal temperature for that day is in Health Connect, the Day log fills it in for you to check and save.
+- **Cycle trends:** a chart of resting heart rate or temperature by cycle day, compared with your own baseline.
+- **Period import:** a one-time import of past periods from Health Connect. You see a summary and confirm before anything is saved.
+
+### Reminders and check-ins
+
 - **Reminders:** a daily logging reminder and a "period expected soon" reminder. Both start switched off.
-- **Vitals:** the You tab shows your latest Health Connect readings.
+- **Evening well-being check:** optional. If you're under your daily step goal in the evening, you get a gentle nudge, with Cramps, Tired and Low motivation buttons that log how you feel in one tap. It skips days where you already logged pain or tiredness.
+- **Home check-in card:** the same evening check also shows up on Home, where you can log a symptom or dismiss it for the day.
+
+### Pregnancy
+
+- **Pregnancy mode:** for now it lives in Developer options. Turn it on and Solene estimates a due date (40 weeks from your last period), which you can change. It pauses cycle predictions and period reminders, shows a pregnancy card on Home and adds week labels to the calendar.
+- **Contraction timer and kick counter:** both open from the Home card and keep your sessions on the phone.
+
+### Settings and tools
+
+- **Export:** save all your data as CSV or JSON.
+- **Developer options:** tap Version 7 times to unlock them. You can send test notifications, pretend today is a different date, and look at the numbers behind the current prediction.
 
 ## How prediction works
 
