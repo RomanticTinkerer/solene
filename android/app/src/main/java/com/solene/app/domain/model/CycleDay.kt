@@ -19,7 +19,7 @@ data class CycleDay(
     val temperatureExcluded: Boolean = false,
     val mucus: MucusQuality? = null,
     val cervix: CervixState? = null,
-    val mood: Mood? = null,
+    val moods: List<Mood> = emptyList(),
     val pain: List<PainType> = emptyList(),
     val symptoms: List<Symptom> = emptyList(),
     val desire: DesireLevel? = null,
@@ -33,7 +33,7 @@ data class CycleDay(
     /** False when nothing was recorded, so the day can be dropped from storage. */
     fun hasData(): Boolean =
         bleeding != null || temperature != null || mucus != null ||
-            (cervix != null && !cervix.isEmpty()) || mood != null || pain.isNotEmpty() ||
+            (cervix != null && !cervix.isEmpty()) || moods.isNotEmpty() || pain.isNotEmpty() ||
             symptoms.isNotEmpty() || desire != null || !note.isNullOrBlank() || tags.isNotEmpty() ||
             sex != null || ovulationTest != null || pregnancyTest != null
 }

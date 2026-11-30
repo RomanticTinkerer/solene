@@ -50,7 +50,7 @@ data class DayLogUiState(
     val cervixOpening: CervixOpening? = null,
     val cervixFirmness: CervixFirmness? = null,
     val cervixPosition: CervixPosition? = null,
-    val mood: Mood? = null,
+    val moods: Set<Mood> = emptySet(),
     val pain: Set<PainType> = emptySet(),
     val symptoms: Set<Symptom> = emptySet(),
     val desire: DesireLevel? = null,
@@ -113,7 +113,7 @@ class DayLogViewModel @Inject constructor(
                 cervixOpening = day?.cervix?.opening,
                 cervixFirmness = day?.cervix?.firmness,
                 cervixPosition = day?.cervix?.position,
-                mood = day?.mood,
+                moods = day?.moods.orEmpty().toSet(),
                 pain = day?.pain.orEmpty().toSet(),
                 symptoms = day?.symptoms.orEmpty().toSet(),
                 desire = day?.desire,
@@ -172,7 +172,7 @@ class DayLogViewModel @Inject constructor(
     fun toggleCervixPosition(value: CervixPosition) =
         update { copy(cervixPosition = value.unlessSame(cervixPosition)) }
 
-    fun toggleMood(value: Mood) = update { copy(mood = value.unlessSame(mood)) }
+    fun toggleMood(value: Mood) = update { copy(moods = if (value in moods) moods - value else moods + value) }
 
     fun togglePain(value: PainType) = update { copy(pain = if (value in pain) pain - value else pain + value) }
 
@@ -226,7 +226,7 @@ class DayLogViewModel @Inject constructor(
                 mucus = state.mucus,
                 cervix = CervixState(state.cervixOpening, state.cervixFirmness, state.cervixPosition)
                     .takeUnless { it.isEmpty() },
-                mood = state.mood,
+                moods = Mood.entries.filter { it in state.moods },
                 pain = PainType.entries.filter { it in state.pain },
                 symptoms = Symptom.entries.filter { it in state.symptoms },
                 desire = state.desire,

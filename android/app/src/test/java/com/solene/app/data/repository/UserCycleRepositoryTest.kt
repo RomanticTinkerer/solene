@@ -348,7 +348,7 @@ class UserCycleRepositoryTest {
             prefs.saveLoggedCycleDays(
                 listOf(
                     CycleDay(date = day1, bleeding = BleedingIntensity.SPOTTING),
-                    CycleDay(date = day2, mood = Mood.CALM, note = "keep me"),
+                    CycleDay(date = day2, moods = listOf(Mood.CALM), note = "keep me"),
                 ),
             )
 
@@ -367,7 +367,7 @@ class UserCycleRepositoryTest {
             val stored = prefs.loggedCycleDays.first().orEmpty().associateBy { it.date }
             assertEquals(BleedingIntensity.SPOTTING, stored.getValue(day1).bleeding)
             assertNull(stored.getValue(day2).bleeding)
-            assertEquals(Mood.CALM, stored.getValue(day2).mood)
+            assertEquals(listOf(Mood.CALM), stored.getValue(day2).moods)
             assertEquals("keep me", stored.getValue(day2).note)
             assertEquals(BleedingIntensity.LIGHT, stored.getValue(day3).bleeding)
         } finally {

@@ -14,12 +14,11 @@ data class WellbeingNotificationCopy(
 
 /** True when logged pain, tiredness, or low motivation already explains taking it easy today. */
 fun shouldSkipWellbeingCheck(today: CycleDay?): Boolean =
-    today?.mood == Mood.TIRED ||
-        today?.mood == Mood.UNMOTIVATED ||
+    today?.moods?.any { it == Mood.TIRED || it == Mood.UNMOTIVATED } == true ||
         today?.pain?.isNotEmpty() == true
 
 /**
- * Merges a quick-logged [mood] or [addPain] into [existing] for [date]
+ * Adds a quick-logged [mood] or [addPain] into [existing] for [date]
  * without overwriting bleeding, temperature, mucus, cervix, desire, or notes.
  */
 fun mergeCycleDaySymptom(
@@ -30,8 +29,9 @@ fun mergeCycleDaySymptom(
 ): CycleDay {
     val base = existing ?: CycleDay(date = date)
     val mergedPain = if (addPain != null && addPain !in base.pain) base.pain + addPain else base.pain
+    val mergedMoods = if (mood != null && mood !in base.moods) base.moods + mood else base.moods
     return base.copy(
-        mood = mood ?: base.mood,
+        moods = mergedMoods,
         pain = mergedPain,
     )
 }

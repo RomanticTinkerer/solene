@@ -51,7 +51,7 @@ class CycleSymptomMergeTest {
             temperatureExcluded = true,
             mucus = MucusQuality.CREAMY,
             cervix = CervixState(CervixOpening.CLOSED, CervixFirmness.FIRM, CervixPosition.LOW),
-            mood = Mood.CALM,
+            moods = listOf(Mood.CALM),
             pain = listOf(PainType.HEADACHE),
             desire = DesireLevel.LOW,
             note = "Morning walk",
@@ -64,7 +64,7 @@ class CycleSymptomMergeTest {
         assertTrue(merged.temperatureExcluded)
         assertEquals(MucusQuality.CREAMY, merged.mucus)
         assertEquals(existing.cervix, merged.cervix)
-        assertEquals(Mood.CALM, merged.mood)
+        assertEquals(listOf(Mood.CALM), merged.moods)
         assertEquals(listOf(PainType.HEADACHE, PainType.CRAMPS), merged.pain)
         assertEquals(DesireLevel.LOW, merged.desire)
         assertEquals("Morning walk", merged.note)
@@ -76,6 +76,7 @@ class CycleSymptomMergeTest {
             date = date,
             bleeding = BleedingIntensity.LIGHT,
             temperature = 36.4,
+            moods = listOf(Mood.ANXIOUS),
             pain = listOf(PainType.CRAMPS),
             note = "Slept poorly",
         )
@@ -84,7 +85,8 @@ class CycleSymptomMergeTest {
         assertEquals(listOf(PainType.CRAMPS), mergedPainAgain.pain)
 
         val mergedMood = mergeCycleDaySymptom(mergedPainAgain, date, mood = Mood.UNMOTIVATED)
-        assertEquals(Mood.UNMOTIVATED, mergedMood.mood)
+        assertEquals(listOf(Mood.ANXIOUS, Mood.UNMOTIVATED), mergedMood.moods)
+        assertEquals(mergedMood, mergeCycleDaySymptom(mergedMood, date, mood = Mood.UNMOTIVATED))
         assertEquals(BleedingIntensity.LIGHT, mergedMood.bleeding)
         assertEquals(36.4, mergedMood.temperature)
         assertEquals(listOf(PainType.CRAMPS), mergedMood.pain)
@@ -131,7 +133,7 @@ class CycleSymptomMergeTest {
             assertEquals(MucusQuality.MOIST, saved?.mucus)
             assertEquals("Early check", saved?.note)
             assertEquals(listOf(PainType.CRAMPS), saved?.pain)
-            assertEquals(Mood.UNMOTIVATED, saved?.mood)
+            assertEquals(listOf(Mood.UNMOTIVATED), saved?.moods)
         } finally {
             dataStoreScope.cancel()
         }
@@ -139,16 +141,16 @@ class CycleSymptomMergeTest {
 
     @Test
     fun csvAndJsonExportIncludeUnmotivatedMoodCleanly() {
-        val day = CycleDay(date = date, cycleDayNumber = 5, mood = Mood.UNMOTIVATED)
+        val day = CycleDay(date = date, cycleDayNumber = 5, moods = listOf(Mood.TIRED, Mood.UNMOTIVATED))
 
         val csv = buildCsvExport(listOf(day), emptyList())
         val csvRows = csv.trim().lines()
         assertEquals(2, csvRows.size)
-        assertEquals("2026-10-12,5,,,,,,,unmotivated,,,,,,,,", csvRows[1])
+        assertEquals("2026-10-12,5,,,,,,,tired;unmotivated,,,,,,,,", csvRows[1])
 
         val jsonText = buildJsonExport(listOf(day), emptyList(), exportDate = date, appVersion = "1.0.0")
         val jsonObj = Json.parseToJsonElement(jsonText).jsonObject
         val firstDay = jsonObj["cycle_days"]!!.jsonArray[0].jsonObject
-        assertEquals("unmotivated", firstDay["mood"]?.jsonPrimitive?.content)
+        assertEquals(listOf("tired", "unmotivated"), firstDay["mood"]!!.jsonArray.map { it.jsonPrimitive.content })
     }
 }

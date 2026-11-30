@@ -31,9 +31,9 @@ class WellbeingCheckTest {
     @Test
     fun skipsWhenPainTirednessOrLowMotivationAlreadyLoggedToday() {
         val withPain = CycleDay(date = today, pain = listOf(PainType.CRAMPS))
-        val withTired = CycleDay(date = today, mood = Mood.TIRED)
-        val withUnmotivated = CycleDay(date = today, mood = Mood.UNMOTIVATED)
-        val withHappy = CycleDay(date = today, mood = Mood.HAPPY)
+        val withTired = CycleDay(date = today, moods = listOf(Mood.HAPPY, Mood.TIRED))
+        val withUnmotivated = CycleDay(date = today, moods = listOf(Mood.UNMOTIVATED))
+        val withHappy = CycleDay(date = today, moods = listOf(Mood.HAPPY))
 
         assertNull(evaluateEveningStepCheck(enabled = true, stepGoal = 7000, today = withPain, stepsToday = 2000))
         assertNull(evaluateEveningStepCheck(enabled = true, stepGoal = 7000, today = withTired, stepsToday = 2000))
@@ -122,7 +122,7 @@ class WellbeingCheckTest {
                 today = today,
                 nowTime = LocalTime.of(20, 0),
                 checkTime = sevenPm,
-                todayDay = CycleDay(date = today, mood = Mood.UNMOTIVATED),
+                todayDay = CycleDay(date = today, moods = listOf(Mood.UNMOTIVATED)),
                 stepsToday = 2000,
                 dismissedDate = null,
             ),

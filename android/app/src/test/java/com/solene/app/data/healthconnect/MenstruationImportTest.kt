@@ -99,7 +99,7 @@ class MenstruationImportTest {
         )
         val existing = listOf(
             CycleDay(date = LocalDate.of(2026, 10, 10), bleeding = BleedingIntensity.SPOTTING),
-            CycleDay(date = LocalDate.of(2026, 11, 8), mood = Mood.CALM, temperature = 36.4),
+            CycleDay(date = LocalDate.of(2026, 11, 8), moods = listOf(Mood.CALM), temperature = 36.4),
         )
 
         val preview = planMenstruationImport(

@@ -229,7 +229,7 @@ fun DayLogScreen(
             icon = Icons.Outlined.Mood,
             onInfoClick = { activeArticleId = "mood" },
         ) {
-            ChoiceChips(Mood.entries, { it == uiState.mood }, viewModel::toggleMood)
+            ChoiceChips(Mood.entries, { it in uiState.moods }, viewModel::toggleMood)
         }
 
         LogSection(

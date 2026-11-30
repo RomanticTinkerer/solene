@@ -460,7 +460,7 @@ internal fun buildCsvExport(
                 "true".takeIf { day.temperatureExcluded },
                 day.mucus?.name?.lowercase(Locale.ROOT),
                 cervix,
-                day.mood?.name?.lowercase(Locale.ROOT),
+                day.moods.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.pain.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.desire?.name?.lowercase(Locale.ROOT),
                 day.note,
@@ -552,7 +552,9 @@ internal fun buildJsonExport(
                             it.position?.let { value -> put("position", value.name.lowercase(Locale.ROOT)) }
                         }
                     }
-                    day.mood?.let { put("mood", it.name.lowercase(Locale.ROOT)) }
+                    if (day.moods.isNotEmpty()) {
+                        putJsonArray("mood") { day.moods.forEach { add(it.name.lowercase(Locale.ROOT)) } }
+                    }
                     if (day.pain.isNotEmpty()) {
                         putJsonArray("pain") { day.pain.forEach { add(it.name.lowercase(Locale.ROOT)) } }
                     }
