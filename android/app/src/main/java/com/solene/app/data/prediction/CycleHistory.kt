@@ -1,5 +1,6 @@
 package com.solene.app.data.prediction
 
+import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
@@ -33,28 +34,48 @@ object CycleHistory {
      * at setup (oldest first, ending at [setupStart]). Entered cycles that end
      * after the first logged period overlap logged data and are dropped; a
      * logged start moved a day or two from [setupStart] is not an overlap.
+     * Any interval overlapping a [PregnancyRecord] is skipped so pregnancies
+     * never enter cycle averages or predictions.
      */
     fun completedCycles(
         starts: List<LocalDate>,
         setupLengths: List<Int>,
         setupStart: LocalDate?,
+        pregnancies: List<PregnancyRecord> = emptyList(),
     ): List<CompletedCycle> {
         val logged = starts.zipWithNext { from, to ->
             CompletedCycle(from, ChronoUnit.DAYS.between(from, to).toInt())
         }
-        if (setupStart == null) return logged
-
-        val latestAllowedEnd = starts.firstOrNull()?.plusDays(MAX_BREAK_IN_BLEEDING + 1L)
-        val entered = mutableListOf<CompletedCycle>()
-        var end: LocalDate = setupStart
-        for (length in setupLengths.asReversed()) {
-            val start = end.minusDays(length.toLong())
-            if (latestAllowedEnd == null || !end.isAfter(latestAllowedEnd)) {
-                entered += CompletedCycle(start, length, enteredAtSetup = true)
+        val combined = if (setupStart == null) {
+            logged
+        } else {
+            val latestAllowedEnd = starts.firstOrNull()?.plusDays(MAX_BREAK_IN_BLEEDING + 1L)
+            val entered = mutableListOf<CompletedCycle>()
+            var end: LocalDate = setupStart
+            for (length in setupLengths.asReversed()) {
+                val start = end.minusDays(length.toLong())
+                if (latestAllowedEnd == null || !end.isAfter(latestAllowedEnd)) {
+                    entered += CompletedCycle(start, length, enteredAtSetup = true)
+                }
+                end = start
             }
-            end = start
+            entered.asReversed() + logged
         }
-        return entered.asReversed() + logged
+        if (pregnancies.isEmpty()) return combined
+        return combined.filterNot { overlapsAnyPregnancy(it, pregnancies) }
+    }
+
+    private fun overlapsAnyPregnancy(cycle: CompletedCycle, pregnancies: List<PregnancyRecord>): Boolean {
+        val cycleEndExclusive = cycle.start.plusDays(cycle.length.toLong())
+        return pregnancies.any { record ->
+            val pregStart = runCatching { LocalDate.parse(record.lastPeriodDate) }.getOrNull() ?: return@any false
+            val pregEnd = record.endedDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val endsAfterPregStart = cycleEndExclusive.isAfter(pregStart)
+            val startsBeforePregEnd = pregEnd == null ||
+                cycle.start.isBefore(pregEnd) ||
+                (pregStart == pregEnd && !cycle.start.isAfter(pregEnd))
+            endsAfterPregStart && startsBeforePregEnd
+        }
     }
 
     /**

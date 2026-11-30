@@ -21,6 +21,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.UUID
 
 /**
  * DataStore-backed user preferences for Solene.
@@ -58,7 +59,22 @@ data class UserProfile(
     val developerOptionsEnabled: Boolean = false,
     /** Developer options "today" override; null means the real date. */
     val simulatedDate: LocalDate? = null,
-)
+    val pregnancyRecords: List<PregnancyRecord> = emptyList(),
+) {
+    val activePregnancy: PregnancyRecord?
+        get() = pregnancyRecords.lastOrNull { it.endedDate == null }
+}
+
+@Serializable
+data class PregnancyRecord(
+    val id: String,
+    val lastPeriodDate: String, // ISO LocalDate
+    val dueDate: String,        // ISO LocalDate; editable
+    val endedDate: String? = null,
+    val hideAfterEnd: Boolean = false,
+) {
+    val isActive: Boolean get() = endedDate == null
+}
 
 object PreferenceKeys {
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
@@ -84,6 +100,7 @@ object PreferenceKeys {
     val LOGGED_CYCLE_DAYS = stringPreferencesKey("logged_cycle_days")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
+    val PREGNANCY_RECORDS = stringPreferencesKey("pregnancy_records")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -189,6 +206,10 @@ class UserPreferencesRepository(
             simulatedDate = prefs[PreferenceKeys.SIMULATED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
+            pregnancyRecords = prefs[PreferenceKeys.PREGNANCY_RECORDS]?.let { raw ->
+                runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }
+                    .getOrDefault(emptyList())
+            }.orEmpty(),
         )
     }
 
@@ -325,6 +346,42 @@ class UserPreferencesRepository(
             } else {
                 prefs[PreferenceKeys.SIMULATED_DATE] = date.format(dateFormatter)
             }
+        }
+    }
+
+    suspend fun startPregnancy(lastPeriodDate: LocalDate, dueDate: LocalDate) {
+        val record = PregnancyRecord(
+            id = UUID.randomUUID().toString(),
+            lastPeriodDate = lastPeriodDate.format(dateFormatter),
+            dueDate = dueDate.format(dateFormatter),
+        )
+        editPregnancyRecords { records ->
+            if (records.any { it.endedDate == null }) records else records + record
+        }
+    }
+
+    suspend fun updatePregnancyDueDate(dueDate: LocalDate) {
+        val formatted = dueDate.format(dateFormatter)
+        editPregnancyRecords { records ->
+            records.map { if (it.endedDate == null) it.copy(dueDate = formatted) else it }
+        }
+    }
+
+    suspend fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean) {
+        val formatted = endedDate.format(dateFormatter)
+        editPregnancyRecords { records ->
+            records.map {
+                if (it.endedDate == null) it.copy(endedDate = formatted, hideAfterEnd = hideAfterEnd) else it
+            }
+        }
+    }
+
+    private suspend fun editPregnancyRecords(transform: (List<PregnancyRecord>) -> List<PregnancyRecord>) {
+        dataStore.edit { prefs ->
+            val current = prefs[PreferenceKeys.PREGNANCY_RECORDS]?.let { raw ->
+                runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }.getOrDefault(emptyList())
+            }.orEmpty()
+            prefs[PreferenceKeys.PREGNANCY_RECORDS] = json.encodeToString(transform(current))
         }
     }
 }
