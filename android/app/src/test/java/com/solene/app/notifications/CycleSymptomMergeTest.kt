@@ -146,7 +146,7 @@ class CycleSymptomMergeTest {
         val csv = buildCsvExport(listOf(day), emptyList())
         val csvRows = csv.trim().lines()
         assertEquals(2, csvRows.size)
-        assertEquals("2026-10-12,5,,,,,,,tired;unmotivated,,,,,,,,,", csvRows[1])
+        assertEquals("2026-10-12,5,,,,,,,tired;unmotivated,,,,,,,,,,", csvRows[1])
 
         val jsonText = buildJsonExport(listOf(day), emptyList(), exportDate = date, appVersion = "1.0.0")
         val jsonObj = Json.parseToJsonElement(jsonText).jsonObject

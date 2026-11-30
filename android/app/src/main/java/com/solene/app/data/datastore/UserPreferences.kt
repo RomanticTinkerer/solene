@@ -18,6 +18,7 @@ import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
@@ -160,6 +161,7 @@ private data class StoredCycleDay(
     val cycleDayNumber: Int? = null,
     val bleeding: String? = null,
     val bleedingExcluded: Boolean = false,
+    val periodProducts: List<String> = emptyList(),
     val temperature: Double? = null,
     val temperatureExcluded: Boolean = false,
     val mucus: String? = null,
@@ -193,6 +195,7 @@ private fun StoredCycleDay.toCycleDay(): CycleDay? {
         cycleDayNumber = cycleDayNumber,
         bleeding = bleeding.toEnumOrNull<BleedingIntensity>(),
         bleedingExcluded = bleedingExcluded,
+        periodProducts = periodProducts.mapNotNull { it.toEnumOrNull<PeriodProduct>() },
         temperature = temperature,
         temperatureExcluded = temperatureExcluded,
         mucus = mucus.toEnumOrNull<MucusQuality>(),
@@ -215,6 +218,7 @@ private fun CycleDay.toStored() = StoredCycleDay(
     cycleDayNumber = cycleDayNumber,
     bleeding = bleeding?.name,
     bleedingExcluded = bleedingExcluded,
+    periodProducts = periodProducts.map { it.name },
     temperature = temperature,
     temperatureExcluded = temperatureExcluded,
     mucus = mucus?.name,

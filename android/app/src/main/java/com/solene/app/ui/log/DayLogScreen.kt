@@ -46,6 +46,7 @@ import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
@@ -135,6 +136,10 @@ fun DayLogScreen(
             onInfoClick = { activeArticleId = "bleeding" },
         ) {
             ChoiceChips(BleedingIntensity.entries, { it == uiState.bleeding }, viewModel::toggleBleeding)
+            if (uiState.bleeding != null) {
+                SubLabel("Products")
+                ChoiceChips(PeriodProduct.entries, { it in uiState.periodProducts }, viewModel::togglePeriodProduct)
+            }
             if (uiState.showBleedingExclude && uiState.bleeding != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

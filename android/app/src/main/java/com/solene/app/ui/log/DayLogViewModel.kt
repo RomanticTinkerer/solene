@@ -17,6 +17,7 @@ import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.distinctSortedTags
 import com.solene.app.domain.model.normalizeTag
 import com.solene.app.domain.model.SexActivity
@@ -41,6 +42,7 @@ data class DayLogUiState(
     val cycleDayNumber: Int? = null,
     val bleeding: BleedingIntensity? = null,
     val bleedingExcluded: Boolean = false,
+    val periodProducts: Set<PeriodProduct> = emptySet(),
     /** The bleeding exclude switch shows with developer options on, or when a day is already excluded. */
     val showBleedingExclude: Boolean = false,
     val temperature: String = "",
@@ -107,6 +109,7 @@ class DayLogViewModel @Inject constructor(
                 cycleDayNumber = day?.cycleDayNumber,
                 bleeding = day?.bleeding,
                 bleedingExcluded = day?.bleedingExcluded == true,
+                periodProducts = day?.periodProducts.orEmpty().toSet(),
                 showBleedingExclude = day?.bleedingExcluded == true ||
                     userPrefs.userProfile.first().developerOptionsEnabled,
                 temperature = day?.temperature?.toString().orEmpty(),
@@ -163,6 +166,9 @@ class DayLogViewModel @Inject constructor(
     }
 
     fun toggleBleeding(value: BleedingIntensity) = update { copy(bleeding = value.unlessSame(bleeding)) }
+
+    fun togglePeriodProduct(value: PeriodProduct) =
+        update { copy(periodProducts = if (value in periodProducts) periodProducts - value else periodProducts + value) }
 
     fun toggleMucus(value: MucusQuality) = update { copy(mucus = value.unlessSame(mucus)) }
 
@@ -226,6 +232,11 @@ class DayLogViewModel @Inject constructor(
                 date = date,
                 bleeding = state.bleeding,
                 bleedingExcluded = state.bleeding != null && state.bleedingExcluded,
+                periodProducts = if (state.bleeding != null) {
+                    PeriodProduct.entries.filter { it in state.periodProducts }
+                } else {
+                    emptyList()
+                },
                 temperature = temperature,
                 temperatureExcluded = temperature != null && state.temperatureExcluded,
                 mucus = state.mucus,

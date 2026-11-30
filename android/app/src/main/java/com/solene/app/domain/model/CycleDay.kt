@@ -14,6 +14,7 @@ data class CycleDay(
     val bleeding: BleedingIntensity? = null,
     /** Kept and shown, but left out of cycle detection (a one-off bleed that is not a period). */
     val bleedingExcluded: Boolean = false,
+    val periodProducts: List<PeriodProduct> = emptyList(),
     val temperature: Double? = null,
     /** Kept and shown, but left out of the fertility rules (fever, late or disturbed reading). */
     val temperatureExcluded: Boolean = false,
@@ -33,7 +34,7 @@ data class CycleDay(
 ) {
     /** False when nothing was recorded, so the day can be dropped from storage. */
     fun hasData(): Boolean =
-        bleeding != null || temperature != null || mucus != null ||
+        bleeding != null || periodProducts.isNotEmpty() || temperature != null || mucus != null ||
             (cervix != null && !cervix.isEmpty()) || moods.isNotEmpty() || pain.isNotEmpty() ||
             symptoms.isNotEmpty() || medication.isNotEmpty() ||
             desire != null || !note.isNullOrBlank() || tags.isNotEmpty() ||
@@ -42,6 +43,10 @@ data class CycleDay(
 
 enum class BleedingIntensity {
     SPOTTING, LIGHT, MEDIUM, HEAVY
+}
+
+enum class PeriodProduct {
+    PAD, TAMPON, CUP, DISC, PERIOD_UNDERWEAR, LINER
 }
 
 /**

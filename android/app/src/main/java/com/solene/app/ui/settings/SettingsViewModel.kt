@@ -444,7 +444,7 @@ internal fun buildCsvExport(
     kickSessions: List<KickSession> = emptyList(),
 ): String {
     return buildString {
-        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication")
+        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products")
         days.forEach { day ->
             // opening/firmness/position, with an empty slot for anything not recorded
             val cervix = day.cervix?.let {
@@ -470,6 +470,7 @@ internal fun buildCsvExport(
                 day.pregnancyTest?.name?.lowercase(Locale.ROOT),
                 day.symptoms.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.medication.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
+                day.periodProducts.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
             )
             appendLine(columns.joinToString(",") { csvField(it) })
         }
@@ -571,6 +572,9 @@ internal fun buildJsonExport(
                     day.sex?.let { put("sex", it.name.lowercase(Locale.ROOT)) }
                     day.ovulationTest?.let { put("ovulation_test", it.name.lowercase(Locale.ROOT)) }
                     day.pregnancyTest?.let { put("pregnancy_test", it.name.lowercase(Locale.ROOT)) }
+                    if (day.periodProducts.isNotEmpty()) {
+                        putJsonArray("period_products") { day.periodProducts.forEach { add(it.name.lowercase(Locale.ROOT)) } }
+                    }
                 }
             }
         }
