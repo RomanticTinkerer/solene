@@ -26,6 +26,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthVitals
+import com.solene.app.data.healthconnect.formatMenstruationImportSummary
 import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.Instant
@@ -100,6 +101,34 @@ fun YouScreen(
         }
     }
 
+    uiState.menstruationImportPreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissMenstruationImport() },
+            title = { Text("Import periods") },
+            text = { Text(formatMenstruationImportSummary(preview)) },
+            confirmButton = {
+                if (preview.daysToImport.isNotEmpty()) {
+                    TextButton(onClick = { viewModel.confirmMenstruationImport() }) {
+                        Text("Import")
+                    }
+                } else {
+                    TextButton(onClick = { viewModel.dismissMenstruationImport() }) {
+                        Text("OK")
+                    }
+                }
+            },
+            dismissButton = if (preview.daysToImport.isNotEmpty()) {
+                {
+                    TextButton(onClick = { viewModel.dismissMenstruationImport() }) {
+                        Text("Cancel")
+                    }
+                }
+            } else {
+                null
+            },
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -141,12 +170,16 @@ fun YouScreen(
                 basalTempPermissionGranted = uiState.basalTempPermissionGranted,
                 vitals = uiState.healthVitals,
                 isLoading = uiState.isLoadingHealth,
+                isImportingPeriods = uiState.isImportingPeriods,
                 error = uiState.healthError,
                 onRequestPermissions = {
                     permissionLauncher.launch(viewModel.getRequiredPermissions())
                 },
                 onRequestBasalTempPermission = {
                     permissionLauncher.launch(viewModel.getBasalTemperaturePermission())
+                },
+                onImportPeriods = {
+                    viewModel.startMenstruationImport { permissionLauncher.launch(it) }
                 },
                 onRefresh = { viewModel.refreshHealthData() },
             )
@@ -342,9 +375,11 @@ private fun HealthVitalsCard(
     basalTempPermissionGranted: Boolean,
     vitals: HealthVitals,
     isLoading: Boolean,
+    isImportingPeriods: Boolean,
     error: String?,
     onRequestPermissions: () -> Unit,
     onRequestBasalTempPermission: () -> Unit,
+    onImportPeriods: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     SectionCard(title = "Health Vitals", icon = Icons.Outlined.MonitorHeart) {
@@ -425,6 +460,29 @@ private fun HealthVitalsCard(
                             Text("Allow")
                         }
                     }
+                }
+            }
+        }
+        if (availability == HealthConnectAvailability.AVAILABLE && !isLoading) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "Import periods from Health Connect",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(
+                    onClick = onImportPeriods,
+                    enabled = !isImportingPeriods,
+                ) {
+                    Text(if (isImportingPeriods) "Reading..." else "Import")
                 }
             }
         }

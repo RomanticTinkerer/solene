@@ -7,8 +7,10 @@ import com.solene.app.data.healthconnect.CycleTrend
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.HealthVitals
+import com.solene.app.data.healthconnect.MenstruationImportPreview
 import com.solene.app.data.healthconnect.TrendMetric
 import com.solene.app.data.healthconnect.buildCycleTrend
+import com.solene.app.data.healthconnect.planMenstruationImport
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,8 @@ data class YouUiState(
     val healthError: String? = null,
     val restingHeartRateTrend: CycleTrend? = null,
     val temperatureTrend: CycleTrend? = null,
+    val isImportingPeriods: Boolean = false,
+    val menstruationImportPreview: MenstruationImportPreview? = null,
 )
 
 @HiltViewModel
@@ -52,6 +56,7 @@ class YouViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(YouUiState())
     val uiState: StateFlow<YouUiState> = _uiState.asStateFlow()
+    private var pendingMenstruationImport = false
 
     init {
         viewModelScope.launch {
@@ -91,6 +96,8 @@ class YouViewModel @Inject constructor(
 
     fun onPermissionsResult(granted: Set<String>) {
         val hasPerms = HealthConnectRepository.PERMISSIONS.any { it in granted }
+        val importingPeriods = pendingMenstruationImport
+        pendingMenstruationImport = false
         viewModelScope.launch {
             val hasBasalTemp = HealthConnectRepository.BASAL_TEMPERATURE_PERMISSION in granted ||
                 healthConnect.hasBasalTemperaturePermission()
@@ -101,7 +108,76 @@ class YouViewModel @Inject constructor(
             if (hasPerms) {
                 loadHealthData()
             }
+            if (importingPeriods) {
+                val hasMenstruation = HealthConnectRepository.MENSTRUATION_PERMISSION in granted ||
+                    healthConnect.hasMenstruationPermission()
+                if (hasMenstruation) {
+                    loadMenstruationImportPreview()
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        snackbarMessage = "Menstruation permission is needed to import periods",
+                    )
+                }
+            }
         }
+    }
+
+    fun startMenstruationImport(onRequestPermission: (Set<String>) -> Unit) {
+        if (_uiState.value.isImportingPeriods) return
+        viewModelScope.launch {
+            if (healthConnect.hasMenstruationPermission()) {
+                loadMenstruationImportPreview()
+            } else {
+                pendingMenstruationImport = true
+                onRequestPermission(setOf(HealthConnectRepository.MENSTRUATION_PERMISSION))
+            }
+        }
+    }
+
+    private suspend fun loadMenstruationImportPreview() {
+        _uiState.value = _uiState.value.copy(isImportingPeriods = true)
+        try {
+            val (flows, periods) = healthConnect.readMenstruationRecords()
+            cycleRepository.updates.first()
+            val preview = planMenstruationImport(flows, periods, cycleRepository.getLoggedDays())
+            if (preview.totalFoundCount == 0) {
+                _uiState.value = _uiState.value.copy(
+                    isImportingPeriods = false,
+                    snackbarMessage = "No period data found in Health Connect",
+                )
+            } else {
+                _uiState.value = _uiState.value.copy(
+                    isImportingPeriods = false,
+                    menstruationImportPreview = preview,
+                )
+            }
+        } catch (_: Exception) {
+            _uiState.value = _uiState.value.copy(
+                isImportingPeriods = false,
+                snackbarMessage = "Could not read period data",
+            )
+        }
+    }
+
+    fun confirmMenstruationImport() {
+        val preview = _uiState.value.menstruationImportPreview ?: return
+        _uiState.value = _uiState.value.copy(menstruationImportPreview = null, isImportingPeriods = true)
+        viewModelScope.launch {
+            val saved = cycleRepository.saveMissingCycleDays(preview.daysToImport)
+            val message = if (saved > 0) {
+                "Imported $saved bleeding ${if (saved == 1) "day" else "days"}"
+            } else {
+                "No new days imported"
+            }
+            _uiState.value = _uiState.value.copy(
+                isImportingPeriods = false,
+                snackbarMessage = message,
+            )
+        }
+    }
+
+    fun dismissMenstruationImport() {
+        _uiState.value = _uiState.value.copy(menstruationImportPreview = null)
     }
 
     fun refreshHealthData() {
