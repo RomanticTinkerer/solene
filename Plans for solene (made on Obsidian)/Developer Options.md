@@ -1,6 +1,6 @@
 Developer Options.
 
-Developer options unlock by tapping **Version** (Settings -> About -> Version) 7 times. Options include: simulated "today" (calendric change), prediction internals, complete cycle modification, test notifications, pregnancy mode toggle, and demo data / reset tools.
+Developer Options enabled by clicking the "Settings" tab 7 times to enable in the settings tab. Options include: Pregnancy Mode, Complete Cycle modification, calendric change, and changes usually not possible in the main app
 
 ---
 
