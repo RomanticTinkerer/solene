@@ -2,11 +2,12 @@ package com.solene.app
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,12 +23,17 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.solene.app.data.applock.AppLockSession
+import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.navigation.SoleneNavGraph
@@ -35,6 +41,7 @@ import com.solene.app.navigation.SoleneRoutes
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.ui.components.SoleneBottomNav
 import com.solene.app.ui.components.SoleneTopBar
+import com.solene.app.ui.lock.AppLockScreen
 import com.solene.app.ui.theme.SoleneTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -54,7 +61,8 @@ import javax.inject.Inject
  * CenterAlignedTopAppBar, NavHost, and 5-tab NavigationBar.
  */
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+// FragmentActivity because BiometricPrompt needs one.
+class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var clock: Clock
@@ -67,6 +75,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val userPrefsRepo = UserPreferencesRepository(applicationContext.soleneDataStore)
+        val appLockStore = AppLockStore(applicationContext)
         if (savedInstanceState == null) logTodayRequested = intent.requestsLogToday()
 
         setContent {
@@ -81,15 +90,33 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val appLock by remember { appLockStore.settings }.collectAsStateWithLifecycle(initialValue = null)
+            val locked = appLock?.enabled == true && !AppLockSession.unlocked
+
             SoleneTheme {
-                SoleneApp(
-                    userPrefsRepo = userPrefsRepo,
-                    clock = clock,
-                    logTodayRequested = logTodayRequested,
-                    onLogTodayHandled = { logTodayRequested = false },
-                )
+                // Hidden until the lock setting has loaded, and while locked.
+                val hideContent = appLock == null || locked
+                Box(if (hideContent) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                    SoleneApp(
+                        userPrefsRepo = userPrefsRepo,
+                        clock = clock,
+                        logTodayRequested = logTodayRequested,
+                        onLogTodayHandled = { logTodayRequested = false },
+                    )
+                }
+                if (locked) AppLockScreen(this, appLockStore, useBiometric = appLock?.biometric == true)
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        AppLockSession.onStart(SystemClock.elapsedRealtime())
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLockSession.onStop(SystemClock.elapsedRealtime())
     }
 
     override fun onNewIntent(intent: Intent) {
