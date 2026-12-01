@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Solene</string>
+    <string name="widget_cycle_label">Cycle summary</string>
+    <string name="widget_cycle_description">Shows your cycle day and next period estimate. When Discreet notifications is on in Settings, it shows neutral text only.</string>
+    <string name="widget_tap_to_open">Tap to open</string>
 </resources>

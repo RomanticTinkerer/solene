@@ -7,4 +7,10 @@
     <color name="solene_on_surface">#FF1D1B20</color>
     <!-- Background of the plain launcher icon. -->
     <color name="launcher_plain_background">#FFF2F2F2</color>
+
+    <!-- Home screen widget (light) -->
+    <color name="widget_background">#FFF3EDF7</color>
+    <color name="widget_border">#FFE2DBE8</color>
+    <color name="widget_title">#FF1D1B20</color>
+    <color name="widget_subtitle">#FF49454F</color>
 </resources>

@@ -2,7 +2,9 @@ package com.solene.app
 
 import android.app.Application
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderScheduler
+import com.solene.app.widget.CycleWidgetProvider
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,9 @@ class SoleneApplication : Application() {
     @Inject
     lateinit var userPrefs: UserPreferencesRepository
 
+    @Inject
+    lateinit var cycleRepository: CycleRepository
+
     override fun onCreate() {
         super.onCreate()
         reminderScheduler.start()
@@ -34,6 +39,12 @@ class SoleneApplication : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             userPrefs.userProfile.map { it.plainAppIcon }.distinctUntilChanged()
                 .collect { LauncherIcon.apply(this@SoleneApplication, it) }
+        }
+        // Keep home screen widgets up to date when day logs or discreet mode change.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            cycleRepository.updates.collect {
+                CycleWidgetProvider.requestUpdate(this@SoleneApplication)
+            }
         }
     }
 }
