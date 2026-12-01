@@ -239,8 +239,12 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Period dates are estimates. Fertility status applies NFP (Sensiplan) rules to " +
-                    "what you log; it is not medical advice, so double-check it yourself.",
+                text = if (uiState.fertilityStatus?.pausedForBirthControl == true) {
+                    "Period dates are estimates and not medical advice."
+                } else {
+                    "Period dates are estimates. Fertility status applies NFP (Sensiplan) rules to " +
+                        "what you log; it is not medical advice, so double-check it yourself."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
