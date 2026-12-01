@@ -16,6 +16,8 @@ import kotlin.math.sqrt
 enum class PredictionSource {
     /** Confirmed by a symptothermal shift in the current cycle. */
     MEASURED,
+    /** A positive LH test in the current cycle, with no temperature shift yet. */
+    LH_TEST,
     /** On-device XGBoost model, used while the user has one or two completed cycles. */
     MODEL,
     /** The user's own average or prior cycle lengths or measured ovulation days. */
@@ -114,17 +116,21 @@ class CyclePredictionEngine internal constructor(
         val lengthSource = if (modelLength != null) PredictionSource.MODEL else PredictionSource.USER_AVERAGE
 
         val allStarts = (periodStarts + start).distinct().sorted()
-        val measured = FertilitySigns.fromSetting(profile.nfpMethod).secondary?.let { secondary ->
+        val temperature = FertilitySigns.fromSetting(profile.nfpMethod).secondary?.let { secondary ->
             FertilityRules.measuredOvulationDays(loggedDays, allStarts, secondary)
         }.orEmpty()
-        val currentMeasuredOvulation = measured[start]
+        val lh = FertilityRules.lhOvulationDays(loggedDays, allStarts)
+        // A temperature shift confirms ovulation after the fact, so it wins over LH in the same cycle.
+        val measured = lh + temperature
+        val currentMeasured = temperature[start]?.let { it to PredictionSource.MEASURED }
+            ?: lh[start]?.let { it to PredictionSource.LH_TEST }
         val pastMeasuredOvulations = allStarts.filter { it.isBefore(start) }.mapNotNull { measured[it] }
 
         val (ovulationDay, ovulationSource) = estimateOvulation(
             profile = profile,
             history = history,
             cycleLength = cycleLength,
-            currentMeasuredOvulation = currentMeasuredOvulation,
+            currentMeasured = currentMeasured,
             pastMeasuredOvulations = pastMeasuredOvulations,
         )
 
@@ -165,12 +171,10 @@ class CyclePredictionEngine internal constructor(
         profile: UserProfile,
         history: List<Int>,
         cycleLength: Int,
-        currentMeasuredOvulation: Int?,
+        currentMeasured: Pair<Int, PredictionSource>?,
         pastMeasuredOvulations: List<Int>,
     ): Pair<Int, PredictionSource> {
-        currentMeasuredOvulation?.let {
-            return it to PredictionSource.MEASURED
-        }
+        currentMeasured?.let { return it }
 
         val latest = (cycleLength - 1).coerceAtLeast(MIN_OVULATION_DAY)
 

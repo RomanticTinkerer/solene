@@ -4,6 +4,7 @@ import com.solene.app.data.datastore.UserProfile
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.MucusQuality
+import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -201,6 +202,31 @@ class CyclePredictionEngineTest {
         )
         assertEquals(17, measured.predictedOvulationDay)
         assertEquals(PredictionSource.MEASURED, measured.ovulationSource)
+    }
+
+    @Test
+    fun usesLhTestsOnlyWhenTheCycleHasNoTemperatureShift() {
+        fun predictWith(days: List<CycleDay>) = requireNotNull(
+            engine.predict(
+                profile = profile(average = 29),
+                loggedDays = days,
+                cycleStart = start,
+                today = start.plusDays(20),
+                periodStarts = listOf(start),
+            ),
+        )
+        val surge = CycleDay(start.plusDays(11), ovulationTest = TestResult.POSITIVE)
+
+        val lhOnly = predictWith(listOf(surge))
+        assertEquals(13, lhOnly.predictedOvulationDay)
+        assertEquals(PredictionSource.LH_TEST, lhOnly.ovulationSource)
+
+        val both = predictWith(
+            symptoCycle(start, days = 21, ovulationDay = 17)
+                .map { if (it.date == surge.date) it.copy(ovulationTest = TestResult.POSITIVE) else it },
+        )
+        assertEquals(17, both.predictedOvulationDay)
+        assertEquals(PredictionSource.MEASURED, both.ovulationSource)
     }
 
     @Test

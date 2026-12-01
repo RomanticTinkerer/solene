@@ -123,6 +123,7 @@ private val PredictionPolicy.label
 private val PredictionSource.label
     get() = when (this) {
         PredictionSource.MEASURED -> "Measured (temperature shift this cycle)"
+        PredictionSource.LH_TEST -> "From your LH tests this cycle"
         PredictionSource.MODEL -> "On-device model"
         PredictionSource.USER_AVERAGE -> "Your own numbers (stated average or median)"
         PredictionSource.USER_ENTERED -> "Entered at setup"
