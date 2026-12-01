@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.insights.personalPmsLeadDays
+import com.solene.app.data.insights.pmsWindowMessage
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
@@ -46,6 +48,7 @@ data class HomeUiState(
     val activePregnancyDueDate: LocalDate? = null,
     val gestationalAgeText: String? = null,
     val awaitingPostPregnancyPeriod: Boolean = false,
+    val pmsWindowText: String? = null,
     val isLoading: Boolean = false,
 )
 
@@ -112,6 +115,21 @@ class HomeViewModel @Inject constructor(
             isPregnant = activePregnancyDueDate != null,
         )
 
+        val pmsLead = if (activePregnancyDueDate == null) {
+            personalPmsLeadDays(
+                loggedDays = cycleRepository.getLoggedDays(),
+                completedCycles = cycleRepository.getCycleStats()?.cycles.orEmpty(),
+            )
+        } else {
+            null
+        }
+        val pmsWindowText = pmsWindowMessage(
+            today = today,
+            predictedNextPeriod = fertility.predictedNextPeriod,
+            leadDays = pmsLead,
+            isPregnant = activePregnancyDueDate != null,
+        )
+
         _uiState.value = HomeUiState(
             today = today,
             todayFormatted = today.format(formatter),
@@ -126,6 +144,7 @@ class HomeViewModel @Inject constructor(
             activePregnancyDueDate = activePregnancyDueDate,
             gestationalAgeText = gestationalAgeText,
             awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
+            pmsWindowText = pmsWindowText,
             isLoading = false,
         )
     }

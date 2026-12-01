@@ -224,6 +224,8 @@ fun HomeScreen(
                 )
             }
 
+            uiState.pmsWindowText?.let { PmsWindowCard(it) }
+
             uiState.eveningCheckIn?.let { checkIn ->
                 Spacer(modifier = Modifier.height(12.dp))
                 EveningCheckInCard(
