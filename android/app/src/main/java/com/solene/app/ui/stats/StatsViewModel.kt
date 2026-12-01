@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.SymptomPattern
 import com.solene.app.data.insights.findSymptomPatterns
+import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.repository.CycleRepository
@@ -27,7 +28,8 @@ data class StatsUiState(
     val backtest: PredictionBacktest? = null,
     /** Notices about the latest cycles over all history; empty in pregnancy mode. */
     val cycleChanges: List<String> = emptyList(),
-    val patterns: List<SymptomPattern> = emptyList(),
+    /** Over all history, whatever the time range; null hides the card (pregnancy mode). */
+    val patterns: List<SymptomPattern>? = null,
     val selectedTimeRange: TimeRange = TimeRange.ALL_TIME,
     val isLoading: Boolean = false,
 )
@@ -65,10 +67,15 @@ class StatsViewModel @Inject constructor(
             stats = stats,
             backtest = cycleRepository.getPredictionBacktest(),
             cycleChanges = cycleChanges(),
-            patterns = stats?.let { findSymptomPatterns(cycleRepository.getLoggedDays(), it.cycles) }.orEmpty(),
+            patterns = symptomPatterns(),
             selectedTimeRange = range,
             isLoading = false,
         )
+    }
+
+    private fun symptomPatterns(): List<SymptomPattern>? {
+        if (cycleRepository.getActivePregnancy() != null) return null
+        return findSymptomPatterns(cycleRepository.getLoggedDays(), cycleRepository.getCycleStats()?.cycles.orEmpty())
     }
 
     private fun cycleChanges(): List<String> {
@@ -76,9 +83,17 @@ class StatsViewModel @Inject constructor(
         val all = cycleRepository.getCycleStats()
         return cycleChangeNotices(
             cycleLengths = all?.cycleLengths.orEmpty(),
-            lastPeriodLength = all?.lastPeriodLength,
+            lastPeriodLength = all?.lastPeriodLength ?: firstPeriodLength(),
             daysSinceLastStart = cycleRepository.getCurrentCycleDayNumber()?.minus(1),
         )
+    }
+
+    /** A finished period before any cycle has completed, so a long first period still gets flagged. */
+    private fun firstPeriodLength(): Int? {
+        val today = LocalDate.now(clock)
+        val days = cycleRepository.getLoggedDays()
+        return CycleHistory.periodLengths(days, CycleHistory.periodStarts(days, null, today), today)
+            .maxByOrNull { it.key }?.value
     }
 
     fun selectTimeRange(range: TimeRange) {

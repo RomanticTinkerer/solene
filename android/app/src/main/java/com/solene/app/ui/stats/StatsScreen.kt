@@ -98,7 +98,7 @@ fun StatsScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
             CyclesCard(stats.cycles)
-            SymptomPatternsCard(uiState.patterns, modifier = Modifier.padding(top = 24.dp))
+            uiState.patterns?.let { SymptomPatternsCard(it, modifier = Modifier.padding(top = 24.dp)) }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
