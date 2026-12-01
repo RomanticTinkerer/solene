@@ -57,6 +57,7 @@ data class SettingsUiState(
     val isNfpDropdownExpanded: Boolean = false,
     val hideAppContent: Boolean = true,
     val hiddenDayLogSections: Set<String> = emptySet(),
+    val hormonalBirthControl: Boolean = false,
     val appVersion: String = "1.0.0",
     // Dialogs
     val showLicenseDialog: Boolean = false,
@@ -176,6 +177,7 @@ class SettingsViewModel @Inject constructor(
                         ?: ExportFormat.CSV,
                     hideAppContent = profile.hideAppContent,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
+                    hormonalBirthControl = profile.hormonalBirthControl,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
                     simulatedDate = profile.simulatedDate,
                     today = today,
@@ -325,6 +327,13 @@ class SettingsViewModel @Inject constructor(
         val goal = digits.toIntOrNull()?.takeIf { it > 0 }
         viewModelScope.launch {
             userPrefs.updateStepGoal(goal)
+        }
+    }
+
+    fun setHormonalBirthControl(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(hormonalBirthControl = enabled)
+        viewModelScope.launch {
+            userPrefs.updateHormonalBirthControl(enabled)
         }
     }
 

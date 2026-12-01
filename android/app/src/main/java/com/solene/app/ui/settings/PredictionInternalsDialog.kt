@@ -25,7 +25,7 @@ import java.util.Locale
 
 /** Read-only dump of how the current prediction was made. */
 @Composable
-internal fun PredictionInternalsDialog(internals: PredictionInternals?, onDismiss: () -> Unit) {
+internal fun PredictionInternalsDialog(internals: PredictionInternals?, showOvulation: Boolean, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -54,9 +54,11 @@ internal fun PredictionInternalsDialog(internals: PredictionInternals?, onDismis
                 Field("Model output", internals.modelLength?.let { "${it.fmt()} days, $modelUse" } ?: "not run")
                 Field("Recent median", internals.recentMedian?.let { "$it days" } ?: "none yet")
 
-                Heading("Ovulation")
-                Field("Predicted day", p.predictedOvulationDay.toString())
-                Field("Source", p.ovulationSource.label)
+                if (showOvulation) {
+                    Heading("Ovulation")
+                    Field("Predicted day", p.predictedOvulationDay.toString())
+                    Field("Source", p.ovulationSource.label)
+                }
 
                 Heading("Model features")
                 internals.features.forEach { (name, value) -> Field(name, value?.fmt() ?: "missing") }

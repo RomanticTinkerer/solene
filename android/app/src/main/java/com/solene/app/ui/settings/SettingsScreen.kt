@@ -203,7 +203,11 @@ fun SettingsScreen(
     var showPredictionInternals by remember { mutableStateOf(false) }
     if (showPredictionInternals) {
         val internals by viewModel.predictionInternals.collectAsStateWithLifecycle()
-        PredictionInternalsDialog(internals, onDismiss = { showPredictionInternals = false })
+        PredictionInternalsDialog(
+            internals,
+            showOvulation = !uiState.hormonalBirthControl,
+            onDismiss = { showPredictionInternals = false },
+        )
     }
 
     var showDayLogSections by remember { mutableStateOf(false) }
@@ -735,6 +739,30 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Hormonal birth control
+            ListItem(
+                headlineContent = { Text("Using hormonal birth control", style = MaterialTheme.typography.bodyLarge) },
+                supportingContent = {
+                    Text(
+                        "Solene stops showing fertile days and ovulation estimates. Bleeding and symptom logging keep working.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.Outlined.Medication, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
+                trailingContent = {
+                    Switch(
+                        checked = uiState.hormonalBirthControl,
+                        onCheckedChange = { viewModel.setHormonalBirthControl(it) },
+                        modifier = Modifier.semantics { contentDescription = "Using hormonal birth control" },
+                    )
+                },
+            )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
