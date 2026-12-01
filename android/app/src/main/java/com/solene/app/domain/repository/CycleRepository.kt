@@ -99,6 +99,12 @@ interface CycleRepository {
      */
     suspend fun saveMissingCycleDays(days: List<CycleDay>): Int
 
+    /**
+     * Replace any logged data on each [CycleDay.date] in [days] in a single write,
+     * leaving other existing dates untouched. Returns the number of saved days.
+     */
+    suspend fun restoreCycleDays(days: List<CycleDay>): Int
+
     /** Currently active pregnancy record, or null when not in pregnancy mode. */
     fun getActivePregnancy(): PregnancyRecord?
 

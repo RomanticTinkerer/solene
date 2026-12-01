@@ -358,19 +358,37 @@ class UserCycleRepository @Inject constructor(
     override suspend fun saveMissingCycleDays(days: List<CycleDay>): Int {
         val candidates = days.filter { it.hasData() }
         if (candidates.isEmpty()) return 0
+        return updateLoggedDays { existing ->
+            val existingDates = existing.filter { it.hasData() }.mapTo(hashSetOf()) { it.date }
+            val added = candidates
+                .distinctBy { it.date }
+                .filter { it.date !in existingDates }
+                .map { it.copy(cycleDayNumber = null) }
+            if (added.isEmpty()) null to 0 else (existing + added) to added.size
+        }
+    }
+
+    override suspend fun restoreCycleDays(days: List<CycleDay>): Int {
+        val byDate = days.filter { it.hasData() }.associateBy { it.date }
+        if (byDate.isEmpty()) return 0
+        return updateLoggedDays { existing ->
+            val merged = existing.filterNot { it.date in byDate } +
+                byDate.values.map { it.copy(cycleDayNumber = null) }
+            merged to byDate.size
+        }
+    }
+
+    private suspend fun <T> updateLoggedDays(block: (List<CycleDay>) -> Pair<List<CycleDay>?, T>): T {
         return scope.async {
             writeLock.withLock {
                 val (profile, existing) = readPersisted()
-                val existingDates = existing.filter { it.hasData() }.mapTo(hashSetOf()) { it.date }
-                val added = candidates
-                    .distinctBy { it.date }
-                    .filter { it.date !in existingDates }
-                    .map { it.copy(cycleDayNumber = null) }
-                if (added.isEmpty()) return@withLock 0
-                val updated = (existing + added).sortedBy { it.date }
-                snapshot.value = buildSnapshot(profile, updated)
-                userPrefs.saveLoggedCycleDays(updated)
-                added.size
+                val (updated, result) = block(existing)
+                if (updated != null) {
+                    val sorted = updated.sortedBy { it.date }
+                    snapshot.value = buildSnapshot(profile, sorted)
+                    userPrefs.saveLoggedCycleDays(sorted)
+                }
+                result
             }
         }.await()
     }

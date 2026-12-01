@@ -413,4 +413,47 @@ class UserCycleRepositoryTest {
             dataStoreScope.cancel()
         }
     }
+
+    @Test
+    fun restoreCycleDaysOverwritesSameDatesAndKeepsOtherDays() = runBlocking {
+        val dir = tempFolder.newFolder("backup_restore")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val day1 = LocalDate.of(2026, 10, 1)
+            val day2 = LocalDate.of(2026, 10, 2)
+            val day3 = LocalDate.of(2026, 10, 3)
+            prefs.saveLoggedCycleDays(
+                listOf(
+                    CycleDay(date = day1, bleeding = BleedingIntensity.SPOTTING, note = "old"),
+                    CycleDay(date = day2, moods = listOf(Mood.CALM), note = "keep me"),
+                ),
+            )
+
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+
+            val savedCount = repo.restoreCycleDays(
+                listOf(
+                    CycleDay(date = day1, bleeding = BleedingIntensity.HEAVY, note = "restored"),
+                    CycleDay(date = day3, bleeding = BleedingIntensity.LIGHT),
+                ),
+            )
+
+            assertEquals(2, savedCount)
+            val stored = prefs.loggedCycleDays.first().orEmpty().associateBy { it.date }
+            assertEquals(setOf(day1, day2, day3), stored.keys)
+            assertEquals(BleedingIntensity.HEAVY, stored.getValue(day1).bleeding)
+            assertEquals("restored", stored.getValue(day1).note)
+            assertEquals(listOf(Mood.CALM), stored.getValue(day2).moods)
+            assertEquals("keep me", stored.getValue(day2).note)
+            assertEquals(BleedingIntensity.LIGHT, stored.getValue(day3).bleeding)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
 }
