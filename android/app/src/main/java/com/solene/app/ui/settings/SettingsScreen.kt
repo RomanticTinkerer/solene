@@ -73,6 +73,7 @@ fun SettingsScreen(
     var enableAfterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     LifecycleResumeEffect(Unit) {
         notificationsAllowed = areNotificationsAllowed(context)
+        viewModel.refreshPillStatus()
         onPauseOrDispose { }
     }
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -608,7 +609,7 @@ fun SettingsScreen(
                 },
                 supportingContent = {
                     Text(
-                        "Hide cycle details and quick-log buttons in notifications.",
+                        "Hide cycle details and symptom buttons in notifications.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

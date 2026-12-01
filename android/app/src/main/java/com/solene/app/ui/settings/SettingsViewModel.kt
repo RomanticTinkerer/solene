@@ -38,7 +38,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -178,13 +180,14 @@ class SettingsViewModel @Inject constructor(
     private var versionTapCount = 0
     private var feedbackSequence = 0
     private var hasLoadedProfile = false
+    private val resumeTick = MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
             cycleRepository.updates.collect { _predictionInternals.value = cycleRepository.getPredictionInternals() }
         }
         viewModelScope.launch {
-            userPrefs.userProfile.collect { profile ->
+            combine(userPrefs.userProfile, resumeTick) { profile, _ -> profile }.collect { profile ->
                 val currentParsedGoal = _uiState.value.stepGoalInput.toIntOrNull()?.takeIf { it > 0 }
                 val stepGoalInput = if (!hasLoadedProfile || profile.stepGoal != currentParsedGoal) {
                     profile.stepGoal?.toString().orEmpty()
@@ -254,7 +257,12 @@ class SettingsViewModel @Inject constructor(
     /** Turning it on starts the pack today unless a start date is already saved. */
     fun setPillReminder(enabled: Boolean) {
         val state = _uiState.value
+        if (!enabled) reminderNotifications.cancelPillReminder()
         savePill(state.copy(pillReminderEnabled = enabled, pillPackStart = state.pillPackStart ?: LocalDate.now(clock)))
+    }
+
+    fun refreshPillStatus() {
+        resumeTick.update { it + 1 }
     }
 
     fun setPillPack(activeDays: Int, breakDays: Int) {
