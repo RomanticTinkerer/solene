@@ -54,6 +54,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
@@ -119,7 +120,12 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
                 AppLockSession.unlocked = true
             }
         }
-        LaunchedEffect(Unit) { if (canBiometric) promptBiometric(activity, ::unlock) }
+        // On start, not resume: the prompt itself can pause the activity, and cancelling it
+        // must not bring it straight back. Coming back to the app still locked asks again.
+        LifecycleStartEffect(canBiometric) {
+            if (canBiometric) promptBiometric(activity, ::unlock)
+            onStopOrDispose {}
+        }
 
         fun submit() {
             if (pin.length < MIN_PIN || !inputEnabled) return
