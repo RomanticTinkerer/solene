@@ -39,6 +39,7 @@ import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneSplitButton
+import com.solene.app.ui.lock.AppLockSettingsRows
 import com.solene.app.ui.log.DayLogSection
 import java.time.Instant
 import java.time.ZoneOffset
@@ -680,6 +681,7 @@ fun SettingsScreen(
                     )
                 },
             )
+            AppLockSettingsRows()
         }
 
         Spacer(modifier = Modifier.height(16.dp))
