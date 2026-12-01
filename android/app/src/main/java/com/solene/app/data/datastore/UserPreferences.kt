@@ -585,12 +585,7 @@ class UserPreferencesRepository(
     }
 
     private suspend fun editPregnancyRecords(transform: (List<PregnancyRecord>) -> List<PregnancyRecord>) {
-        dataStore.edit { prefs ->
-            val current = prefs[PreferenceKeys.PREGNANCY_RECORDS]?.let { raw ->
-                runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }.getOrDefault(emptyList())
-            }.orEmpty()
-            prefs[PreferenceKeys.PREGNANCY_RECORDS] = json.encodeToString(transform(current))
-        }
+        dataStore.edit { it.editJsonList(PreferenceKeys.PREGNANCY_RECORDS, transform) }
     }
 
     suspend fun startContraction(nowEpochMs: Long) {
@@ -624,12 +619,7 @@ class UserPreferencesRepository(
     private suspend fun editContractionSessions(
         transform: (List<ContractionSession>) -> List<ContractionSession>,
     ) {
-        dataStore.edit { prefs ->
-            val current = prefs[PreferenceKeys.CONTRACTION_SESSIONS]?.let { raw ->
-                runCatching { json.decodeFromString<List<ContractionSession>>(raw) }.getOrDefault(emptyList())
-            }.orEmpty()
-            prefs[PreferenceKeys.CONTRACTION_SESSIONS] = json.encodeToString(transform(current))
-        }
+        dataStore.edit { it.editJsonList(PreferenceKeys.CONTRACTION_SESSIONS, transform) }
     }
 
     suspend fun startKickSession(nowEpochMs: Long) {
@@ -651,11 +641,40 @@ class UserPreferencesRepository(
     }
 
     private suspend fun editKickSessions(transform: (List<KickSession>) -> List<KickSession>) {
+        dataStore.edit { it.editJsonList(PreferenceKeys.KICK_SESSIONS, transform) }
+    }
+
+    /** Merges backup records into the stored ones in one write. Backup wins on the same id, other records stay. */
+    suspend fun restorePregnancyData(
+        pregnancies: List<PregnancyRecord>,
+        contractionSessions: List<ContractionSession>,
+        kickSessions: List<KickSession>,
+    ) {
         dataStore.edit { prefs ->
-            val current = prefs[PreferenceKeys.KICK_SESSIONS]?.let { raw ->
-                runCatching { json.decodeFromString<List<KickSession>>(raw) }.getOrDefault(emptyList())
-            }.orEmpty()
-            prefs[PreferenceKeys.KICK_SESSIONS] = json.encodeToString(transform(current))
+            prefs.editJsonList<PregnancyRecord>(PreferenceKeys.PREGNANCY_RECORDS) { current ->
+                mergeById(current, pregnancies) { it.id }.sortedBy { it.lastPeriodDate }
+            }
+            prefs.editJsonList<ContractionSession>(PreferenceKeys.CONTRACTION_SESSIONS) { current ->
+                mergeById(current, contractionSessions) { it.id }.sortedBy { it.startedAtEpochMs }
+            }
+            prefs.editJsonList<KickSession>(PreferenceKeys.KICK_SESSIONS) { current ->
+                mergeById(current, kickSessions) { it.id }.sortedBy { it.startedAtEpochMs }
+            }
         }
     }
+}
+
+private inline fun <reified T> MutablePreferences.editJsonList(
+    key: Preferences.Key<String>,
+    transform: (List<T>) -> List<T>,
+) {
+    val current = this[key]?.let { raw ->
+        runCatching { json.decodeFromString<List<T>>(raw) }.getOrDefault(emptyList())
+    }.orEmpty()
+    this[key] = json.encodeToString(transform(current))
+}
+
+internal fun <T> mergeById(current: List<T>, backup: List<T>, id: (T) -> String): List<T> {
+    val backupIds = backup.mapTo(HashSet(), id)
+    return current.filterNot { id(it) in backupIds } + backup
 }

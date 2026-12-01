@@ -124,13 +124,13 @@ fun SettingsScreen(
         showShortToast(message)
         viewModel.clearToastMessage()
     }
-    uiState.pendingRestoreDays?.let { days ->
-        val noun = if (days.size == 1) "day" else "days"
+    uiState.pendingRestore?.let { backup ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissBackupRestore() },
             title = { Text("Restore backup") },
             text = {
-                Text("Restore ${days.size} $noun from this backup? Days already logged on the same dates will be replaced.")
+                val summary = restoreSummary(backup.days.size, backup.pregnancies.size)
+                Text("Restore $summary from this backup? Days already logged on the same dates will be replaced.")
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.confirmBackupRestore() }) { Text("Restore") }

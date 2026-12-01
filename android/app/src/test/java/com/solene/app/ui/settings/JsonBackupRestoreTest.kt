@@ -1,5 +1,10 @@
 package com.solene.app.ui.settings
 
+import com.solene.app.data.datastore.ContractionEntry
+import com.solene.app.data.datastore.ContractionSession
+import com.solene.app.data.datastore.KickSession
+import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.datastore.mergeById
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -125,5 +130,49 @@ class JsonBackupRestoreTest {
         badInputs.forEach { input ->
             assertTrue("Expected error for: $input", parseJsonBackup(input) is BackupParseResult.Error)
         }
+    }
+
+    @Test
+    fun roundTripsPregnancyContractionsAndKicks() {
+        val day = CycleDay(date = LocalDate.of(2025, 1, 2), bleeding = BleedingIntensity.LIGHT)
+        val pregnancies = listOf(
+            PregnancyRecord("p1", "2025-01-10", "2025-10-17", endedDate = "2025-10-12", hideAfterEnd = true),
+            PregnancyRecord("p2", "2026-06-01", "2027-03-08"),
+        )
+        val contractions = listOf(
+            ContractionSession("c1", 1_000L, listOf(ContractionEntry(1_000L, 61_000L), ContractionEntry(300_000L))),
+        )
+        val kicks = listOf(KickSession("k1", 5_000L, 905_000L, 10), KickSession("k2", 9_000L))
+
+        val exported = buildJsonExport(
+            days = listOf(day),
+            pregnancies = pregnancies,
+            exportDate = LocalDate.of(2026, 12, 1),
+            appVersion = "1.0.0",
+            contractionSessions = contractions,
+            kickSessions = kicks,
+        )
+
+        assertEquals(BackupParseResult.Success(listOf(day), pregnancies, contractions, kicks), parseJsonBackup(exported))
+    }
+
+    @Test
+    fun rejectsPregnancyWithBadDate() {
+        val raw = """{"app": "Solene", "cycle_days": [], "pregnancies": [{"id": "p", "last_period_date": "nope", "due_date": "2026-01-01"}]}"""
+        assertTrue(parseJsonBackup(raw) is BackupParseResult.Error)
+    }
+
+    @Test
+    fun mergeKeepsOtherRecordsAndBackupWinsOnSameId() {
+        val stored = listOf(KickSession("a", 1L, count = 1), KickSession("b", 2L, count = 2))
+        val backup = listOf(KickSession("b", 2L, count = 9), KickSession("c", 3L))
+        assertEquals(listOf(stored[0]) + backup, mergeById(stored, backup) { it.id })
+    }
+
+    @Test
+    fun restoreSummaryMentionsPregnanciesOnlyWhenPresent() {
+        assertEquals("120 days", restoreSummary(120, 0))
+        assertEquals("1 day and 1 pregnancy", restoreSummary(1, 1))
+        assertEquals("0 days and 2 pregnancies", restoreSummary(0, 2))
     }
 }

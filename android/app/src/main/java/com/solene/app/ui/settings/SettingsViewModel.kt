@@ -43,11 +43,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNamingStrategy
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -103,7 +105,7 @@ data class SettingsUiState(
     val showDueDatePicker: Boolean = false,
     val showEndPregnancyDialog: Boolean = false,
     // Backup restore
-    val pendingRestoreDays: List<CycleDay>? = null,
+    val pendingRestore: BackupParseResult.Success? = null,
     val restoreError: String? = null,
     val toastMessage: String? = null,
     // Pill reminder
@@ -550,28 +552,28 @@ class SettingsViewModel @Inject constructor(
     internal fun prepareBackupRestore(raw: String) {
         when (val result = parseJsonBackup(raw)) {
             is BackupParseResult.Success -> _uiState.value = _uiState.value.copy(
-                pendingRestoreDays = result.days,
+                pendingRestore = result,
                 restoreError = null,
             )
             is BackupParseResult.Error -> _uiState.value = _uiState.value.copy(
-                pendingRestoreDays = null,
+                pendingRestore = null,
                 restoreError = result.message,
             )
         }
     }
 
     fun confirmBackupRestore() {
-        val days = _uiState.value.pendingRestoreDays ?: return
-        _uiState.value = _uiState.value.copy(pendingRestoreDays = null)
+        val backup = _uiState.value.pendingRestore ?: return
+        _uiState.value = _uiState.value.copy(pendingRestore = null)
         viewModelScope.launch {
-            val saved = cycleRepository.restoreCycleDays(days)
-            val noun = if (saved == 1) "day" else "days"
-            _uiState.value = _uiState.value.copy(toastMessage = "Restored $saved $noun")
+            userPrefs.restorePregnancyData(backup.pregnancies, backup.contractionSessions, backup.kickSessions)
+            val saved = cycleRepository.restoreCycleDays(backup.days)
+            _uiState.value = _uiState.value.copy(toastMessage = "Restored ${restoreSummary(saved, backup.pregnancies.size)}")
         }
     }
 
     fun dismissBackupRestore() {
-        _uiState.value = _uiState.value.copy(pendingRestoreDays = null)
+        _uiState.value = _uiState.value.copy(pendingRestore = null)
     }
 
     fun dismissRestoreError() {
@@ -581,6 +583,13 @@ class SettingsViewModel @Inject constructor(
     fun clearToastMessage() {
         _uiState.value = _uiState.value.copy(toastMessage = null)
     }
+}
+
+/** "120 days and 1 pregnancy", or just "120 days" when there are no pregnancies. */
+internal fun restoreSummary(days: Int, pregnancies: Int): String {
+    val dayText = "$days ${if (days == 1) "day" else "days"}"
+    if (pregnancies == 0) return dayText
+    return "$dayText and $pregnancies ${if (pregnancies == 1) "pregnancy" else "pregnancies"}"
 }
 
 private val prettyExportJson = Json { prettyPrint = true }
@@ -777,20 +786,31 @@ internal fun buildJsonExport(
     return prettyExportJson.encodeToString(JsonObject.serializer(), export)
 }
 
-internal sealed interface BackupParseResult {
-    data class Success(val days: List<CycleDay>) : BackupParseResult
+sealed interface BackupParseResult {
+    data class Success(
+        val days: List<CycleDay>,
+        val pregnancies: List<PregnancyRecord> = emptyList(),
+        val contractionSessions: List<ContractionSession> = emptyList(),
+        val kickSessions: List<KickSession> = emptyList(),
+    ) : BackupParseResult
     data class Error(val message: String) : BackupParseResult
 }
 
+// Snake case maps the export keys (last_period_date, started_at_epoch_ms) onto the stored record classes.
+@OptIn(ExperimentalSerializationApi::class)
 private val backupImportJson = Json {
     ignoreUnknownKeys = true
     coerceInputValues = true
+    namingStrategy = JsonNamingStrategy.SnakeCase
 }
 
 @Serializable
 private data class JsonBackupRoot(
     val app: String? = null,
     @SerialName("cycle_days") val cycleDays: List<JsonBackupDay>? = null,
+    val pregnancies: List<PregnancyRecord> = emptyList(),
+    @SerialName("contraction_sessions") val contractionSessions: List<ContractionSession> = emptyList(),
+    @SerialName("kick_sessions") val kickSessions: List<KickSession> = emptyList(),
 )
 
 @Serializable
@@ -864,10 +884,17 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
         )
     }
     val validDays = parsedDays.filter { it.hasData() }.associateBy { it.date }.values.toList()
-    if (validDays.isEmpty()) {
+    root.pregnancies.forEach { record ->
+        listOfNotNull(record.lastPeriodDate, record.dueDate, record.endedDate).forEach { date ->
+            if (runCatching { LocalDate.parse(date) }.isFailure) {
+                return BackupParseResult.Error("Invalid date in backup: $date")
+            }
+        }
+    }
+    if (validDays.isEmpty() && root.pregnancies.isEmpty()) {
         return BackupParseResult.Error("No logged days found in this backup")
     }
-    return BackupParseResult.Success(validDays)
+    return BackupParseResult.Success(validDays, root.pregnancies, root.contractionSessions, root.kickSessions)
 }
 
 private fun JsonElement?.toMoodStrings(): List<String> = when (this) {
