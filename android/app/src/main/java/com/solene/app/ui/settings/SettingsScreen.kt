@@ -738,6 +738,8 @@ fun SettingsScreen(
             }
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            DoctorReportRow()
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
             // Restore from backup
             ListItem(
