@@ -55,6 +55,14 @@ data class UserProfile(
     val periodReminderEnabled: Boolean = false,
     /** Start of the cycle the period reminder was last shown for; it fires once per cycle. */
     val periodReminderSentFor: LocalDate? = null,
+    // Pill reminder
+    val pillReminderEnabled: Boolean = false,
+    val pillReminderTime: String = "09:00 PM",
+    val pillActiveDays: Int = 21,
+    val pillBreakDays: Int = 7,
+    val pillPackStart: LocalDate? = null,
+    /** ISO dates the pill was marked taken. Kept apart from the day log. */
+    val pillTakenDates: Set<String> = emptySet(),
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: String = "07:00 PM",
     val discreetNotifications: Boolean = true,
@@ -135,6 +143,12 @@ object PreferenceKeys {
     val REMINDER_TIME = stringPreferencesKey("reminder_time")
     val PERIOD_REMINDER_ENABLED = booleanPreferencesKey("period_reminder_enabled")
     val PERIOD_REMINDER_SENT_FOR = stringPreferencesKey("period_reminder_sent_for")
+    val PILL_REMINDER_ENABLED = booleanPreferencesKey("pill_reminder_enabled")
+    val PILL_REMINDER_TIME = stringPreferencesKey("pill_reminder_time")
+    val PILL_ACTIVE_DAYS = intPreferencesKey("pill_active_days")
+    val PILL_BREAK_DAYS = intPreferencesKey("pill_break_days")
+    val PILL_PACK_START = stringPreferencesKey("pill_pack_start")
+    val PILL_TAKEN_DATES = stringSetPreferencesKey("pill_taken_dates")
     val WELLBEING_CHECK_ENABLED = booleanPreferencesKey("wellbeing_check_enabled")
     val WELLBEING_CHECK_TIME = stringPreferencesKey("wellbeing_check_time")
     val DISCREET_NOTIFICATIONS = booleanPreferencesKey("discreet_notifications")
@@ -273,6 +287,14 @@ class UserPreferencesRepository(
             periodReminderSentFor = prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
+            pillReminderEnabled = prefs[PreferenceKeys.PILL_REMINDER_ENABLED] ?: false,
+            pillReminderTime = prefs[PreferenceKeys.PILL_REMINDER_TIME] ?: "09:00 PM",
+            pillActiveDays = prefs[PreferenceKeys.PILL_ACTIVE_DAYS] ?: 21,
+            pillBreakDays = prefs[PreferenceKeys.PILL_BREAK_DAYS] ?: 7,
+            pillPackStart = prefs[PreferenceKeys.PILL_PACK_START]?.let {
+                runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
+            },
+            pillTakenDates = prefs[PreferenceKeys.PILL_TAKEN_DATES].orEmpty(),
             wellbeingCheckEnabled = prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] ?: false,
             wellbeingCheckTime = prefs[PreferenceKeys.WELLBEING_CHECK_TIME] ?: "07:00 PM",
             discreetNotifications = prefs[PreferenceKeys.DISCREET_NOTIFICATIONS] ?: true,
@@ -420,6 +442,33 @@ class UserPreferencesRepository(
     suspend fun markPeriodReminderSent(cycleStart: LocalDate) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR] = cycleStart.format(dateFormatter)
+        }
+    }
+
+    suspend fun updatePillReminder(
+        enabled: Boolean,
+        time: String,
+        activeDays: Int,
+        breakDays: Int,
+        packStart: LocalDate?,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PILL_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.PILL_REMINDER_TIME] = time
+            prefs[PreferenceKeys.PILL_ACTIVE_DAYS] = activeDays
+            prefs[PreferenceKeys.PILL_BREAK_DAYS] = breakDays
+            if (packStart == null) {
+                prefs.remove(PreferenceKeys.PILL_PACK_START)
+            } else {
+                prefs[PreferenceKeys.PILL_PACK_START] = packStart.format(dateFormatter)
+            }
+        }
+    }
+
+    suspend fun markPillTaken(date: LocalDate) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PILL_TAKEN_DATES] =
+                prefs[PreferenceKeys.PILL_TAKEN_DATES].orEmpty() + date.format(dateFormatter)
         }
     }
 
