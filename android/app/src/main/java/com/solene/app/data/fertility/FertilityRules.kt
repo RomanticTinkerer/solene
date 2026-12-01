@@ -3,6 +3,7 @@ package com.solene.app.data.fertility
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.domain.model.TestResult
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -88,6 +89,25 @@ object FertilityRules {
             }
         }
     }
+
+    /**
+     * Cycle day (1-based) of the ovulation day estimated from positive LH tests, for each
+     * cycle in [periodStarts] that has one. Positives on cycle days 1 to 5 are skipped:
+     * those are usually bleeding days and the reading is likely false.
+     */
+    fun lhOvulationDays(loggedDays: List<CycleDay>, periodStarts: List<LocalDate>): Map<LocalDate, Int> =
+        periodStarts.withIndex().mapNotNull { (i, start) ->
+            val next = periodStarts.getOrNull(i + 1)
+            val positives = loggedDays
+                .filter { it.ovulationTest == TestResult.POSITIVE && !it.date.isBefore(start) }
+                .filter { next == null || it.date.isBefore(next) }
+                .map { ChronoUnit.DAYS.between(start, it.date).toInt() + 1 }
+                .toSet()
+            // The surge is the first day of a run of positives. Ovulation usually follows the LH peak
+            // by 24 to 36 hours, so it is counted as the next day.
+            val surge = positives.sorted().firstOrNull { it > 5 && (it - 1) !in positives }
+            surge?.let { start to it + 1 }
+        }.toMap()
 
     private fun cyclesUpTo(
         lastIndex: Int,

@@ -4,6 +4,7 @@ import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.MucusQuality
+import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -71,5 +72,26 @@ class FertilityRulesTest {
         (1..30).forEach { n ->
             assertEquals(FertilityRules.forDay(day(n), days, listOf(start), SecondarySymptom.MUCUS)?.phase, phases[day(n)])
         }
+    }
+
+    @Test
+    fun lhOvulationIsTheDayAfterTheFirstPositiveOfARun() {
+        fun lh(vararg positive: Int, negative: List<Int> = emptyList()) = FertilityRules.lhOvulationDays(
+            positive.map { CycleDay(currentStart.plusDays(it - 1L), ovulationTest = TestResult.POSITIVE) } +
+                negative.map { CycleDay(currentStart.plusDays(it - 1L), ovulationTest = TestResult.NEGATIVE) },
+            starts,
+        )[currentStart]
+
+        assertEquals(14, lh(13, 14, 15, negative = listOf(12, 16)))
+        // a positive while bleeding is skipped, the later surge still counts
+        assertNull(lh(3))
+        assertEquals(15, lh(3, 14))
+        assertNull(lh(negative = listOf(12, 13)))
+        // a positive after the cycle ended belongs to the next cycle
+        val previous = FertilityRules.lhOvulationDays(
+            listOf(CycleDay(currentStart.plusDays(13), ovulationTest = TestResult.POSITIVE)),
+            starts,
+        )
+        assertEquals(mapOf(currentStart to 15), previous)
     }
 }
