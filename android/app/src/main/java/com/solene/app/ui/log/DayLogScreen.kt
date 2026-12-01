@@ -477,7 +477,7 @@ private fun <T : Enum<T>> ChoiceChips(
 }
 
 /** EGG_WHITE → "Egg white". */
-private fun Enum<*>.label(): String = when (this) {
+internal fun Enum<*>.label(): String = when (this) {
     Mood.UNMOTIVATED -> "Low motivation"
     else -> name.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
 }
