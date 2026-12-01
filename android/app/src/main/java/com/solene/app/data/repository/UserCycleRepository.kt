@@ -251,7 +251,6 @@ class UserCycleRepository @Inject constructor(
         val periodLengths = CycleHistory
             .periodLengths(current.loggedDays, current.periodStarts, LocalDate.now(clock))
             .filterKeys { since == null || !it.isBefore(since) }
-            .values
         return CycleStats(
             averageCycleLength = lengths.average().roundTo(1),
             minimumCycleLength = lengths.min(),
@@ -260,7 +259,8 @@ class UserCycleRepository @Inject constructor(
             numberOfCycles = lengths.size,
             cycleLengths = lengths,
             cycles = cycles,
-            averagePeriodLength = periodLengths.takeIf { it.isNotEmpty() }?.average()?.roundTo(1),
+            averagePeriodLength = periodLengths.values.takeIf { it.isNotEmpty() }?.average()?.roundTo(1),
+            lastPeriodLength = periodLengths.maxByOrNull { it.key }?.value,
         )
     }
 

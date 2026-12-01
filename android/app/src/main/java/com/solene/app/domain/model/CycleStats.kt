@@ -18,6 +18,8 @@ data class CycleStats(
     val cycleLengths: List<Int>,
     val cycles: List<CompletedCycle> = emptyList(),
     val averagePeriodLength: Double? = null,
+    /** Length of the most recent finished period in range, if one was logged. */
+    val lastPeriodLength: Int? = null,
 )
 
 /** A finished cycle: from one period start up to the day before the next. */
