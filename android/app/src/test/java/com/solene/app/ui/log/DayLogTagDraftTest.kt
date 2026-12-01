@@ -1,7 +1,10 @@
 package com.solene.app.ui.log
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class DayLogTagDraftTest {
 
@@ -21,5 +24,13 @@ class DayLogTagDraftTest {
             listOf("Gym", "travel"),
             tagsForSave(setOf("travel"), " gym ", listOf("Gym")),
         )
+    }
+
+    @Test
+    fun semicolonOnlyDraftDoesNotCountAsUnsavedChange() {
+        val loaded = DayLogUiState(date = LocalDate.of(2026, 10, 1))
+        assertFalse(loaded.copy(tagDraft = ";").hasUnsavedChangesFrom(loaded))
+        assertFalse(loaded.copy(tagDraft = " ; ; ").hasUnsavedChangesFrom(loaded))
+        assertTrue(loaded.copy(tagDraft = "gym").hasUnsavedChangesFrom(loaded))
     }
 }

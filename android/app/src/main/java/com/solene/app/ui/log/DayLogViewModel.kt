@@ -158,23 +158,13 @@ class DayLogViewModel @Inject constructor(
         }
     }
 
-    fun hasUnsavedChanges(): Boolean {
-        val state = _uiState.value
-        if (state.isDone) return false
-        if (state.tagDraft.isNotBlank()) return true
-        val comparable = (if (state.isTemperaturePrefilled) {
-            state.copy(temperature = loaded?.temperature.orEmpty(), isTemperaturePrefilled = false)
-        } else {
-            state
-        }).copy(tagDraft = "")
-        return loaded?.let { it != comparable.copy(temperatureError = null, tagChoices = it.tagChoices) } == true
-    }
+    fun hasUnsavedChanges(): Boolean = _uiState.value.hasUnsavedChangesFrom(loaded)
 
     private fun update(transform: DayLogUiState.() -> DayLogUiState) {
         _uiState.value = _uiState.value.transform()
     }
 
-    fun toggleBleeding(value: BleedingIntensity) = update { copy(bleeding = value.unlessSame(bleeding)) }
+    fun toggleBleeding(value: BleedingIntensity) = update { withToggledBleeding(value) }
 
     fun togglePeriodProduct(value: PeriodProduct) =
         update { copy(periodProducts = if (value in periodProducts) periodProducts - value else periodProducts + value) }
@@ -242,11 +232,7 @@ class DayLogViewModel @Inject constructor(
                 date = date,
                 bleeding = state.bleeding,
                 bleedingExcluded = state.bleeding != null && state.bleedingExcluded,
-                periodProducts = if (state.bleeding != null) {
-                    PeriodProduct.entries.filter { it in state.periodProducts }
-                } else {
-                    emptyList()
-                },
+                periodProducts = PeriodProduct.entries.filter { it in state.periodProducts },
                 temperature = temperature,
                 temperatureExcluded = temperature != null && state.temperatureExcluded,
                 mucus = state.mucus,
@@ -322,6 +308,26 @@ internal fun DayLogSection.isShown(hidden: Set<String>, day: DayLogUiState): Boo
 }
 
 private fun <T> T.unlessSame(current: T?): T? = takeUnless { it == current }
+
+internal fun DayLogUiState.withToggledBleeding(value: BleedingIntensity): DayLogUiState {
+    val next = value.unlessSame(bleeding)
+    return copy(
+        bleeding = next,
+        periodProducts = if (next == null) emptySet() else periodProducts,
+        bleedingExcluded = next != null && bleedingExcluded,
+    )
+}
+
+internal fun DayLogUiState.hasUnsavedChangesFrom(loaded: DayLogUiState?): Boolean {
+    if (isDone) return false
+    if (normalizeTag(tagDraft, tagChoices) != null) return true
+    val comparable = (if (isTemperaturePrefilled) {
+        copy(temperature = loaded?.temperature.orEmpty(), isTemperaturePrefilled = false)
+    } else {
+        this
+    }).copy(tagDraft = "")
+    return loaded?.let { it != comparable.copy(temperatureError = null, tagChoices = it.tagChoices) } == true
+}
 
 /** Selected tags plus a typed draft that was never added, sorted and deduped. */
 internal fun tagsForSave(tags: Set<String>, draft: String, known: Collection<String>): List<String> =

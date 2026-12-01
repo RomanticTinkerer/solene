@@ -138,7 +138,7 @@ fun DayLogScreen(
             onInfoClick = { activeArticleId = "bleeding" },
         ) {
             ChoiceChips(BleedingIntensity.entries, { it == uiState.bleeding }, viewModel::toggleBleeding)
-            if (uiState.bleeding != null) {
+            if (uiState.bleeding != null || uiState.periodProducts.isNotEmpty()) {
                 SubLabel("Products")
                 ChoiceChips(PeriodProduct.entries, { it in uiState.periodProducts }, viewModel::togglePeriodProduct)
             }
