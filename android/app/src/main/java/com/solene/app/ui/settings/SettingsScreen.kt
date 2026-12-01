@@ -175,10 +175,10 @@ fun SettingsScreen(
 
     // Time Picker dialog
     uiState.timePickerTarget?.let { target ->
-        val initial = if (target == TimePickerTarget.WELLBEING) {
-            uiState.wellbeingCheckTime
-        } else {
-            uiState.reminderTime
+        val initial = when (target) {
+            TimePickerTarget.WELLBEING -> uiState.wellbeingCheckTime
+            TimePickerTarget.PILL -> uiState.pillReminderTime
+            TimePickerTarget.REMINDER -> uiState.reminderTime
         }
         val timePickerState = rememberTimePickerState(
             initialHour = initial.hour,
@@ -197,7 +197,11 @@ fun SettingsScreen(
             },
             title = {
                 Text(
-                    if (target == TimePickerTarget.WELLBEING) "Set Check Time" else "Set Reminder Time",
+                    when (target) {
+                        TimePickerTarget.WELLBEING -> "Set Check Time"
+                        TimePickerTarget.PILL -> "Set Pill Time"
+                        TimePickerTarget.REMINDER -> "Set Reminder Time"
+                    },
                 )
             },
             text = {
@@ -556,7 +560,11 @@ fun SettingsScreen(
                 )
             }
 
-            val wantsReminders = uiState.dailyReminderEnabled ||
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            PillReminderRows(uiState, viewModel, enableReminder)
+
+            val wantsReminders = uiState.pillReminderEnabled ||
+                uiState.dailyReminderEnabled ||
                 uiState.periodReminderEnabled ||
                 uiState.wellbeingCheckEnabled ||
                 permissionDenied

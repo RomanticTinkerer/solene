@@ -30,6 +30,8 @@ import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderTime
+import com.solene.app.notifications.pillPackDay
+import com.solene.app.notifications.pillStatusText
 import com.solene.app.ui.log.DayLogSection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,7 @@ import javax.inject.Inject
 enum class TimePickerTarget {
     REMINDER,
     WELLBEING,
+    PILL,
 }
 
 data class SettingsUiState(
@@ -103,6 +106,13 @@ data class SettingsUiState(
     val pendingRestoreDays: List<CycleDay>? = null,
     val restoreError: String? = null,
     val restoreMessage: String? = null,
+    // Pill reminder
+    val pillReminderEnabled: Boolean = false,
+    val pillReminderTime: LocalTime = ReminderTime.PILL_DEFAULT,
+    val pillActiveDays: Int = 21,
+    val pillBreakDays: Int = 7,
+    val pillPackStart: LocalDate? = null,
+    val pillStatus: String? = null,
 )
 
 data class DevTapFeedback(
@@ -211,6 +221,17 @@ class SettingsViewModel @Inject constructor(
                     activePregnancyAgeText = ageText,
                     activePregnancyDueDate = due,
                     lastPeriodDateForStart = profile.lastPeriodDate,
+                    pillReminderEnabled = profile.pillReminderEnabled,
+                    pillReminderTime = ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT),
+                    pillActiveDays = profile.pillActiveDays,
+                    pillBreakDays = profile.pillBreakDays,
+                    pillPackStart = profile.pillPackStart,
+                    pillStatus = profile.pillPackStart?.let { start ->
+                        pillStatusText(
+                            pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, today),
+                            taken = today.toString() in profile.pillTakenDates,
+                        )
+                    },
                 )
             }
         }
@@ -227,6 +248,34 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(periodReminderEnabled = enabled)
         viewModelScope.launch {
             userPrefs.updatePeriodReminder(enabled)
+        }
+    }
+
+    /** Turning it on starts the pack today unless a start date is already saved. */
+    fun setPillReminder(enabled: Boolean) {
+        val state = _uiState.value
+        savePill(state.copy(pillReminderEnabled = enabled, pillPackStart = state.pillPackStart ?: LocalDate.now(clock)))
+    }
+
+    fun setPillPack(activeDays: Int, breakDays: Int) {
+        if (activeDays !in 1..99 || breakDays !in 0..99) return
+        savePill(_uiState.value.copy(pillActiveDays = activeDays, pillBreakDays = breakDays))
+    }
+
+    fun setPillPackStart(date: LocalDate) {
+        savePill(_uiState.value.copy(pillPackStart = date))
+    }
+
+    private fun savePill(state: SettingsUiState) {
+        _uiState.value = state
+        viewModelScope.launch {
+            userPrefs.updatePillReminder(
+                enabled = state.pillReminderEnabled,
+                time = ReminderTime.format(state.pillReminderTime),
+                activeDays = state.pillActiveDays,
+                breakDays = state.pillBreakDays,
+                packStart = state.pillPackStart,
+            )
         }
     }
 
@@ -328,6 +377,7 @@ class SettingsViewModel @Inject constructor(
                     userPrefs.updateWellbeingCheck(_uiState.value.wellbeingCheckEnabled, ReminderTime.format(time))
                 }
             }
+            TimePickerTarget.PILL -> savePill(_uiState.value.copy(pillReminderTime = time, timePickerTarget = null))
         }
     }
 
