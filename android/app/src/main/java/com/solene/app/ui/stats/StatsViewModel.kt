@@ -2,6 +2,7 @@ package com.solene.app.ui.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.repository.CycleRepository
@@ -22,6 +23,8 @@ data class StatsUiState(
     val stats: CycleStats? = null,
     /** Covers all logged cycles, whatever the time range. */
     val backtest: PredictionBacktest? = null,
+    /** Notices about the latest cycles over all history; empty in pregnancy mode. */
+    val cycleChanges: List<String> = emptyList(),
     val selectedTimeRange: TimeRange = TimeRange.ALL_TIME,
     val isLoading: Boolean = false,
 )
@@ -57,8 +60,19 @@ class StatsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             stats = cycleRepository.getCycleStats(range.since(LocalDate.now(clock))),
             backtest = cycleRepository.getPredictionBacktest(),
+            cycleChanges = cycleChanges(),
             selectedTimeRange = range,
             isLoading = false,
+        )
+    }
+
+    private fun cycleChanges(): List<String> {
+        if (cycleRepository.getActivePregnancy() != null) return emptyList()
+        val all = cycleRepository.getCycleStats()
+        return cycleChangeNotices(
+            cycleLengths = all?.cycleLengths.orEmpty(),
+            lastPeriodLength = all?.lastPeriodLength,
+            daysSinceLastStart = cycleRepository.getCurrentCycleDayNumber()?.minus(1),
         )
     }
 
