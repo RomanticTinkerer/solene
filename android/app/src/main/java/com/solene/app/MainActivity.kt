@@ -82,15 +82,17 @@ class MainActivity : FragmentActivity() {
             val hideAppContent by remember {
                 userPrefsRepo.userProfile.map { it.hideAppContent }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = true)
-            LaunchedEffect(hideAppContent) {
-                if (hideAppContent) {
+            val appLock by remember { appLockStore.settings }.collectAsStateWithLifecycle(initialValue = null)
+            // With app lock on, Recents takes its snapshot before the relock in onStart, so keep it blank too.
+            val secure = hideAppContent || appLock?.enabled == true
+            LaunchedEffect(secure) {
+                if (secure) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
             }
 
-            val appLock by remember { appLockStore.settings }.collectAsStateWithLifecycle(initialValue = null)
             val locked = appLock?.enabled == true && !AppLockSession.unlocked
 
             SoleneTheme {
