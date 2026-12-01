@@ -6,6 +6,7 @@ import com.solene.app.domain.model.CycleDay
 import com.solene.app.ui.log.label
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** One line of the doctor report. The PDF renderer only draws these. */
@@ -26,7 +27,8 @@ private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 /**
  * The doctor report for [from] up to [today]. [days] is every logged day, since
  * finding period starts needs the history before [from]; [cycles] are the
- * completed cycles. [nextPeriod] is null when there is no estimate.
+ * completed cycles; ones entered at setup are left out since their dates are
+ * counted back, not logged. [nextPeriod] is null when there is no estimate.
  */
 fun buildDoctorReport(
     days: List<CycleDay>,
@@ -46,7 +48,7 @@ fun buildDoctorReport(
 
     val periodStarts = CycleHistory.periodStarts(days, null, today)
     val periodLengths = CycleHistory.periodLengths(days, periodStarts.filter(::inRange), today)
-    val rangeCycles = cycles.filter { inRange(it.start) }.sortedBy { it.start }
+    val rangeCycles = cycles.filter { !it.enteredAtSetup && inRange(it.start) }.sortedBy { it.start }
     val cycleLengths = rangeCycles.map { it.length }
 
     lines += ReportLine.Heading("Summary")
@@ -61,7 +63,11 @@ fun buildDoctorReport(
         lines += ReportLine.Text("Average period length: ${oneDecimal(periodLengths.values.average())} days")
     }
     periodStarts.lastOrNull()?.let { lines += ReportLine.Text("Last period start: ${it.format(reportDate)}") }
-    nextPeriod?.let { lines += ReportLine.Text("Next period estimate: ${it.format(reportDate)}") }
+    nextPeriod?.let {
+        val late = ChronoUnit.DAYS.between(it, today).toInt()
+        val suffix = if (late > 0) " (${dayCount(late)} late)" else ""
+        lines += ReportLine.Text("Next period estimate: ${it.format(reportDate)}$suffix")
+    }
 
     lines += ReportLine.Heading("Cycles")
     if (rangeCycles.isEmpty()) {

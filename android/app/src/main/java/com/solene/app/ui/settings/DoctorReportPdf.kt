@@ -131,7 +131,7 @@ class DoctorReportViewModel @Inject constructor(
                 cycles = cycleRepository.getCycleStats()?.cycles.orEmpty(),
                 from = today.minusMonths(months.toLong()),
                 today = today,
-                nextPeriod = cycleRepository.getPredictedBleedingDays().firstOrNull(),
+                nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod,
             )
             val saved = runCatching {
                 withContext(Dispatchers.IO) {

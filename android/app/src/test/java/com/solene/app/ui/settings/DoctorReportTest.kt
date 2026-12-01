@@ -58,7 +58,24 @@ class DoctorReportTest {
         assertTrue("Average cycle length: 28.5 days (28 to 29)" in summary)
         assertTrue("Average period length: 4 days" in summary)
         assertTrue("Last period start: Nov 1, 2026" in summary)
-        assertTrue("Next period estimate: Nov 30, 2026" in summary)
+        assertTrue("Next period estimate: Nov 30, 2026 (1 day late)" in summary)
+    }
+
+    @Test
+    fun setupCyclesLeftOutOfTableAndAverages() {
+        val starts = listOf(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1))
+        val cycles = listOf(
+            CompletedCycle(LocalDate.of(2026, 9, 1), 30, enteredAtSetup = true),
+            CompletedCycle(starts[0], 31),
+        )
+        val lines = buildDoctorReport(period(starts[0]) + period(starts[1]), cycles, from, today, nextPeriod = LocalDate.of(2026, 12, 2))
+        val rows = lines.filterIsInstance<ReportLine.Row>()
+
+        assertEquals(listOf("Oct 1, 2026"), rows.drop(1).map { it.cells.first() })
+        val summary = texts(lines)
+        assertTrue("Finished cycles: 1" in summary)
+        assertTrue("Average cycle length: 31 days (31 to 31)" in summary)
+        assertTrue("Next period estimate: Dec 2, 2026" in summary)
     }
 
     @Test
