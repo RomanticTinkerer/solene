@@ -1,7 +1,6 @@
 package com.solene.app.ui.lock
 
 import android.content.Context
-import android.os.SystemClock
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricPrompt
@@ -80,11 +79,6 @@ private fun promptBiometric(activity: FragmentActivity, onSuccess: () -> Unit) {
     )
 }
 
-private fun unlock() {
-    AppLockSession.attempts.reset()
-    AppLockSession.unlocked = true
-}
-
 /**
  * Full-screen lock. It is a dialog window so it also covers any dialog the app had open,
  * and back closes the app instead of reaching the screens behind it.
@@ -99,15 +93,30 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
         var pin by remember { mutableStateOf("") }
         var wrong by remember { mutableStateOf(false) }
         var checking by remember { mutableStateOf(false) }
-        var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+        var loaded by remember { mutableStateOf(false) }
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         val waitMs = AppLockSession.attempts.remainingWaitMs(now)
         val canBiometric = useBiometric && remember { biometricAvailable(activity) }
-        val inputEnabled = !checking && waitMs == 0L
+        val inputEnabled = loaded && !checking && waitMs == 0L
 
+        LaunchedEffect(Unit) {
+            store.restoreAttempts(AppLockSession.attempts)
+            now = System.currentTimeMillis()
+            loaded = true
+        }
         LaunchedEffect(waitMs > 0) {
             while (AppLockSession.attempts.remainingWaitMs(now) > 0) {
                 delay(250)
-                now = SystemClock.elapsedRealtime()
+                now = System.currentTimeMillis()
+            }
+        }
+
+        // Saves the cleared count before unlocking, since unlocking removes this screen and its scope.
+        fun unlock() {
+            scope.launch {
+                AppLockSession.attempts.reset()
+                store.saveAttempts(AppLockSession.attempts)
+                AppLockSession.unlocked = true
             }
         }
         LaunchedEffect(Unit) { if (canBiometric) promptBiometric(activity, ::unlock) }
@@ -119,8 +128,9 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
                 if (store.checkPin(pin)) {
                     unlock()
                 } else {
-                    now = SystemClock.elapsedRealtime()
+                    now = System.currentTimeMillis()
                     AppLockSession.attempts.recordFailure(now)
+                    store.saveAttempts(AppLockSession.attempts)
                     wrong = true
                 }
                 pin = ""

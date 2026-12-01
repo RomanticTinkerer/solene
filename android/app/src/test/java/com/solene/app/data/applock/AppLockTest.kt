@@ -52,6 +52,19 @@ class AppLockTest {
     }
 
     @Test
+    fun `restored attempts keep counting and a far future lockout is cut to thirty seconds`() {
+        val attempts = PinAttempts()
+        attempts.restore(failures = 4, blockedUntil = 0)
+        attempts.recordFailure(now = 1_000)
+        assertEquals(30_000, attempts.remainingWaitMs(1_000))
+
+        // The clock went back a day after the lockout was saved.
+        attempts.restore(failures = 0, blockedUntil = 86_400_000)
+        assertEquals(30_000, attempts.remainingWaitMs(0))
+        assertEquals(0, attempts.remainingWaitMs(30_000))
+    }
+
+    @Test
     fun `session relocks only after thirty seconds in the background`() {
         AppLockSession.unlocked = true
         AppLockSession.onStop(now = 0)

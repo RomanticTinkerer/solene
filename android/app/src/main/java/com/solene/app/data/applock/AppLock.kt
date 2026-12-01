@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.solene.app.data.datastore.soleneDataStore
 import kotlinx.coroutines.Dispatchers
@@ -48,12 +50,26 @@ object PinHash {
     }
 }
 
-/** Counts wrong PINs in memory. Every [maxTries] wrong PINs blocks input for [waitMs]. */
+/**
+ * Counts wrong PINs. Every [maxTries] wrong PINs blocks input for [waitMs].
+ * Times are wall clock so a saved lockout still means something after a reboot.
+ */
 class PinAttempts(private val maxTries: Int = 5, private val waitMs: Long = 30_000) {
-    private var failures = 0
-    private var blockedUntil = 0L
+    var failures = 0
+        private set
+    var blockedUntil = 0L
+        private set
 
-    fun remainingWaitMs(now: Long): Long = (blockedUntil - now).coerceAtLeast(0)
+    fun restore(failures: Int, blockedUntil: Long) {
+        this.failures = failures
+        this.blockedUntil = blockedUntil
+    }
+
+    fun remainingWaitMs(now: Long): Long {
+        // A wait longer than a full one means the clock went back; don't lock out for that long.
+        if (blockedUntil - now > waitMs) blockedUntil = now + waitMs
+        return (blockedUntil - now).coerceAtLeast(0)
+    }
 
     fun recordFailure(now: Long) {
         failures++
@@ -93,6 +109,21 @@ class AppLockStore(context: Context) {
         dataStore.edit {
             it.remove(PIN_HASH)
             it.remove(BIOMETRIC)
+            it.remove(FAILURES)
+            it.remove(BLOCKED_UNTIL)
+        }
+    }
+
+    /** Loads the saved wrong-PIN count and lockout, so swiping the app away doesn't reset them. */
+    suspend fun restoreAttempts(attempts: PinAttempts) {
+        val prefs = dataStore.data.first()
+        attempts.restore(prefs[FAILURES] ?: 0, prefs[BLOCKED_UNTIL] ?: 0L)
+    }
+
+    suspend fun saveAttempts(attempts: PinAttempts) {
+        dataStore.edit {
+            it[FAILURES] = attempts.failures
+            it[BLOCKED_UNTIL] = attempts.blockedUntil
         }
     }
 
@@ -103,6 +134,8 @@ class AppLockStore(context: Context) {
     private companion object {
         val PIN_HASH = stringPreferencesKey("app_lock_pin_hash")
         val BIOMETRIC = booleanPreferencesKey("app_lock_biometric")
+        val FAILURES = intPreferencesKey("app_lock_failures")
+        val BLOCKED_UNTIL = longPreferencesKey("app_lock_blocked_until")
     }
 }
 
