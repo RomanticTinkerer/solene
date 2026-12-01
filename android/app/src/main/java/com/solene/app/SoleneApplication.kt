@@ -43,7 +43,8 @@ class SoleneApplication : Application() {
         // Keep home screen widgets up to date when day logs or discreet mode change.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             cycleRepository.updates.collect {
-                CycleWidgetProvider.requestUpdate(this@SoleneApplication)
+                // A widget failure must not stop later updates.
+                runCatching { CycleWidgetProvider.requestUpdate(this@SoleneApplication) }
             }
         }
     }

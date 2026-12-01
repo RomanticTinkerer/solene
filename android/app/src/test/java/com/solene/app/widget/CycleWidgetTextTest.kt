@@ -55,4 +55,16 @@ class CycleWidgetTextTest {
             buildCycleWidgetText(cycleDay = 4, daysUntilPeriod = null, discreet = false),
         )
     }
+
+    @Test
+    fun pregnancyShowsPregnancyModeUnlessDiscreet() {
+        assertEquals(
+            CycleWidgetText("Solene", "Pregnancy mode"),
+            buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = false, pregnant = true),
+        )
+        assertEquals(
+            CycleWidgetText("Solene", "Tap to open"),
+            buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = true, pregnant = true),
+        )
+    }
 }

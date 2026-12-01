@@ -1,5 +1,6 @@
 package com.solene.app.widget
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -20,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class CycleWidgetText(
     val title: String,
@@ -34,6 +37,7 @@ fun buildCycleWidgetText(
     cycleDay: Int?,
     daysUntilPeriod: Int?,
     discreet: Boolean,
+    pregnant: Boolean = false,
 ): CycleWidgetText {
     if (discreet) {
         return CycleWidgetText(
@@ -41,6 +45,7 @@ fun buildCycleWidgetText(
             subtitle = "Tap to open",
         )
     }
+    if (pregnant) return CycleWidgetText(title = "Solene", subtitle = "Pregnancy mode")
     if (cycleDay == null || cycleDay <= 0) {
         return CycleWidgetText(
             title = "Solene",
@@ -79,28 +84,59 @@ class CycleWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         if (appWidgetIds.isEmpty()) return
+        scheduleMidnightUpdate(context, appWidgetIds)
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val entryPoint = EntryPointAccessors.fromApplication(
-                    context.applicationContext,
-                    WidgetEntryPoint::class.java,
-                )
-                val repo = entryPoint.cycleRepository()
-                val prefs = entryPoint.userPreferencesRepository()
-                // Wait until the repository has loaded its snapshot from DataStore.
-                repo.updates.first()
-                val discreet = prefs.userProfile.first().discreetNotifications
-                val text = buildCycleWidgetText(
-                    cycleDay = repo.getCurrentCycleDayNumber(),
-                    daysUntilPeriod = repo.getFertilityStatus().daysUntilNextPeriod,
-                    discreet = discreet,
-                )
-                appWidgetManager.updateAppWidget(appWidgetIds, buildRemoteViews(context, text))
+                runCatching { update(context, appWidgetManager, appWidgetIds) }
             } finally {
                 pendingResult.finish()
             }
         }
+    }
+
+    override fun onDisabled(context: Context) {
+        PendingIntent.getBroadcast(
+            context,
+            MIDNIGHT_REQUEST_CODE,
+            updateIntent(context, intArrayOf()),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )?.let { context.getSystemService(AlarmManager::class.java)?.cancel(it) }
+    }
+
+    /**
+     * The cycle day changes at midnight but nothing else triggers an update then,
+     * so ask for one just after. Inexact, so no exact-alarm permission.
+     */
+    private fun scheduleMidnightUpdate(context: Context, ids: IntArray) {
+        val nextMidnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
+            .plusMinutes(1).toInstant().toEpochMilli()
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            MIDNIGHT_REQUEST_CODE,
+            updateIntent(context, ids),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        context.getSystemService(AlarmManager::class.java)?.set(AlarmManager.RTC, nextMidnight, pendingIntent)
+    }
+
+    private suspend fun update(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        val entryPoint = EntryPointAccessors.fromApplication(
+            context.applicationContext,
+            WidgetEntryPoint::class.java,
+        )
+        val repo = entryPoint.cycleRepository()
+        val prefs = entryPoint.userPreferencesRepository()
+        // Wait until the repository has loaded its snapshot from DataStore.
+        repo.updates.first()
+        val discreet = prefs.userProfile.first().discreetNotifications
+        val text = buildCycleWidgetText(
+            cycleDay = repo.getCurrentCycleDayNumber(),
+            daysUntilPeriod = repo.getFertilityStatus().daysUntilNextPeriod,
+            discreet = discreet,
+            pregnant = repo.getActivePregnancy() != null,
+        )
+        appWidgetManager.updateAppWidget(appWidgetIds, buildRemoteViews(context, text))
     }
 
     private fun buildRemoteViews(context: Context, text: CycleWidgetText): RemoteViews {
@@ -120,15 +156,20 @@ class CycleWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        fun requestUpdate(context: Context) {
-            val manager = AppWidgetManager.getInstance(context)
-            val ids = manager.getAppWidgetIds(ComponentName(context, CycleWidgetProvider::class.java))
-            if (ids.isEmpty()) return
-            val intent = Intent(context, CycleWidgetProvider::class.java).apply {
+        private const val MIDNIGHT_REQUEST_CODE = 0x5011
+
+        private fun updateIntent(context: Context, ids: IntArray) =
+            Intent(context, CycleWidgetProvider::class.java).apply {
                 action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
             }
-            context.sendBroadcast(intent)
+
+        fun requestUpdate(context: Context) {
+            // Null on devices without widget support.
+            val manager = AppWidgetManager.getInstance(context) ?: return
+            val ids = manager.getAppWidgetIds(ComponentName(context, CycleWidgetProvider::class.java))
+            if (ids.isEmpty()) return
+            context.sendBroadcast(updateIntent(context, ids))
         }
     }
 }
