@@ -106,6 +106,48 @@ fun SettingsScreen(
         showShortToast(feedback.message)
         viewModel.clearDevTapFeedback()
     }
+
+    // Backup restore picker and feedback
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        viewModel.onBackupFileSelected {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: error("Unreadable file")
+        }
+    }
+    LaunchedEffect(uiState.restoreMessage) {
+        val message = uiState.restoreMessage ?: return@LaunchedEffect
+        showShortToast(message)
+        viewModel.clearRestoreMessage()
+    }
+    uiState.pendingRestoreDays?.let { days ->
+        val noun = if (days.size == 1) "day" else "days"
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissBackupRestore() },
+            title = { Text("Restore backup") },
+            text = {
+                Text("Restore ${days.size} $noun from this backup? Days already logged on the same dates will be replaced.")
+            },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmBackupRestore() }) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissBackupRestore() }) { Text("Cancel") }
+            },
+        )
+    }
+    uiState.restoreError?.let { error ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissRestoreError() },
+            title = { Text("Could not restore backup") },
+            text = { Text(error) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissRestoreError() }) { Text("OK") }
+            },
+        )
+    }
     val sendTestNotification: (() -> Unit) -> Unit = { send ->
         enableReminder {
             if (areNotificationsAllowed(context)) {
@@ -684,6 +726,24 @@ fun SettingsScreen(
                     }
                 }
             }
+
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Restore from backup
+            ListItem(
+                headlineContent = { Text("Restore from backup", style = MaterialTheme.typography.bodyLarge) },
+                supportingContent = {
+                    Text(
+                        "Import day logs from a Solene JSON file",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.Outlined.FileUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
+                modifier = Modifier.clickable { restoreLauncher.launch(arrayOf("application/json")) },
+            )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 

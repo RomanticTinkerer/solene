@@ -10,20 +10,42 @@ import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.pregnancy.PregnancyDates
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.CervixFirmness
+import com.solene.app.domain.model.CervixOpening
+import com.solene.app.domain.model.CervixPosition
+import com.solene.app.domain.model.CervixState
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.DesireLevel
+import com.solene.app.domain.model.Exercise
+import com.solene.app.domain.model.Medication
+import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.MucusQuality
+import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.SexActivity
+import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderTime
 import com.solene.app.ui.log.DayLogSection
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -77,6 +99,10 @@ data class SettingsUiState(
     val showStartPregnancyDialog: Boolean = false,
     val showDueDatePicker: Boolean = false,
     val showEndPregnancyDialog: Boolean = false,
+    // Backup restore
+    val pendingRestoreDays: List<CycleDay>? = null,
+    val restoreError: String? = null,
+    val restoreMessage: String? = null,
 )
 
 data class DevTapFeedback(
@@ -455,6 +481,52 @@ class SettingsViewModel @Inject constructor(
             userPrefs.endPregnancy(endedDate, hideAfterEnd)
         }
     }
+
+    fun onBackupFileSelected(readText: suspend () -> String) {
+        viewModelScope.launch {
+            val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()
+            if (raw == null) {
+                _uiState.value = _uiState.value.copy(restoreError = "Could not read the selected file")
+                return@launch
+            }
+            prepareBackupRestore(raw)
+        }
+    }
+
+    internal fun prepareBackupRestore(raw: String) {
+        when (val result = parseJsonBackup(raw)) {
+            is BackupParseResult.Success -> _uiState.value = _uiState.value.copy(
+                pendingRestoreDays = result.days,
+                restoreError = null,
+            )
+            is BackupParseResult.Error -> _uiState.value = _uiState.value.copy(
+                pendingRestoreDays = null,
+                restoreError = result.message,
+            )
+        }
+    }
+
+    fun confirmBackupRestore() {
+        val days = _uiState.value.pendingRestoreDays ?: return
+        _uiState.value = _uiState.value.copy(pendingRestoreDays = null)
+        viewModelScope.launch {
+            val saved = cycleRepository.restoreCycleDays(days)
+            val noun = if (saved == 1) "day" else "days"
+            _uiState.value = _uiState.value.copy(restoreMessage = "Restored $saved $noun")
+        }
+    }
+
+    fun dismissBackupRestore() {
+        _uiState.value = _uiState.value.copy(pendingRestoreDays = null)
+    }
+
+    fun dismissRestoreError() {
+        _uiState.value = _uiState.value.copy(restoreError = null)
+    }
+
+    fun clearRestoreMessage() {
+        _uiState.value = _uiState.value.copy(restoreMessage = null)
+    }
 }
 
 private val prettyExportJson = Json { prettyPrint = true }
@@ -650,3 +722,105 @@ internal fun buildJsonExport(
     }
     return prettyExportJson.encodeToString(JsonObject.serializer(), export)
 }
+
+internal sealed interface BackupParseResult {
+    data class Success(val days: List<CycleDay>) : BackupParseResult
+    data class Error(val message: String) : BackupParseResult
+}
+
+private val backupImportJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
+
+@Serializable
+private data class JsonBackupRoot(
+    val app: String? = null,
+    @SerialName("cycle_days") val cycleDays: List<JsonBackupDay>? = null,
+)
+
+@Serializable
+private data class JsonBackupDay(
+    val date: String,
+    @SerialName("cycle_day") val cycleDay: Int? = null,
+    val bleeding: String? = null,
+    @SerialName("bleeding_excluded") val bleedingExcluded: Boolean = false,
+    val temperature: Double? = null,
+    @SerialName("temperature_excluded") val temperatureExcluded: Boolean = false,
+    val mucus: String? = null,
+    val cervix: JsonBackupCervix? = null,
+    val mood: JsonElement? = null,
+    val pain: List<String> = emptyList(),
+    val symptoms: List<String> = emptyList(),
+    val medication: List<String> = emptyList(),
+    val exercise: List<String> = emptyList(),
+    val desire: String? = null,
+    val note: String? = null,
+    val tags: List<String> = emptyList(),
+    val sex: String? = null,
+    @SerialName("ovulation_test") val ovulationTest: String? = null,
+    @SerialName("pregnancy_test") val pregnancyTest: String? = null,
+    @SerialName("period_products") val periodProducts: List<String> = emptyList(),
+)
+
+@Serializable
+private data class JsonBackupCervix(
+    val opening: String? = null,
+    val firmness: String? = null,
+    val position: String? = null,
+)
+
+internal fun parseJsonBackup(raw: String): BackupParseResult {
+    val root = runCatching { backupImportJson.decodeFromString<JsonBackupRoot>(raw) }.getOrNull()
+        ?: return BackupParseResult.Error("Not a valid JSON backup file")
+    if (!root.app.equals("Solene", ignoreCase = true) || root.cycleDays == null) {
+        return BackupParseResult.Error("This file is not a Solene backup")
+    }
+    val parsedDays = root.cycleDays.map { dto ->
+        val date = runCatching { LocalDate.parse(dto.date) }.getOrNull()
+            ?: return BackupParseResult.Error("Invalid date in backup: ${dto.date}")
+        val cervix = dto.cervix?.let { c ->
+            CervixState(
+                opening = c.opening.toEnumIgnoreCase<CervixOpening>(),
+                firmness = c.firmness.toEnumIgnoreCase<CervixFirmness>(),
+                position = c.position.toEnumIgnoreCase<CervixPosition>(),
+            ).takeUnless { it.isEmpty() }
+        }
+        CycleDay(
+            date = date,
+            cycleDayNumber = dto.cycleDay,
+            bleeding = dto.bleeding.toEnumIgnoreCase<BleedingIntensity>(),
+            bleedingExcluded = dto.bleedingExcluded,
+            periodProducts = dto.periodProducts.mapNotNull { it.toEnumIgnoreCase<PeriodProduct>() },
+            temperature = dto.temperature,
+            temperatureExcluded = dto.temperatureExcluded,
+            mucus = dto.mucus.toEnumIgnoreCase<MucusQuality>(),
+            cervix = cervix,
+            moods = dto.mood.toMoodStrings().mapNotNull { it.toEnumIgnoreCase<Mood>() }.distinct(),
+            pain = dto.pain.mapNotNull { it.toEnumIgnoreCase<PainType>() },
+            symptoms = dto.symptoms.mapNotNull { it.toEnumIgnoreCase<Symptom>() },
+            medication = dto.medication.mapNotNull { it.toEnumIgnoreCase<Medication>() },
+            exercise = dto.exercise.mapNotNull { it.toEnumIgnoreCase<Exercise>() },
+            desire = dto.desire.toEnumIgnoreCase<DesireLevel>(),
+            note = dto.note,
+            tags = dto.tags,
+            sex = dto.sex.toEnumIgnoreCase<SexActivity>(),
+            ovulationTest = dto.ovulationTest.toEnumIgnoreCase<TestResult>(),
+            pregnancyTest = dto.pregnancyTest.toEnumIgnoreCase<TestResult>(),
+        )
+    }
+    val validDays = parsedDays.filter { it.hasData() }.associateBy { it.date }.values.toList()
+    if (validDays.isEmpty()) {
+        return BackupParseResult.Error("No logged days found in this backup")
+    }
+    return BackupParseResult.Success(validDays)
+}
+
+private fun JsonElement?.toMoodStrings(): List<String> = when (this) {
+    is JsonArray -> mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content }
+    is JsonPrimitive -> if (isString) listOf(content) else emptyList()
+    else -> emptyList()
+}
+
+private inline fun <reified T : Enum<T>> String?.toEnumIgnoreCase(): T? =
+    this?.let { value -> enumValues<T>().firstOrNull { it.name.equals(value, ignoreCase = true) } }
