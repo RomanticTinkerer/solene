@@ -33,6 +33,7 @@ object ReminderSchedule {
 object ReminderTime {
     val DEFAULT: LocalTime = LocalTime.of(8, 0)
     val WELLBEING_DEFAULT: LocalTime = LocalTime.of(19, 0)
+    val PILL_DEFAULT: LocalTime = LocalTime.of(21, 0)
     private val stored = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
 
     fun parse(text: String, default: LocalTime = DEFAULT): LocalTime {

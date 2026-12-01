@@ -45,6 +45,10 @@ class ReminderNotifications @Inject constructor(
                     .setName("Evening well-being check")
                     .setDescription("An optional evening nudge based on your daily step goal")
                     .build(),
+                NotificationChannelCompat.Builder(CHANNEL_PILL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName("Pill reminder")
+                    .setDescription("A daily reminder on the active days of your pack")
+                    .build(),
             ),
         )
     }
@@ -100,6 +104,32 @@ class ReminderNotifications @Inject constructor(
         manager.cancel(ID_WELLBEING)
     }
 
+    fun showPillReminder(day: PillPackDay, date: LocalDate, discreet: Boolean = true) {
+        val copy = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet)
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val taken = PendingIntent.getBroadcast(
+            context,
+            REQUEST_PILL_TAKEN,
+            Intent(context, ReminderReceiver::class.java)
+                .setAction(ACTION_PILL_TAKEN)
+                .putExtra(EXTRA_DATE, date.toString()),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        post(
+            id = ID_PILL,
+            notification = builder(CHANNEL_PILL, open)
+                .setContentTitle(copy.title)
+                .setContentText(copy.text)
+                .addAction(0, "Taken", taken)
+                .build(),
+        )
+    }
+
+    fun cancelPillReminder() {
+        manager.cancel(ID_PILL)
+    }
+
     private fun quickLogAction(requestCode: Int, action: String): PendingIntent =
         PendingIntent.getBroadcast(
             context,
@@ -145,6 +175,11 @@ class ReminderNotifications @Inject constructor(
         const val ACTION_QUICK_LOG_CRAMPS = "com.solene.app.action.QUICK_LOG_CRAMPS"
         const val ACTION_QUICK_LOG_TIRED = "com.solene.app.action.QUICK_LOG_TIRED"
         const val ACTION_QUICK_LOG_UNMOTIVATED = "com.solene.app.action.QUICK_LOG_UNMOTIVATED"
+        const val ACTION_PILL_TAKEN = "com.solene.app.action.PILL_TAKEN"
+        const val EXTRA_DATE = "com.solene.app.extra.DATE"
+        private const val CHANNEL_PILL = "pill"
+        private const val ID_PILL = 4
+        private const val REQUEST_PILL_TAKEN = 104
         private const val CHANNEL_DAILY = "daily_log"
         private const val CHANNEL_PERIOD = "period"
         private const val CHANNEL_WELLBEING = "wellbeing_check"
@@ -161,6 +196,7 @@ internal sealed interface ReminderNotificationSpec {
     data object Daily : ReminderNotificationSpec
     data class Period(val nextPeriod: LocalDate, val today: LocalDate) : ReminderNotificationSpec
     data class Wellbeing(val copy: WellbeingNotificationCopy) : ReminderNotificationSpec
+    data class Pill(val day: PillPackDay) : ReminderNotificationSpec
 }
 
 internal data class NotificationCopy(
@@ -204,5 +240,10 @@ internal fun selectNotificationCopy(
             text = spec.copy.text,
             includeWellbeingActions = true,
         )
+    }
+    is ReminderNotificationSpec.Pill -> if (discreet) {
+        NotificationCopy(title = "Solene", text = "Time to check in")
+    } else {
+        NotificationCopy(title = "Time for your pill", text = "Pill ${spec.day.number} of ${spec.day.activeDays}")
     }
 }

@@ -3,6 +3,7 @@ package com.solene.app.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.repository.CycleRepository
@@ -13,6 +14,7 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /**
  * Receives reminder alarms, notification quick-log actions, plus boot, clock,
@@ -26,6 +28,7 @@ class ReminderReceiver : BroadcastReceiver() {
         fun reminderScheduler(): ReminderScheduler
         fun cycleRepository(): CycleRepository
         fun reminderNotifications(): ReminderNotifications
+        fun userPreferences(): UserPreferencesRepository
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -46,6 +49,12 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderNotifications.ACTION_QUICK_LOG_UNMOTIVATED -> {
                         entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.UNMOTIVATED)
                         entryPoint.reminderNotifications().cancelWellbeingReminder()
+                    }
+                    ReminderNotifications.ACTION_PILL_TAKEN -> {
+                        intent.getStringExtra(ReminderNotifications.EXTRA_DATE)
+                            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                            ?.let { entryPoint.userPreferences().markPillTaken(it) }
+                        entryPoint.reminderNotifications().cancelPillReminder()
                     }
                     else -> {
                         val scheduler = entryPoint.reminderScheduler()

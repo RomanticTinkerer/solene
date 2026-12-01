@@ -124,6 +124,19 @@ class ReminderNotificationsTest {
         }
     }
 
+    @Test
+    fun pillReminderShowsPackDayUnlessDiscreet() {
+        val day = PillPackDay(number = 12, activeDays = 21, breakDays = 7)
+        val full = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = false)
+        assertEquals("Time for your pill", full.title)
+        assertEquals("Pill 12 of 21", full.text)
+
+        val discreet = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = true)
+        assertEquals("Solene", discreet.title)
+        assertEquals("Time to check in", discreet.text)
+        assertFalse(discreet.text.contains("pill", ignoreCase = true))
+    }
+
     private fun assertNoSensitiveTerms(copy: NotificationCopy) {
         val combined = "${copy.title} ${copy.text}".lowercase()
         sensitiveTerms.forEach { term ->

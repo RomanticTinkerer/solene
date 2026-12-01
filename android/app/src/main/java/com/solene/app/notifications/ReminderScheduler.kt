@@ -77,6 +77,17 @@ class ReminderScheduler @Inject constructor(
                 null
             },
         )
+        val pillTime = ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT)
+        // ponytail: fires every day and stays quiet on break days, instead of working out the next active day.
+        setAlarm(
+            ACTION_PILL,
+            REQUEST_PILL,
+            if (active && profile.pillReminderEnabled && profile.pillPackStart != null) {
+                ReminderSchedule.nextDaily(now, pillTime)
+            } else {
+                null
+            },
+        )
     }
 
     /** Posts the reminder for a fired alarm unless it was turned off or is no longer needed. */
@@ -123,6 +134,14 @@ class ReminderScheduler @Inject constructor(
                     stepsToday = stepsToday,
                 )?.let { notifications.showWellbeingReminder(it, discreet = profile.discreetNotifications) }
             }
+            ACTION_PILL -> {
+                val today = LocalDate.now(clock)
+                val start = profile.pillPackStart ?: return
+                val day = pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, today) ?: return
+                if (profile.pillReminderEnabled && day.isActive && today.toString() !in profile.pillTakenDates) {
+                    notifications.showPillReminder(day, today, discreet = profile.discreetNotifications)
+                }
+            }
         }
     }
 
@@ -147,6 +166,8 @@ class ReminderScheduler @Inject constructor(
         const val ACTION_DAILY = "com.solene.app.action.DAILY_REMINDER"
         const val ACTION_PERIOD = "com.solene.app.action.PERIOD_REMINDER"
         const val ACTION_WELLBEING = "com.solene.app.action.WELLBEING_CHECK"
+        const val ACTION_PILL = "com.solene.app.action.PILL_REMINDER"
+        private const val REQUEST_PILL = 4
         private const val REQUEST_DAILY = 1
         private const val REQUEST_PERIOD = 2
         private const val REQUEST_WELLBEING = 3
