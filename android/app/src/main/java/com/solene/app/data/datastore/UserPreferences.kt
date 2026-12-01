@@ -76,6 +76,8 @@ data class UserProfile(
     val plainAppIcon: Boolean = true,
     /** Day log sections the user turned off in Settings, by DayLogSection name. */
     val hiddenDayLogSections: Set<String> = emptySet(),
+    /** Pill, patch, ring, implant or hormonal IUD: fertility estimates are hidden. */
+    val hormonalBirthControl: Boolean = false,
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
@@ -154,6 +156,7 @@ object PreferenceKeys {
     val KICK_SESSIONS = stringPreferencesKey("kick_sessions")
     val PLAIN_APP_ICON = booleanPreferencesKey("plain_app_icon")
     val HIDDEN_DAY_LOG_SECTIONS = stringSetPreferencesKey("hidden_day_log_sections")
+    val HORMONAL_BIRTH_CONTROL = booleanPreferencesKey("hormonal_birth_control")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -301,6 +304,7 @@ class UserPreferencesRepository(
                 ?: PredictionPolicy.AUTO,
             plainAppIcon = prefs[PreferenceKeys.PLAIN_APP_ICON] ?: true,
             hiddenDayLogSections = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty(),
+            hormonalBirthControl = prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] ?: false,
         )
     }
 
@@ -489,6 +493,12 @@ class UserPreferencesRepository(
         dataStore.edit { prefs ->
             val current = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty()
             prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS] = if (hidden) current + section else current - section
+        }
+    }
+
+    suspend fun updateHormonalBirthControl(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = enabled
         }
     }
 

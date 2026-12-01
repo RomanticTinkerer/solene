@@ -232,11 +232,15 @@ class UserCycleRepository @Inject constructor(
             daysUntilNextPeriod = prediction?.let { ChronoUnit.DAYS.between(today, it.predictedNextPeriod).toInt() },
             usedOnDeviceModel = prediction?.usedOnDeviceModel == true,
         )
-        val secondary = FertilitySigns.fromSetting(profile().nfpMethod).secondary
-            ?: return unknown.copy(fertilityTracked = false)
+        val secondary = fertilitySigns()
+            ?: return unknown.copy(fertilityTracked = false, pausedForBirthControl = profile().hormonalBirthControl)
         val day = FertilityRules.forDay(today, loggedDays(), periodStarts(), secondary) ?: return unknown
         return unknown.copy(phase = day.phase, status = day.level, statusText = day.text)
     }
+
+    /** The one gate for fertility estimates: null when signs are off or the user is on hormonal birth control. */
+    private fun fertilitySigns() =
+        if (profile().hormonalBirthControl) null else FertilitySigns.fromSetting(profile().nfpMethod).secondary
 
     override fun getCycleStats(since: LocalDate?): CycleStats? {
         val current = snapshot.value ?: return null
@@ -292,7 +296,7 @@ class UserCycleRepository @Inject constructor(
     }
 
     override fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int> {
-        val secondary = FertilitySigns.fromSetting(profile().nfpMethod).secondary ?: return emptyMap()
+        val secondary = fertilitySigns() ?: return emptyMap()
         val today = LocalDate.now(clock)
         val starts = periodStarts()
         val pregnancyStarts = profile().pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.lastPeriodDate) }

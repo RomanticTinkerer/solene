@@ -18,6 +18,8 @@ data class FertilityStatus(
     val usedOnDeviceModel: Boolean = false,
     /** False when the user turned fertility signs off and only tracks periods. */
     val fertilityTracked: Boolean = true,
+    /** True when fertility estimates are off because the user is on hormonal birth control. */
+    val pausedForBirthControl: Boolean = false,
 )
 
 /** Only the symptothermal rules decide INFERTILE; predictions never do. */
