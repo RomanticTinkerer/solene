@@ -89,8 +89,6 @@ data class SettingsUiState(
     // Dialogs
     val showLicenseDialog: Boolean = false,
     val showPrivacyDialog: Boolean = false,
-    // Export trigger
-    val exportDataReady: String? = null,
     // Developer options
     val developerOptionsEnabled: Boolean = false,
     val simulatedDate: LocalDate? = null,
@@ -107,7 +105,7 @@ data class SettingsUiState(
     // Backup restore
     val pendingRestoreDays: List<CycleDay>? = null,
     val restoreError: String? = null,
-    val restoreMessage: String? = null,
+    val toastMessage: String? = null,
     // Pill reminder
     val pillReminderEnabled: Boolean = false,
     val pillReminderTime: LocalTime = ReminderTime.PILL_DEFAULT,
@@ -335,7 +333,8 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun triggerExport() {
+    /** Builds the export in the chosen format and hands it to [write], which runs on the IO dispatcher. */
+    fun exportTo(write: (String) -> Unit) {
         viewModelScope.launch {
             cycleRepository.updates.first()
             val days = cycleRepository.getLoggedDays()
@@ -353,12 +352,9 @@ class SettingsViewModel @Inject constructor(
                     kickSessions = kicks,
                 )
             }
-            _uiState.value = _uiState.value.copy(exportDataReady = data)
+            val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
+            _uiState.value = _uiState.value.copy(toastMessage = if (saved) "Export saved" else "Could not save the export")
         }
-    }
-
-    fun clearExportData() {
-        _uiState.value = _uiState.value.copy(exportDataReady = null)
     }
 
     fun openTimePicker(target: TimePickerTarget) {
@@ -570,7 +566,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = cycleRepository.restoreCycleDays(days)
             val noun = if (saved == 1) "day" else "days"
-            _uiState.value = _uiState.value.copy(restoreMessage = "Restored $saved $noun")
+            _uiState.value = _uiState.value.copy(toastMessage = "Restored $saved $noun")
         }
     }
 
@@ -582,8 +578,8 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(restoreError = null)
     }
 
-    fun clearRestoreMessage() {
-        _uiState.value = _uiState.value.copy(restoreMessage = null)
+    fun clearToastMessage() {
+        _uiState.value = _uiState.value.copy(toastMessage = null)
     }
 }
 

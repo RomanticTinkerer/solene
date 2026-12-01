@@ -51,7 +51,7 @@ import java.time.format.FormatStyle
  * Settings screen — fully functional M3 Expressive settings.
  *
  * Features:
- * - SplitButton for Export Data → launches Android share sheet
+ * - SplitButton for Export Data → saves a JSON or CSV file the user picks
  * - Daily and period reminders; enabling one asks for notification permission
  * - Reminder time → TimePicker dialog starting at the saved time
  * - SplitButton for NFP Method → dropdown selection
@@ -119,10 +119,10 @@ fun SettingsScreen(
                 ?: error("Unreadable file")
         }
     }
-    LaunchedEffect(uiState.restoreMessage) {
-        val message = uiState.restoreMessage ?: return@LaunchedEffect
+    LaunchedEffect(uiState.toastMessage) {
+        val message = uiState.toastMessage ?: return@LaunchedEffect
         showShortToast(message)
-        viewModel.clearRestoreMessage()
+        viewModel.clearToastMessage()
     }
     uiState.pendingRestoreDays?.let { days ->
         val noun = if (days.size == 1) "day" else "days"
@@ -161,17 +161,14 @@ fun SettingsScreen(
         }
     }
 
-    // Handle export share intent
-    LaunchedEffect(uiState.exportDataReady) {
-        uiState.exportDataReady?.let { data ->
-            val mimeType = if (uiState.exportFormat == ExportFormat.CSV) "text/csv" else "application/json"
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = mimeType
-                putExtra(Intent.EXTRA_TEXT, data)
-                putExtra(Intent.EXTRA_SUBJECT, "Solene Cycle Data Export")
-            }
-            context.startActivity(Intent.createChooser(intent, "Export cycle data"))
-            viewModel.clearExportData()
+    // Export saves a file the user picks, so large backups never go through an intent extra
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(if (uiState.exportFormat == ExportFormat.CSV) "text/csv" else "application/json"),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        viewModel.exportTo { data ->
+            val out = context.contentResolver.openOutputStream(uri) ?: error("No output stream")
+            out.bufferedWriter().use { it.write(data) }
         }
     }
 
@@ -715,7 +712,12 @@ fun SettingsScreen(
                     }
                     SoleneSplitButton(
                         leadingText = "Export",
-                        onLeadingClick = { viewModel.triggerExport() },
+                        onLeadingClick = {
+                            exportLauncher.launch(
+                                if (uiState.exportFormat == ExportFormat.CSV) "solene-export-${uiState.today}.csv"
+                                else "solene-backup-${uiState.today}.json",
+                            )
+                        },
                         expanded = uiState.isExportDropdownExpanded,
                         onTrailingClick = { viewModel.toggleExportDropdown() },
                     )
