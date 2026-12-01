@@ -186,6 +186,16 @@ fun HomeScreen(
                 }
             }
 
+            if (uiState.fertilityStatus?.pausedForBirthControl == true) {
+                Text(
+                    text = "Fertility estimates are off while on hormonal birth control",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             // ── Prediction Card (on-device XGBoost) ──
