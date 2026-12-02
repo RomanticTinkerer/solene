@@ -129,7 +129,7 @@ private fun percentileRounded(sorted: List<Int>, p: Double): Int {
     return (sorted[lo] + frac * (sorted[hi] - sorted[lo])).roundToInt()
 }
 
-private fun Enum<*>.displayLabel(): String = when (this) {
+internal fun Enum<*>.displayLabel(): String = when (this) {
     Mood.UNMOTIVATED -> "Low motivation"
     else -> name.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
 }
