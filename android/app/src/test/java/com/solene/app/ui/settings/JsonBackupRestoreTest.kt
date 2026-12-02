@@ -82,6 +82,57 @@ class JsonBackupRestoreTest {
     }
 
     @Test
+    fun roundTripsAllFieldsAndEveryEnumConstantThroughExportAndParse() {
+        val days = allEnumCycleDays()
+        val exported = buildJsonExport(
+            days = days,
+            pregnancies = emptyList(),
+            exportDate = LocalDate.of(2026, 9, 20),
+            appVersion = "1.0.0",
+        )
+        assertEquals(BackupParseResult.Success(days), parseJsonBackup(exported))
+    }
+
+    @Test
+    fun restoresLegacyBackupWithStringMoodAndNoNewKeys() {
+        val legacyJson = """
+            {
+              "app": "Solene",
+              "export_date": "2024-08-05",
+              "version": "0.9.0",
+              "cycle_days": [
+                {
+                  "date": "2024-08-01",
+                  "cycle_day": 1,
+                  "bleeding": "heavy",
+                  "temperature": 36.3,
+                  "mucus": "dry",
+                  "cervix": { "opening": "closed", "firmness": "firm", "position": "low" },
+                  "mood": "irritable",
+                  "pain": ["cramps", "nausea"],
+                  "desire": "medium",
+                  "note": "old backup"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val expected = CycleDay(
+            date = LocalDate.of(2024, 8, 1),
+            cycleDayNumber = 1,
+            bleeding = BleedingIntensity.HEAVY,
+            temperature = 36.3,
+            mucus = MucusQuality.DRY,
+            cervix = CervixState(CervixOpening.CLOSED, CervixFirmness.FIRM, CervixPosition.LOW),
+            moods = listOf(Mood.IRRITABLE),
+            pain = listOf(PainType.CRAMPS, PainType.NAUSEA),
+            desire = DesireLevel.MEDIUM,
+            note = "old backup",
+        )
+        assertEquals(BackupParseResult.Success(listOf(expected)), parseJsonBackup(legacyJson))
+    }
+
+    @Test
     fun ignoresUnknownKeysLoadsLegacyMoodStringAndDropsUnknownEnums() {
         val legacyJson = """
             {
@@ -91,11 +142,24 @@ class JsonBackupRestoreTest {
                 {
                   "date": "2025-05-03",
                   "bleeding": "not_a_real_intensity",
+                  "period_products": ["cup", "unknown_product"],
+                  "mucus": "unknown_mucus",
                   "mood": "happy",
                   "pain": ["cramps", "unknown_pain"],
-                  "cervix": { "opening": "unknown_opening", "firmness": "soft", "extra": true },
+                  "symptoms": ["acne", "unknown_symptom"],
+                  "medication": ["antibiotics", "unknown_med"],
+                  "exercise": ["yoga", "unknown_exercise"],
+                  "desire": "unknown_desire",
+                  "sex": "unknown_sex",
+                  "ovulation_test": "unknown_test",
+                  "pregnancy_test": "positive",
+                  "cervix": { "opening": "unknown_opening", "firmness": "soft", "position": "unknown_pos", "extra": true },
                   "note": "legacy entry",
                   "future_field": "ignored"
+                },
+                {
+                  "date": "2025-05-04",
+                  "bleeding": "unknown_only"
                 }
               ]
             }
@@ -106,8 +170,13 @@ class JsonBackupRestoreTest {
         val expected = CycleDay(
             date = LocalDate.of(2025, 5, 3),
             bleeding = null,
+            periodProducts = listOf(PeriodProduct.CUP),
             moods = listOf(Mood.HAPPY),
             pain = listOf(PainType.CRAMPS),
+            symptoms = listOf(Symptom.ACNE),
+            medication = listOf(Medication.ANTIBIOTICS),
+            exercise = listOf(Exercise.YOGA),
+            pregnancyTest = TestResult.POSITIVE,
             cervix = CervixState(firmness = CervixFirmness.SOFT),
             note = "legacy entry",
         )
@@ -115,21 +184,35 @@ class JsonBackupRestoreTest {
     }
 
     @Test
-    fun returnsErrorForGarbageAndNonSoleneInput() {
-        val badInputs = listOf(
-            "",
-            "{not valid json",
-            "[1, 2, 3]",
-            """{"foo": "bar"}""",
-            """{"app": "OtherApp", "cycle_days": [{"date": "2026-01-01", "note": "hi"}]}""",
-            """{"app": "Solene"}""",
-            """{"app": "Solene", "cycle_days": []}""",
-            """{"app": "Solene", "cycle_days": [{"date": "not-a-date", "note": "hi"}]}""",
+    fun returnsSpecificErrorForEachInvalidBackupShape() {
+        val expectedErrors = listOf(
+            "" to "Not a valid JSON backup file",
+            "{not valid json" to "Not a valid JSON backup file",
+            "[1, 2, 3]" to "Not a valid JSON backup file",
+            """{"foo": "bar"}""" to "This file is not a Solene backup",
+            """{"app": "OtherApp", "cycle_days": [{"date": "2026-01-01", "note": "hi"}]}""" to "This file is not a Solene backup",
+            """{"app": "Solene"}""" to "This file is not a Solene backup",
+            """{"app": "Solene", "cycle_days": []}""" to "No logged days found in this backup",
+            """{"app": "Solene", "cycle_days": [{"date": "2026-01-01", "bleeding": "unknown"}]}""" to "No logged days found in this backup",
+            """{"app": "Solene", "cycle_days": [{"date": "not-a-date", "note": "hi"}]}""" to "Invalid date in backup: not-a-date",
         )
 
-        badInputs.forEach { input ->
-            assertTrue("Expected error for: $input", parseJsonBackup(input) is BackupParseResult.Error)
+        expectedErrors.forEach { (input, message) ->
+            assertEquals("Input: $input", BackupParseResult.Error(message), parseJsonBackup(input))
         }
+    }
+
+    @Test
+    fun allowsPregnancyOnlyBackupWithZeroCycleDays() {
+        val pregnancy = PregnancyRecord("p1", "2026-01-01", "2026-10-08")
+        val raw = """
+            {
+              "app": "Solene",
+              "cycle_days": [],
+              "pregnancies": [{"id": "p1", "last_period_date": "2026-01-01", "due_date": "2026-10-08", "extra": 1}]
+            }
+        """.trimIndent()
+        assertEquals(BackupParseResult.Success(emptyList(), listOf(pregnancy)), parseJsonBackup(raw))
     }
 
     @Test
@@ -174,5 +257,41 @@ class JsonBackupRestoreTest {
         assertEquals("120 days", restoreSummary(120, 0))
         assertEquals("1 day and 1 pregnancy", restoreSummary(1, 1))
         assertEquals("0 days and 2 pregnancies", restoreSummary(0, 2))
+    }
+}
+
+internal fun allEnumCycleDays(): List<CycleDay> {
+    val dayCount = 6
+    fun <T> slice(entries: List<T>, day: Int): List<T> =
+        if (entries.size <= dayCount) listOf(entries[day % entries.size])
+        else entries.filterIndexed { index, _ -> index % dayCount == day }
+
+    return (0 until dayCount).map { i ->
+        CycleDay(
+            date = LocalDate.of(2026, 4, 1).plusDays(i.toLong()),
+            cycleDayNumber = i + 1,
+            bleeding = BleedingIntensity.entries[i % BleedingIntensity.entries.size],
+            bleedingExcluded = true,
+            periodProducts = slice(PeriodProduct.entries, i),
+            temperature = 36.15 + i * 0.1,
+            temperatureExcluded = true,
+            mucus = MucusQuality.entries[i % MucusQuality.entries.size],
+            cervix = CervixState(
+                opening = CervixOpening.entries[i % CervixOpening.entries.size],
+                firmness = CervixFirmness.entries[i % CervixFirmness.entries.size],
+                position = CervixPosition.entries[i % CervixPosition.entries.size],
+            ),
+            moods = slice(Mood.entries, i),
+            pain = slice(PainType.entries, i),
+            symptoms = slice(Symptom.entries, i),
+            medication = slice(Medication.entries, i),
+            exercise = slice(Exercise.entries, i),
+            desire = DesireLevel.entries[i % DesireLevel.entries.size],
+            note = "Note day $i, \"quoted\"",
+            tags = listOf("tag-$i", "shared"),
+            sex = SexActivity.entries[i % SexActivity.entries.size],
+            ovulationTest = TestResult.entries[i % TestResult.entries.size],
+            pregnancyTest = TestResult.entries[(i + 1) % TestResult.entries.size],
+        )
     }
 }
