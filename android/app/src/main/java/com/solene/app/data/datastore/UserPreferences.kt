@@ -23,6 +23,7 @@ import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TrackingGoal
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -86,6 +87,7 @@ data class UserProfile(
     val hiddenDayLogSections: Set<String> = emptySet(),
     /** Pill, patch, ring, implant or hormonal IUD: fertility estimates are hidden. */
     val hormonalBirthControl: Boolean = false,
+    val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
@@ -171,6 +173,7 @@ object PreferenceKeys {
     val PLAIN_APP_ICON = booleanPreferencesKey("plain_app_icon")
     val HIDDEN_DAY_LOG_SECTIONS = stringSetPreferencesKey("hidden_day_log_sections")
     val HORMONAL_BIRTH_CONTROL = booleanPreferencesKey("hormonal_birth_control")
+    val TRACKING_GOAL = stringPreferencesKey("tracking_goal")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -327,6 +330,7 @@ class UserPreferencesRepository(
             plainAppIcon = prefs[PreferenceKeys.PLAIN_APP_ICON] ?: true,
             hiddenDayLogSections = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty(),
             hormonalBirthControl = prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] ?: false,
+            trackingGoal = prefs[PreferenceKeys.TRACKING_GOAL]?.let { runCatching { TrackingGoal.valueOf(it) }.getOrNull() } ?: TrackingGoal.CYCLE,
         )
     }
 
@@ -660,6 +664,12 @@ class UserPreferencesRepository(
             prefs.editJsonList<KickSession>(PreferenceKeys.KICK_SESSIONS) { current ->
                 mergeById(current, kickSessions) { it.id }.sortedBy { it.startedAtEpochMs }
             }
+        }
+    }
+
+    suspend fun updateTrackingGoal(goal: TrackingGoal) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.TRACKING_GOAL] = goal.name
         }
     }
 }
