@@ -1,7 +1,9 @@
 package com.solene.app.data.insights
 
+import com.solene.app.domain.model.TrackingGoal
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDate
 
 class CycleChangesTest {
 
@@ -93,5 +95,37 @@ class CycleChangesTest {
             cycleChangeNotices(emptyList(), null, 90),
         )
         assertEquals(emptyList<String>(), cycleChangeNotices(emptyList(), null, 89))
+    }
+
+    @Test
+    fun perimenopauseSkipsIrregularCycleNoticesButKeepsLongPeriod() {
+        val peri = TrackingGoal.PERIMENOPAUSE
+        assertEquals(emptyList<String>(), cycleChangeNotices(listOf(50, 22, 34, 26, 30, 90), null, 200, peri))
+        assertEquals(
+            listOf("Your last period lasted 9 days. Periods usually last up to 7."),
+            cycleChangeNotices(listOf(28, 70), 9, null, peri),
+        )
+        // other goals keep the default notices
+        assertEquals(
+            cycleChangeNotices(listOf(28, 41), 9, 90),
+            cycleChangeNotices(listOf(28, 41), 9, 90, TrackingGoal.TRYING_TO_CONCEIVE),
+        )
+    }
+
+    @Test
+    fun bleedingAfterAYearOnlyFlaggedInPerimenopauseMode() {
+        val notice = "You logged bleeding after a year without periods. Please see a doctor about this."
+        val start = LocalDate.of(2025, 1, 1)
+        val afterGap = start.plusDays(366)
+        fun notices(dates: List<LocalDate>, goal: TrackingGoal = TrackingGoal.PERIMENOPAUSE) =
+            cycleChangeNotices(emptyList(), null, null, goal, dates)
+
+        assertEquals(listOf(notice), notices(listOf(start.minusDays(1), start, afterGap)))
+        assertEquals(listOf(notice), notices(listOf(start, afterGap, afterGap.plusDays(40), afterGap.plusDays(365))))
+        assertEquals(emptyList<String>(), notices(listOf(start, start.plusDays(365))))
+        assertEquals(emptyList<String>(), notices(listOf(afterGap)))
+        // an old gap, followed by over a year of bleeding, is not flagged
+        assertEquals(emptyList<String>(), notices(listOf(start, afterGap, afterGap.plusDays(40), afterGap.plusDays(366))))
+        assertEquals(emptyList<String>(), notices(listOf(start, afterGap), TrackingGoal.CYCLE))
     }
 }

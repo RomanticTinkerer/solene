@@ -2,6 +2,8 @@ package com.solene.app.ui.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.SymptomPattern
 import com.solene.app.data.insights.findSymptomPatterns
@@ -13,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
@@ -49,15 +52,20 @@ enum class TimeRange(val label: String, val months: Long?) {
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
+    private val userPrefs: UserPreferencesRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(StatsUiState(isLoading = true))
     val uiState: StateFlow<StatsUiState> = _uiState.asStateFlow()
+    private var profile = UserProfile()
 
     init {
         viewModelScope.launch {
-            cycleRepository.updates.collect { loadStats() }
+            combine(cycleRepository.updates, userPrefs.userProfile) { _, p -> p }.collect {
+                profile = it
+                loadStats()
+            }
         }
     }
 
@@ -85,6 +93,9 @@ class StatsViewModel @Inject constructor(
             cycleLengths = all?.cycleLengths.orEmpty(),
             lastPeriodLength = all?.lastPeriodLength ?: firstPeriodLength(),
             daysSinceLastStart = cycleRepository.getCurrentCycleDayNumber()?.minus(1),
+            goal = profile.trackingGoal,
+            bleedingDates = cycleRepository.getLoggedDays().filter { it.bleeding != null }.map { it.date } +
+                listOfNotNull(profile.lastPeriodDate),
         )
     }
 
