@@ -1,6 +1,7 @@
 package com.solene.app.data.prediction
 
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.MucusQuality
@@ -227,6 +228,40 @@ class CyclePredictionEngineTest {
         )
         assertEquals(17, both.predictedOvulationDay)
         assertEquals(PredictionSource.MEASURED, both.ovulationSource)
+    }
+
+    @Test
+    fun pastOvulationsMixLhAndTemperaturePerCycle() {
+        val starts = listOf(start.minusDays(87), start.minusDays(58), start.minusDays(29), start)
+        fun positive(cycleStart: LocalDate, day: Int) =
+            CycleDay(cycleStart.plusDays(day - 1L), ovulationTest = TestResult.POSITIVE)
+        val days = symptoCycle(starts[0], days = 29, ovulationDay = 13) +
+            // LH only: surge on day 15, ovulation day 16
+            positive(starts[1], 15) +
+            // both: the temperature shift (15) beats the LH surge (ovulation 11)
+            symptoCycle(starts[2], days = 29, ovulationDay = 15)
+                .map { if (it.date == starts[2].plusDays(9)) it.copy(ovulationTest = TestResult.POSITIVE) else it }
+        fun predictWith(nfpMethod: String) = requireNotNull(
+            engine.predict(
+                profile(average = 29).copy(nfpMethod = nfpMethod),
+                days,
+                start,
+                today,
+                history = listOf(29, 29, 29),
+                periodStarts = starts,
+            ),
+        )
+
+        // median of 13, 16, 15
+        val mixed = predictWith(FertilitySigns.MUCUS.label)
+        assertEquals(15, mixed.predictedOvulationDay)
+        assertEquals(PredictionSource.USER_AVERAGE, mixed.ovulationSource)
+
+        // signs off: temperatures are ignored but LH tests still count, median of 16 and 11
+        val lhOnly = predictWith(FertilitySigns.OFF.label)
+        assertEquals(14, lhOnly.predictedOvulationDay)
+        // ovulation never moves the period
+        assertEquals(mixed.predictedNextPeriod, lhOnly.predictedNextPeriod)
     }
 
     @Test
