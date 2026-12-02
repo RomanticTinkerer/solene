@@ -5,10 +5,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.PregnantWoman
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,10 +30,11 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.notifications.WellbeingNotificationCopy
 import com.solene.app.ui.components.CycleProgressRing
-import com.solene.app.ui.components.SoleneButtonSmall
+import com.solene.app.ui.components.ExpressiveCard
+import com.solene.app.ui.components.HeroBlob
+import com.solene.app.ui.components.ShapeIconBadge
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
-import com.solene.app.ui.components.SoleneInfoCard
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -41,6 +48,7 @@ import java.time.format.DateTimeFormatter
  * - Period prediction card
  * - XLarge "Log Today" hero button (five-size scale)
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     onLogDay: (LocalDate) -> Unit,
@@ -91,10 +99,11 @@ fun HomeScreen(
         Text(
             text = uiState.todayFormatted,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         val activeDueDate = uiState.activePregnancyDueDate
         if (activeDueDate != null) {
@@ -116,11 +125,14 @@ fun HomeScreen(
         } else {
             // ── Hero: Wavy Circular Progress Ring ──
             if (uiState.cycleLength > 0 && uiState.cycleDayNumber > 0) {
-                CycleProgressRing(
+                CycleHero(
                     progress = uiState.cycleProgress,
                     cycleDayNumber = uiState.cycleDayNumber,
                     totalDays = uiState.cycleLength,
-                    modifier = Modifier.size(220.dp),
+                    phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let {
+                        "Phase ${it.phase} · ${fertilityLabel(it.status)}"
+                    },
+                    nextPeriodText = uiState.daysUntilNextPeriod?.let(::nextPeriodText),
                 )
             } else {
                 Text(
@@ -145,86 +157,64 @@ fun HomeScreen(
                     FertilityLevel.FERTILE -> Icons.Filled.FavoriteBorder
                     else -> Icons.Filled.WaterDrop
                 }
-                val fertilityLabel = when (fertility.status) {
-                    FertilityLevel.FERTILE -> "Fertile"
-                    FertilityLevel.INFERTILE -> "Infertile"
-                    FertilityLevel.UNKNOWN -> "Unknown"
-                }
-
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.elevatedCardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    ),
+                ExpressiveCard(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    icon = fertilityIcon,
+                    iconShape = MaterialShapes.Clover4Leaf.toShape(),
+                    overline = "Fertility",
+                    title = "Phase ${fertility.phase} • ${fertilityLabel(fertility.status)}",
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Icon(
-                            imageVector = fertilityIcon,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(32.dp),
-                        )
-                        Column {
-                            Text(
-                                text = "Phase ${fertility.phase} • $fertilityLabel",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = fertility.statusText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                            )
-                        }
-                    }
+                    Text(
+                        text = fertility.statusText,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
 
             if (uiState.fertilityStatus?.pausedForBirthControl == true) {
-                Text(
-                    text = "Fertility estimates are off while on hormonal birth control",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Spacer(modifier = Modifier.height(12.dp))
+                ExpressiveCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    icon = Icons.Outlined.Medication,
+                    iconShape = MaterialShapes.Pill.toShape(),
+                    badgeColor = MaterialTheme.colorScheme.secondary,
+                    onBadgeColor = MaterialTheme.colorScheme.onSecondary,
+                    overline = "Birth control",
+                ) {
+                    Text(
+                        text = "Fertility estimates are off while on hormonal birth control",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             // ── Prediction Card (on-device XGBoost) ──
             uiState.daysUntilNextPeriod?.let { days ->
-                SoleneInfoCard(
-                    title = "Next Period",
-                    value = when {
-                        days > 1 -> "in $days days"
-                        days == 1 -> "Tomorrow"
-                        days == 0 -> "Expected today"
-                        days == -1 -> "1 day late"
-                        else -> "${-days} days late"
-                    },
-                    subtitle = buildString {
-                        uiState.fertilityStatus?.predictedNextPeriod?.let {
-                            append("Predicted: ${it.monthValue}/${it.dayOfMonth}")
-                        }
-                        append(
-                            if (uiState.fertilityStatus?.usedOnDeviceModel == true) {
-                                " · on-device model"
-                            } else {
-                                " · from your cycle history"
+                ExpressiveCard(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    icon = Icons.Outlined.Event,
+                    iconShape = MaterialShapes.Cookie7Sided.toShape(),
+                    overline = "Next period",
+                    title = nextPeriodText(days),
+                ) {
+                    Text(
+                        text = buildString {
+                            uiState.fertilityStatus?.predictedNextPeriod?.let {
+                                append("Predicted: ${it.monthValue}/${it.dayOfMonth}")
                             }
-                        )
-                    },
-                )
+                            append(
+                                if (uiState.fertilityStatus?.usedOnDeviceModel == true) {
+                                    " · on-device model"
+                                } else {
+                                    " · from your cycle history"
+                                }
+                            )
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
             }
 
             uiState.pmsWindowText?.let { PmsWindowCard(it) }
@@ -268,13 +258,13 @@ fun HomeScreen(
             Icon(
                 imageVector = if (uiState.todayLogged) Icons.Filled.Edit else Icons.Filled.Add,
                 contentDescription = null,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(26.dp),
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = if (uiState.todayLogged) "Edit today's log" else "Log Today",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
             )
         }
 
@@ -282,6 +272,7 @@ fun HomeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PregnancyHomeCard(
     gestationalAgeText: String,
@@ -293,7 +284,7 @@ private fun PregnancyHomeCard(
     val dueDateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
     ElevatedCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(36.dp),
         colors = CardDefaults.elevatedCardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
         ),
@@ -304,6 +295,14 @@ private fun PregnancyHomeCard(
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            ShapeIconBadge(
+                icon = Icons.Outlined.PregnantWoman,
+                shape = MaterialShapes.Cookie12Sided.toShape(),
+                container = MaterialTheme.colorScheme.primary,
+                content = MaterialTheme.colorScheme.onPrimary,
+                size = 72.dp,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "Pregnancy",
                 style = MaterialTheme.typography.labelLarge,
@@ -312,8 +311,8 @@ private fun PregnancyHomeCard(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = gestationalAgeText,
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 textAlign = TextAlign.Center,
             )
@@ -325,7 +324,13 @@ private fun PregnancyHomeCard(
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            SoleneButtonSmall(onClick = onUpdateDueDate) {
+            OutlinedButton(
+                onClick = onUpdateDueDate,
+                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            ) {
                 Text("Update due date")
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -354,7 +359,7 @@ private fun PregnancyHomeCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EveningCheckInCard(
     copy: WellbeingNotificationCopy,
@@ -364,51 +369,104 @@ private fun EveningCheckInCard(
     onLogToday: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
+    ExpressiveCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        icon = Icons.Outlined.Bedtime,
+        iconShape = MaterialShapes.Cookie6Sided.toShape(),
+        badgeColor = MaterialTheme.colorScheme.secondary,
+        onBadgeColor = MaterialTheme.colorScheme.onSecondary,
+        overline = "Evening check-in",
+        title = copy.title,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Text(
+            text = copy.text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Evening check-in",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = copy.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = copy.text,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AssistChip(onClick = onQuickLogCramps, label = { Text("Cramps") })
-                AssistChip(onClick = onQuickLogTired, label = { Text("Tired") })
-                AssistChip(onClick = onQuickLogUnmotivated, label = { Text("Low motivation") })
+            AssistChip(onClick = onQuickLogCramps, label = { Text("Cramps") })
+            AssistChip(onClick = onQuickLogTired, label = { Text("Tired") })
+            AssistChip(onClick = onQuickLogUnmotivated, label = { Text("Low motivation") })
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            TextButton(onClick = onDismiss) {
+                Text("Dismiss")
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Dismiss")
-                }
-                TextButton(onClick = onLogToday) {
-                    Text("Log day")
+            TextButton(onClick = onLogToday) {
+                Text("Log day")
+            }
+        }
+    }
+}
+
+private fun fertilityLabel(level: FertilityLevel): String = when (level) {
+    FertilityLevel.FERTILE -> "Fertile"
+    FertilityLevel.INFERTILE -> "Infertile"
+    FertilityLevel.UNKNOWN -> "Unknown"
+}
+
+private fun nextPeriodText(days: Int): String = when {
+    days > 1 -> "in $days days"
+    days == 1 -> "Tomorrow"
+    days == 0 -> "Expected today"
+    days == -1 -> "1 day late"
+    else -> "${-days} days late"
+}
+
+/** Cycle ring on a slowly turning blob, with the phase and a next period chip under it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CycleHero(
+    progress: Float,
+    cycleDayNumber: Int,
+    totalDays: Int,
+    phaseText: String?,
+    nextPeriodText: String?,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.size(300.dp), contentAlignment = Alignment.Center) {
+            HeroBlob(modifier = Modifier.fillMaxSize(), color = colors.primaryContainer)
+            CycleProgressRing(
+                progress = progress,
+                cycleDayNumber = cycleDayNumber,
+                totalDays = totalDays,
+                modifier = Modifier.size(216.dp),
+                color = colors.primary,
+                trackColor = colors.surfaceContainerLowest,
+                textColor = colors.onPrimaryContainer,
+                labelColor = colors.onPrimaryContainer,
+            )
+        }
+        phaseText?.let {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = it,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+        }
+        nextPeriodText?.let {
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(shape = CircleShape, color = colors.tertiary, contentColor = colors.onTertiary) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Filled.WaterDrop, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Next period: $it",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
                 }
             }
         }
