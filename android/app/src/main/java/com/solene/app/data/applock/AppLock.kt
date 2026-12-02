@@ -35,7 +35,8 @@ object PinHash {
         val parts = stored.split(":")
         if (parts.size != 2) return false
         val decoder = Base64.getDecoder()
-        val salt = runCatching { decoder.decode(parts[0]) }.getOrNull() ?: return false
+        // PBKDF2 throws on an empty salt, so a hash like ":abc" counts as no match.
+        val salt = runCatching { decoder.decode(parts[0]) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return false
         val hash = runCatching { decoder.decode(parts[1]) }.getOrNull() ?: return false
         return MessageDigest.isEqual(derive(pin, salt), hash)
     }
