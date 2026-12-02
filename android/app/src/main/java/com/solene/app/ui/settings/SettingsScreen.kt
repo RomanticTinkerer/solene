@@ -33,6 +33,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.importers.appImportPrompt
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.ui.components.SoleneButtonMedium
@@ -118,6 +119,38 @@ fun SettingsScreen(
             context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 ?: error("Unreadable file")
         }
+    }
+    val appImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        viewModel.onImportFileSelected {
+            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                ?: error("Unreadable file")
+        }
+    }
+    uiState.pendingAppImport?.let { import ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissAppImport() },
+            title = { Text("Import from ${import.source}") },
+            text = { Text(appImportPrompt(import)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmAppImport() }) { Text("Import") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissAppImport() }) { Text("Cancel") }
+            },
+        )
+    }
+    uiState.appImportMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissAppImport() },
+            title = { Text("Import from another app") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissAppImport() }) { Text("OK") }
+            },
+        )
     }
     LaunchedEffect(uiState.toastMessage) {
         val message = uiState.toastMessage ?: return@LaunchedEffect
@@ -758,6 +791,28 @@ fun SettingsScreen(
                     Icon(Icons.Outlined.FileUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 },
                 modifier = Modifier.clickable { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
+            )
+
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Import from another app
+            ListItem(
+                headlineContent = { Text("Import from another app", style = MaterialTheme.typography.bodyLarge) },
+                supportingContent = {
+                    Text(
+                        "Add days from a drip or Clue export",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = {
+                    Icon(Icons.Outlined.MoveToInbox, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                },
+                modifier = Modifier.clickable {
+                    appImportLauncher.launch(
+                        arrayOf("text/csv", "text/comma-separated-values", "application/json", "application/octet-stream", "text/*"),
+                    )
+                },
             )
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)

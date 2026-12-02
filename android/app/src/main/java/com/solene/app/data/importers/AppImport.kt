@@ -9,6 +9,9 @@ data class AppImport(
     val skippedEntries: Int,
 )
 
+/** A drip CSV or a Clue JSON export, or null when the file is neither. */
+fun parseOtherAppExport(raw: String): AppImport? = parseDripCsv(raw) ?: parseClueExport(raw)
+
 fun appImportPrompt(import: AppImport): String =
     "Import ${dayCount(import.days.size)} from ${import.source}? Days you already logged are kept."
 

@@ -8,6 +8,9 @@ import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.importers.AppImport
+import com.solene.app.data.importers.appImportResult
+import com.solene.app.data.importers.parseOtherAppExport
 import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
@@ -110,6 +113,9 @@ data class SettingsUiState(
     val pendingRestore: BackupParseResult.Success? = null,
     val restoreError: String? = null,
     val toastMessage: String? = null,
+    // Import from another app
+    val pendingAppImport: AppImport? = null,
+    val appImportMessage: String? = null,
     // Pill reminder
     val pillReminderEnabled: Boolean = false,
     val pillReminderTime: LocalTime = ReminderTime.PILL_DEFAULT,
@@ -586,6 +592,42 @@ class SettingsViewModel @Inject constructor(
 
     fun dismissRestoreError() {
         _uiState.value = _uiState.value.copy(restoreError = null)
+    }
+
+    /** Hands a Solene backup to the restore flow, otherwise reads it as a drip or Clue export. */
+    fun onImportFileSelected(readText: suspend () -> String) {
+        viewModelScope.launch {
+            val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()
+            if (raw == null) {
+                _uiState.value = _uiState.value.copy(appImportMessage = "Could not read the selected file")
+                return@launch
+            }
+            val backup = withContext(Dispatchers.Default) { parseJsonBackup(raw) }
+            if (backup is BackupParseResult.Success) {
+                _uiState.value = _uiState.value.copy(pendingRestore = backup, restoreError = null)
+                return@launch
+            }
+            val import = withContext(Dispatchers.Default) { parseOtherAppExport(raw) }
+            _uiState.value = when {
+                import == null -> _uiState.value.copy(appImportMessage = "This file isn't a drip or Clue export.")
+                import.days.isEmpty() ->
+                    _uiState.value.copy(appImportMessage = "There are no days to import in this ${import.source} export.")
+                else -> _uiState.value.copy(pendingAppImport = import)
+            }
+        }
+    }
+
+    fun confirmAppImport() {
+        val import = _uiState.value.pendingAppImport ?: return
+        _uiState.value = _uiState.value.copy(pendingAppImport = null)
+        viewModelScope.launch {
+            val saved = cycleRepository.saveMissingCycleDays(import.days)
+            _uiState.value = _uiState.value.copy(appImportMessage = appImportResult(saved, import))
+        }
+    }
+
+    fun dismissAppImport() {
+        _uiState.value = _uiState.value.copy(pendingAppImport = null, appImportMessage = null)
     }
 
     fun clearToastMessage() {
