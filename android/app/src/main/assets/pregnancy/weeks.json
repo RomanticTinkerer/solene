@@ -1,0 +1,264 @@
+{
+  "sources": [
+    "https://www.nhs.uk/pregnancy/week-by-week/",
+    "https://www.nhs.uk/start-for-life/pregnancy/week-by-week-guide-to-pregnancy/",
+    "https://www.acog.org/womens-health/faqs/how-your-fetus-grows-during-pregnancy"
+  ],
+  "earlyNote": "Your pregnancy is counted from the first day of your last period.",
+  "weeks": [
+    {
+      "week": 4,
+      "size": "about the size of a poppy seed, around 0.2 cm",
+      "baby": "The fertilized egg implants in the lining of your womb and starts forming the early embryo and placenta.",
+      "you": "You may notice a missed period, mild cramping, or tender breasts."
+    },
+    {
+      "week": 5,
+      "size": "about the size of a sesame seed, around 0.3 cm",
+      "baby": "The neural tube, which becomes the brain and spinal cord, and a tiny early heart tube begin to form.",
+      "you": "Tiredness, sore breasts, and needing to pee more often are common.",
+      "tip": "Take 400 micrograms of folic acid daily until week 12, along with vitamin D if advised."
+    },
+    {
+      "week": 6,
+      "size": "about the size of a lentil, around 0.5 cm",
+      "baby": "A tiny heartbeat begins, and small buds for arms and legs start to appear.",
+      "you": "Nausea, food aversions, and low energy can start around this week.",
+      "tip": "Contact a GP or midwife to arrange your antenatal care."
+    },
+    {
+      "week": 7,
+      "size": "about the size of a blueberry, around 1 cm",
+      "baby": "The brain grows quickly, and early facial features and limb buds take shape.",
+      "you": "Pregnancy nausea can happen at any time of day, and tiredness is common."
+    },
+    {
+      "week": 8,
+      "size": "about the size of a raspberry, around 1.6 cm",
+      "baby": "From this week the baby is called a fetus, and tiny fingers and toes start to form.",
+      "you": "Your womb is growing, and bloating, nausea, or mood shifts can appear.",
+      "tip": "Your first midwife booking appointment is usually planned by week 10."
+    },
+    {
+      "week": 9,
+      "size": "about the size of a grape, around 2.3 cm",
+      "baby": "Basic organs are in place, eyelids begin to form, and tiny movements start.",
+      "you": "Tiredness and nausea often feel strongest around weeks 9 and 10."
+    },
+    {
+      "week": 10,
+      "size": "about the size of a strawberry, around 3.1 cm",
+      "baby": "Tiny fingernails, toenails, and earlobes begin forming, and the kidneys start to work.",
+      "you": "Your breasts may feel fuller and your waist can start to thicken.",
+      "tip": "Your booking appointment by week 10 covers routine blood tests and vaccines such as the seasonal flu shot."
+    },
+    {
+      "week": 11,
+      "size": "about the size of a fig, around 4.1 cm",
+      "baby": "The head makes up about half the baby's length, and bones begin to harden.",
+      "you": "Mood changes, bloating, and occasional headaches can happen as hormones shift."
+    },
+    {
+      "week": 12,
+      "size": "about the size of a lime, around 5 cm",
+      "baby": "Organs are formed, and the baby can stretch and swallow amniotic fluid.",
+      "you": "Nausea may begin to ease soon, and your dating scan is usually offered around weeks 11 to 14.",
+      "tip": "Keep taking folic acid until the end of week 12."
+    },
+    {
+      "week": 13,
+      "size": "about the size of a peach, around 7.4 cm",
+      "baby": "Unique fingerprints start forming, and the vocal cords begin to develop.",
+      "you": "You are entering the second trimester, when energy often begins to return."
+    },
+    {
+      "week": 14,
+      "size": "about the size of a lemon, around 8.5 cm",
+      "baby": "The baby can make small facial movements, and fine hair called lanugo starts to grow.",
+      "you": "Breast soreness may ease, and a small bump can begin to show."
+    },
+    {
+      "week": 15,
+      "size": "about the size of an apple, around 10 cm",
+      "baby": "Bones grow stronger while the baby moves its arms and legs freely.",
+      "you": "A stuffy nose, sensitive gums, or mild backache can show up."
+    },
+    {
+      "week": 16,
+      "size": "about the size of an avocado, around 11.5 cm",
+      "baby": "The baby's eyes can make slow movements, and facial and limb muscles grow stronger.",
+      "you": "Your bump may look clearer now, and energy often feels steadier.",
+      "tip": "The whooping cough vaccine is offered from week 16 to help protect your baby after birth."
+    },
+    {
+      "week": 17,
+      "size": "about the size of a pear, around 13 cm",
+      "baby": "Fat starts to form under the skin, and the parts of the ear that support hearing develop.",
+      "you": "Achy twinges on the sides of your belly can happen as ligaments stretch."
+    },
+    {
+      "week": 18,
+      "size": "about the size of a bell pepper, around 14 cm",
+      "baby": "The baby yawns, stretches, and can start picking up muffled sounds.",
+      "you": "You may begin feeling light flutters, which usually start between weeks 16 and 24.",
+      "tip": "Your 20-week anatomy scan is usually booked between weeks 18 and 21."
+    },
+    {
+      "week": 19,
+      "size": "about the size of a mango, around 15 cm",
+      "baby": "A creamy protective layer called vernix begins covering the baby's skin.",
+      "you": "Backache, mild swelling, or darker patches on your skin can appear."
+    },
+    {
+      "week": 20,
+      "size": "about the size of a banana, around 25 cm",
+      "baby": "You are halfway through pregnancy, and the baby practices swallowing and larger movements.",
+      "you": "You may feel clearer kicks or flutters now, along with heartburn or leg cramps.",
+      "tip": "After your 20-week scan, let your midwife know if you have not felt movements by week 24."
+    },
+    {
+      "week": 21,
+      "size": "about the size of a carrot, around 27 cm",
+      "baby": "Eyebrows and eyelids are formed, and sleep and wake times start to settle.",
+      "you": "Heartburn, stretch marks, or aching legs can appear as your bump grows."
+    },
+    {
+      "week": 22,
+      "size": "about the size of a papaya, around 28 cm",
+      "baby": "Taste buds form on the tongue, and the baby responds more to touch and sound.",
+      "you": "Mild foot swelling and occasional practice tightenings can start."
+    },
+    {
+      "week": 23,
+      "size": "about the size of a grapefruit, around 29 cm",
+      "baby": "Air sacs in the lungs keep growing, and rapid eye movements start behind closed lids.",
+      "you": "Lower back ache is common, and sleeping on your side is safer and often more comfortable."
+    },
+    {
+      "week": 24,
+      "size": "about the size of an ear of corn, around 30 cm",
+      "baby": "The baby practices breathing movements with amniotic fluid, and inner ear balance develops.",
+      "you": "Your bump is noticeably larger, and tiredness can begin creeping back.",
+      "tip": "Contact your midwife or maternity unit straight away if your baby's movements slow down or stop."
+    },
+    {
+      "week": 25,
+      "size": "about the size of a turnip, around 34 cm",
+      "baby": "Blood vessels in the lungs grow, and the baby can react to familiar voices.",
+      "you": "Heartburn, constipation, or snoring can become more noticeable.",
+      "tip": "From week 25, your midwife usually measures your bump size at antenatal visits."
+    },
+    {
+      "week": 26,
+      "size": "about the size of a zucchini, around 35 cm",
+      "baby": "Eyelashes are in place, and the baby's eyes start opening for short spells.",
+      "you": "Rib tenderness, pelvic discomfort, or night leg cramps are common."
+    },
+    {
+      "week": 27,
+      "size": "about the size of a cauliflower, around 36 cm",
+      "baby": "Brain tissue folds deepen, and the lungs continue maturing.",
+      "you": "Swollen ankles, mild breathlessness, and lighter sleep can appear."
+    },
+    {
+      "week": 28,
+      "size": "about the size of an eggplant, around 37 cm",
+      "baby": "In the third trimester, the baby blinks, sleeps in cycles, and gains weight steadily.",
+      "you": "Fatigue and shortness of breath can return as your womb presses higher.",
+      "tip": "Ask your midwife about week 28 checks, anti-D if needed, and the RSV vaccine."
+    },
+    {
+      "week": 29,
+      "size": "about the size of a butternut squash, around 38 cm",
+      "baby": "Bones are formed though still soft, and kicks often feel stronger.",
+      "you": "Heartburn, pelvic pressure, and frequent trips to the toilet can increase."
+    },
+    {
+      "week": 30,
+      "size": "about the size of a cabbage, around 40 cm",
+      "baby": "The baby's brain grows quickly and starts helping control body temperature.",
+      "you": "Backache, tiredness, and trouble getting comfortable in bed are common.",
+      "tip": "Notice your baby's usual pattern of movements and report any drop right away."
+    },
+    {
+      "week": 31,
+      "size": "about the size of a coconut, around 41 cm",
+      "baby": "All five senses are active, and fat continues building under the skin.",
+      "you": "Practice tightenings and small leaks of colostrum from your breasts can happen."
+    },
+    {
+      "week": 32,
+      "size": "about the size of a squash, around 42 cm",
+      "baby": "The baby practices sucking and breathing movements and may turn head down.",
+      "you": "Shortness of breath and heartburn are common while your bump sits high.",
+      "tip": "Talk over your birth preferences and pain relief options with your midwife."
+    },
+    {
+      "week": 33,
+      "size": "about the size of a pineapple, around 44 cm",
+      "baby": "The baby's bones harden further, while the skull bones stay flexible for birth.",
+      "you": "Pelvic pressure, swollen feet, and broken sleep can pick up."
+    },
+    {
+      "week": 34,
+      "size": "about the size of a cantaloupe, around 45 cm",
+      "baby": "The lungs and nervous system keep maturing, and vernix thickens on the skin.",
+      "you": "Tiredness and lower back ache are common in these later weeks.",
+      "tip": "Pack your hospital bag and keep your maternity unit phone number handy."
+    },
+    {
+      "week": 35,
+      "size": "about the size of a honeydew melon, around 46 cm",
+      "baby": "Space in the womb is tighter, so movements often feel more like rolls than big kicks.",
+      "you": "Needing to pee often and heartburn can keep up as the baby grows."
+    },
+    {
+      "week": 36,
+      "size": "about the size of a romaine lettuce, around 47 cm",
+      "baby": "The baby gains weight steadily and may begin settling lower in your pelvis.",
+      "you": "Breathing can feel easier if the baby drops, though pelvic pressure increases.",
+      "tip": "Your midwife will check your baby's position around week 36."
+    },
+    {
+      "week": 37,
+      "size": "about the size of a bunch of celery, around 48 cm",
+      "baby": "Pregnancy reaches early term, and the baby's organs are nearly ready for life outside.",
+      "you": "Pelvic heaviness, practice tightenings, and poor sleep are common.",
+      "tip": "Watch for signs of labour: regular contractions, your waters breaking, or a mucus show."
+    },
+    {
+      "week": 38,
+      "size": "about the size of a leek, around 49 cm",
+      "baby": "Most of the fine body hair has shed, and the baby has a firm grasp.",
+      "you": "Extra tiredness, pelvic pressure, and more vaginal discharge can happen.",
+      "tip": "Call your maternity unit if contractions turn regular, your waters break, or movements drop."
+    },
+    {
+      "week": 39,
+      "size": "about the size of a small watermelon, around 50 cm",
+      "baby": "Added fat helps the baby stay warm after birth, and brain growth continues.",
+      "you": "Irregular tightenings, backache, and restless nights are common as you wait."
+    },
+    {
+      "week": 40,
+      "size": "about the size of a small pumpkin, around 51 cm",
+      "baby": "Your estimated due date arrives, though many babies are born a little before or after.",
+      "you": "Waiting can feel tiring, so rest when you can and stay in touch with your care team.",
+      "tip": "Your midwife will talk through next steps if labour has not started yet."
+    },
+    {
+      "week": 41,
+      "size": "about the size of a pumpkin, around 51 cm",
+      "baby": "The baby keeps receiving nutrients from the placenta and may have longer nails and hair.",
+      "you": "Practice tightenings and feeling ready for pregnancy to end are very normal.",
+      "tip": "Your midwife may offer a membrane sweep or extra checks around week 41."
+    },
+    {
+      "week": 42,
+      "size": "about the size of a watermelon, around 52 cm",
+      "baby": "Most babies are born by week 42, and your team checks closely on your baby's wellbeing.",
+      "you": "Waiting past your due date can feel exhausting, so lean on support around you.",
+      "tip": "Talk with your midwife or doctor about inducing labour and extra monitoring."
+    }
+  ]
+}
