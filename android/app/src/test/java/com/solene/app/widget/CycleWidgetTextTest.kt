@@ -3,6 +3,10 @@ package com.solene.app.widget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import java.time.Duration
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class CycleWidgetTextTest {
 
@@ -66,5 +70,44 @@ class CycleWidgetTextTest {
             CycleWidgetText("Solene", "Tap to open"),
             buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = true, pregnant = true),
         )
+    }
+
+    @Test
+    fun negativeCycleDayAndTwoDaysOut() {
+        assertEquals(
+            CycleWidgetText("Solene", "Open Solene to start"),
+            buildCycleWidgetText(cycleDay = -2, daysUntilPeriod = 3, discreet = false),
+        )
+        assertEquals(
+            CycleWidgetText("Day 26 of your cycle", "Period in 2 days"),
+            buildCycleWidgetText(cycleDay = 26, daysUntilPeriod = 2, discreet = false),
+        )
+        assertEquals(
+            CycleWidgetText("Solene", "Pregnancy mode"),
+            buildCycleWidgetText(cycleDay = 20, daysUntilPeriod = 1, discreet = false, pregnant = true),
+        )
+    }
+
+    private fun at(text: String, zone: String) = ZonedDateTime.of(LocalDateTime.parse(text), ZoneId.of(zone))
+
+    @Test
+    fun widgetRefreshesOneMinuteAfterNextMidnight() {
+        assertEquals(at("2026-12-03T00:01", "Europe/Berlin"), nextWidgetRefresh(at("2026-12-02T23:59:59", "Europe/Berlin")))
+        // Right at midnight the new day is already showing, so the next refresh is a day away.
+        assertEquals(at("2026-12-03T00:01", "Europe/Berlin"), nextWidgetRefresh(at("2026-12-02T00:00", "Europe/Berlin")))
+        assertEquals(at("2027-01-01T00:01", "Asia/Kolkata"), nextWidgetRefresh(at("2026-12-31T12:00", "Asia/Kolkata")))
+    }
+
+    @Test
+    fun widgetRefreshHandlesDaylightSavingDays() {
+        // Spring forward at 02:00: the day is 23 hours long.
+        val ny = nextWidgetRefresh(at("2026-03-08T00:00", "America/New_York"))
+        assertEquals(at("2026-03-09T00:01", "America/New_York"), ny)
+        assertEquals(Duration.ofHours(23).plusMinutes(1), Duration.between(at("2026-03-08T00:00", "America/New_York"), ny))
+        // Fall back: the day is 25 hours long.
+        val fall = nextWidgetRefresh(at("2026-11-01T00:00", "America/New_York"))
+        assertEquals(Duration.ofHours(25).plusMinutes(1), Duration.between(at("2026-11-01T00:00", "America/New_York"), fall))
+        // Havana skips midnight itself on 2026-03-08, so the day starts at 01:00.
+        assertEquals(at("2026-03-08T01:01", "America/Havana"), nextWidgetRefresh(at("2026-03-07T23:59:59", "America/Havana")))
     }
 }

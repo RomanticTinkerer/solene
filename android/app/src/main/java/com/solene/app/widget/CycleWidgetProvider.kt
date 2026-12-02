@@ -21,8 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZonedDateTime
 
 data class CycleWidgetText(
     val title: String,
@@ -64,6 +63,10 @@ fun buildCycleWidgetText(
         subtitle = subtitle,
     )
 }
+
+/** One minute after the next local midnight, so the cycle day has rolled over. */
+fun nextWidgetRefresh(now: ZonedDateTime): ZonedDateTime =
+    now.toLocalDate().plusDays(1).atStartOfDay(now.zone).plusMinutes(1)
 
 /**
  * Small home screen widget showing the current cycle day and next period estimate,
@@ -109,8 +112,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
      * so ask for one just after. Inexact, so no exact-alarm permission.
      */
     private fun scheduleMidnightUpdate(context: Context, ids: IntArray) {
-        val nextMidnight = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
-            .plusMinutes(1).toInstant().toEpochMilli()
+        val nextMidnight = nextWidgetRefresh(ZonedDateTime.now()).toInstant().toEpochMilli()
         val pendingIntent = PendingIntent.getBroadcast(
             context,
             MIDNIGHT_REQUEST_CODE,
