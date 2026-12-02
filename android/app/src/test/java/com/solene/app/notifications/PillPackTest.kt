@@ -45,9 +45,57 @@ class PillPackTest {
     }
 
     @Test
-    fun datesBeforeTheStartHaveNoPackDay() {
+    fun singlePillContinuousPackIsAlwaysPillOneOfOne() {
+        listOf(0L, 1L, 30L, 300L).forEach { offset ->
+            val d = day(offset, active = 1, breakDays = 0)!!
+            assertEquals(1, d.number)
+            assertEquals(1, d.activeDays)
+            assertEquals(0, d.breakDays)
+            assertTrue(d.isActive)
+        }
+    }
+
+    @Test
+    fun twentyFourPlusFourPackAndLongGaps() {
+        val lastActive = day(23, active = 24, breakDays = 4)!!
+        assertEquals(24, lastActive.number)
+        assertTrue(lastActive.isActive)
+
+        val firstBreak = day(24, active = 24, breakDays = 4)!!
+        assertFalse(firstBreak.isActive)
+        assertEquals(1, firstBreak.breakNumber)
+
+        val lastBreak = day(27, active = 24, breakDays = 4)!!
+        assertFalse(lastBreak.isActive)
+        assertEquals(4, lastBreak.breakNumber)
+
+        assertEquals(1, day(28, active = 24, breakDays = 4)!!.number)
+
+        // 300 % 28 == 20 -> day number 21 across 28-day packs; 305 % 28 == 25 -> day number 26.
+        val gap24Plus4 = day(300, active = 24, breakDays = 4)!!
+        assertEquals(21, gap24Plus4.number)
+        assertTrue(gap24Plus4.isActive)
+
+        val gap28Plus0 = day(300, active = 28, breakDays = 0)!!
+        assertEquals(21, gap28Plus0.number)
+        assertTrue(gap28Plus0.isActive)
+
+        val gap21Plus7Active = day(300, active = 21, breakDays = 7)!!
+        assertEquals(21, gap21Plus7Active.number)
+        assertTrue(gap21Plus7Active.isActive)
+
+        val gap21Plus7Break = day(305, active = 21, breakDays = 7)!!
+        assertFalse(gap21Plus7Break.isActive)
+        assertEquals(5, gap21Plus7Break.breakNumber)
+    }
+
+    @Test
+    fun datesBeforeTheStartAndInvalidPackCountsHaveNoPackDay() {
         assertNull(day(-1))
+        assertNull(day(-30))
         assertNull(pillPackDay(start, 0, 7, start))
+        assertNull(pillPackDay(start, -1, 7, start))
+        assertNull(pillPackDay(start, 21, -1, start))
     }
 
     @Test
@@ -55,6 +103,9 @@ class PillPackTest {
         assertEquals("Pill 12 of 21 today, taken", pillStatusText(day(11), taken = true))
         assertEquals("Pill 12 of 21 today", pillStatusText(day(11), taken = false))
         assertEquals("Break day 2 of 7 today", pillStatusText(day(22), taken = false))
+        assertEquals("Break day 2 of 7 today", pillStatusText(day(22), taken = true))
+        assertEquals("Pill 1 of 1 today", pillStatusText(day(0, active = 1, breakDays = 0), taken = false))
         assertEquals("Your pack starts later", pillStatusText(null, taken = false))
+        assertEquals("Your pack starts later", pillStatusText(null, taken = true))
     }
 }
