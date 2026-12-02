@@ -817,6 +817,10 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
+            TrackingGoalRow(uiState.trackingGoal, viewModel::setTrackingGoal)
+
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
             // Hormonal birth control
             ListItem(
                 headlineContent = { Text("Using hormonal birth control", style = MaterialTheme.typography.bodyLarge) },

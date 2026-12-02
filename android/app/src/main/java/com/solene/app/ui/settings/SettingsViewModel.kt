@@ -26,6 +26,7 @@ import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
+import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderSchedule
@@ -87,6 +88,7 @@ data class SettingsUiState(
     val hideAppContent: Boolean = true,
     val hiddenDayLogSections: Set<String> = emptySet(),
     val hormonalBirthControl: Boolean = false,
+    val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
     val appVersion: String = "1.0.0",
     // Dialogs
     val showLicenseDialog: Boolean = false,
@@ -217,6 +219,7 @@ class SettingsViewModel @Inject constructor(
                     hideAppContent = profile.hideAppContent,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
                     hormonalBirthControl = profile.hormonalBirthControl,
+                    trackingGoal = profile.trackingGoal,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
                     simulatedDate = profile.simulatedDate,
                     today = today,
@@ -417,6 +420,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPrefs.updateHormonalBirthControl(enabled)
         }
+    }
+
+    fun setTrackingGoal(goal: TrackingGoal) {
+        _uiState.value = _uiState.value.copy(trackingGoal = goal)
+        viewModelScope.launch { userPrefs.updateTrackingGoal(goal) }
     }
 
     fun toggleNfpDropdown() {
