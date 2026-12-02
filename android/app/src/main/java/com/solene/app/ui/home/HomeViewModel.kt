@@ -6,10 +6,12 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.insights.personalPmsLeadDays
 import com.solene.app.data.insights.pmsWindowMessage
+import com.solene.app.data.insights.tryingToConceiveLines
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderTime
@@ -49,6 +51,7 @@ data class HomeUiState(
     val gestationalAgeText: String? = null,
     val awaitingPostPregnancyPeriod: Boolean = false,
     val pmsWindowText: String? = null,
+    val tryingToConceiveLines: List<String>? = null,
     val isLoading: Boolean = false,
 )
 
@@ -145,6 +148,11 @@ class HomeViewModel @Inject constructor(
             gestationalAgeText = gestationalAgeText,
             awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
             pmsWindowText = pmsWindowText,
+            tryingToConceiveLines = if (profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null) {
+                tryingToConceiveLines(cycleRepository, today, profile.hormonalBirthControl)
+            } else {
+                null
+            },
             isLoading = false,
         )
     }

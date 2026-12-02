@@ -226,6 +226,8 @@ fun HomeScreen(
 
             uiState.pmsWindowText?.let { PmsWindowCard(it) }
 
+            uiState.tryingToConceiveLines?.let { TryingToConceiveCard(it) }
+
             uiState.eveningCheckIn?.let { checkIn ->
                 Spacer(modifier = Modifier.height(12.dp))
                 EveningCheckInCard(
