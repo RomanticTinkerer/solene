@@ -27,6 +27,7 @@ import javax.inject.Inject
  */
 data class StatsUiState(
     val stats: CycleStats? = null,
+    val periodLengths: Map<LocalDate, Int> = emptyMap(),
     /** Covers all logged cycles, whatever the time range. */
     val backtest: PredictionBacktest? = null,
     /** Notices about the latest cycles over all history; empty in pregnancy mode. */
@@ -70,9 +71,14 @@ class StatsViewModel @Inject constructor(
     }
 
     private fun loadStats(range: TimeRange = _uiState.value.selectedTimeRange) {
-        val stats = cycleRepository.getCycleStats(range.since(LocalDate.now(clock)))
+        val today = LocalDate.now(clock)
+        val stats = cycleRepository.getCycleStats(range.since(today))
+        val loggedDays = cycleRepository.getLoggedDays()
+        val starts = CycleHistory.periodStarts(loggedDays, profile.lastPeriodDate, today)
+        val periodLengths = CycleHistory.periodLengths(loggedDays, starts, today)
         _uiState.value = _uiState.value.copy(
             stats = stats,
+            periodLengths = periodLengths,
             backtest = cycleRepository.getPredictionBacktest(),
             cycleChanges = cycleChanges(),
             patterns = symptomPatterns(),

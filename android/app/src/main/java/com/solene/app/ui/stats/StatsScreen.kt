@@ -1,13 +1,39 @@
 package com.solene.app.ui.stats
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.outlined.AutoGraph
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -19,16 +45,11 @@ import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.ui.components.SoleneWavyLoader
 import com.solene.app.ui.components.StatRow
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Stats screen — cycle length analytics with M3 Expressive components.
- *
- * Features:
- * - Average cycle length hero card with LinearWavyProgressIndicator
- * - Segmented time range selection (3 months / 6 months / All time)
- * - Data table: Min, Max, StdDev, period length, cycle count
- * - Per-cycle lengths, newest first
+ * Stats screen for cycle length and pattern summaries.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -51,65 +72,58 @@ fun StatsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        // ── Time Range ButtonGroup (M3 Expressive) ──
         Text(
             text = "Time Range",
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        SingleChoiceSegmentedButtonRow(
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            TimeRange.entries.forEachIndexed { index, range ->
-                SegmentedButton(
-                    selected = uiState.selectedTimeRange == range,
-                    onClick = { viewModel.selectTimeRange(range) },
-                    shape = SegmentedButtonDefaults.itemShape(
-                        index = index,
-                        count = TimeRange.entries.size,
-                    ),
-                ) {
-                    Text(
-                        text = range.label,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
+        TimeRangeSelector(
+            selected = uiState.selectedTimeRange,
+            onSelect = { viewModel.selectTimeRange(it) },
+        )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         CycleChangesCard(uiState.cycleChanges)
         val stats = uiState.stats
         if (stats == null) {
             EmptyStats(range = uiState.selectedTimeRange)
         } else {
-            AverageCard(stats)
-            Spacer(modifier = Modifier.height(24.dp))
+            StatBubblesRow(stats)
+            Spacer(modifier = Modifier.height(20.dp))
             DetailsCard(stats)
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             uiState.backtest?.takeIf { it.checks.size >= PredictionBacktest.MIN_CHECKS_TO_SHOW }?.let {
                 AccuracyCard(it)
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(20.dp))
             }
-            CyclesCard(stats.cycles)
-            uiState.patterns?.let { SymptomPatternsCard(it, modifier = Modifier.padding(top = 24.dp)) }
+            CyclesCard(
+                cycles = stats.cycles,
+                periodLengths = uiState.periodLengths,
+            )
+            uiState.patterns?.let {
+                SymptomPatternsCard(
+                    patterns = it,
+                    modifier = Modifier.padding(top = 20.dp),
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EmptyStats(range: TimeRange) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Column(
@@ -118,10 +132,18 @@ private fun EmptyStats(range: TimeRange) {
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            StatsShapeIcon(
+                icon = Icons.Outlined.Analytics,
+                shape = MaterialShapes.Ghostish.toShape(),
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                size = 64.dp,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = if (range == TimeRange.ALL_TIME) "No completed cycles yet" else "No cycles in this range",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -140,78 +162,10 @@ private fun EmptyStats(range: TimeRange) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AverageCard(stats: CycleStats) {
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = "Average Cycle Length",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = "${stats.averageCycleLength}",
-                    style = MaterialTheme.typography.displayLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "days",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
-            }
-
-            if (stats.numberOfCycles >= 2) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Full at a standard deviation of 0 days, empty at 5 or more.
-                val consistency = (1f - (stats.standardDeviation / 5f).toFloat()).coerceIn(0f, 1f)
-                LinearWavyProgressIndicator(
-                    progress = { consistency },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Cycle consistency: ${(consistency * 100).toInt()}%",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun DetailsCard(stats: CycleStats) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -219,12 +173,23 @@ private fun DetailsCard(stats: CycleStats) {
         Column(
             modifier = Modifier.padding(20.dp),
         ) {
-            Text(
-                text = "Cycle Details",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatsShapeIcon(
+                    icon = Icons.Outlined.Analytics,
+                    shape = MaterialShapes.Gem.toShape(),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+                Text(
+                    text = "Cycle Details",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
 
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -246,25 +211,37 @@ private fun DetailsCard(stats: CycleStats) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AccuracyCard(backtest: PredictionBacktest) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "Prediction accuracy",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatsShapeIcon(
+                    icon = Icons.Outlined.AutoGraph,
+                    shape = MaterialShapes.VerySunny.toShape(),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                )
+                Text(
+                    text = "Prediction accuracy",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Text(
                 text = "Estimates were within 2 days for ${backtest.withinTwoDays} of your last ${backtest.checks.size} cycles",
                 style = MaterialTheme.typography.bodyLarge,
@@ -290,13 +267,19 @@ private fun AccuracyCard(backtest: PredictionBacktest) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CyclesCard(cycles: List<CompletedCycle>) {
+private fun CyclesCard(
+    cycles: List<CompletedCycle>,
+    periodLengths: Map<LocalDate, Int>,
+) {
     val longest = cycles.maxOfOrNull { it.length }?.takeIf { it > 0 } ?: return
     val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
+    val hasAnyPeriodPortion = cycles.any { !it.enteredAtSetup && (periodLengths[it.start] ?: 0) > 0 }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -305,17 +288,76 @@ private fun CyclesCard(cycles: List<CompletedCycle>) {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = "Cycles",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    StatsShapeIcon(
+                        icon = Icons.Outlined.Timeline,
+                        shape = MaterialShapes.Pill.toShape(),
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        text = "Cycles",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                if (hasAnyPeriodPortion) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LegendPill(
+                            color = MaterialTheme.colorScheme.primary,
+                            label = "Period",
+                        )
+                        LegendPill(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            label = "Cycle",
+                        )
+                    }
+                }
+            }
+
             cycles.asReversed().forEach { cycle ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val periodDays = if (cycle.enteredAtSetup) null else periodLengths[cycle.start]
+                val totalFraction = (cycle.length.toFloat() / longest).coerceIn(0.08f, 1f)
+                val periodFraction = if (periodDays != null && cycle.length > 0) {
+                    (periodDays.toFloat() / cycle.length).coerceIn(0.08f, 1f)
+                } else {
+                    0f
+                }
+                val barTrackColor = if (cycle.enteredAtSetup) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.primaryContainer
+                }
+                val barPeriodColor = MaterialTheme.colorScheme.primary
+                val description = buildString {
+                    append(cycle.start.format(formatter))
+                    if (cycle.enteredAtSetup) append(", entered at setup")
+                    append(", ${cycle.length} days")
+                    if (periodDays != null) append(", $periodDays day period")
+                }
+
+                Column(
+                    modifier = Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = description
+                    },
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = if (cycle.enteredAtSetup) {
@@ -327,26 +369,57 @@ private fun CyclesCard(cycles: List<CompletedCycle>) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = "${cycle.length} days",
+                            text = if (periodDays != null) {
+                                "${cycle.length}d (${periodDays}d period)"
+                            } else {
+                                "${cycle.length} days"
+                            },
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(cycle.length.toFloat() / longest)
-                            .height(8.dp)
-                            .background(
-                                color = if (cycle.enteredAtSetup) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                shape = MaterialTheme.shapes.small,
-                            ),
-                    )
+                            .fillMaxWidth(totalFraction)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(barTrackColor),
+                    ) {
+                        if (periodFraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(periodFraction)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(percent = 50))
+                                    .background(barPeriodColor),
+                            )
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LegendPill(
+    color: androidx.compose.ui.graphics.Color,
+    label: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
