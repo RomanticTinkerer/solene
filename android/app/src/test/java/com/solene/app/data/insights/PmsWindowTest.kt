@@ -85,6 +85,48 @@ class PmsWindowTest {
     }
 
     @Test
+    fun leadIsCountedBackFromEachCyclesOwnEnd() {
+        // a 21-day and a 40-day cycle, then a 28-day one
+        val cycles = listOf(
+            CompletedCycle(start = base, length = 21),
+            CompletedCycle(start = base.plusDays(21), length = 40),
+            CompletedCycle(start = base.plusDays(61), length = 28),
+        )
+        val days = listOf(
+            CycleDay(date = base.plusDays(21 - 4), moods = listOf(Mood.SAD)),
+            CycleDay(date = base.plusDays(61 - 7), moods = listOf(Mood.SAD)),
+            // logged on the next period's first day: not PMS
+            CycleDay(date = base.plusDays(61), moods = listOf(Mood.SAD)),
+            CycleDay(date = base.plusDays(89 - 5), moods = listOf(Mood.SAD)),
+        )
+        // leads 4, 7, 5
+        assertEquals(5, personalPmsLeadDays(days, cycles))
+    }
+
+    @Test
+    fun evenCountMedianRoundsHalfUp() {
+        val cycles = (0..3).map { CompletedCycle(start = base.plusDays(it * 28L), length = 28) }
+        val days = listOf(2, 3, 4, 5).mapIndexed { i, lead ->
+            CycleDay(date = base.plusDays((i + 1) * 28L - lead), pain = listOf(PainType.BLOATING))
+        }
+        // median 3.5
+        assertEquals(4, personalPmsLeadDays(days, cycles))
+    }
+
+    @Test
+    fun oneDayLeadLatePeriodAndZeroLead() {
+        val predicted = LocalDate.of(2026, 5, 15)
+        assertEquals(
+            "PMS days: your symptoms usually start about 1 day before your period.",
+            pmsWindowMessage(LocalDate.of(2026, 5, 14), predicted, 1),
+        )
+        assertEquals("PMS days may start around May 14", pmsWindowMessage(LocalDate.of(2026, 5, 11), predicted, 1))
+        // period is late: the window is over, nothing shown
+        assertNull(pmsWindowMessage(LocalDate.of(2026, 5, 20), predicted, 5))
+        assertNull(pmsWindowMessage(LocalDate.of(2026, 5, 14), predicted, 0))
+    }
+
+    @Test
     fun windowUpcomingAndNoneTextDecisionsForToday() {
         val predictedStart = LocalDate.of(2026, 5, 15)
         val leadDays = 5 // window is May 10..May 14
