@@ -2,90 +2,95 @@ package com.solene.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.unit.dp
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
+import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.ThemeContrast
+import com.solene.app.data.datastore.ThemeMode
 
 /**
- * Solene Theme — follows device theme and dynamic colors.
- *
- * On Android 12+ (S): uses dynamic color from the user's wallpaper.
- * On older devices: falls back to the custom Solene palette derived from drip.
+ * Solene's theme. Colours come from a seed colour and a palette style, the same
+ * way Android builds its own wallpaper themes. The user picks both on the
+ * Appearance screen.
  */
 
-private val SoleneLightColorScheme = lightColorScheme(
-    primary = SolenePurple,
-    onPrimary = SoleneOnPurple,
-    primaryContainer = SolenePurpleLight,
-    onPrimaryContainer = SolenePurpleDark,
-
-    secondary = SoleneTurquoise,
-    onSecondary = SoleneOnTurquoise,
-    secondaryContainer = SoleneTurquoiseLight,
-    onSecondaryContainer = SoleneTurquoiseDark,
-
-    tertiary = SoleneOrange,
-    onTertiary = SoleneOnOrange,
-    tertiaryContainer = SoleneOrangeLight,
-    onTertiaryContainer = SoleneOrangeDark,
-
-    surface = SoleneSurfaceLight,
-    onSurface = SoleneOnSurfaceLight,
-    surfaceContainer = SoleneSurfaceContainerLight,
-    surfaceContainerHigh = SoleneSurfaceContainerHighLight,
-
-    error = SoleneError,
-    onError = SoleneOnError,
+private val SoleneShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(36.dp),
 )
 
-private val SoleneDarkColorScheme = darkColorScheme(
-    primary = SolenePurpleLight,
-    onPrimary = SolenePurpleDark,
-    primaryContainer = SolenePurple,
-    onPrimaryContainer = SoleneOnPurple,
+/** A full light or dark scheme from a seed. Plain function so tests can try every combination. */
+fun seedColorScheme(seed: Color, style: PaletteStyle, dark: Boolean, contrast: ThemeContrast): ColorScheme =
+    dynamicColorScheme(seedColor = seed, isDark = dark, isAmoled = false, style = style, contrastLevel = contrast.level)
 
-    secondary = SoleneTurquoiseLight,
-    onSecondary = SoleneTurquoiseDark,
-    secondaryContainer = SoleneTurquoise,
-    onSecondaryContainer = SoleneOnTurquoise,
-
-    tertiary = SoleneOrangeLight,
-    onTertiary = SoleneOrangeDark,
-    tertiaryContainer = SoleneOrange,
-    onTertiaryContainer = SoleneOnOrange,
-
-    surface = SoleneSurfaceDark,
-    onSurface = SoleneOnSurfaceDark,
-    surfaceContainer = SoleneSurfaceContainerDark,
-    surfaceContainerHigh = SoleneSurfaceContainerHighDark,
-
-    error = SoleneErrorDark,
-    onError = SoleneOnErrorDark,
+/** Black page and surface for OLED screens. Containers keep their dark greys so cards still stand apart. */
+fun ColorScheme.pureBlack(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
 )
+
+/** The accent the system picked from the wallpaper (or the user's basic colour), or null below Android 12. */
+@Composable
+fun wallpaperSeed(): Color? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) colorResource(android.R.color.system_accent1_500) else null
 
 @Composable
-fun SoleneTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        // Dynamic color on Android 12+
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context)
-            else dynamicLightColorScheme(context)
-        }
-        darkTheme -> SoleneDarkColorScheme
-        else -> SoleneLightColorScheme
-    }
+fun Appearance.isDark(): Boolean = when (mode) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
 
-    MaterialTheme(
-        colorScheme = colorScheme,
+@Composable
+fun appearanceColorScheme(appearance: Appearance, dark: Boolean): ColorScheme {
+    val context = LocalContext.current
+    val wallpaper = wallpaperSeed()
+    return remember(appearance, dark, wallpaper) {
+        val scheme = if (
+            wallpaper != null && appearance.seed == null &&
+            appearance.style == PaletteStyle.TonalSpot && appearance.contrast == ThemeContrast.STANDARD &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        ) {
+            // The system's own scheme, so it matches the launcher exactly.
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        } else {
+            val seed = appearance.seed?.let(::Color) ?: wallpaper ?: SolenePurple
+            seedColorScheme(seed, appearance.style, dark, appearance.contrast)
+        }
+        if (dark && appearance.pureBlack) scheme.pureBlack() else scheme
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SoleneTheme(
+    appearance: Appearance = Appearance(),
+    darkTheme: Boolean = appearance.isDark(),
+    content: @Composable () -> Unit,
+) {
+    MaterialExpressiveTheme(
+        colorScheme = appearanceColorScheme(appearance, darkTheme),
+        motionScheme = MotionScheme.expressive(),
+        shapes = SoleneShapes,
         typography = SoleneTypography,
         content = content,
     )

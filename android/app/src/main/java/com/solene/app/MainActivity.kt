@@ -1,10 +1,12 @@
 package com.solene.app
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -34,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
+import com.solene.app.data.datastore.Appearance
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.navigation.SoleneNavGraph
@@ -43,6 +46,7 @@ import com.solene.app.ui.components.SoleneBottomNav
 import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.lock.AppLockScreen
 import com.solene.app.ui.theme.SoleneTheme
+import com.solene.app.ui.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -95,7 +99,19 @@ class MainActivity : FragmentActivity() {
 
             val locked = appLock?.enabled == true && !AppLockSession.unlocked
 
-            SoleneTheme {
+            val appearance by remember {
+                userPrefsRepo.userProfile.map { it.appearance }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = Appearance())
+            val dark = appearance.isDark()
+            // Bar icons follow the app's own light or dark choice, not only the system's.
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LightNavScrim, DarkNavScrim) { dark },
+                )
+            }
+
+            SoleneTheme(appearance, dark) {
                 // Hidden until the lock setting has loaded, and while locked.
                 val hideContent = appLock == null || locked
                 Box(if (hideContent) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
@@ -127,6 +143,10 @@ class MainActivity : FragmentActivity() {
         if (intent.requestsLogToday()) logTodayRequested = true
     }
 }
+
+// The same scrims enableEdgeToEdge uses by default, for 3-button navigation on older Android.
+private val LightNavScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DarkNavScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 private fun Intent?.requestsLogToday(): Boolean = this?.action == ReminderNotifications.ACTION_LOG_TODAY
 
