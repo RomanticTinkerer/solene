@@ -226,6 +226,7 @@ fun HomeScreen(
             }
 
             uiState.pmsWindowText?.let { PmsWindowCard(it) }
+            uiState.perimenopause?.let { PerimenopauseCard(it) }
 
             uiState.tryingToConceiveLines?.let { TryingToConceiveCard(it) }
 

@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.insights.PerimenopauseSummary
+import com.solene.app.data.insights.perimenopauseSummary
 import com.solene.app.data.insights.personalPmsLeadDays
 import com.solene.app.data.insights.pmsWindowMessage
 import com.solene.app.data.insights.tryingToConceiveLines
@@ -53,6 +55,7 @@ data class HomeUiState(
     val awaitingPostPregnancyPeriod: Boolean = false,
     val pmsWindowText: String? = null,
     val tryingToConceiveLines: List<String>? = null,
+    val perimenopause: PerimenopauseSummary? = null,
     val isLoading: Boolean = false,
 )
 
@@ -156,6 +159,8 @@ class HomeViewModel @Inject constructor(
             } else {
                 null
             },
+            perimenopause = perimenopauseSummary(profile.trackingGoal, cycleRepository.getLoggedDays(), profile.lastPeriodDate, today)
+                .takeIf { activePregnancyDueDate == null },
             isLoading = false,
         )
     }
