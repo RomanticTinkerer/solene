@@ -539,10 +539,10 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(showEndPregnancyDialog = false)
     }
 
-    fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean) {
+    fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String?) {
         _uiState.value = _uiState.value.copy(showEndPregnancyDialog = false)
         viewModelScope.launch {
-            userPrefs.endPregnancy(endedDate, hideAfterEnd)
+            userPrefs.endPregnancy(endedDate, hideAfterEnd, outcome)
         }
     }
 

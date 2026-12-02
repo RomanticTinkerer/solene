@@ -391,7 +391,7 @@ fun SettingsScreen(
     if (uiState.showEndPregnancyDialog) {
         EndPregnancyDialog(
             initialEndDate = uiState.today,
-            onConfirm = { endedDate, hideAfterEnd -> viewModel.endPregnancy(endedDate, hideAfterEnd) },
+            onConfirm = { endedDate, hideAfterEnd, outcome -> viewModel.endPregnancy(endedDate, hideAfterEnd, outcome) },
             onDismiss = { viewModel.dismissEndPregnancyDialog() },
         )
     }
@@ -1250,11 +1250,12 @@ private fun StartPregnancyDialog(
 @Composable
 private fun EndPregnancyDialog(
     initialEndDate: LocalDate,
-    onConfirm: (endedDate: LocalDate, hideAfterEnd: Boolean) -> Unit,
+    onConfirm: (endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var endedDate by remember { mutableStateOf(initialEndDate) }
     var hideAfterEnd by remember { mutableStateOf(false) }
+    var outcomeLabel by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
@@ -1273,7 +1274,10 @@ private fun EndPregnancyDialog(
         onDismissRequest = onDismiss,
         title = { Text("Pregnancy ended") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
                     text = "Choose the date the pregnancy ended. Cycle predictions will resume from your next logged period.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1304,6 +1308,7 @@ private fun EndPregnancyDialog(
                         Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
+                PregnancyOutcomePicker(selected = outcomeLabel, onSelect = { outcomeLabel = it })
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1324,7 +1329,9 @@ private fun EndPregnancyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(endedDate, hideAfterEnd) }) { Text("Confirm") }
+            TextButton(onClick = {
+                onConfirm(endedDate, hideAfterEnd, pregnancyOutcomeChoices.firstOrNull { it.first == outcomeLabel }?.second)
+            }) { Text("Confirm") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
