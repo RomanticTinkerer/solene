@@ -55,6 +55,38 @@ class CycleChangesTest {
     }
 
     @Test
+    fun boundaryValues() {
+        fun notices(vararg lengths: Int, period: Int? = null) = cycleChangeNotices(lengths.toList(), period, null)
+
+        // 21 and 35 are still in range, 20 and 36 are not
+        assertEquals(emptyList<String>(), notices(28, 21))
+        assertEquals(emptyList<String>(), notices(28, 35))
+        assertEquals(1, notices(28, 20).size)
+        assertEquals(1, notices(28, 36).size)
+        // exactly 8 days off the median is flagged, 7 is not (covered above)
+        assertEquals(listOf("Your last cycle was 8 days shorter than your usual 30."), notices(30, 30, 30, 30, 22))
+        // a spread of exactly 10 is flagged, needs at least 4 cycles
+        assertEquals(
+            listOf("Your cycle length has varied by 10 days over your last 4 cycles."),
+            notices(24, 34, 28, 28),
+        )
+        assertEquals(emptyList<String>(), notices(24, 34, 28))
+        assertEquals(listOf("Your last period lasted 8 days. Periods usually last up to 7."), notices(period = 8))
+    }
+
+    @Test
+    fun outOfRangeLastCycleSkipsTheMedianCheck() {
+        // 40 is both out of range and 12 above the median: only the range notice shows, plus the spread
+        assertEquals(
+            listOf(
+                "Your last cycle was 40 days, longer than the usual 21 to 35.",
+                "Your cycle length has varied by 12 days over your last 5 cycles.",
+            ),
+            cycleChangeNotices(listOf(28, 28, 28, 28, 40), null, null),
+        )
+    }
+
+    @Test
     fun noPeriodForNinetyDays() {
         assertEquals(
             listOf("It has been 90 days since your last period started."),
