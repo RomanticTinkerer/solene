@@ -1,0 +1,380 @@
+package com.solene.app.ui.settings
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.Wallpaper
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.materialkolor.PaletteStyle
+import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.ThemeContrast
+import com.solene.app.data.datastore.ThemeMode
+import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.ui.theme.SeedSwatches
+import com.solene.app.ui.theme.SolenePurple
+import com.solene.app.ui.theme.appearanceColorScheme
+import com.solene.app.ui.theme.isDark
+import com.solene.app.ui.theme.wallpaperSeed
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class AppearanceViewModel @Inject constructor(
+    private val prefs: UserPreferencesRepository,
+) : ViewModel() {
+    val appearance = prefs.userProfile.map { it.appearance }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun update(transform: (Appearance) -> Appearance) {
+        viewModelScope.launch { prefs.updateAppearance(transform) }
+    }
+}
+
+private val Styles = listOf(
+    PaletteStyle.TonalSpot to "Tonal spot",
+    PaletteStyle.Vibrant to "Vibrant",
+    PaletteStyle.Expressive to "Expressive",
+    PaletteStyle.Rainbow to "Rainbow",
+    PaletteStyle.FruitSalad to "Fruit salad",
+    PaletteStyle.Content to "Content",
+    PaletteStyle.Fidelity to "Fidelity",
+    PaletteStyle.Neutral to "Neutral",
+    PaletteStyle.Monochrome to "Monochrome",
+)
+
+/** Changes save at once and the whole app recolours, so this screen is its own preview. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
+    val appearance = viewModel.appearance.collectAsStateWithLifecycle().value ?: return
+    val dark = appearance.isDark()
+    val wallpaper = wallpaperSeed()
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        PreviewCard()
+
+        Section("Style") {
+            val listState = rememberLazyListState(
+                initialFirstVisibleItemIndex = Styles.indexOfFirst { it.first == appearance.style }.coerceAtLeast(0),
+            )
+            LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(Styles) { (style, name) ->
+                    StyleTile(
+                        name = name,
+                        scheme = appearanceColorScheme(appearance.copy(style = style), dark),
+                        selected = appearance.style == style,
+                        onClick = { viewModel.update { it.copy(style = style) } },
+                    )
+                }
+            }
+        }
+
+        Section("Colour") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (wallpaper != null) {
+                    Swatch(wallpaper, "Wallpaper", appearance.seed == null, Icons.Outlined.Wallpaper) {
+                        viewModel.update { it.copy(seed = null) }
+                    }
+                }
+                SeedSwatches.forEach { (name, color) ->
+                    val argb = color.toArgb()
+                    // Below Android 12 there's no wallpaper colour, so "no seed" means purple.
+                    val selected = appearance.seed == argb ||
+                        (wallpaper == null && appearance.seed == null && color == SolenePurple)
+                    Swatch(color, name, selected) { viewModel.update { it.copy(seed = argb) } }
+                }
+            }
+        }
+
+        Section("Mode") {
+            Choice(
+                options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
+                selected = appearance.mode,
+                onSelect = { mode -> viewModel.update { it.copy(mode = mode) } },
+            )
+            PureBlackRow(appearance.pureBlack) { on -> viewModel.update { it.copy(pureBlack = on) } }
+        }
+
+        Section("Contrast") {
+            Choice(
+                options = listOf(
+                    ThemeContrast.STANDARD to "Standard",
+                    ThemeContrast.MEDIUM to "Medium",
+                    ThemeContrast.HIGH to "High",
+                ),
+                selected = appearance.contrast,
+                onSelect = { contrast -> viewModel.update { it.copy(contrast = contrast) } },
+            )
+        }
+    }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        content()
+    }
+}
+
+/** A small Home mock drawn with the live theme. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PreviewCard() {
+    val c = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(MaterialShapes.SoftBurst.toShape())
+                        .background(c.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Day", style = MaterialTheme.typography.labelMedium, color = c.onPrimary)
+                        Text("14", style = MaterialTheme.typography.displaySmall, color = c.onPrimary)
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Your cycle", style = MaterialTheme.typography.titleLarge, color = c.onSurface)
+                    Pill("Fertile window", c.secondaryContainer, c.onSecondaryContainer)
+                    Pill("Feeling good", c.tertiaryContainer, c.onTertiaryContainer)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MiniCard(Icons.Outlined.WaterDrop, "Period", c.primaryContainer, c.onPrimaryContainer)
+                MiniCard(Icons.Outlined.Mood, "Mood", c.secondaryContainer, c.onSecondaryContainer)
+                MiniCard(Icons.Outlined.Bedtime, "Sleep", c.tertiaryContainer, c.onTertiaryContainer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Pill(text: String, container: Color, content: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = content,
+        maxLines = 1,
+        modifier = Modifier
+            .background(container, CircleShape)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun RowScope.MiniCard(icon: ImageVector, label: String, container: Color, content: Color) {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .background(container, MaterialTheme.shapes.large)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = content)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+    }
+}
+
+/** A palette thumbnail: primary, secondary, tertiary and primary container in four quarters. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun StyleTile(name: String, scheme: ColorScheme, selected: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val cookie = MaterialShapes.Cookie9Sided.toShape()
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.86f,
+        animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+        label = "tileScale",
+    )
+    Column(
+        modifier = Modifier
+            .width(92.dp)
+            .clip(MaterialTheme.shapes.large)
+            .background(if (selected) c.secondaryContainer else c.surfaceContainerHigh)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .padding(vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
+                .clip(if (selected) cookie else CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(Modifier.matchParentSize()) {
+                Row(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).fillMaxHeight().background(scheme.primary))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(scheme.secondary))
+                }
+                Row(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).fillMaxHeight().background(scheme.tertiary))
+                    Box(Modifier.weight(1f).fillMaxHeight().background(scheme.primaryContainer))
+                }
+            }
+            if (selected) {
+                Box(Modifier.size(26.dp).background(c.surface, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Check, contentDescription = null, tint = c.onSurface, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        Text(
+            text = name,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) c.onSecondaryContainer else c.onSurface,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun Swatch(color: Color, name: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .size(52.dp)
+            .then(if (selected) Modifier.border(3.dp, c.primary, CircleShape) else Modifier)
+            .padding(6.dp)
+            .clip(CircleShape)
+            .background(color)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) {
+            Box(Modifier.size(24.dp).background(c.surface, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = c.onSurface, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) { Text(label) }
+        }
+    }
+}
+
+@Composable
+private fun PureBlackRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+    ListItem(
+        headlineContent = { Text("Pure black", style = MaterialTheme.typography.bodyLarge) },
+        supportingContent = {
+            Text(
+                "Black background in dark mode. Easier on OLED screens.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        leadingContent = { Icon(Icons.Outlined.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                thumbContent = if (checked) {
+                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+                } else {
+                    null
+                },
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.large)
+            .toggleable(value = checked, onValueChange = onChange, role = Role.Switch),
+    )
+}

@@ -184,7 +184,8 @@ private fun SoleneApp(
         currentRoute == SoleneRoutes.LIBRARY ||
         currentRoute == SoleneRoutes.ARTICLE ||
         currentRoute == SoleneRoutes.CONTRACTIONS ||
-        currentRoute == SoleneRoutes.KICK_COUNTER
+        currentRoute == SoleneRoutes.KICK_COUNTER ||
+        currentRoute == SoleneRoutes.APPEARANCE
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -199,6 +200,7 @@ private fun SoleneApp(
         SoleneRoutes.ARTICLE -> "Article"
         SoleneRoutes.CONTRACTIONS -> "Contraction timer"
         SoleneRoutes.KICK_COUNTER -> "Kick counter"
+        SoleneRoutes.APPEARANCE -> "Appearance"
         else -> "Solene"
     }
 

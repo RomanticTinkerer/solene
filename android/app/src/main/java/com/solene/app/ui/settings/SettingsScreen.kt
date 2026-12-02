@@ -63,6 +63,7 @@ import java.time.format.FormatStyle
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    onOpenAppearance: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -435,6 +436,22 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
+        SettingsSection(title = "Appearance") {
+            ListItem(
+                headlineContent = { Text("Appearance", style = MaterialTheme.typography.bodyLarge) },
+                supportingContent = {
+                    Text(
+                        "Colours, style and dark mode",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                modifier = Modifier.clickable(onClick = onOpenAppearance),
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
         // ── Notifications Section ──
         val reminderTimeText = uiState.reminderTime
             .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))

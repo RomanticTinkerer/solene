@@ -16,6 +16,7 @@ import com.solene.app.ui.log.DayLogScreen
 import com.solene.app.ui.onboarding.OnboardingScreen
 import com.solene.app.ui.pregnancy.ContractionTimerScreen
 import com.solene.app.ui.pregnancy.KickCounterScreen
+import com.solene.app.ui.settings.AppearanceScreen
 import com.solene.app.ui.settings.SettingsScreen
 import com.solene.app.ui.stats.StatsScreen
 import com.solene.app.ui.you.YouScreen
@@ -38,6 +39,7 @@ object SoleneRoutes {
     const val ARTICLE = "article/{$ARTICLE_ID_ARG}"
     const val CONTRACTIONS = "contractions"
     const val KICK_COUNTER = "kick_counter"
+    const val APPEARANCE = "appearance"
 
     fun log(date: LocalDate) = "log/$date"
     fun article(id: String) = "article/${Uri.encode(id)}"
@@ -119,7 +121,11 @@ fun SoleneNavGraph(
         }
 
         composable(SoleneRoutes.SETTINGS) {
-            SettingsScreen()
+            SettingsScreen(onOpenAppearance = { navController.navigate(SoleneRoutes.APPEARANCE) })
+        }
+
+        composable(SoleneRoutes.APPEARANCE) {
+            AppearanceScreen()
         }
     }
 }
