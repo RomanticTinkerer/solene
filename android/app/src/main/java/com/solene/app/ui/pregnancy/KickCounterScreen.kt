@@ -1,5 +1,6 @@
 package com.solene.app.ui.pregnancy
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,14 +19,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.datastore.KickSession
@@ -92,7 +97,8 @@ fun KickCounterScreen(
             Text(
                 text = "Past sessions",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.semantics { heading() },
             )
         }
@@ -119,24 +125,27 @@ fun KickCounterScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ReducedMovementNoticeCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         ),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier.padding(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Info,
-                contentDescription = null,
+            PregnancyShapeBadge(
+                icon = Icons.Outlined.Info,
+                shape = MaterialShapes.Heart.toShape(),
+                containerColor = MaterialTheme.colorScheme.tertiary,
+                contentColor = MaterialTheme.colorScheme.onTertiary,
             )
             Text(
                 text = REDUCED_MOVEMENT_NOTICE,
@@ -147,14 +156,17 @@ private fun ReducedMovementNoticeCard() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun IdleSessionCard(
     announcement: String,
     onStartSession: () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(pregnancySizeSpring()),
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -181,30 +193,31 @@ private fun IdleSessionCard(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
+            Spacer(modifier = Modifier.height(22.dp))
+            PregnancyHeroButton(
                 onClick = onStartSession,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(68.dp),
-                shape = MaterialTheme.shapes.extraLarge,
+                polygon = MaterialShapes.Cookie12Sided,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(40.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Start session",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ActiveSessionCard(
     session: KickSession,
@@ -214,11 +227,13 @@ private fun ActiveSessionCard(
     onFinish: () -> Unit,
 ) {
     val noun = if (session.count == 1) "movement" else "movements"
-    val statusLine = announcement.ifEmpty { "Tap +1 movement for each kick or roll" }
+    val statusLine = announcement.ifEmpty { "Tap below for each kick or roll" }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(pregnancySizeSpring()),
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -232,20 +247,26 @@ private fun ActiveSessionCard(
         ) {
             Text(
                 text = "Active session  ${ContractionStats.formatTimerClock(durationMs)}",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "${session.count}",
-                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 64.sp,
+                    lineHeight = 72.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.semantics {
                     contentDescription = "${session.count} $noun"
                 },
             )
             Text(
                 text = noun,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -256,32 +277,32 @@ private fun ActiveSessionCard(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
+            Spacer(modifier = Modifier.height(22.dp))
+            PregnancyHeroButton(
                 onClick = onRecordMovement,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(76.dp)
-                    .semantics {
-                        contentDescription = "Add 1 movement, current count ${session.count}"
-                    },
-                shape = MaterialTheme.shapes.extraLarge,
+                polygon = MaterialShapes.Cookie12Sided,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.semantics {
+                    contentDescription = "Add 1 movement, current count ${session.count}"
+                },
             ) {
                 Icon(
                     imageVector = Icons.Filled.Add,
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(40.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "+1 movement",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             OutlinedButton(
                 onClick = onFinish,
+                shape = PregnancyPillShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp),
@@ -298,6 +319,7 @@ private fun ActiveSessionCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun KickSessionRowCard(
     session: KickSession,
@@ -311,7 +333,7 @@ private fun KickSessionRowCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -320,14 +342,23 @@ private fun KickSessionRowCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            PregnancyShapeBadge(
+                icon = Icons.Outlined.FavoriteBorder,
+                shape = MaterialShapes.Clover4Leaf.toShape(),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
                 Text(
                     text = dateText,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = "Duration $durationText",
@@ -337,8 +368,9 @@ private fun KickSessionRowCard(
             }
             Text(
                 text = "${session.count} $countNoun",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }

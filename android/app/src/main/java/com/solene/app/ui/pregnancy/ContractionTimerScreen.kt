@@ -1,6 +1,9 @@
 package com.solene.app.ui.pregnancy
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,26 +14,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -49,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.datastore.ContractionAlertRule
@@ -129,7 +136,8 @@ fun ContractionTimerScreen(
                 Text(
                     text = "Current session",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.semantics { heading() },
                 )
                 if (uiState.canStartNewSession) {
@@ -171,48 +179,20 @@ fun ContractionTimerScreen(
                 Text(
                     text = "Past sessions",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.semantics { heading() },
                 )
             }
-            item(key = "past_sessions_list") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ),
-                ) {
-                    Column {
-                        uiState.pastSessions.forEachIndexed { index, session ->
-                            val count = session.entries.size
-                            val noun = if (count == 1) "contraction" else "contractions"
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = sessionDateFormatter.format(Instant.ofEpochMilli(session.startedAtEpochMs)),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    text = "$count $noun",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            if (index < uiState.pastSessions.lastIndex) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
-                            }
-                        }
-                    }
-                }
+            items(
+                items = uiState.pastSessions,
+                key = { it.id },
+            ) { session ->
+                PastContractionSessionCard(
+                    startedAtEpochMs = session.startedAtEpochMs,
+                    count = session.entries.size,
+                    dateFormatter = sessionDateFormatter,
+                )
             }
         }
 
@@ -230,32 +210,35 @@ fun ContractionTimerScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AlertMatchedCard(rule: ContractionAlertRule) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Assertive },
-        shape = MaterialTheme.shapes.large,
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
         ),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.NotificationsActive,
-                contentDescription = null,
+            PregnancyShapeBadge(
+                icon = Icons.Outlined.NotificationsActive,
+                shape = MaterialShapes.SoftBurst.toShape(),
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError,
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = "Alert rule matched",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = "Contractions are <= ${rule.maxIntervalMinutes} min apart, lasting >= ${rule.minDurationSeconds} sec, for ${rule.sustainedMinutes} min. Contact your midwife or doctor.",
@@ -266,6 +249,7 @@ private fun AlertMatchedCard(rule: ContractionAlertRule) {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HeroTimerCard(
     isActive: Boolean,
@@ -289,8 +273,10 @@ private fun HeroTimerCard(
     }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(pregnancySizeSpring()),
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -310,7 +296,13 @@ private fun HeroTimerCard(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = formattedClock,
-                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 56.sp,
+                    lineHeight = 64.sp,
+                    fontFeatureSettings = "tnum",
+                ),
+                fontWeight = FontWeight.Bold,
+                color = if (isActive) MaterialTheme.colorScheme.primary else contentColor,
                 modifier = Modifier.semantics {
                     contentDescription = if (isActive) {
                         "Elapsed time ${ContractionStats.formatDurationWords(elapsedMs)}"
@@ -327,64 +319,69 @@ private fun HeroTimerCard(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
+            Spacer(modifier = Modifier.height(22.dp))
+            PregnancyHeroButton(
                 onClick = onToggle,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
-                    .semantics {
-                        contentDescription = if (isActive) {
-                            "Stop contraction"
-                        } else {
-                            "Start contraction"
-                        }
-                    },
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = if (isActive) {
-                    ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    )
-                } else {
-                    ButtonDefaults.buttonColors()
+                polygon = if (isActive) MaterialShapes.SoftBurst else MaterialShapes.Cookie12Sided,
+                containerColor = if (isActive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                contentColor = if (isActive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.semantics {
+                    contentDescription = if (isActive) {
+                        "Stop contraction"
+                    } else {
+                        "Start contraction"
+                    }
                 },
             ) {
                 Icon(
                     imageVector = if (isActive) Icons.Filled.Stop else Icons.Filled.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(40.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = if (isActive) "Stop contraction" else "Start contraction",
+                    text = if (isActive) "Stop" else "Start",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OneHourSummaryCard(summary: ContractionStats.OneHourSummary) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = "Last hour",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PregnancyShapeBadge(
+                    icon = Icons.Outlined.Timer,
+                    shape = MaterialShapes.Clover4Leaf.toShape(),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    size = 38.dp,
+                )
+                Text(
+                    text = "Last hour",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -421,8 +418,9 @@ private fun MetricColumn(
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = label,
@@ -432,6 +430,7 @@ private fun MetricColumn(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AlertRuleCard(
     rule: ContractionAlertRule?,
@@ -439,22 +438,36 @@ private fun AlertRuleCard(
     onClearClick: () -> Unit,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(pregnancySizeSpring()),
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = "Custom alert rule",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PregnancyShapeBadge(
+                    icon = Icons.Outlined.NotificationsActive,
+                    shape = MaterialShapes.Sunny.toShape(),
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    size = 38.dp,
+                )
+                Text(
+                    text = "Custom alert rule",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() },
+                )
+            }
             Text(
                 text = if (rule != null) {
                     "Alert me when contractions are <= ${rule.maxIntervalMinutes} min apart, lasting >= ${rule.minDurationSeconds} sec, for ${rule.sustainedMinutes} min."
@@ -467,6 +480,7 @@ private fun AlertRuleCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onEditClick,
+                    shape = PregnancyPillShape,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
                     Text(if (rule != null) "Edit rule" else "Set alert rule")
@@ -474,6 +488,7 @@ private fun AlertRuleCard(
                 if (rule != null) {
                     TextButton(
                         onClick = onClearClick,
+                        shape = PregnancyPillShape,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     ) {
                         Text("Clear")
@@ -484,6 +499,7 @@ private fun AlertRuleCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ContractionRowCard(
     number: Int,
@@ -495,10 +511,11 @@ private fun ContractionRowCard(
     val intervalLabel = summary.intervalFromPreviousMs?.let {
         "Interval ${ContractionStats.formatDurationWords(it)}"
     } ?: "First in session"
+    val isActive = summary.durationMs == null
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
@@ -507,14 +524,35 @@ private fun ContractionRowCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(MaterialShapes.Cookie4Sided.toShape())
+                    .background(
+                        if (isActive) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.primaryContainer,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    text = "#$number  $startLabel",
+                    text = "#$number",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isActive) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = startLabel,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = intervalLabel,
@@ -525,12 +563,56 @@ private fun ContractionRowCard(
             Text(
                 text = durationLabel,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (summary.durationMs == null) {
+                fontWeight = FontWeight.Bold,
+                color = if (isActive) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PastContractionSessionCard(
+    startedAtEpochMs: Long,
+    count: Int,
+    dateFormatter: DateTimeFormatter,
+) {
+    val noun = if (count == 1) "contraction" else "contractions"
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = PregnancyCardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PregnancyShapeBadge(
+                icon = Icons.Outlined.History,
+                shape = MaterialShapes.Bun.toShape(),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Text(
+                text = dateFormatter.format(Instant.ofEpochMilli(startedAtEpochMs)),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "$count $noun",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
@@ -567,6 +649,7 @@ private fun AlertRuleDialog(
                     label = { Text("Max interval (minutes apart)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -575,6 +658,7 @@ private fun AlertRuleDialog(
                     label = { Text("Min duration (seconds)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -583,6 +667,7 @@ private fun AlertRuleDialog(
                     label = { Text("Sustained for (minutes)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
