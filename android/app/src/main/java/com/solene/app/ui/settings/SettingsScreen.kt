@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,7 +50,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
- * Settings screen — fully functional M3 Expressive settings.
+ * Settings screen, grouped into rounded sections with tonal shape badges.
  *
  * Features:
  * - SplitButton for Export Data → saves a JSON or CSV file the user picks
@@ -60,7 +61,7 @@ import java.time.format.FormatStyle
  * - Clickable License → AlertDialog with GPL-3.0 summary
  * - Clickable Privacy → AlertDialog
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsScreen(
     onOpenAppearance: () -> Unit = {},
@@ -306,11 +307,13 @@ fun SettingsScreen(
                     )
                     DayLogSection.entries.forEach { section ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(section.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Switch(
+                            SettingsSwitch(
                                 checked = section.name !in uiState.hiddenDayLogSections,
                                 onCheckedChange = { viewModel.setDayLogSectionShown(section, it) },
                                 modifier = Modifier.semantics { contentDescription = section.title },
@@ -434,44 +437,28 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        SettingsSection(title = "Appearance") {
-            ListItem(
-                headlineContent = { Text("Appearance", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text(
-                        "Colours, style and dark mode",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                modifier = Modifier.clickable(onClick = onOpenAppearance),
+        SettingsSection(title = "Appearance", tone = Tone.Primary) {
+            SettingsRow(
+                icon = Icons.Outlined.Palette,
+                title = "Appearance",
+                subtitle = "Colours, style and dark mode",
+                badgeShape = MaterialShapes.Cookie9Sided,
+                onClick = onOpenAppearance,
             )
         }
-        Spacer(modifier = Modifier.height(16.dp))
 
-        // ── Notifications Section ──
         val reminderTimeText = uiState.reminderTime
             .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        SettingsSection(title = "Notifications") {
-            ListItem(
-                headlineContent = {
-                    Text("Daily reminder", style = MaterialTheme.typography.bodyLarge)
-                },
-                supportingContent = {
-                    Text(
-                        "A nudge at $reminderTimeText if you haven't logged that day",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
-                    Switch(
+        SettingsSection(title = "Notifications", tone = Tone.Secondary) {
+            SettingsRow(
+                icon = Icons.Outlined.Notifications,
+                title = "Daily reminder",
+                subtitle = "A nudge at $reminderTimeText if you haven't logged that day",
+                trailing = {
+                    SettingsSwitch(
                         checked = uiState.dailyReminderEnabled,
                         onCheckedChange = { checked ->
                             if (checked) {
@@ -483,29 +470,17 @@ fun SettingsScreen(
                     )
                 },
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            ListItem(
-                headlineContent = {
-                    Text("Period reminder", style = MaterialTheme.typography.bodyLarge)
+            SettingsRow(
+                icon = Icons.Outlined.WaterDrop,
+                title = "Period reminder",
+                subtitle = if (uiState.activePregnancy != null) {
+                    "Paused during pregnancy"
+                } else {
+                    "${ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE} days before your predicted period"
                 },
-                supportingContent = {
-                    Text(
-                        if (uiState.activePregnancy != null) {
-                            "Paused during pregnancy"
-                        } else {
-                            "${ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE} days before your predicted period"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.WaterDrop, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
-                    Switch(
+                badgeShape = MaterialShapes.Cookie9Sided,
+                trailing = {
+                    SettingsSwitch(
                         checked = uiState.periodReminderEnabled,
                         onCheckedChange = { checked ->
                             if (checked) {
@@ -517,47 +492,26 @@ fun SettingsScreen(
                     )
                 },
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            ListItem(
-                headlineContent = { Text("Reminder time", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text(
-                        reminderTimeText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
+            SettingsRow(
+                icon = Icons.Outlined.Alarm,
+                title = "Reminder time",
+                subtitle = reminderTimeText,
+                badgeShape = MaterialShapes.Cookie6Sided,
+                onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) },
+                trailing = {
                     TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) }) { Text("Change") }
                 },
-                modifier = Modifier.clickable { viewModel.openTimePicker(TimePickerTarget.REMINDER) },
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
             val wellbeingTimeText = uiState.wellbeingCheckTime
                 .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-            ListItem(
-                headlineContent = {
-                    Text("Evening well-being check", style = MaterialTheme.typography.bodyLarge)
-                },
-                supportingContent = {
-                    Text(
-                        "Optional step check at $wellbeingTimeText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
-                    Switch(
+            SettingsRow(
+                icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
+                title = "Evening well-being check",
+                subtitle = "Optional step check at $wellbeingTimeText",
+                badgeShape = MaterialShapes.Clover4Leaf,
+                trailing = {
+                    SettingsSwitch(
                         checked = uiState.wellbeingCheckEnabled,
                         onCheckedChange = { checked ->
                             if (checked) {
@@ -572,44 +526,38 @@ fun SettingsScreen(
                         },
                     )
                 },
+                below = if (uiState.wellbeingCheckEnabled) {
+                    {
+                        OutlinedTextField(
+                            value = uiState.stepGoalInput,
+                            onValueChange = { viewModel.setStepGoalInput(it) },
+                            label = { Text("Daily step goal") },
+                            placeholder = { Text("7000") },
+                            supportingText = { Text("Leave blank to turn step check off") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    null
+                },
             )
 
             if (uiState.wellbeingCheckEnabled) {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-                ListItem(
-                    headlineContent = { Text("Check time", style = MaterialTheme.typography.bodyLarge) },
-                    supportingContent = {
-                        Text(
-                            wellbeingTimeText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    leadingContent = {
-                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    },
-                    trailingContent = {
+                SettingsRow(
+                    icon = Icons.Outlined.Schedule,
+                    title = "Check time",
+                    subtitle = wellbeingTimeText,
+                    badgeShape = MaterialShapes.Cookie6Sided,
+                    onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) },
+                    trailing = {
                         TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) }) { Text("Change") }
                     },
-                    modifier = Modifier.clickable { viewModel.openTimePicker(TimePickerTarget.WELLBEING) },
-                )
-
-                OutlinedTextField(
-                    value = uiState.stepGoalInput,
-                    onValueChange = { viewModel.setStepGoalInput(it) },
-                    label = { Text("Daily step goal") },
-                    placeholder = { Text("7000") },
-                    supportingText = { Text("Leave blank to turn step check off") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 56.dp, end = 16.dp, bottom = 12.dp),
                 )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
             PillReminderRows(uiState, viewModel, enableReminder)
 
             val wantsReminders = uiState.pillReminderEnabled ||
@@ -618,26 +566,14 @@ fun SettingsScreen(
                 uiState.wellbeingCheckEnabled ||
                 permissionDenied
             if (!notificationsAllowed && wantsReminders) {
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                ListItem(
-                    headlineContent = {
-                        Text(
-                            "Notifications are off for Solene",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    supportingContent = {
-                        Text(
-                            "Reminders can't appear until you allow them in system settings.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    leadingContent = {
-                        Icon(Icons.Outlined.NotificationsOff, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                    },
-                    trailingContent = {
+                SettingsRow(
+                    icon = Icons.Outlined.NotificationsOff,
+                    title = "Notifications are off for Solene",
+                    subtitle = "Reminders can't appear until you allow them in system settings.",
+                    tone = Tone.Error,
+                    titleColor = MaterialTheme.colorScheme.error,
+                    onClick = { context.startActivity(appNotificationSettingsIntent(context)) },
+                    trailing = {
                         TextButton(onClick = { context.startActivity(appNotificationSettingsIntent(context)) }) {
                             Text("Allow")
                         }
@@ -646,120 +582,114 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Privacy Section
-        SettingsSection(title = "Privacy") {
-            ListItem(
-                headlineContent = {
-                    Text("Discreet notifications", style = MaterialTheme.typography.bodyLarge)
-                },
-                supportingContent = {
-                    Text(
-                        "Hide cycle details and symptom buttons in notifications.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(
-                        Icons.Outlined.NotificationsOff,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
-                trailingContent = {
-                    Switch(
+        SettingsSection(title = "Privacy", tone = Tone.Tertiary) {
+            SettingsRow(
+                icon = Icons.Outlined.NotificationsOff,
+                title = "Discreet notifications",
+                subtitle = "Hide cycle details and symptom buttons in notifications.",
+                trailing = {
+                    SettingsSwitch(
                         checked = uiState.discreetNotifications,
                         onCheckedChange = { viewModel.setDiscreetNotifications(it) },
-                        modifier = Modifier.semantics {
-                            contentDescription = "Discreet notifications"
-                        },
+                        modifier = Modifier.semantics { contentDescription = "Discreet notifications" },
                     )
                 },
             )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            ListItem(
-                headlineContent = {
-                    Text("Hide app content", style = MaterialTheme.typography.bodyLarge)
-                },
-                supportingContent = {
-                    Text(
-                        "Hides Solene in the recent-apps screen and blocks screenshots.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.VisibilityOff, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
-                    Switch(
+            SettingsRow(
+                icon = Icons.Outlined.VisibilityOff,
+                title = "Hide app content",
+                subtitle = "Hides Solene in the recent-apps screen and blocks screenshots.",
+                badgeShape = MaterialShapes.Ghostish,
+                trailing = {
+                    SettingsSwitch(
                         checked = uiState.hideAppContent,
                         onCheckedChange = { viewModel.setHideAppContent(it) },
-                        modifier = Modifier.semantics {
-                            contentDescription = "Hide app content"
-                        },
+                        modifier = Modifier.semantics { contentDescription = "Hide app content" },
                     )
                 },
             )
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            ListItem(
-                headlineContent = {
-                    Text("Plain app icon", style = MaterialTheme.typography.bodyLarge)
-                },
-                supportingContent = {
-                    Text(
-                        "Swaps Solene's icon for a plain one. Your launcher can take a few seconds to update, " +
-                            "and you may need to add home screen shortcuts again.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.Apps, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
-                    Switch(
+            SettingsRow(
+                icon = Icons.Outlined.Apps,
+                title = "Plain app icon",
+                subtitle = "Swaps Solene's icon for a plain one. Your launcher can take a few seconds to update, " +
+                    "and you may need to add home screen shortcuts again.",
+                badgeShape = MaterialShapes.Square,
+                trailing = {
+                    SettingsSwitch(
                         checked = uiState.plainAppIcon,
                         onCheckedChange = { viewModel.setPlainAppIcon(it) },
-                        modifier = Modifier.semantics {
-                            contentDescription = "Plain app icon"
-                        },
+                        modifier = Modifier.semantics { contentDescription = "Plain app icon" },
                     )
                 },
             )
             AppLockSettingsRows()
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // ── Data Management Section ──
-        SettingsSection(title = "Data Management") {
-            // Export Data
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Outlined.FileDownload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Column {
-                            Text("Export Data", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "Format: ${uiState.exportFormat.label}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+        SettingsSection(title = "Cycle and tracking", tone = Tone.Cycle) {
+            SettingsRow(
+                icon = Icons.Outlined.Science,
+                title = "Fertility signs",
+                subtitle = uiState.nfpMethod,
+                trailing = {
+                    SoleneSplitButton(
+                        leadingText = "Change",
+                        onLeadingClick = { viewModel.toggleNfpDropdown() },
+                        expanded = uiState.isNfpDropdownExpanded,
+                        onTrailingClick = { viewModel.toggleNfpDropdown() },
+                    )
+                },
+                below = if (uiState.isNfpDropdownExpanded) {
+                    {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            nfpMethods.forEach { method ->
+                                val isSelected = method == uiState.nfpMethod
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { viewModel.selectNfpMethod(method) },
+                                    shape = RoundedCornerShape(percent = 50),
+                                    label = { Text(method) },
+                                    leadingIcon = if (isSelected) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else {
+                                        null
+                                    },
+                                )
+                            }
                         }
                     }
+                } else {
+                    null
+                },
+            )
+            TrackingGoalRow(uiState.trackingGoal, viewModel::setTrackingGoal)
+            SettingsRow(
+                icon = Icons.Outlined.Medication,
+                title = "Using hormonal birth control",
+                subtitle = "Solene stops showing fertile days and ovulation estimates. Bleeding and symptom logging keep working.",
+                badgeShape = MaterialShapes.Pill,
+                trailing = {
+                    SettingsSwitch(
+                        checked = uiState.hormonalBirthControl,
+                        onCheckedChange = { viewModel.setHormonalBirthControl(it) },
+                        modifier = Modifier.semantics { contentDescription = "Using hormonal birth control" },
+                    )
+                },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.Checklist,
+                title = "Day log sections",
+                subtitle = "Choose what you track",
+                badgeShape = MaterialShapes.Cookie7Sided,
+                onClick = { showDayLogSections = true },
+            )
+        }
+
+        SettingsSection(title = "Data", tone = Tone.Primary) {
+            SettingsRow(
+                icon = Icons.Outlined.FileDownload,
+                title = "Export Data",
+                subtitle = "Format: ${uiState.exportFormat.label}",
+                trailing = {
                     SoleneSplitButton(
                         leadingText = "Export",
                         onLeadingClick = {
@@ -771,230 +701,73 @@ fun SettingsScreen(
                         expanded = uiState.isExportDropdownExpanded,
                         onTrailingClick = { viewModel.toggleExportDropdown() },
                     )
-                }
-                if (uiState.isExportDropdownExpanded) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ExportFormat.entries.forEach { format ->
-                            SoleneButtonSmall(
-                                onClick = { viewModel.selectExportFormat(format) },
-                            ) {
-                                Text(format.label, style = MaterialTheme.typography.labelMedium)
+                },
+                below = if (uiState.isExportDropdownExpanded) {
+                    {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ExportFormat.entries.forEach { format ->
+                                SoleneButtonSmall(onClick = { viewModel.selectExportFormat(format) }) {
+                                    Text(format.label, style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
                     }
-                }
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            DoctorReportRow()
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Restore from backup
-            ListItem(
-                headlineContent = { Text("Restore from backup", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text(
-                        "Import day logs from a Solene JSON file",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                } else {
+                    null
                 },
-                leadingContent = {
-                    Icon(Icons.Outlined.FileUpload, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                modifier = Modifier.clickable { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Import from another app
-            ListItem(
-                headlineContent = { Text("Import from another app", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text(
-                        "Add days from a drip or Clue export",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.MoveToInbox, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                modifier = Modifier.clickable {
+            DoctorReportRow()
+            SettingsRow(
+                icon = Icons.Outlined.FileUpload,
+                title = "Restore from backup",
+                subtitle = "Import day logs from a Solene JSON file",
+                badgeShape = MaterialShapes.Cookie9Sided,
+                onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.MoveToInbox,
+                title = "Import from another app",
+                subtitle = "Add days from a drip or Clue export",
+                badgeShape = MaterialShapes.Gem,
+                onClick = {
                     appImportLauncher.launch(
                         arrayOf("text/csv", "text/comma-separated-values", "application/json", "application/octet-stream", "text/*"),
                     )
                 },
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            // NFP Method
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Icon(Icons.Outlined.Science, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Column {
-                            Text("Fertility signs", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                uiState.nfpMethod,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    SoleneSplitButton(
-                        leadingText = "Change",
-                        onLeadingClick = { viewModel.toggleNfpDropdown() },
-                        expanded = uiState.isNfpDropdownExpanded,
-                        onTrailingClick = { viewModel.toggleNfpDropdown() },
-                    )
-                }
-                if (uiState.isNfpDropdownExpanded) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 56.dp, end = 16.dp, bottom = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        nfpMethods.forEach { method ->
-                            val isSelected = method == uiState.nfpMethod
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = { viewModel.selectNfpMethod(method) },
-                                label = { Text(method) },
-                                leadingIcon = if (isSelected) {
-                                    { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else null,
-                            )
-                        }
-                    }
-                }
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            TrackingGoalRow(uiState.trackingGoal, viewModel::setTrackingGoal)
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Hormonal birth control
-            ListItem(
-                headlineContent = { Text("Using hormonal birth control", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text(
-                        "Solene stops showing fertile days and ovulation estimates. Bleeding and symptom logging keep working.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.Medication, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                trailingContent = {
-                    Switch(
-                        checked = uiState.hormonalBirthControl,
-                        onCheckedChange = { viewModel.setHormonalBirthControl(it) },
-                        modifier = Modifier.semantics { contentDescription = "Using hormonal birth control" },
-                    )
-                },
-            )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            ListItem(
-                headlineContent = { Text("Day log sections", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text(
-                        "Choose what you track",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.Checklist, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
-                modifier = Modifier.clickable { showDayLogSections = true },
-            )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // ── About Section ──
-        SettingsSection(title = "About") {
-            ListItem(
-                headlineContent = { Text("About Solene", style = MaterialTheme.typography.bodyLarge) },
-                leadingContent = {
-                    Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                supportingContent = {
-                    Text(
-                        "Free and open-source cycle tracker, forked from drip. Your data never leaves your device.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
+        SettingsSection(title = "About", tone = Tone.Neutral) {
+            SettingsRow(
+                icon = Icons.Outlined.Info,
+                title = "About Solene",
+                subtitle = "Free and open-source cycle tracker, forked from drip. Your data never leaves your device.",
+                badgeShape = MaterialShapes.Circle,
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            ListItem(
-                headlineContent = { Text("License", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text("GPL-3.0-or-later", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.Gavel, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                modifier = Modifier.clickable { viewModel.toggleLicenseDialog() },
+            SettingsRow(
+                icon = Icons.Outlined.Gavel,
+                title = "License",
+                subtitle = "GPL-3.0-or-later",
+                badgeShape = MaterialShapes.Pentagon,
+                onClick = { viewModel.toggleLicenseDialog() },
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            ListItem(
-                headlineContent = { Text("Privacy Policy", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text("Your data stays on your device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.PrivacyTip, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                modifier = Modifier.clickable { viewModel.togglePrivacyDialog() },
+            SettingsRow(
+                icon = Icons.Outlined.PrivacyTip,
+                title = "Privacy Policy",
+                subtitle = "Your data stays on your device",
+                onClick = { viewModel.togglePrivacyDialog() },
             )
-
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-            ListItem(
-                headlineContent = { Text("Version", style = MaterialTheme.typography.bodyLarge) },
-                supportingContent = {
-                    Text(uiState.appVersion, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                leadingContent = {
-                    Icon(Icons.Outlined.Code, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                },
-                modifier = Modifier.clickable { viewModel.onVersionTap() },
+            SettingsRow(
+                icon = Icons.Outlined.Code,
+                title = "Version",
+                subtitle = uiState.appVersion,
+                badgeShape = MaterialShapes.Cookie6Sided,
+                onClick = { viewModel.onVersionTap() },
             )
         }
 
         if (uiState.activePregnancy != null && !uiState.developerOptionsEnabled) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            SettingsSection(title = "Pregnancy") {
+            SettingsSection(title = "Pregnancy", tone = Tone.Cycle) {
                 PregnancySettingsItem(
                     ageText = uiState.activePregnancyAgeText,
                     dueDate = uiState.activePregnancyDueDate,
@@ -1006,76 +779,40 @@ fun SettingsScreen(
         }
 
         if (uiState.developerOptionsEnabled) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // ── Developer options Section ──
-            SettingsSection(title = "Developer options") {
-                ListItem(
-                    headlineContent = { Text("Developer options", style = MaterialTheme.typography.bodyLarge) },
-                    supportingContent = {
-                        Text(
-                            "Turn off to hide this section",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    leadingContent = {
-                        Icon(Icons.Outlined.DeveloperMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    },
-                    trailingContent = {
-                        Switch(
+            SettingsSection(title = "Developer options", tone = Tone.Neutral) {
+                SettingsRow(
+                    icon = Icons.Outlined.DeveloperMode,
+                    title = "Developer options",
+                    subtitle = "Turn off to hide this section",
+                    trailing = {
+                        SettingsSwitch(
                             checked = uiState.developerOptionsEnabled,
                             onCheckedChange = { checked ->
                                 if (!checked) viewModel.disableDeveloperOptions()
                             },
-                            modifier = Modifier.semantics {
-                                contentDescription = "Developer options"
-                            },
+                            modifier = Modifier.semantics { contentDescription = "Developer options" },
                         )
                     },
                 )
-
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-                ListItem(
-                    headlineContent = { Text("Simulated today", style = MaterialTheme.typography.bodyLarge) },
-                    supportingContent = {
-                        Text(
-                            uiState.simulatedDate
-                                ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                                ?: "Off (real date)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    leadingContent = {
-                        Icon(Icons.Outlined.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    },
-                    trailingContent = {
+                SettingsRow(
+                    icon = Icons.Outlined.Event,
+                    title = "Simulated today",
+                    subtitle = uiState.simulatedDate
+                        ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                        ?: "Off (real date)",
+                    badgeShape = MaterialShapes.Cookie4Sided,
+                    onClick = { showSimulatedDatePicker = true },
+                    trailing = {
                         TextButton(onClick = { showSimulatedDatePicker = true }) { Text("Change") }
                     },
-                    modifier = Modifier.clickable { showSimulatedDatePicker = true },
                 )
-
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-                ListItem(
-                    headlineContent = { Text("Prediction internals", style = MaterialTheme.typography.bodyLarge) },
-                    supportingContent = {
-                        Text(
-                            "Sources, model output, features and scores",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    leadingContent = {
-                        Icon(Icons.Outlined.Insights, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    },
-                    modifier = Modifier.clickable { showPredictionInternals = true },
+                SettingsRow(
+                    icon = Icons.Outlined.Insights,
+                    title = "Prediction internals",
+                    subtitle = "Sources, model output, features and scores",
+                    badgeShape = MaterialShapes.Gem,
+                    onClick = { showPredictionInternals = true },
                 )
-
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
                 PregnancySettingsItem(
                     ageText = uiState.activePregnancyAgeText,
                     dueDate = uiState.activePregnancyDueDate,
@@ -1086,32 +823,31 @@ fun SettingsScreen(
                     onUpdateDueDate = { viewModel.openDueDatePicker() },
                     onEndPregnancy = { viewModel.openEndPregnancyDialog() },
                 )
-
-                HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SoleneButtonMedium(
-                        onClick = { sendTestNotification { viewModel.sendTestDailyReminder() } },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Send daily reminder now")
-                    }
-                    SoleneButtonMedium(
-                        onClick = { sendTestNotification { viewModel.sendTestPeriodReminder() } },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Send period reminder now")
-                    }
-                }
+                SettingsRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    title = "Test notifications",
+                    badgeShape = MaterialShapes.Burst,
+                    below = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SoleneButtonMedium(
+                                onClick = { sendTestNotification { viewModel.sendTestDailyReminder() } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Send daily reminder now")
+                            }
+                            SoleneButtonMedium(
+                                onClick = { sendTestNotification { viewModel.sendTestPeriodReminder() } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Send period reminder now")
+                            }
+                        }
+                    },
+                )
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(8.dp))
     }
 }
 
@@ -1127,29 +863,7 @@ private fun appNotificationSettingsIntent(context: Context): Intent =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
-@Composable
-private fun SettingsSection(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            Column { content() }
-        }
-    }
-}
-
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PregnancySettingsItem(
     ageText: String?,
@@ -1160,55 +874,38 @@ private fun PregnancySettingsItem(
 ) {
     val active = dueDate != null
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-    Column {
-        ListItem(
-            headlineContent = {
-                Text(
-                    if (active) "Pregnancy mode" else "I'm pregnant",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            },
-            supportingContent = {
-                Text(
-                    if (active) {
-                        "${ageText ?: "Active"} · Est. due ${dueDate!!.format(dateFormatter)}"
-                    } else {
-                        "Pause cycle predictions and period reminders"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.ChildCare, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            },
-            trailingContent = {
-                Switch(
-                    checked = active,
-                    onCheckedChange = onToggle,
-                    modifier = Modifier.semantics {
-                        contentDescription = "Pregnancy mode"
-                    },
-                )
-            },
-            modifier = Modifier.clickable { onToggle(!active) },
-        )
-        if (active) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SoleneButtonSmall(onClick = onUpdateDueDate) {
-                    Text("Update due date")
-                }
-                SoleneButtonSmall(onClick = onEndPregnancy) {
-                    Text("Pregnancy ended")
+    SettingsRow(
+        icon = Icons.Outlined.ChildCare,
+        title = if (active) "Pregnancy mode" else "I'm pregnant",
+        subtitle = if (active) {
+            "${ageText ?: "Active"} · Est. due ${dueDate!!.format(dateFormatter)}"
+        } else {
+            "Pause cycle predictions and period reminders"
+        },
+        badgeShape = MaterialShapes.Heart,
+        onClick = { onToggle(!active) },
+        trailing = {
+            SettingsSwitch(
+                checked = active,
+                onCheckedChange = onToggle,
+                modifier = Modifier.semantics { contentDescription = "Pregnancy mode" },
+            )
+        },
+        below = if (active) {
+            {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SoleneButtonSmall(onClick = onUpdateDueDate) {
+                        Text("Update due date")
+                    }
+                    SoleneButtonSmall(onClick = onEndPregnancy) {
+                        Text("Pregnancy ended")
+                    }
                 }
             }
-        }
-    }
+        } else {
+            null
+        },
+    )
 }
 
 private enum class PregnancyStartMode(val label: String) {
@@ -1384,6 +1081,7 @@ private fun EndPregnancyDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clickable { hideAfterEnd = !hideAfterEnd },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1393,7 +1091,7 @@ private fun EndPregnancyDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
-                    Switch(
+                    SettingsSwitch(
                         checked = hideAfterEnd,
                         onCheckedChange = { hideAfterEnd = it },
                     )

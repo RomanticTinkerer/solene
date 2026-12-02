@@ -1,17 +1,17 @@
 package com.solene.app.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -35,22 +35,16 @@ private val TrackingGoal.hint: String
     }
 
 /** "Tracking goal" row that opens a single-choice dialog. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TrackingGoalRow(goal: TrackingGoal, onSelect: (TrackingGoal) -> Unit) {
     var showDialog by remember { mutableStateOf(false) }
-    ListItem(
-        headlineContent = { Text("Tracking goal", style = MaterialTheme.typography.bodyLarge) },
-        supportingContent = {
-            Text(
-                goal.label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        leadingContent = {
-            Icon(Icons.Outlined.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
-        modifier = Modifier.clickable { showDialog = true },
+    SettingsRow(
+        icon = Icons.Outlined.Flag,
+        title = "Tracking goal",
+        subtitle = goal.label,
+        badgeShape = MaterialShapes.Clover4Leaf,
+        onClick = { showDialog = true },
     )
     if (!showDialog) return
     AlertDialog(
@@ -65,6 +59,7 @@ internal fun TrackingGoalRow(goal: TrackingGoal, onSelect: (TrackingGoal) -> Uni
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .selectable(
                                 selected = option == goal,
                                 role = Role.RadioButton,

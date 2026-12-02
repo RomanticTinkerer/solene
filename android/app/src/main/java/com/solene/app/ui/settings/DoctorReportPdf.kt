@@ -10,14 +10,12 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -145,6 +142,7 @@ class DoctorReportViewModel @Inject constructor(
 }
 
 /** Settings row that asks for a range, then lets the user pick where to save the PDF. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
     val context = LocalContext.current
@@ -160,19 +158,12 @@ fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
         viewModel.message.value = null
     }
 
-    ListItem(
-        headlineContent = { Text("Doctor report (PDF)", style = MaterialTheme.typography.bodyLarge) },
-        supportingContent = {
-            Text(
-                "A summary of your cycles, symptoms and notes to share with a doctor",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        leadingContent = {
-            Icon(Icons.Outlined.Description, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
-        modifier = Modifier.clickable { choosingRange = true },
+    SettingsRow(
+        icon = Icons.Outlined.Description,
+        title = "Doctor report (PDF)",
+        subtitle = "A summary of your cycles, symptoms and notes to share with a doctor",
+        badgeShape = MaterialShapes.Bun,
+        onClick = { choosingRange = true },
     )
 
     if (choosingRange) {
