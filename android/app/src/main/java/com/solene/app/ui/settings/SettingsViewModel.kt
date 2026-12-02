@@ -756,6 +756,7 @@ internal fun buildJsonExport(
                         put("due_date", record.dueDate)
                         record.endedDate?.let { put("ended_date", it) }
                         put("hide_after_end", record.hideAfterEnd)
+                        record.outcome?.let { put("outcome", it) }
                     }
                 }
             }

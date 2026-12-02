@@ -233,7 +233,7 @@ class LifeScenarioSmokeTest {
 
         // Pregnancy ends; until the next period there is nothing to predict.
         val ended = s4.plusDays(63)
-        prefs.endPregnancy(ended, hideAfterEnd = false)
+        prefs.endPregnancy(ended, hideAfterEnd = false, outcome = "birth")
         val awaiting = openRepo(prefs, ended.plusDays(17))
         assertTrue(awaiting.isAwaitingPostPregnancyPeriod())
         assertEquals("Log your next period to resume predictions", awaiting.getFertilityStatus().statusText)

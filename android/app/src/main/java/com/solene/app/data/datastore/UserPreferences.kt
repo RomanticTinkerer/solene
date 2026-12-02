@@ -88,6 +88,8 @@ data class UserProfile(
     /** Pill, patch, ring, implant or hormonal IUD: fertility estimates are hidden. */
     val hormonalBirthControl: Boolean = false,
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
+    /** Changes the after-birth period text on Home. */
+    val breastfeeding: Boolean = false,
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
@@ -100,6 +102,8 @@ data class PregnancyRecord(
     val dueDate: String,        // ISO LocalDate; editable
     val endedDate: String? = null,
     val hideAfterEnd: Boolean = false,
+    /** "birth", "loss", or null when not given (also every record from before this field). */
+    val outcome: String? = null,
 ) {
     val isActive: Boolean get() = endedDate == null
 }
@@ -174,6 +178,7 @@ object PreferenceKeys {
     val HIDDEN_DAY_LOG_SECTIONS = stringSetPreferencesKey("hidden_day_log_sections")
     val HORMONAL_BIRTH_CONTROL = booleanPreferencesKey("hormonal_birth_control")
     val TRACKING_GOAL = stringPreferencesKey("tracking_goal")
+    val BREASTFEEDING = booleanPreferencesKey("breastfeeding")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -331,6 +336,7 @@ class UserPreferencesRepository(
             hiddenDayLogSections = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty(),
             hormonalBirthControl = prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] ?: false,
             trackingGoal = prefs[PreferenceKeys.TRACKING_GOAL]?.let { runCatching { TrackingGoal.valueOf(it) }.getOrNull() } ?: TrackingGoal.CYCLE,
+            breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,
         )
     }
 
@@ -555,6 +561,12 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun updateBreastfeeding(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.BREASTFEEDING] = enabled
+        }
+    }
+
     suspend fun updatePredictionPolicy(policy: PredictionPolicy) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.PREDICTION_POLICY] = policy.name
@@ -579,11 +591,11 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean) {
+    suspend fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String? = null) {
         val formatted = endedDate.format(dateFormatter)
         editPregnancyRecords { records ->
             records.map {
-                if (it.endedDate == null) it.copy(endedDate = formatted, hideAfterEnd = hideAfterEnd) else it
+                if (it.endedDate == null) it.copy(endedDate = formatted, hideAfterEnd = hideAfterEnd, outcome = outcome) else it
             }
         }
     }
