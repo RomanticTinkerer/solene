@@ -54,6 +54,8 @@ class HealthConnectRepository(private val context: Context) {
             HealthPermission.getReadPermission(MenstruationFlowRecord::class)
         val STEPS_PERMISSION =
             HealthPermission.getReadPermission(StepsRecord::class)
+        val WEIGHT_PERMISSION =
+            HealthPermission.getReadPermission(WeightRecord::class)
         const val BACKGROUND_READ_PERMISSION =
             HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
 
@@ -68,6 +70,7 @@ class HealthConnectRepository(private val context: Context) {
             HealthPermission.getReadPermission(BloodPressureRecord::class),
             STEPS_PERMISSION,
             HealthPermission.getReadPermission(SleepSessionRecord::class),
+            WEIGHT_PERMISSION,
         )
     }
 
@@ -111,6 +114,29 @@ class HealthConnectRepository(private val context: Context) {
             MENSTRUATION_PERMISSION in getClient().permissionController.getGrantedPermissions()
         } catch (_: Exception) {
             false
+        }
+    }
+
+    suspend fun hasWeightPermission(): Boolean {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
+        return try {
+            WEIGHT_PERMISSION in getClient().permissionController.getGrantedPermissions()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Reads [WeightRecord] entries for the last [days] days as `(time, kilograms)` pairs.
+     * Returns an empty list when Health Connect is unavailable or permission is denied.
+     */
+    suspend fun readWeightRecords(days: Int = 365): List<Pair<Instant, Double>> {
+        if (days <= 0 || !hasWeightPermission()) return emptyList()
+        val client = getClient()
+        val now = Instant.now()
+        val range = TimeRangeFilter.between(now.minus(days.toLong(), ChronoUnit.DAYS), now)
+        return readAllRecords(client, WeightRecord::class, range).map {
+            it.time to it.weight.inKilograms
         }
     }
 
