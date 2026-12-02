@@ -172,6 +172,56 @@ class SymptomPatternsTest {
     }
 
     @Test
+    fun spansOnThreeAndFourValuesAndCountsEachCycleOnce() {
+        val starts = (0..4).map { start.plusDays(it * 28L) }
+        val days = buildList {
+            starts.forEach { addAll(periodDays(it)) }
+            // Acne: [3, 5, 7] -> 4 to 6
+            listOf(3, 5, 7).forEachIndexed { i, before ->
+                add(CycleDay(date = starts[i + 1].minusDays(before.toLong()), symptoms = listOf(Symptom.ACNE)))
+            }
+            // Tired: [2, 4, 6, 8], the last two in the same cycle -> 4 to 7, still 3 cycles
+            listOf(1 to 2, 2 to 4, 3 to 6, 3 to 8).forEach { (next, before) ->
+                add(CycleDay(date = starts[next].minusDays(before.toLong()), moods = listOf(Mood.TIRED)))
+            }
+            // Cravings in all four cycles sorts first despite the alphabet
+            for (i in 1..4) add(CycleDay(date = starts[i].minusDays(9), symptoms = listOf(Symptom.CRAVINGS)))
+        }
+
+        assertEquals(
+            listOf(
+                "Cravings: usually 9 days before your period (4 of 4 cycles)",
+                "Acne: usually 4 to 6 days before your period (3 of 4 cycles)",
+                "Tired: usually 4 to 7 days before your period (3 of 4 cycles)",
+            ),
+            findSymptomPatterns(days, starts).map { it.text },
+        )
+    }
+
+    @Test
+    fun halfTheLogsInsideThePeriodCountsAsDuring() {
+        val starts = (0..4).map { start.plusDays(it * 28L) }
+        // Cramps on cycle day 3 each cycle; the period lasts 4 days in the first [longPeriods] cycles, else 2.
+        fun cramps(longPeriods: Int) = findSymptomPatterns(
+            buildList {
+                starts.forEachIndexed { i, s ->
+                    val period = periodDays(s, if (i < longPeriods || i == 4) 4 else 2)
+                    addAll(period)
+                    if (i < 4) {
+                        val day3 = period.getOrNull(2) ?: CycleDay(date = s.plusDays(2))
+                        remove(day3)
+                        add(day3.copy(pain = listOf(PainType.CRAMPS)))
+                    }
+                }
+            },
+            starts,
+        ).single().text
+
+        assertEquals("Cramps: usually during your period, day 3 (4 of 4 cycles)", cramps(longPeriods = 2))
+        assertEquals("Cramps: usually 26 days before your period (4 of 4 cycles)", cramps(longPeriods = 1))
+    }
+
+    @Test
     fun sortsByCycleCountAndCapsAtFiveWithEnumLabels() {
         val starts = listOf(
             start,
