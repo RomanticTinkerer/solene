@@ -1,12 +1,14 @@
 package com.solene.app.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChildFriendly
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,38 +23,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.ui.components.ArticleBottomSheet
+import com.solene.app.ui.components.ExpressiveCard
 
 /** Home card for the "Trying to conceive" tracking goal. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TryingToConceiveCard(lines: List<String>) {
     var showArticle by rememberSaveable { mutableStateOf(false) }
-    Card(
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+    ExpressiveCard(
+        modifier = Modifier.padding(top = 12.dp),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        icon = Icons.Outlined.ChildFriendly,
+        iconShape = MaterialShapes.Heart.toShape(),
+        title = "Trying to conceive",
     ) {
-        Column(
-            modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        lines.forEach {
+            Text(text = it, style = MaterialTheme.typography.bodyMedium)
+        }
+        TextButton(
+            onClick = { showArticle = true },
+            colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
         ) {
-            Text(
-                text = "Trying to conceive",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-            lines.forEach {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-            TextButton(onClick = { showArticle = true }) {
-                Text("Trying to conceive: the basics")
-            }
+            Text("Trying to conceive: the basics", fontWeight = FontWeight.SemiBold)
         }
     }
     if (showArticle) {

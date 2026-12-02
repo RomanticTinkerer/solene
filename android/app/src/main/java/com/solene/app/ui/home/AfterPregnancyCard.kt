@@ -1,15 +1,18 @@
 package com.solene.app.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChildCare
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,59 +31,44 @@ import androidx.compose.ui.unit.dp
 import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.data.pregnancy.AfterPregnancyInfo
 import com.solene.app.ui.components.ArticleBottomSheet
+import com.solene.app.ui.components.ExpressiveCard
 
 /** Home card for the weeks after a pregnancy ends. The switch only shows after a birth. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AfterPregnancyCard(
     info: AfterPregnancyInfo,
     onBreastfeedingChange: (Boolean) -> Unit,
 ) {
     var showArticle by rememberSaveable { mutableStateOf(false) }
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 12.dp),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ExpressiveCard(
+        modifier = Modifier.padding(bottom = 12.dp),
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        icon = Icons.Outlined.ChildCare,
+        iconShape = MaterialShapes.Flower.toShape(),
+        overline = info.week?.let { "After birth" },
+        title = info.week?.let { "Week $it after birth" },
     ) {
-        Column(
-            modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        info.lines.forEach {
+            Text(text = it, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (info.week != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(value = info.breastfeeding, role = Role.Switch, onValueChange = onBreastfeedingChange),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Breastfeeding", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = info.breastfeeding, onCheckedChange = null)
+            }
+        }
+        TextButton(
+            onClick = { showArticle = true },
+            colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
         ) {
-            info.week?.let { week ->
-                Text(
-                    text = "After birth",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = "Week $week after birth",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            info.lines.forEach {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (info.week != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .toggleable(value = info.breastfeeding, role = Role.Switch, onValueChange = onBreastfeedingChange),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Breastfeeding", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Switch(checked = info.breastfeeding, onCheckedChange = null)
-                }
-            }
-            TextButton(onClick = { showArticle = true }) {
-                Text(info.articleLabel)
-            }
+            Text(info.articleLabel, fontWeight = FontWeight.SemiBold)
         }
     }
     if (showArticle) {

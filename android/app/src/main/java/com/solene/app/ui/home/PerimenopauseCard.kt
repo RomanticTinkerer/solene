@@ -1,12 +1,12 @@
 package com.solene.app.ui.home
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.toShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,37 +22,31 @@ import androidx.compose.ui.unit.dp
 import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.data.insights.PerimenopauseSummary
 import com.solene.app.ui.components.ArticleBottomSheet
+import com.solene.app.ui.components.ExpressiveCard
 
 /** Home card for perimenopause mode, with a link to the article. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PerimenopauseCard(summary: PerimenopauseSummary) {
     var showArticle by rememberSaveable { mutableStateOf(false) }
-    Card(
-        modifier = Modifier
-            .padding(top = 12.dp)
-            .fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ExpressiveCard(
+        modifier = Modifier.padding(top = 12.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        icon = Icons.Outlined.WbTwilight,
+        iconShape = MaterialShapes.Clover8Leaf.toShape(),
+        badgeColor = MaterialTheme.colorScheme.tertiary,
+        onBadgeColor = MaterialTheme.colorScheme.onTertiary,
+        title = "Perimenopause",
     ) {
-        Column(
-            modifier = Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        summary.lines().forEach {
             Text(
-                text = "Perimenopause",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            summary.lines().forEach {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            TextButton(onClick = { showArticle = true }) {
-                Text("Perimenopause: what to expect")
-            }
+        }
+        TextButton(onClick = { showArticle = true }) {
+            Text("Perimenopause: what to expect", fontWeight = FontWeight.SemiBold)
         }
     }
     if (showArticle) {
