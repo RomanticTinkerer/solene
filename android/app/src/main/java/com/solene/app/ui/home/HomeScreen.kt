@@ -137,6 +137,8 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
+            uiState.afterPregnancy?.let { AfterPregnancyCard(it, onBreastfeedingChange = viewModel::setBreastfeeding) }
+
             // ── Fertility Status Card ──
             uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertility ->
                 val fertilityIcon = when (fertility.status) {

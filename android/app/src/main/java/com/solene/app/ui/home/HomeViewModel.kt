@@ -9,6 +9,8 @@ import com.solene.app.data.insights.perimenopauseSummary
 import com.solene.app.data.insights.personalPmsLeadDays
 import com.solene.app.data.insights.pmsWindowMessage
 import com.solene.app.data.insights.tryingToConceiveLines
+import com.solene.app.data.pregnancy.AfterPregnancyInfo
+import com.solene.app.data.pregnancy.Postpartum
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
@@ -56,6 +58,7 @@ data class HomeUiState(
     val pmsWindowText: String? = null,
     val tryingToConceiveLines: List<String>? = null,
     val perimenopause: PerimenopauseSummary? = null,
+    val afterPregnancy: AfterPregnancyInfo? = null,
     val isLoading: Boolean = false,
 )
 
@@ -161,6 +164,7 @@ class HomeViewModel @Inject constructor(
             },
             perimenopause = perimenopauseSummary(profile.trackingGoal, cycleRepository.getLoggedDays(), profile.lastPeriodDate, today)
                 .takeIf { activePregnancyDueDate == null },
+            afterPregnancy = Postpartum.info(profile.pregnancyRecords, today, profile.breastfeeding),
             isLoading = false,
         )
     }
@@ -177,6 +181,10 @@ class HomeViewModel @Inject constructor(
             userPrefs.dismissWellbeingForDate(LocalDate.now(clock))
             reminderNotifications.cancelWellbeingReminder()
         }
+    }
+
+    fun setBreastfeeding(enabled: Boolean) {
+        viewModelScope.launch { userPrefs.updateBreastfeeding(enabled) }
     }
 
     fun updateDueDate(dueDate: LocalDate) {
