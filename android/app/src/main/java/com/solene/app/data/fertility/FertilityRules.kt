@@ -92,8 +92,8 @@ object FertilityRules {
 
     /**
      * Cycle day (1-based) of the ovulation day estimated from positive LH tests, for each
-     * cycle in [periodStarts] that has one. Positives on cycle days 1 to 5 are skipped:
-     * those are usually bleeding days and the reading is likely false.
+     * cycle in [periodStarts] that has one. A run of positives that starts on cycle days 1 to 5
+     * is skipped as a whole: those are usually bleeding days and the reading is likely false.
      */
     fun lhOvulationDays(loggedDays: List<CycleDay>, periodStarts: List<LocalDate>): Map<LocalDate, Int> =
         periodStarts.withIndex().mapNotNull { (i, start) ->
