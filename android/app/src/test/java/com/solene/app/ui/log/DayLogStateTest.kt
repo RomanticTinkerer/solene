@@ -1,0 +1,146 @@
+package com.solene.app.ui.log
+
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.CervixFirmness
+import com.solene.app.domain.model.CervixOpening
+import com.solene.app.domain.model.CervixPosition
+import com.solene.app.domain.model.CervixState
+import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.DesireLevel
+import com.solene.app.domain.model.Exercise
+import com.solene.app.domain.model.Medication
+import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.MucusQuality
+import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.SexActivity
+import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TestResult
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class DayLogStateTest {
+
+    private val date = LocalDate.of(2026, 10, 5)
+    private val base = DayLogUiState(date = date, isLoading = false, tagChoices = listOf("Gym", "travel"))
+
+    @Test
+    fun hasUnsavedChangesDetectsEveryFieldType() {
+        assertFalse(base.hasUnsavedChangesFrom(null))
+        assertFalse(base.hasUnsavedChangesFrom(base))
+
+        val editedStates = listOf(
+            "bleeding" to base.copy(bleeding = BleedingIntensity.LIGHT),
+            "bleedingExcluded" to base.copy(bleedingExcluded = true),
+            "periodProducts" to base.copy(periodProducts = setOf(PeriodProduct.CUP)),
+            "temperature" to base.copy(temperature = "36.5"),
+            "temperatureExcluded" to base.copy(temperatureExcluded = true),
+            "mucus" to base.copy(mucus = MucusQuality.CREAMY),
+            "cervixOpening" to base.copy(cervixOpening = CervixOpening.OPEN),
+            "cervixFirmness" to base.copy(cervixFirmness = CervixFirmness.SOFT),
+            "cervixPosition" to base.copy(cervixPosition = CervixPosition.HIGH),
+            "moods" to base.copy(moods = setOf(Mood.CALM)),
+            "pain" to base.copy(pain = setOf(PainType.CRAMPS)),
+            "symptoms" to base.copy(symptoms = setOf(Symptom.ACNE)),
+            "medication" to base.copy(medication = setOf(Medication.PAIN_RELIEF)),
+            "exercise" to base.copy(exercise = setOf(Exercise.YOGA)),
+            "desire" to base.copy(desire = DesireLevel.HIGH),
+            "sex" to base.copy(sex = SexActivity.PROTECTED),
+            "ovulationTest" to base.copy(ovulationTest = TestResult.POSITIVE),
+            "pregnancyTest" to base.copy(pregnancyTest = TestResult.NEGATIVE),
+            "note" to base.copy(note = "felt tired"),
+            "tags" to base.copy(tags = setOf("Gym")),
+            "tagDraft" to base.copy(tagDraft = "sleep"),
+        )
+
+        editedStates.forEach { (field, state) ->
+            assertTrue("Expected unsaved changes for $field", state.hasUnsavedChangesFrom(base))
+            assertFalse("isDone should suppress unsaved check for $field", state.copy(isDone = true).hasUnsavedChangesFrom(base))
+        }
+    }
+
+    @Test
+    fun hasUnsavedChangesIgnoresPrefilledTempErrorsChoicesAndBlankDraft() {
+        val prefilled = base.copy(temperature = "36.6", isTemperaturePrefilled = true)
+        assertFalse(prefilled.hasUnsavedChangesFrom(base))
+        assertTrue(prefilled.copy(moods = setOf(Mood.HAPPY)).hasUnsavedChangesFrom(base))
+        assertFalse(base.copy(temperatureError = "err", tagChoices = listOf("other"), tagDraft = " ; ").hasUnsavedChangesFrom(base))
+    }
+
+    @Test
+    fun saveMappingBuildsCycleDayForEveryFieldAndCanonicalizesValues() {
+        val state = base.copy(
+            bleeding = BleedingIntensity.MEDIUM,
+            bleedingExcluded = true,
+            periodProducts = setOf(PeriodProduct.LINER, PeriodProduct.PAD),
+            temperature = " 36,654 ",
+            temperatureExcluded = true,
+            mucus = MucusQuality.EGG_WHITE,
+            cervixOpening = CervixOpening.OPEN,
+            cervixFirmness = CervixFirmness.SOFT,
+            cervixPosition = CervixPosition.HIGH,
+            moods = setOf(Mood.IRRITABLE, Mood.HAPPY),
+            pain = setOf(PainType.NAUSEA, PainType.CRAMPS),
+            symptoms = setOf(Symptom.SWELLING, Symptom.ACNE),
+            medication = setOf(Medication.ANTIBIOTICS, Medication.PAIN_RELIEF),
+            exercise = setOf(Exercise.DANCE, Exercise.WALKING),
+            desire = DesireLevel.MEDIUM,
+            sex = SexActivity.UNPROTECTED,
+            ovulationTest = TestResult.POSITIVE,
+            pregnancyTest = TestResult.UNCLEAR,
+            note = "  morning check  ",
+            tags = setOf("travel"),
+            tagDraft = " gym ",
+        )
+
+        val expected = CycleDay(
+            date = date,
+            bleeding = BleedingIntensity.MEDIUM,
+            bleedingExcluded = true,
+            periodProducts = listOf(PeriodProduct.PAD, PeriodProduct.LINER),
+            temperature = 36.65,
+            temperatureExcluded = true,
+            mucus = MucusQuality.EGG_WHITE,
+            cervix = CervixState(CervixOpening.OPEN, CervixFirmness.SOFT, CervixPosition.HIGH),
+            moods = listOf(Mood.HAPPY, Mood.IRRITABLE),
+            pain = listOf(PainType.CRAMPS, PainType.NAUSEA),
+            symptoms = listOf(Symptom.ACNE, Symptom.SWELLING),
+            medication = listOf(Medication.PAIN_RELIEF, Medication.ANTIBIOTICS),
+            exercise = listOf(Exercise.WALKING, Exercise.DANCE),
+            desire = DesireLevel.MEDIUM,
+            note = "morning check",
+            tags = listOf("Gym", "travel"),
+            sex = SexActivity.UNPROTECTED,
+            ovulationTest = TestResult.POSITIVE,
+            pregnancyTest = TestResult.UNCLEAR,
+        )
+
+        assertEquals(expected, state.toCycleDay().getOrThrow())
+    }
+
+    @Test
+    fun saveMappingClearsOrphanExcludeFlagsBlankNoteEmptyCervixAndRejectsBadTemp() {
+        val cleared = base.copy(
+            bleeding = null,
+            bleedingExcluded = true,
+            temperature = "   ",
+            temperatureExcluded = true,
+            note = "  \n ",
+        ).toCycleDay().getOrThrow()
+
+        assertFalse(cleared.bleedingExcluded)
+        assertNull(cleared.temperature)
+        assertFalse(cleared.temperatureExcluded)
+        assertNull(cleared.note)
+        assertNull(cleared.cervix)
+
+        val partialCervix = base.copy(cervixFirmness = CervixFirmness.MEDIUM).toCycleDay().getOrThrow()
+        assertEquals(CervixState(firmness = CervixFirmness.MEDIUM), partialCervix.cervix)
+
+        assertTrue(base.copy(temperature = "42.1").toCycleDay().isFailure)
+    }
+}

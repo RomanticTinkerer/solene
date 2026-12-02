@@ -222,35 +222,11 @@ class DayLogViewModel @Inject constructor(
     }
 
     fun save() {
-        val state = _uiState.value
-        val temperature = parseTemperature(state.temperature).getOrElse {
+        val day = _uiState.value.toCycleDay().getOrElse {
             update { copy(temperatureError = TEMPERATURE_ERROR) }
             return
         }
-        cycleRepository.saveCycleDay(
-            CycleDay(
-                date = date,
-                bleeding = state.bleeding,
-                bleedingExcluded = state.bleeding != null && state.bleedingExcluded,
-                periodProducts = PeriodProduct.entries.filter { it in state.periodProducts },
-                temperature = temperature,
-                temperatureExcluded = temperature != null && state.temperatureExcluded,
-                mucus = state.mucus,
-                cervix = CervixState(state.cervixOpening, state.cervixFirmness, state.cervixPosition)
-                    .takeUnless { it.isEmpty() },
-                moods = Mood.entries.filter { it in state.moods },
-                pain = PainType.entries.filter { it in state.pain },
-                symptoms = Symptom.entries.filter { it in state.symptoms },
-                medication = Medication.entries.filter { it in state.medication },
-                exercise = Exercise.entries.filter { it in state.exercise },
-                desire = state.desire,
-                note = state.note.trim().ifEmpty { null },
-                tags = tagsForSave(state.tags, state.tagDraft, state.tagChoices),
-                sex = state.sex,
-                ovulationTest = state.ovulationTest,
-                pregnancyTest = state.pregnancyTest,
-            ),
-        )
+        cycleRepository.saveCycleDay(day)
         update { copy(isDone = true) }
     }
 
@@ -332,3 +308,29 @@ internal fun DayLogUiState.hasUnsavedChangesFrom(loaded: DayLogUiState?): Boolea
 /** Selected tags plus a typed draft that was never added, sorted and deduped. */
 internal fun tagsForSave(tags: Set<String>, draft: String, known: Collection<String>): List<String> =
     distinctSortedTags(tags + listOfNotNull(normalizeTag(draft, known)))
+
+internal fun DayLogUiState.toCycleDay(): Result<CycleDay> =
+    DayLogViewModel.parseTemperature(temperature).map { parsedTemp ->
+        CycleDay(
+            date = date,
+            bleeding = bleeding,
+            bleedingExcluded = bleeding != null && bleedingExcluded,
+            periodProducts = PeriodProduct.entries.filter { it in periodProducts },
+            temperature = parsedTemp,
+            temperatureExcluded = parsedTemp != null && temperatureExcluded,
+            mucus = mucus,
+            cervix = CervixState(cervixOpening, cervixFirmness, cervixPosition)
+                .takeUnless { it.isEmpty() },
+            moods = Mood.entries.filter { it in moods },
+            pain = PainType.entries.filter { it in pain },
+            symptoms = Symptom.entries.filter { it in symptoms },
+            medication = Medication.entries.filter { it in medication },
+            exercise = Exercise.entries.filter { it in exercise },
+            desire = desire,
+            note = note.trim().ifEmpty { null },
+            tags = tagsForSave(tags, tagDraft, tagChoices),
+            sex = sex,
+            ovulationTest = ovulationTest,
+            pregnancyTest = pregnancyTest,
+        )
+    }
