@@ -35,7 +35,9 @@ class ArticleRepositoryTest {
             grouped[ArticleTopic.SYMPTOMS]?.map { it.id }?.toSet(),
         )
         assertFalse(ArticleTopic.WELL_BEING in grouped)
-        assertFalse(ArticleTopic.PREGNANCY in grouped)
+        assertTrue(
+            grouped[ArticleTopic.PREGNANCY].orEmpty().map { it.id }.containsAll(listOf("after-birth", "pregnancy-loss")),
+        )
     }
 
     @Test
