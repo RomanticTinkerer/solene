@@ -6,6 +6,7 @@ import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,6 +77,67 @@ class DoctorReportTest {
         assertTrue("Finished cycles: 1" in summary)
         assertTrue("Average cycle length: 31 days (31 to 31)" in summary)
         assertTrue("Next period estimate: Dec 2, 2026" in summary)
+    }
+
+    @Test
+    fun rangeIncludesBothEndsForEveryLength() {
+        for (months in listOf(3L, 6L, 12L)) {
+            val start = today.minusMonths(months)
+            val days = listOf(
+                CycleDay(start.minusDays(1), pain = listOf(PainType.HEADACHE)),
+                CycleDay(start, pain = listOf(PainType.CRAMPS)),
+                CycleDay(today, pain = listOf(PainType.CRAMPS)),
+            )
+            val cycles = listOf(CompletedCycle(start.minusDays(1), 28), CompletedCycle(start, 28))
+            val lines = buildDoctorReport(days, cycles, start, today, nextPeriod = null)
+            val text = texts(lines)
+
+            assertTrue("$months months", "Cramps: 2 days" in text)
+            assertFalse("$months months", text.any { it.startsWith("Headache") })
+            assertTrue("$months months", "Finished cycles: 1" in text)
+        }
+    }
+
+    @Test
+    fun lateWording() {
+        val days = listOf(CycleDay(today, moods = listOf(Mood.SAD)))
+        fun estimate(next: LocalDate) = texts(buildDoctorReport(days, emptyList(), from, today, next))
+            .single { it.startsWith("Next period estimate") }
+
+        assertEquals("Next period estimate: Dec 1, 2026", estimate(today))
+        assertEquals("Next period estimate: Nov 26, 2026 (5 days late)", estimate(today.minusDays(5)))
+    }
+
+    @Test
+    fun notesCutAtOneHundredCharacters() {
+        fun note(text: String) = texts(
+            buildDoctorReport(listOf(CycleDay(today, note = text)), emptyList(), from, today, null),
+        ).last()
+
+        val hundred = "a".repeat(100)
+        assertEquals("Dec 1, 2026: $hundred", note(hundred))
+        assertEquals("Dec 1, 2026: $hundred...", note(hundred + "b"))
+        assertEquals("Dec 1, 2026: first", note("\n  first  \n"))
+        val blank = buildDoctorReport(listOf(CycleDay(today, note = "   ")), emptyList(), from, today, null)
+        assertFalse(ReportLine.Heading("Notes") in blank)
+    }
+
+    @Test
+    fun symptomsCappedAtEightMostLoggedFirst() {
+        // nine symptoms: Acne on three days, the other eight once each
+        val symptoms = Symptom.entries.take(9)
+        val days = (0..2).map { CycleDay(today.minusDays(20L + it), symptoms = listOf(Symptom.ACNE)) } +
+            symptoms.drop(1).mapIndexed { i, s -> CycleDay(today.minusDays(i.toLong()), symptoms = listOf(s)) }
+        val lines = buildDoctorReport(days, emptyList(), from, today, null)
+        val section = lines
+            .dropWhile { it != ReportLine.Heading("Symptoms, pain and moods") }.drop(1)
+            .takeWhile { it !is ReportLine.Heading }
+            .map { (it as ReportLine.Text).text }
+
+        assertEquals(8, section.size)
+        assertEquals("Acne: 3 days", section.first())
+        // ties sort by name, so the last one alphabetically is cut
+        assertFalse(section.any { it.startsWith("Unusual discharge") })
     }
 
     @Test
