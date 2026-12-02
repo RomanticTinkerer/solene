@@ -1,11 +1,14 @@
 package com.solene.app.ui.you
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -27,24 +32,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthVitals
 import com.solene.app.data.healthconnect.formatMenstruationImportSummary
-import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.LocalDate
 
 /**
  * "You" personal dashboard screen.
- *
- * Features:
- * - Avatar header with person icon
- * - Health Vitals card (via Health Connect API)
- * - Personal info card (height, weight, birth date)
- * - Cycle preferences card (cycle length, period length)
- * - Partner Links placeholder card
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun YouScreen(
     onOpenLibrary: () -> Unit = {},
@@ -53,7 +49,6 @@ fun YouScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // Health Connect permission launcher
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = viewModel.getPermissionContract(),
     ) { granted ->
@@ -74,7 +69,6 @@ fun YouScreen(
         return
     }
 
-    // Date picker dialog
     if (uiState.showDatePicker) {
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = uiState.birthDate?.let {
@@ -86,7 +80,7 @@ fun YouScreen(
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let { millis ->
-                        val date = java.time.Instant.ofEpochMilli(millis)
+                        val date = Instant.ofEpochMilli(millis)
                             .atZone(ZoneId.systemDefault())
                             .toLocalDate()
                         viewModel.updateBirthDate(date)
@@ -134,36 +128,16 @@ fun YouScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // ── Avatar Header ──
-            Box(
-                modifier = Modifier
-                    .size(88.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Person,
-                    contentDescription = "Profile",
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Your Profile",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
+            ProfileHeader(
+                averageCycleLength = uiState.averageCycleLength,
+                averagePeriodLength = uiState.averagePeriodLength,
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // ── Health Vitals Card (Health Connect) ──
             HealthVitalsCard(
                 availability = uiState.healthConnectAvailability,
                 permissionsGranted = uiState.healthPermissionsGranted,
@@ -199,58 +173,72 @@ fun YouScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // ── Health Library Card ──
+            // Health Library card in primaryContainer with springy press.
+            val libraryShape = RoundedCornerShape(28.dp)
             Card(
-                onClick = onOpenLibrary,
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .springyClickable(shape = libraryShape, onClick = onOpenLibrary),
+                shape = libraryShape,
                 colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
                 ),
             ) {
-                ListItem(
-                    headlineContent = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    YouShapeIcon(
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        shape = MaterialShapes.Clover4Leaf.toShape(),
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Health Library",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
-                    },
-                    supportingContent = {
                         Text(
                             text = "Offline cycle and symptom information",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                         )
-                    },
-                    leadingContent = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                    trailingContent = {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ── Personal Info Card ──
-            SectionCard(title = "Personal Info", icon = Icons.Outlined.Person) {
+            // Personal Info card
+            val fieldShape = RoundedCornerShape(16.dp)
+            SectionCard(
+                title = "Personal Info",
+                icon = Icons.Outlined.Person,
+                badgeShape = MaterialShapes.Cookie4Sided.toShape(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
                 OutlinedTextField(
                     value = uiState.heightCm,
                     onValueChange = { viewModel.updateHeight(it) },
                     label = { Text("Height (cm)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -262,6 +250,7 @@ fun YouScreen(
                     label = { Text("Weight (kg)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
@@ -273,8 +262,10 @@ fun YouScreen(
                     label = { Text("Birth Date") },
                     readOnly = true,
                     enabled = false,
+                    shape = fieldShape,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clickable { viewModel.toggleDatePicker() },
                     colors = OutlinedTextFieldDefaults.colors(
                         disabledTextColor = MaterialTheme.colorScheme.onSurface,
@@ -285,9 +276,16 @@ fun YouScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                SoleneButtonMedium(
+                Button(
                     onClick = { viewModel.savePersonalInfo() },
-                    modifier = Modifier.align(Alignment.End),
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondary,
+                        contentColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .heightIn(min = 48.dp),
                 ) {
                     Text("Save")
                 }
@@ -295,16 +293,25 @@ fun YouScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ── Cycle Preferences Card ──
-            SectionCard(title = "Cycle Preferences", icon = Icons.Outlined.Loop) {
+            // Cycle Preferences card
+            SectionCard(
+                title = "Cycle Preferences",
+                icon = Icons.Outlined.Loop,
+                badgeShape = MaterialShapes.Clover8Leaf.toShape(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            ) {
                 OutlinedTextField(
                     value = uiState.averageCycleLength,
                     onValueChange = { viewModel.updateCycleLength(it) },
                     label = { Text("Average Cycle Length (days)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Typically 21–45 days") },
+                    supportingText = { Text("Typically 21 to 45 days") },
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -315,15 +322,23 @@ fun YouScreen(
                     label = { Text("Average Period Length (days)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = fieldShape,
                     modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Typically 2–10 days") },
+                    supportingText = { Text("Typically 2 to 10 days") },
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                SoleneButtonMedium(
+                Button(
                     onClick = { viewModel.saveCyclePreferences() },
-                    modifier = Modifier.align(Alignment.End),
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.tertiary,
+                        contentColor = MaterialTheme.colorScheme.onTertiary,
+                    ),
+                    modifier = Modifier
+                        .align(Alignment.End)
+                        .heightIn(min = 48.dp),
                 ) {
                     Text("Save")
                 }
@@ -331,20 +346,29 @@ fun YouScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // ── Partner Links Card (Placeholder) ──
-            SectionCard(title = "Partner Links", icon = Icons.Outlined.Link) {
+            // Partner Links card (placeholder)
+            SectionCard(
+                title = "Partner Links",
+                icon = Icons.Outlined.Link,
+                badgeShape = MaterialShapes.Puffy.toShape(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 24.dp),
+                        .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Outlined.PeopleAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        YouShapeIcon(
+                            icon = Icons.Outlined.PeopleAlt,
+                            shape = MaterialShapes.Flower.toShape(),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            size = 56.dp,
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
@@ -352,11 +376,18 @@ fun YouScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        SuggestionChip(
-                            onClick = {},
-                            label = { Text("Coming soon") },
-                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Surface(
+                            shape = RoundedCornerShape(percent = 50),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = "Coming soon",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -371,8 +402,76 @@ fun YouScreen(
     }
 }
 
-// ─── Health Vitals Card ──────────────────────────────────────────────
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProfileHeader(
+    averageCycleLength: String,
+    averagePeriodLength: String,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(100.dp)
+                .clip(MaterialShapes.Cookie9Sided.toShape())
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Person,
+                contentDescription = "Profile",
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
 
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Your Profile",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+        )
+
+        val cycleSummary = averageCycleLength.takeIf { it.isNotBlank() }?.let { "${it}d cycle" }
+        val periodSummary = averagePeriodLength.takeIf { it.isNotBlank() }?.let { "${it}d period" }
+        val pills = listOfNotNull(cycleSummary, periodSummary)
+        if (pills.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pills.forEachIndexed { index, text ->
+                    val container = if (index == 0) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    }
+                    val content = if (index == 0) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(percent = 50),
+                        color = container,
+                    ) {
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = content,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Health Vitals Card
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HealthVitalsCard(
     availability: HealthConnectAvailability,
@@ -387,113 +486,139 @@ private fun HealthVitalsCard(
     onImportPeriods: () -> Unit,
     onRefresh: () -> Unit,
 ) {
-    SectionCard(title = "Health Vitals", icon = Icons.Outlined.MonitorHeart) {
-        when {
-            availability == HealthConnectAvailability.NOT_SUPPORTED -> {
-                EmptyHealthState(
-                    icon = Icons.Outlined.PhonelinkOff,
-                    message = "Health Connect is not available on this device",
-                )
-            }
-            availability == HealthConnectAvailability.NOT_INSTALLED -> {
-                EmptyHealthState(
-                    icon = Icons.Outlined.DownloadForOffline,
-                    message = "Install Health Connect to sync your vitals",
-                )
-            }
-            !permissionsGranted -> {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.HealthAndSafety,
-                        contentDescription = null,
-                        modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+    SectionCard(
+        title = "Health Vitals",
+        icon = Icons.Outlined.MonitorHeart,
+        badgeShape = MaterialShapes.Heart.toShape(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Column(
+            modifier = Modifier.animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.6f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ),
+        ) {
+            when {
+                availability == HealthConnectAvailability.NOT_SUPPORTED -> {
+                    EmptyHealthState(
+                        icon = Icons.Outlined.PhonelinkOff,
+                        message = "Health Connect is not available on this device",
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "Connect to Health Connect to see your vitals",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                }
+                availability == HealthConnectAvailability.NOT_INSTALLED -> {
+                    EmptyHealthState(
+                        icon = Icons.Outlined.DownloadForOffline,
+                        message = "Install Health Connect to sync your vitals",
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    SoleneButtonMedium(onClick = onRequestPermissions) {
-                        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Connect")
+                }
+                !permissionsGranted -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        YouShapeIcon(
+                            icon = Icons.Outlined.HealthAndSafety,
+                            shape = MaterialShapes.Clover4Leaf.toShape(),
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            size = 56.dp,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "Connect to Health Connect to see your vitals",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = onRequestPermissions,
+                            shape = RoundedCornerShape(percent = 50),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Connect")
+                        }
                     }
                 }
-            }
-            isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    SoleneWavyLoader()
-                }
-            }
-            error != null -> {
-                EmptyHealthState(
-                    icon = Icons.Outlined.ErrorOutline,
-                    message = error,
-                )
-            }
-            else -> {
-                // Show vitals grid
-                HealthVitalsGrid(vitals = vitals, onRefresh = onRefresh)
-                if (!basalTempPermissionGranted) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                isLoading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = "Allow basal temperature to prefill day log",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = onRequestBasalTempPermission) {
-                            Text("Allow")
+                        SoleneWavyLoader()
+                    }
+                }
+                error != null -> {
+                    EmptyHealthState(
+                        icon = Icons.Outlined.ErrorOutline,
+                        message = error,
+                    )
+                }
+                else -> {
+                    HealthVitalsGrid(vitals = vitals, onRefresh = onRefresh)
+                    if (!basalTempPermissionGranted) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Allow basal temperature to prefill day log",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = onRequestBasalTempPermission,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            ) {
+                                Text("Allow")
+                            }
                         }
                     }
                 }
             }
-        }
-        if (availability == HealthConnectAvailability.AVAILABLE && !isLoading) {
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Import periods from Health Connect",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                TextButton(
-                    onClick = onImportPeriods,
-                    enabled = !isImportingPeriods,
+            if (availability == HealthConnectAvailability.AVAILABLE && !isLoading) {
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text(if (isImportingPeriods) "Reading..." else "Import")
+                    Text(
+                        text = "Import periods from Health Connect",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = onImportPeriods,
+                        enabled = !isImportingPeriods,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(if (isImportingPeriods) "Reading..." else "Import")
+                    }
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun HealthVitalsGrid(
     vitals: HealthVitals,
@@ -511,13 +636,14 @@ private fun HealthVitalsGrid(
                 .padding(vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = Icons.Outlined.DataUsage,
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            YouShapeIcon(
+                icon = Icons.Outlined.DataUsage,
+                shape = MaterialShapes.Ghostish.toShape(),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 52.dp,
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = "No recent health data found.\nLog data with your wearable or fitness app.",
                 style = MaterialTheme.typography.bodySmall,
@@ -525,8 +651,12 @@ private fun HealthVitalsGrid(
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            SoleneButtonMedium(onClick = onRefresh) {
-                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            FilledTonalButton(
+                onClick = onRefresh,
+                shape = RoundedCornerShape(percent = 50),
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Refresh")
             }
@@ -534,18 +664,19 @@ private fun HealthVitalsGrid(
         return
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        // Row 1: Heart Rate + SpO2
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             VitalTile(
                 icon = Icons.Outlined.FavoriteBorder,
                 label = "Heart Rate",
                 value = vitals.heartRate?.let { "$it" },
                 unit = "bpm",
-                color = MaterialTheme.colorScheme.error,
+                badgeShape = MaterialShapes.Heart.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.errorContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
             VitalTile(
@@ -553,22 +684,25 @@ private fun HealthVitalsGrid(
                 label = "SpO₂",
                 value = vitals.oxygenSaturation?.let { "%.0f".format(it) },
                 unit = "%",
-                color = MaterialTheme.colorScheme.primary,
+                badgeShape = MaterialShapes.Cookie4Sided.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        // Row 2: Body Temp + Respiratory
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             VitalTile(
                 icon = Icons.Outlined.Thermostat,
                 label = "Body Temp",
                 value = vitals.bodyTemperature?.let { "%.1f".format(it) },
                 unit = "°C",
-                color = MaterialTheme.colorScheme.tertiary,
+                badgeShape = MaterialShapes.Sunny.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
             VitalTile(
@@ -576,15 +710,16 @@ private fun HealthVitalsGrid(
                 label = "Resp. Rate",
                 value = vitals.respiratoryRate?.let { "%.0f".format(it) },
                 unit = "/min",
-                color = MaterialTheme.colorScheme.secondary,
+                badgeShape = MaterialShapes.Clover4Leaf.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        // Row 3: Blood Pressure + Resting HR
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             VitalTile(
                 icon = Icons.Outlined.Speed,
@@ -593,7 +728,9 @@ private fun HealthVitalsGrid(
                     "%.0f/%.0f".format(vitals.systolicBp, vitals.diastolicBp)
                 } else null,
                 unit = "mmHg",
-                color = MaterialTheme.colorScheme.error,
+                badgeShape = MaterialShapes.Burst.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.errorContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f),
             )
             VitalTile(
@@ -601,22 +738,25 @@ private fun HealthVitalsGrid(
                 label = "Resting HR",
                 value = vitals.restingHeartRate?.let { "$it" },
                 unit = "bpm",
-                color = MaterialTheme.colorScheme.primary,
+                badgeShape = MaterialShapes.Cookie6Sided.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        // Row 4: Steps + Sleep
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             VitalTile(
                 icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
                 label = "Steps Today",
                 value = vitals.stepsToday?.let { "%,d".format(it) },
                 unit = "",
-                color = MaterialTheme.colorScheme.tertiary,
+                badgeShape = MaterialShapes.VerySunny.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
             VitalTile(
@@ -628,14 +768,15 @@ private fun HealthVitalsGrid(
                     "${hours}h ${mins}m"
                 },
                 unit = "",
-                color = MaterialTheme.colorScheme.secondary,
+                badgeShape = MaterialShapes.Flower.toShape(),
+                badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.weight(1f),
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
 
-        // Refresh + timestamp
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -656,7 +797,10 @@ private fun HealthVitalsGrid(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            IconButton(onClick = onRefresh) {
+            IconButton(
+                onClick = onRefresh,
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
                 Icon(
                     Icons.Outlined.Refresh,
                     contentDescription = "Refresh",
@@ -673,28 +817,29 @@ private fun VitalTile(
     label: String,
     value: String?,
     unit: String,
-    color: androidx.compose.ui.graphics.Color,
+    badgeShape: Shape,
+    badgeContainerColor: Color,
+    badgeContentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = modifier.padding(vertical = 4.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        ),
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = color,
+                YouShapeIcon(
+                    icon = icon,
+                    shape = badgeShape,
+                    containerColor = badgeContainerColor,
+                    contentColor = badgeContentColor,
+                    size = 28.dp,
                 )
                 Text(
                     text = label,
@@ -702,7 +847,7 @@ private fun VitalTile(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             if (value != null) {
                 Row(
                     verticalAlignment = Alignment.Bottom,
@@ -725,7 +870,7 @@ private fun VitalTile(
                 }
             } else {
                 Text(
-                    text = "—",
+                    text = "--",
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                 )
@@ -761,37 +906,44 @@ private fun EmptyHealthState(
     }
 }
 
-// ─── Shared Section Card ─────────────────────────────────────────────
+// Shared Section Card
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SectionCard(
     title: String,
     icon: ImageVector,
+    badgeShape: Shape = MaterialShapes.Cookie4Sided.toShape(),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    badgeContainerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    badgeContentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = containerColor,
+            contentColor = contentColor,
         ),
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                YouShapeIcon(
+                    icon = icon,
+                    shape = badgeShape,
+                    containerColor = badgeContainerColor,
+                    contentColor = badgeContentColor,
                 )
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor,
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))

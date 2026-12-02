@@ -1,5 +1,8 @@
 package com.solene.app.ui.you
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,16 +11,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Timeline
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
@@ -40,25 +50,76 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Resting HR or temperature by cycle day against the user's own first-half baseline. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTrend?) {
     var showTemperature by rememberSaveable { mutableStateOf(restingHeartRate == null) }
     val trend = if (showTemperature) temperature else restingHeartRate
 
-    SectionCard(title = "Cycle trends", icon = Icons.Outlined.Timeline) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TrendChip("Resting HR", selected = !showTemperature) { showTemperature = false }
-            TrendChip("Temperature", selected = showTemperature) { showTemperature = true }
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        if (trend == null) {
-            Text(
-                text = "Not enough readings this cycle yet",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            TrendDetails(trend)
+    SectionCard(
+        title = "Cycle trends",
+        icon = Icons.Outlined.Timeline,
+        badgeShape = MaterialShapes.Sunny.toShape(),
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        badgeContainerColor = MaterialTheme.colorScheme.secondary,
+        badgeContentColor = MaterialTheme.colorScheme.onSecondary,
+    ) {
+        Column(
+            modifier = Modifier.animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = 0.6f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            ),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            ) {
+                ToggleButton(
+                    checked = !showTemperature,
+                    onCheckedChange = { showTemperature = false },
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    colors = ToggleButtonDefaults.toggleButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = MaterialTheme.colorScheme.secondary,
+                        checkedContentColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text("Resting HR", maxLines = 1)
+                }
+                ToggleButton(
+                    checked = showTemperature,
+                    onCheckedChange = { showTemperature = true },
+                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    colors = ToggleButtonDefaults.toggleButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = MaterialTheme.colorScheme.secondary,
+                        checkedContentColor = MaterialTheme.colorScheme.onSecondary,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text("Temperature", maxLines = 1)
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+            if (trend == null) {
+                Text(
+                    text = "Not enough readings this cycle yet",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                )
+            } else {
+                TrendDetails(trend)
+            }
         }
     }
 }
@@ -68,10 +129,17 @@ private fun TrendDetails(trend: CycleTrend) {
     Text(
         text = "${trend.metric.title} (${trend.metric.unit})",
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
     )
     Spacer(modifier = Modifier.height(8.dp))
-    TrendChart(trend)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            TrendChart(trend)
+        }
+    }
     Spacer(modifier = Modifier.height(12.dp))
     Text(
         text = if (trend.baseline != null) {
@@ -80,11 +148,15 @@ private fun TrendDetails(trend: CycleTrend) {
             "Solid line with dots: your readings. Breaks mean no reading that day. Your baseline shows once the first half of this cycle has 3 readings."
         },
         style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
     )
     trendSummary(trend)?.let {
         Spacer(modifier = Modifier.height(8.dp))
-        Text(text = it, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = it,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
     }
     trend.lastReadingAt?.let { ts ->
         Spacer(modifier = Modifier.height(8.dp))
@@ -93,23 +165,9 @@ private fun TrendDetails(trend: CycleTrend) {
                 ts.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d, h:mm a"))
             }",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f),
         )
     }
-}
-
-@Composable
-private fun TrendChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = { Text(label) },
-        leadingIcon = if (selected) {
-            { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-        } else {
-            null
-        },
-    )
 }
 
 @Composable
@@ -122,6 +180,8 @@ private fun TrendChart(trend: CycleTrend) {
         xStartLabel = "Day 1",
         xEndLabel = "Day ${trend.values.size}",
         description = chartDescription(trend),
+        strokeColor = MaterialTheme.colorScheme.primary,
+        fillColor = MaterialTheme.colorScheme.primaryContainer,
     )
 }
 
@@ -135,8 +195,9 @@ internal fun LineTrendChart(
     xEndLabel: String,
     description: String,
     chartHeight: Dp = 160.dp,
+    strokeColor: Color = MaterialTheme.colorScheme.primary,
+    fillColor: Color = MaterialTheme.colorScheme.primaryContainer,
 ) {
-    val lineColor = MaterialTheme.colorScheme.primary
     val baselineColor = MaterialTheme.colorScheme.onSurfaceVariant
     val axisColor = MaterialTheme.colorScheme.outlineVariant
     val shown = values.filterNotNull() + listOfNotNull(baseline)
@@ -174,15 +235,52 @@ internal fun LineTrendChart(
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
                 )
             }
+
+            // Fill under each contiguous run of readings, keeping gaps empty.
+            var runStart = -1
+            for (i in 0..values.size) {
+                val hasValue = i < values.size && values[i] != null
+                if (hasValue && runStart < 0) {
+                    runStart = i
+                } else if (!hasValue && runStart >= 0) {
+                    val runEnd = i - 1
+                    if (runEnd > runStart) {
+                        val areaPath = Path().apply {
+                            moveTo(x(runStart), size.height)
+                            for (k in runStart..runEnd) {
+                                lineTo(x(k), y(values[k]!!))
+                            }
+                            lineTo(x(runEnd), size.height)
+                            close()
+                        }
+                        drawPath(
+                            path = areaPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    fillColor.copy(alpha = 0.65f),
+                                    fillColor.copy(alpha = 0.1f),
+                                ),
+                            ),
+                        )
+                    }
+                    runStart = -1
+                }
+            }
+
             // Only neighbouring points with readings are joined, so missing buckets stay as gaps.
             for (i in 1 until values.size) {
                 val a = values[i - 1] ?: continue
                 val b = values[i] ?: continue
-                drawLine(lineColor, Offset(x(i - 1), y(a)), Offset(x(i), y(b)), 2.5.dp.toPx(), StrokeCap.Round)
+                drawLine(strokeColor, Offset(x(i - 1), y(a)), Offset(x(i), y(b)), 3.dp.toPx(), StrokeCap.Round)
             }
-            values.forEachIndexed { i, v -> if (v != null) drawCircle(lineColor, 3.5.dp.toPx(), Offset(x(i), y(v))) }
+            values.forEachIndexed { i, v ->
+                if (v != null) {
+                    drawCircle(strokeColor, 4.dp.toPx(), Offset(x(i), y(v)))
+                }
+            }
         }
     }
+    Spacer(modifier = Modifier.height(6.dp))
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         AxisLabel(xStartLabel)
         AxisLabel(xEndLabel)
