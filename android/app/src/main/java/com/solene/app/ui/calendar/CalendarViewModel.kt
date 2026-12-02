@@ -22,6 +22,8 @@ data class CalendarUiState(
     /** Days with anything logged, bleeding or not. */
     val loggedDays: Set<LocalDate> = emptySet(),
     val predictedBleedingDays: Set<LocalDate> = emptySet(),
+    val fertileDays: Set<LocalDate> = emptySet(),
+    val estimatedOvulationDay: LocalDate? = null,
     val pregnancyWeekLabels: Map<LocalDate, String> = emptyMap(),
     /** Fertility-rule phase (1 to 3) per day, from the same rules as the Home card. */
     val phaseDays: Map<LocalDate, Int> = emptyMap(),
@@ -52,12 +54,27 @@ class CalendarViewModel @Inject constructor(
         val today = LocalDate.now(clock)
         val old = _uiState.value
         val month = if (today == old.today) old.currentMonth else YearMonth.from(today)
+        val fertilityStatus = cycleRepository.getFertilityStatus()
+        val cycleStart = cycleRepository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) }
+        val ovulationDay = if (fertilityStatus.fertilityTracked && cycleStart != null) {
+            cycleRepository.getPredictionInternals()?.prediction?.predictedOvulationDay
+                ?.let { day -> cycleStart.plusDays(day - 1L) }
+        } else {
+            null
+        }
+        val fertileDays = if (ovulationDay != null) {
+            (1L..5L).map { ovulationDay.minusDays(it) }.toSet()
+        } else {
+            emptySet()
+        }
         _uiState.value = old.copy(
             // Jump to the new month when "today" moves, e.g. a simulated date is set.
             currentMonth = month,
             bleedingDays = cycleRepository.getBleedingDays().toSet(),
             loggedDays = cycleRepository.getLoggedDays().map { it.date }.toSet(),
             predictedBleedingDays = cycleRepository.getPredictedBleedingDays().toSet(),
+            fertileDays = fertileDays,
+            estimatedOvulationDay = ovulationDay,
             pregnancyWeekLabels = weekLabelsFor(month),
             phaseDays = cycleRepository.getFertilityPhasesForMonth(month.year, month.monthValue),
             today = today,
