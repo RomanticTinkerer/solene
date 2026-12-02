@@ -49,6 +49,7 @@ data class HomeUiState(
     val eveningCheckIn: WellbeingNotificationCopy? = null,
     val activePregnancyDueDate: LocalDate? = null,
     val gestationalAgeText: String? = null,
+    val activePregnancyWeek: Int? = null,
     val awaitingPostPregnancyPeriod: Boolean = false,
     val pmsWindowText: String? = null,
     val tryingToConceiveLines: List<String>? = null,
@@ -93,8 +94,9 @@ class HomeViewModel @Inject constructor(
         val progress = cycleRepository.getCycleProgress()
         val fertility = cycleRepository.getFertilityStatus()
         val activePregnancyDueDate = PregnancyDates.parseDate(cycleRepository.getActivePregnancy()?.dueDate)
+        val gestationalAge = activePregnancyDueDate?.let { PregnancyDates.gestationalAge(it, today) }
         val gestationalAgeText = activePregnancyDueDate?.let {
-            PregnancyDates.gestationalAge(it, today)?.format() ?: "Before week 0"
+            gestationalAge?.format() ?: "Before week 0"
         }
         val todayDay = cycleRepository.getTodayCycleDay()
         val profile = userPrefs.userProfile.first()
@@ -146,6 +148,7 @@ class HomeViewModel @Inject constructor(
             eveningCheckIn = eveningCheckIn,
             activePregnancyDueDate = activePregnancyDueDate,
             gestationalAgeText = gestationalAgeText,
+            activePregnancyWeek = gestationalAge?.weeks,
             awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
             pmsWindowText = pmsWindowText,
             tryingToConceiveLines = if (profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null) {

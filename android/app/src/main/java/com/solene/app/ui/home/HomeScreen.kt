@@ -105,6 +105,7 @@ fun HomeScreen(
                 onOpenKickCounter = onOpenKickCounter,
                 onOpenContractions = onOpenContractions,
             )
+            uiState.activePregnancyWeek?.let { PregnancyWeekCard(it) }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "Due dates are estimates, not medical advice.",
