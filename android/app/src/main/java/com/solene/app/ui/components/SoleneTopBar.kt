@@ -4,15 +4,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 
 /**
- * Shared M3 top app bar for Solene.
- *
- * Uses LargeTopAppBar for prominent scroll-collapsing effect
- * on screens that support it, and standard CenterAlignedTopAppBar elsewhere.
+ * Shared top app bar for Solene. A medium bar with a big title that sits on the
+ * screen background and collapses to a small one as the content scrolls.
+ * Pass an exitUntilCollapsed scroll behavior to get the collapse.
  */
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SoleneTopBar(
@@ -22,11 +23,18 @@ fun SoleneTopBar(
     onBackClick: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    CenterAlignedTopAppBar(
+    // The scroll behavior is shared by every screen, so open each new screen expanded.
+    LaunchedEffect(title) {
+        scrollBehavior?.state?.let {
+            it.heightOffset = 0f
+            it.contentOffset = 0f
+        }
+    }
+    MediumTopAppBar(
         title = {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
             )
         },
         navigationIcon = {
@@ -40,8 +48,10 @@ fun SoleneTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
+            containerColor = Color.Transparent,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             titleContentColor = MaterialTheme.colorScheme.onSurface,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
         ),
         scrollBehavior = scrollBehavior,
         modifier = modifier,

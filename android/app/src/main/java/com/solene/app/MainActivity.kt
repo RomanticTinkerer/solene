@@ -187,7 +187,7 @@ private fun SoleneApp(
         currentRoute == SoleneRoutes.KICK_COUNTER ||
         currentRoute == SoleneRoutes.APPEARANCE
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val screenTitle = when (currentRoute) {
         SoleneRoutes.HOME -> "Solene"
