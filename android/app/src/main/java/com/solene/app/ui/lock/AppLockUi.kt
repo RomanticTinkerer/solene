@@ -4,14 +4,28 @@ import android.content.Context
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -23,17 +37,17 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,9 +58,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -54,10 +74,16 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.graphics.shapes.Morph
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
+import com.solene.app.ui.settings.SettingsRow
+import com.solene.app.ui.settings.SettingsSwitch
+import com.solene.app.ui.settings.expressiveSpring
+import com.solene.app.ui.settings.morphBackground
+import com.solene.app.ui.settings.springyPress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -84,6 +110,7 @@ private fun promptBiometric(activity: FragmentActivity, onSuccess: () -> Unit) {
  * Full-screen lock. It is a dialog window so it also covers any dialog the app had open,
  * and back closes the app instead of reaching the screens behind it.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric: Boolean) {
     Dialog(
@@ -144,79 +171,161 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
             }
         }
 
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(
-                modifier = Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(
-                    Icons.Outlined.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(40.dp),
-                )
-                Spacer(Modifier.height(16.dp))
-                Text("Enter your PIN", style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "● ".repeat(pin.length).trim(),
-                    style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .semantics { contentDescription = "${pin.length} digits entered" },
-                )
-                Text(
-                    text = when {
-                        waitMs > 0 -> "Too many wrong PINs. Try again in ${(waitMs + 999) / 1000} s."
-                        wrong -> "Wrong PIN"
-                        else -> ""
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.heightIn(min = 24.dp),
-                )
-                Spacer(Modifier.height(16.dp))
+        val blobTransition = rememberInfiniteTransition(label = "lock_blob")
+        val blobRotation by blobTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 28000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "lock_blob_rotation",
+        )
+        val blobShape = MaterialShapes.Cookie9Sided.toShape()
+        val backspaceShape = MaterialShapes.Cookie4Sided.toShape()
+        val unlockShape = MaterialShapes.Cookie6Sided.toShape()
 
-                val keyModifier = Modifier.padding(8.dp).size(72.dp)
-                listOf("123", "456", "789").forEach { row ->
-                    Row {
-                        row.forEach { digit ->
-                            FilledTonalButton(
-                                onClick = { if (pin.length < MAX_PIN) pin += digit; wrong = false },
-                                enabled = inputEnabled,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(0.dp),
-                                modifier = keyModifier,
-                            ) { Text(digit.toString(), style = MaterialTheme.typography.headlineSmall) }
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .size(320.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = 90.dp, y = (-60).dp)
+                        .graphicsLayer { rotationZ = blobRotation }
+                        .clip(blobShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(220.dp)
+                        .align(Alignment.BottomStart)
+                        .offset(x = (-70).dp, y = 70.dp)
+                        .graphicsLayer { rotationZ = -blobRotation * 0.7f }
+                        .clip(MaterialShapes.Clover4Leaf.toShape())
+                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)),
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .systemBarsPadding()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(MaterialShapes.Pentagon.toShape())
+                            .background(MaterialTheme.colorScheme.primary),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Enter your PIN",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    PinShapeDots(length = pin.length)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = when {
+                            waitMs > 0 -> "Too many wrong PINs. Try again in ${(waitMs + 999) / 1000} s."
+                            wrong -> "Wrong PIN"
+                            else -> ""
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.heightIn(min = 24.dp),
+                    )
+                    Spacer(Modifier.height(14.dp))
+
+                    listOf("123", "456", "789").forEach { row ->
+                        Row {
+                            row.forEach { digit ->
+                                PinPadKey(
+                                    shape = CircleShape,
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    enabled = inputEnabled,
+                                    onClick = { if (pin.length < MAX_PIN) pin += digit; wrong = false },
+                                ) {
+                                    Text(
+                                        digit.toString(),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { pin = pin.dropLast(1) }, enabled = inputEnabled, modifier = keyModifier) {
-                        Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Delete")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PinPadKey(
+                            shape = backspaceShape,
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            enabled = inputEnabled,
+                            onClick = { pin = pin.dropLast(1) },
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Delete")
+                        }
+                        PinPadKey(
+                            shape = CircleShape,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            enabled = inputEnabled,
+                            onClick = { if (pin.length < MAX_PIN) pin += "0"; wrong = false },
+                        ) {
+                            Text(
+                                "0",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        val submitEnabled = inputEnabled && pin.length >= MIN_PIN
+                        PinPadKey(
+                            shape = unlockShape,
+                            containerColor = if (submitEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            contentColor = if (submitEnabled) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            },
+                            enabled = submitEnabled,
+                            onClick = ::submit,
+                        ) {
+                            Icon(Icons.Outlined.Check, contentDescription = "Unlock")
+                        }
                     }
-                    FilledTonalButton(
-                        onClick = { if (pin.length < MAX_PIN) pin += "0"; wrong = false },
-                        enabled = inputEnabled,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = keyModifier,
-                    ) { Text("0", style = MaterialTheme.typography.headlineSmall) }
-                    IconButton(
-                        onClick = ::submit,
-                        enabled = inputEnabled && pin.length >= MIN_PIN,
-                        modifier = keyModifier,
-                    ) {
-                        Icon(Icons.Outlined.Check, contentDescription = "Unlock")
-                    }
-                }
-                if (canBiometric) {
-                    Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { promptBiometric(activity, ::unlock) }) {
-                        Icon(Icons.Outlined.Fingerprint, contentDescription = null)
-                        Spacer(Modifier.size(8.dp))
-                        Text("Use fingerprint or face")
+                    if (canBiometric) {
+                        Spacer(Modifier.height(10.dp))
+                        TextButton(
+                            onClick = { promptBiometric(activity, ::unlock) },
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        ) {
+                            Icon(Icons.Outlined.Fingerprint, contentDescription = null)
+                            Spacer(Modifier.size(8.dp))
+                            Text("Use fingerprint or face")
+                        }
                     }
                 }
             }
@@ -224,9 +333,86 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PinShapeDots(length: Int) {
+    val slotCount = maxOf(MIN_PIN, length)
+    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie6Sided) }
+    val filledColor = MaterialTheme.colorScheme.primary
+    val emptyColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.25f)
+
+    Row(
+        modifier = Modifier
+            .heightIn(min = 36.dp)
+            .animateContentSize(expressiveSpring())
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$length digits entered"
+            },
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (index in 0 until slotCount) {
+            val filled = index < length
+            val morphProgress by animateFloatAsState(
+                targetValue = if (filled) 1f else 0f,
+                animationSpec = expressiveSpring(),
+                label = "pin_dot_morph",
+            )
+            val dotSize by animateDpAsState(
+                targetValue = if (filled) 20.dp else 12.dp,
+                animationSpec = expressiveSpring(),
+                label = "pin_dot_size",
+            )
+            val dotColor by animateColorAsState(
+                targetValue = if (filled) filledColor else emptyColor,
+                label = "pin_dot_color",
+            )
+            Box(
+                modifier = Modifier
+                    .size(dotSize)
+                    .morphBackground(morph = morph, color = dotColor, progress = { morphProgress }),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PinPadKey(
+    shape: Shape,
+    containerColor: Color,
+    contentColor: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        modifier = Modifier
+            .padding(8.dp)
+            .size(72.dp)
+            .springyPress(interaction, pressedScale = 0.92f)
+            .clip(shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
+        }
+    }
+}
+
 private enum class PinDialog { SET, TURN_OFF }
 
-/** The app lock rows for the Privacy card in Settings, including the divider above them. */
+/** The app lock rows for the Privacy section in Settings. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppLockSettingsRows() {
     val context = LocalContext.current
@@ -237,21 +423,13 @@ fun AppLockSettingsRows() {
     var dialog by remember { mutableStateOf<PinDialog?>(null) }
     val enabled = settings?.enabled == true
 
-    SettingsDivider()
-    ListItem(
-        headlineContent = { Text("App lock", style = MaterialTheme.typography.bodyLarge) },
-        supportingContent = {
-            Text(
-                "Ask for a PIN when you open Solene or come back to it after 30 seconds.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        leadingContent = {
-            Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
-        trailingContent = {
-            Switch(
+    SettingsRow(
+        icon = Icons.Outlined.Lock,
+        title = "App lock",
+        subtitle = "Ask for a PIN when you open Solene or come back to it after 30 seconds.",
+        badgeShape = MaterialShapes.Cookie6Sided,
+        trailing = {
+            SettingsSwitch(
                 checked = enabled,
                 onCheckedChange = { dialog = if (it) PinDialog.SET else PinDialog.TURN_OFF },
                 enabled = settings != null,
@@ -260,21 +438,13 @@ fun AppLockSettingsRows() {
         },
     )
     if (enabled && canBiometric) {
-        SettingsDivider()
-        ListItem(
-            headlineContent = { Text("Use fingerprint or face", style = MaterialTheme.typography.bodyLarge) },
-            supportingContent = {
-                Text(
-                    "Unlock without typing your PIN.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            },
-            leadingContent = {
-                Icon(Icons.Outlined.Fingerprint, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            },
-            trailingContent = {
-                Switch(
+        SettingsRow(
+            icon = Icons.Outlined.Fingerprint,
+            title = "Use fingerprint or face",
+            subtitle = "Unlock without typing your PIN.",
+            badgeShape = MaterialShapes.Clover4Leaf,
+            trailing = {
+                SettingsSwitch(
                     checked = settings?.biometric == true,
                     onCheckedChange = { on -> scope.launch { store.setBiometric(on) } },
                     modifier = Modifier.semantics { contentDescription = "Use fingerprint or face" },
@@ -296,11 +466,6 @@ fun AppLockSettingsRows() {
         PinDialog.TURN_OFF -> TurnOffDialog(store = store, onDone = { dialog = null })
         null -> Unit
     }
-}
-
-@Composable
-private fun SettingsDivider() {
-    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -375,5 +540,6 @@ private fun PinField(value: String, onValueChange: (String) -> Unit, label: Stri
         supportingText = error?.let { { Text(it) } },
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        shape = MaterialTheme.shapes.large,
     )
 }
