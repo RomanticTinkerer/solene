@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.animation)
+    implementation(libs.materialkolor)
 
     // Activity & Lifecycle
     implementation(libs.androidx.activity.compose)
