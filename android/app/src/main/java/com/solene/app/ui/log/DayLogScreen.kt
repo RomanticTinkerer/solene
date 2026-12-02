@@ -1,67 +1,88 @@
 package com.solene.app.ui.log
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Healing
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Medication as MedicationIcon
 import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Opacity
-import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Science
+import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Thermostat
 import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.articles.ArticleRepository
-import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
 import com.solene.app.domain.model.CervixPosition
 import com.solene.app.domain.model.DesireLevel
-import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Exercise
+import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
-import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TestResult
 import com.solene.app.ui.components.ArticleBottomSheet
-import com.solene.app.ui.components.SoleneButtonLarge
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * Day log editor — bleeding, temperature, mucus, cervix, mood, pain, desire
- * and a note for one date. Tapping a selected chip again clears it.
+ * Day log editor for bleeding, temperature, mucus, cervix, mood, pain, desire,
+ * tags, and notes on one date. Tapping a selected chip again clears it.
  */
 @Composable
 fun DayLogScreen(
@@ -123,249 +144,279 @@ fun DayLogScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        DateHeader(date = uiState.date, isToday = uiState.isToday, cycleDayNumber = uiState.cycleDayNumber)
-
-        LogSection(
-            title = "Bleeding",
-            icon = Icons.Outlined.WaterDrop,
-            onInfoClick = { activeArticleId = "bleeding" },
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ChoiceChips(BleedingIntensity.entries, { it == uiState.bleeding }, viewModel::toggleBleeding)
-            if (uiState.bleeding != null || uiState.periodProducts.isNotEmpty()) {
-                SubLabel("Products")
-                ChoiceChips(PeriodProduct.entries, { it in uiState.periodProducts }, viewModel::togglePeriodProduct)
+            DateHeader(
+                date = uiState.date,
+                isToday = uiState.isToday,
+                cycleDayNumber = uiState.cycleDayNumber,
+            )
+
+            LogSection(
+                title = "Bleeding",
+                icon = Icons.Outlined.WaterDrop,
+                key = LogSectionKey.BLEEDING,
+                onInfoClick = { activeArticleId = "bleeding" },
+            ) { style ->
+                ConnectedBleedingChoice(
+                    selected = uiState.bleeding,
+                    style = style,
+                    onToggle = viewModel::toggleBleeding,
+                )
+                if (uiState.bleeding != null || uiState.periodProducts.isNotEmpty()) {
+                    SubLabel("Products")
+                    ExpressiveChoiceChips(
+                        options = PeriodProduct.entries,
+                        isSelected = { it in uiState.periodProducts },
+                        style = style,
+                        onToggle = viewModel::togglePeriodProduct,
+                    )
+                }
+                if (uiState.showBleedingExclude && uiState.bleeding != null) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Exclude this bleeding from cycle detection", style = MaterialTheme.typography.bodyLarge)
+                            SubLabel("Still shown and exported, but it won't start or lengthen a period")
+                        }
+                        Switch(
+                            checked = uiState.bleedingExcluded,
+                            onCheckedChange = viewModel::setBleedingExcluded,
+                        )
+                    }
+                }
             }
-            if (uiState.showBleedingExclude && uiState.bleeding != null) {
+
+            LogSection(
+                title = "Temperature",
+                icon = Icons.Outlined.Thermostat,
+                key = LogSectionKey.TEMPERATURE,
+                onInfoClick = { activeArticleId = "temperature" },
+            ) {
+                OutlinedTextField(
+                    value = uiState.temperature,
+                    onValueChange = viewModel::setTemperature,
+                    label = { Text("Basal body temperature") },
+                    suffix = { Text("°C") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    isError = uiState.temperatureError != null,
+                    supportingText = {
+                        Text(uiState.temperatureError ?: "Taken right after waking, before getting up")
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (uiState.isTemperaturePrefilled) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Prefilled from Health Connect",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        TextButton(onClick = viewModel::clearTemperaturePrefill) {
+                            Text("Clear")
+                        }
+                    }
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Exclude this bleeding from cycle detection", style = MaterialTheme.typography.bodyLarge)
-                        SubLabel("Still shown and exported, but it won't start or lengthen a period")
+                        Text("Exclude from fertility rules", style = MaterialTheme.typography.bodyLarge)
+                        SubLabel("Fever, alcohol, short or broken sleep, or taken at an unusual time")
                     }
                     Switch(
-                        checked = uiState.bleedingExcluded,
-                        onCheckedChange = viewModel::setBleedingExcluded,
+                        checked = uiState.temperatureExcluded,
+                        onCheckedChange = viewModel::setTemperatureExcluded,
                     )
                 }
             }
-        }
 
-        LogSection(
-            title = "Temperature",
-            icon = Icons.Outlined.Thermostat,
-            onInfoClick = { activeArticleId = "temperature" },
-        ) {
-            OutlinedTextField(
-                value = uiState.temperature,
-                onValueChange = viewModel::setTemperature,
-                label = { Text("Basal body temperature") },
-                suffix = { Text("°C") },
-                singleLine = true,
-                isError = uiState.temperatureError != null,
-                supportingText = {
-                    Text(uiState.temperatureError ?: "Taken right after waking, before getting up")
-                },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (uiState.isTemperaturePrefilled) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+            LogSection(
+                title = "Cervical mucus",
+                icon = Icons.Outlined.Opacity,
+                key = LogSectionKey.MUCUS,
+                onInfoClick = { activeArticleId = "mucus" },
+            ) { style ->
+                SubLabel(
+                    "The most fertile sign of the day. Dry: feels dry. Nothing: no feeling, nothing seen. " +
+                        "Moist: feels moist, nothing seen. Egg white includes a slippery feeling.",
+                )
+                ExpressiveChoiceChips(MucusQuality.entries, { it == uiState.mucus }, style, viewModel::toggleMucus)
+            }
+
+            LogSection(
+                title = "Cervix",
+                icon = Icons.Outlined.Adjust,
+                key = LogSectionKey.CERVIX,
+                onInfoClick = { activeArticleId = "cervix" },
+            ) { style ->
+                SubLabel("Opening")
+                ExpressiveChoiceChips(CervixOpening.entries, { it == uiState.cervixOpening }, style, viewModel::toggleCervixOpening)
+                SubLabel("Firmness")
+                ExpressiveChoiceChips(CervixFirmness.entries, { it == uiState.cervixFirmness }, style, viewModel::toggleCervixFirmness)
+                SubLabel("Position")
+                ExpressiveChoiceChips(CervixPosition.entries, { it == uiState.cervixPosition }, style, viewModel::toggleCervixPosition)
+            }
+
+            if (DayLogSection.MOOD in uiState.shownSections) {
+                LogSection(
+                    title = "Mood",
+                    icon = Icons.Outlined.Mood,
+                    key = LogSectionKey.MOOD,
+                    onInfoClick = { activeArticleId = "mood" },
+                ) { style ->
+                    ExpressiveChoiceChips(Mood.entries, { it in uiState.moods }, style, viewModel::toggleMood)
+                }
+            }
+
+            if (DayLogSection.PAIN in uiState.shownSections) {
+                LogSection(
+                    title = "Pain",
+                    icon = Icons.Outlined.Healing,
+                    key = LogSectionKey.PAIN,
+                    onInfoClick = { activeArticleId = "pain" },
+                ) { style ->
+                    ExpressiveChoiceChips(PainType.entries, { it in uiState.pain }, style, viewModel::togglePain)
+                }
+            }
+
+            if (DayLogSection.SYMPTOMS in uiState.shownSections) {
+                LogSection(
+                    title = "Symptoms",
+                    icon = Icons.Outlined.MonitorHeart,
+                    key = LogSectionKey.SYMPTOMS,
+                    onInfoClick = { activeArticleId = "symptoms" },
+                ) { style ->
+                    ExpressiveChoiceChips(Symptom.entries, { it in uiState.symptoms }, style, viewModel::toggleSymptom)
+                }
+            }
+
+            if (DayLogSection.MEDICATION in uiState.shownSections) {
+                LogSection(
+                    title = "Medication",
+                    icon = Icons.Outlined.MedicationIcon,
+                    key = LogSectionKey.MEDICATION,
+                    onInfoClick = { activeArticleId = "medication" },
+                ) { style ->
+                    ExpressiveChoiceChips(Medication.entries, { it in uiState.medication }, style, viewModel::toggleMedication)
+                }
+            }
+
+            if (DayLogSection.DESIRE in uiState.shownSections) {
+                LogSection(
+                    title = "Desire",
+                    icon = Icons.Outlined.FavoriteBorder,
+                    key = LogSectionKey.DESIRE,
+                    onInfoClick = { activeArticleId = "desire" },
+                ) { style ->
+                    ExpressiveChoiceChips(DesireLevel.entries, { it == uiState.desire }, style, viewModel::toggleDesire)
+                }
+            }
+
+            if (DayLogSection.SEX in uiState.shownSections) {
+                LogSection(
+                    title = "Sex",
+                    icon = Icons.Outlined.People,
+                    key = LogSectionKey.SEX,
+                    onInfoClick = { activeArticleId = "sex" },
+                ) { style ->
+                    ExpressiveChoiceChips(SexActivity.entries, { it == uiState.sex }, style, viewModel::toggleSex)
+                }
+            }
+
+            if (DayLogSection.TESTS in uiState.shownSections) {
+                LogSection(
+                    title = "Tests",
+                    icon = Icons.Outlined.Science,
+                    key = LogSectionKey.TESTS,
+                    onInfoClick = { activeArticleId = "tests" },
+                ) { style ->
+                    SubLabel("Ovulation test (LH)")
+                    ExpressiveChoiceChips(TestResult.entries, { it == uiState.ovulationTest }, style, viewModel::toggleOvulationTest)
+                    SubLabel("Pregnancy test")
+                    ExpressiveChoiceChips(TestResult.entries, { it == uiState.pregnancyTest }, style, viewModel::togglePregnancyTest)
+                }
+            }
+
+            if (DayLogSection.EXERCISE in uiState.shownSections) {
+                LogSection(
+                    title = "Exercise",
+                    icon = Icons.Outlined.FitnessCenter,
+                    key = LogSectionKey.EXERCISE,
+                    onInfoClick = { activeArticleId = "exercise" },
+                ) { style ->
+                    ExpressiveChoiceChips(Exercise.entries, { it in uiState.exercise }, style, viewModel::toggleExercise)
+                }
+            }
+
+            if (DayLogSection.TAGS in uiState.shownSections) {
+                LogSection(
+                    title = "Tags",
+                    icon = Icons.Outlined.Sell,
+                    key = LogSectionKey.TAGS,
+                    onInfoClick = { activeArticleId = "tags" },
+                ) { style ->
+                    TagEditor(
+                        choices = uiState.tagChoices,
+                        selected = uiState.tags,
+                        draft = uiState.tagDraft,
+                        style = style,
+                        onDraftChange = viewModel::setTagDraft,
+                        onToggle = viewModel::toggleTag,
+                        onAdd = viewModel::addTag,
+                    )
+                }
+            }
+
+            if (DayLogSection.NOTE in uiState.shownSections) {
+                LogSection(
+                    title = "Note",
+                    icon = Icons.Outlined.EditNote,
+                    key = LogSectionKey.NOTE,
+                    onInfoClick = { activeArticleId = "note" },
                 ) {
-                    Text(
-                        text = "Prefilled from Health Connect",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                    OutlinedTextField(
+                        value = uiState.note,
+                        onValueChange = viewModel::setNote,
+                        placeholder = { Text("Anything else about today") },
+                        minLines = 3,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(onClick = viewModel::clearTemperaturePrefill) {
-                        Text("Clear")
-                    }
                 }
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Exclude from fertility rules", style = MaterialTheme.typography.bodyLarge)
-                    SubLabel("Fever, alcohol, short or broken sleep, or taken at an unusual time")
+
+            if (uiState.hasSavedEntry) {
+                TextButton(
+                    onClick = { confirmClear = true },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text("Clear this day", color = MaterialTheme.colorScheme.error)
                 }
-                Switch(
-                    checked = uiState.temperatureExcluded,
-                    onCheckedChange = viewModel::setTemperatureExcluded,
-                )
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        LogSection(
-            title = "Cervical mucus",
-            icon = Icons.Outlined.Opacity,
-            onInfoClick = { activeArticleId = "mucus" },
-        ) {
-            SubLabel(
-                "The most fertile sign of the day. Dry: feels dry. Nothing: no feeling, nothing seen. " +
-                    "Moist: feels moist, nothing seen. Egg white includes a slippery feeling.",
-            )
-            ChoiceChips(MucusQuality.entries, { it == uiState.mucus }, viewModel::toggleMucus)
-        }
-
-        LogSection(
-            title = "Cervix",
-            icon = Icons.Outlined.Adjust,
-            onInfoClick = { activeArticleId = "cervix" },
-        ) {
-            SubLabel("Opening")
-            ChoiceChips(CervixOpening.entries, { it == uiState.cervixOpening }, viewModel::toggleCervixOpening)
-            SubLabel("Firmness")
-            ChoiceChips(CervixFirmness.entries, { it == uiState.cervixFirmness }, viewModel::toggleCervixFirmness)
-            SubLabel("Position")
-            ChoiceChips(CervixPosition.entries, { it == uiState.cervixPosition }, viewModel::toggleCervixPosition)
-        }
-
-        if (DayLogSection.MOOD in uiState.shownSections) {
-            LogSection(
-                title = "Mood",
-                icon = Icons.Outlined.Mood,
-                onInfoClick = { activeArticleId = "mood" },
-            ) {
-                ChoiceChips(Mood.entries, { it in uiState.moods }, viewModel::toggleMood)
-            }
-        }
-
-        if (DayLogSection.PAIN in uiState.shownSections) {
-            LogSection(
-                title = "Pain",
-                icon = Icons.Outlined.Healing,
-                onInfoClick = { activeArticleId = "pain" },
-            ) {
-                ChoiceChips(PainType.entries, { it in uiState.pain }, viewModel::togglePain)
-            }
-        }
-
-        if (DayLogSection.SYMPTOMS in uiState.shownSections) {
-            LogSection(
-                title = "Symptoms",
-                icon = Icons.Outlined.MonitorHeart,
-                onInfoClick = { activeArticleId = "symptoms" },
-            ) {
-                ChoiceChips(Symptom.entries, { it in uiState.symptoms }, viewModel::toggleSymptom)
-            }
-        }
-
-        if (DayLogSection.MEDICATION in uiState.shownSections) {
-            LogSection(
-                title = "Medication",
-                icon = Icons.Outlined.MedicationIcon,
-                onInfoClick = { activeArticleId = "medication" },
-            ) {
-                ChoiceChips(Medication.entries, { it in uiState.medication }, viewModel::toggleMedication)
-            }
-        }
-
-        if (DayLogSection.DESIRE in uiState.shownSections) {
-            LogSection(
-                title = "Desire",
-                icon = Icons.Outlined.FavoriteBorder,
-                onInfoClick = { activeArticleId = "desire" },
-            ) {
-                ChoiceChips(DesireLevel.entries, { it == uiState.desire }, viewModel::toggleDesire)
-            }
-        }
-
-        if (DayLogSection.SEX in uiState.shownSections) {
-            LogSection(
-                title = "Sex",
-                icon = Icons.Outlined.People,
-                onInfoClick = { activeArticleId = "sex" },
-            ) {
-                ChoiceChips(SexActivity.entries, { it == uiState.sex }, viewModel::toggleSex)
-            }
-        }
-
-        if (DayLogSection.TESTS in uiState.shownSections) {
-            LogSection(
-                title = "Tests",
-                icon = Icons.Outlined.Science,
-                onInfoClick = { activeArticleId = "tests" },
-            ) {
-                SubLabel("Ovulation test (LH)")
-                ChoiceChips(TestResult.entries, { it == uiState.ovulationTest }, viewModel::toggleOvulationTest)
-                SubLabel("Pregnancy test")
-                ChoiceChips(TestResult.entries, { it == uiState.pregnancyTest }, viewModel::togglePregnancyTest)
-            }
-        }
-
-        if (DayLogSection.EXERCISE in uiState.shownSections) {
-            LogSection(
-                title = "Exercise",
-                icon = Icons.Outlined.FitnessCenter,
-                onInfoClick = { activeArticleId = "exercise" },
-            ) {
-                ChoiceChips(Exercise.entries, { it in uiState.exercise }, viewModel::toggleExercise)
-            }
-        }
-
-        if (DayLogSection.TAGS in uiState.shownSections) {
-            LogSection(
-                title = "Tags",
-                icon = Icons.Outlined.Sell,
-                onInfoClick = { activeArticleId = "tags" },
-            ) {
-                TagEditor(
-                    choices = uiState.tagChoices,
-                    selected = uiState.tags,
-                    draft = uiState.tagDraft,
-                    onDraftChange = viewModel::setTagDraft,
-                    onToggle = viewModel::toggleTag,
-                    onAdd = viewModel::addTag,
-                )
-            }
-        }
-
-        if (DayLogSection.NOTE in uiState.shownSections) {
-            LogSection(
-                title = "Note",
-                icon = Icons.Outlined.EditNote,
-                onInfoClick = { activeArticleId = "note" },
-            ) {
-                OutlinedTextField(
-                    value = uiState.note,
-                    onValueChange = viewModel::setNote,
-                    placeholder = { Text("Anything else about today") },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-
-        SoleneButtonLarge(
-            onClick = viewModel::save,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Save", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        }
-
-        if (uiState.hasSavedEntry) {
-            TextButton(
-                onClick = { confirmClear = true },
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            ) {
-                Text("Clear this day", color = MaterialTheme.colorScheme.error)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
+        StickySaveBar(
+            onSave = viewModel::save,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
     }
 
     activeArticleId?.let { id ->
@@ -384,18 +435,27 @@ private fun DateHeader(date: LocalDate, isToday: Boolean, cycleDayNumber: Int?) 
     } else {
         date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))
     }
-    Column {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(horizontal = 4.dp),
+    ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
         )
         cycleDayNumber?.let {
-            Text(
-                text = "Cycle day $it",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Surface(
+                shape = RoundedCornerShape(percent = 50),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Text(
+                    text = "Cycle day $it",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }
@@ -404,41 +464,18 @@ private fun DateHeader(date: LocalDate, isToday: Boolean, cycleDayNumber: Int?) 
 private fun LogSection(
     title: String,
     icon: ImageVector,
+    key: LogSectionKey,
     onInfoClick: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(LogSectionStyle) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onInfoClick) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = "About $title",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            content()
-        }
-    }
+    val style = rememberSectionStyle(key)
+    ExpressiveLogSection(
+        title = title,
+        icon = icon,
+        style = style,
+        onInfoClick = onInfoClick,
+        content = content,
+    )
 }
 
 @Composable
@@ -450,33 +487,7 @@ private fun SubLabel(text: String) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun <T : Enum<T>> ChoiceChips(
-    options: List<T>,
-    isSelected: (T) -> Boolean,
-    onToggle: (T) -> Unit,
-) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        options.forEach { option ->
-            val selected = isSelected(option)
-            FilterChip(
-                selected = selected,
-                onClick = { onToggle(option) },
-                label = { Text(option.label()) },
-                leadingIcon = if (selected) {
-                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                } else {
-                    null
-                },
-            )
-        }
-    }
-}
-
-/** EGG_WHITE → "Egg white". */
+/** EGG_WHITE -> "Egg white". */
 internal fun Enum<*>.label(): String = when (this) {
     Mood.UNMOTIVATED -> "Low motivation"
     else -> name.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
@@ -489,23 +500,22 @@ private fun TagEditor(
     choices: List<String>,
     selected: Set<String>,
     draft: String,
+    style: LogSectionStyle,
     onDraftChange: (String) -> Unit,
     onToggle: (String) -> Unit,
     onAdd: () -> Unit,
 ) {
     if (choices.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             choices.forEach { tag ->
-                val isSelected = tag in selected
-                FilterChip(
-                    selected = isSelected,
+                ExpressivePillChip(
+                    label = tag,
+                    selected = tag in selected,
+                    style = style,
                     onClick = { onToggle(tag) },
-                    label = { Text(tag) },
-                    leadingIcon = if (isSelected) {
-                        { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
-                    } else {
-                        null
-                    },
                 )
             }
         }
@@ -516,6 +526,7 @@ private fun TagEditor(
         label = { Text("Add tag") },
         placeholder = { Text("Like travel or gym") },
         singleLine = true,
+        shape = RoundedCornerShape(18.dp),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onAdd() }),
         trailingIcon = {
