@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.time.SoleneClock
@@ -409,6 +410,36 @@ class UserCycleRepositoryTest {
                 while (repo.getFertilityStatus().pausedForBirthControl) repo.updates.first()
             }
             assertEquals(before, repo.getFertilityStatus())
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
+    fun fertilitySignsOffHidesFertilityWithoutBirthControlPause() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("signs_off")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            prefs.completeOnboarding(lastPeriodDate = today.minusDays(10), avgCycleLength = 28, avgPeriodLength = 5)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+            val before = repo.getFertilityStatus()
+
+            prefs.updateNfpMethod(FertilitySigns.OFF.label)
+            withTimeout(5_000) {
+                while (repo.getFertilityStatus().fertilityTracked) repo.updates.first()
+            }
+            val off = repo.getFertilityStatus()
+            assertFalse(off.pausedForBirthControl)
+            assertEquals(0, off.phase)
+            assertEquals(before.predictedNextPeriod, off.predictedNextPeriod)
+            assertEquals(emptyMap<LocalDate, Int>(), repo.getFertilityPhasesForMonth(today.year, today.monthValue))
         } finally {
             dataStoreScope.cancel()
         }
