@@ -104,8 +104,9 @@ object FertilityRules {
                 .map { ChronoUnit.DAYS.between(start, it.date).toInt() + 1 }
                 .toSet()
             // The surge is the first day of a run of positives. Ovulation usually follows the LH peak
-            // by 24 to 36 hours, so it is counted as the next day.
-            val surge = positives.sorted().firstOrNull { it > 5 && (it - 1) !in positives }
+            // by 24 to 36 hours, so it is counted as the next day, which has to fall before the next period.
+            val length = next?.let { ChronoUnit.DAYS.between(start, it).toInt() } ?: Int.MAX_VALUE
+            val surge = positives.sorted().firstOrNull { it > 5 && it < length && (it - 1) !in positives }
             surge?.let { start to it + 1 }
         }.toMap()
 

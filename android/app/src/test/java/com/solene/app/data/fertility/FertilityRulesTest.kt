@@ -94,4 +94,24 @@ class FertilityRulesTest {
         )
         assertEquals(mapOf(currentStart to 15), previous)
     }
+
+    @Test
+    fun lhEdgeCases() {
+        fun lh(vararg positive: Int, cycleStart: LocalDate = currentStart) = FertilityRules.lhOvulationDays(
+            positive.map { CycleDay(cycleStart.plusDays(it - 1L), ovulationTest = TestResult.POSITIVE) },
+            starts,
+        )[cycleStart]
+
+        // two separate runs: the first surge wins
+        assertEquals(12, lh(11, 12, 18, 19))
+        // a run that began while bleeding is skipped as a whole, even the part after day 5
+        assertNull(lh(4, 5, 6, 7))
+        assertEquals(17, lh(4, 5, 6, 7, 16))
+        // the in-progress cycle has no end, so a late surge still counts
+        assertEquals(41, lh(40))
+        // previous cycle is 28 days: a surge on day 27 means ovulation on its last day
+        assertEquals(28, lh(27, cycleStart = previousStart))
+        // a surge on the last day would put ovulation on the next period's first day
+        assertNull(lh(28, cycleStart = previousStart))
+    }
 }
