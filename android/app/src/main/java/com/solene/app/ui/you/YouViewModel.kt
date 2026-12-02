@@ -9,8 +9,11 @@ import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.HealthVitals
 import com.solene.app.data.healthconnect.MenstruationImportPreview
 import com.solene.app.data.healthconnect.TrendMetric
+import com.solene.app.data.healthconnect.WeightTrend
 import com.solene.app.data.healthconnect.buildCycleTrend
+import com.solene.app.data.healthconnect.buildWeightTrend
 import com.solene.app.data.healthconnect.planMenstruationImport
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,7 @@ data class YouUiState(
     val healthError: String? = null,
     val restingHeartRateTrend: CycleTrend? = null,
     val temperatureTrend: CycleTrend? = null,
+    val weightTrend: WeightTrend? = null,
     val isImportingPeriods: Boolean = false,
     val menstruationImportPreview: MenstruationImportPreview? = null,
 )
@@ -192,10 +196,12 @@ class YouViewModel @Inject constructor(
             try {
                 val vitals = healthConnect.readVitals()
                 val (restingHr, temperature) = runCatching { loadCycleTrends() }.getOrDefault(null to null)
+                val weightTrend = runCatching { loadWeightTrend() }.getOrNull()
                 _uiState.value = _uiState.value.copy(
                     healthVitals = vitals,
                     restingHeartRateTrend = restingHr,
                     temperatureTrend = temperature,
+                    weightTrend = weightTrend,
                     isLoadingHealth = false,
                 )
             } catch (e: Exception) {
@@ -225,6 +231,14 @@ class YouViewModel @Inject constructor(
         // Basal and skin readings are never mixed: basal wins when the cycle has enough of it.
         return trend(TrendMetric.RESTING_HEART_RATE) to
             (trend(TrendMetric.BASAL_TEMPERATURE) ?: trend(TrendMetric.SKIN_TEMPERATURE))
+    }
+
+    private suspend fun loadWeightTrend(): WeightTrend? {
+        val readings = healthConnect.readWeightRecords()
+        if (readings.isEmpty()) return null
+        cycleRepository.updates.first()
+        val pregnancyStart = cycleRepository.getActivePregnancy()?.let { PregnancyDates.parseDate(it.lastPeriodDate) }
+        return buildWeightTrend(readings, pregnancyStart = pregnancyStart)
     }
 
     fun getPermissionContract() = healthConnect.getPermissionContract()

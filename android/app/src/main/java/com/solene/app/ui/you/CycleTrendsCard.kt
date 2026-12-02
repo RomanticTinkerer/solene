@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.healthconnect.CycleTrend
 import com.solene.app.data.healthconnect.TrendMetric
@@ -113,23 +114,43 @@ private fun TrendChip(label: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun TrendChart(trend: CycleTrend) {
+    LineTrendChart(
+        values = trend.values,
+        baseline = trend.baseline,
+        minPadding = trend.metric.minPadding,
+        formatAxis = trend.metric::format,
+        xStartLabel = "Day 1",
+        xEndLabel = "Day ${trend.values.size}",
+        description = chartDescription(trend),
+    )
+}
+
+@Composable
+internal fun LineTrendChart(
+    values: List<Double?>,
+    baseline: Double?,
+    minPadding: Double,
+    formatAxis: (Double) -> String,
+    xStartLabel: String,
+    xEndLabel: String,
+    description: String,
+    chartHeight: Dp = 160.dp,
+) {
     val lineColor = MaterialTheme.colorScheme.primary
     val baselineColor = MaterialTheme.colorScheme.onSurfaceVariant
     val axisColor = MaterialTheme.colorScheme.outlineVariant
-    val values = trend.values
-    val shown = values.filterNotNull() + listOfNotNull(trend.baseline)
-    val pad = ((shown.max() - shown.min()) * 0.1).coerceAtLeast(trend.metric.minPadding)
+    val shown = values.filterNotNull() + listOfNotNull(baseline)
+    val pad = ((shown.max() - shown.min()) * 0.1).coerceAtLeast(minPadding)
     val low = shown.min() - pad
     val high = shown.max() + pad
-    val description = chartDescription(trend)
 
-    Row(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+    Row(modifier = Modifier.fillMaxWidth().height(chartHeight)) {
         Column(
             modifier = Modifier.fillMaxHeight().padding(end = 8.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            AxisLabel(trend.metric.format(high))
-            AxisLabel(trend.metric.format(low))
+            AxisLabel(formatAxis(high))
+            AxisLabel(formatAxis(low))
         }
         Canvas(
             modifier = Modifier
@@ -144,7 +165,7 @@ private fun TrendChart(trend: CycleTrend) {
             fun y(v: Double) = inset + (height * (1 - (v - low) / (high - low))).toFloat()
 
             drawLine(axisColor, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            trend.baseline?.let { b ->
+            baseline?.let { b ->
                 drawLine(
                     color = baselineColor,
                     start = Offset(0f, y(b)),
@@ -153,7 +174,7 @@ private fun TrendChart(trend: CycleTrend) {
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
                 )
             }
-            // Only neighbouring days with readings are joined, so missing days stay as gaps.
+            // Only neighbouring points with readings are joined, so missing buckets stay as gaps.
             for (i in 1 until values.size) {
                 val a = values[i - 1] ?: continue
                 val b = values[i] ?: continue
@@ -163,8 +184,8 @@ private fun TrendChart(trend: CycleTrend) {
         }
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        AxisLabel("Day 1")
-        AxisLabel("Day ${values.size}")
+        AxisLabel(xStartLabel)
+        AxisLabel(xEndLabel)
     }
 }
 

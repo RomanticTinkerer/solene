@@ -194,6 +194,11 @@ fun YouScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
+            uiState.weightTrend?.let { weightTrend ->
+                WeightCard(trend = weightTrend)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
             // ── Health Library Card ──
             Card(
                 onClick = onOpenLibrary,
