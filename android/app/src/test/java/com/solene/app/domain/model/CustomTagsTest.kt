@@ -43,10 +43,24 @@ class CustomTagsTest {
         assertEquals("gym travel", normalizeTag("gym;travel"))
         assertEquals("a".repeat(MAX_TAG_LENGTH), normalizeTag("a".repeat(40)))
         assertEquals("a".repeat(29), normalizeTag("a".repeat(29) + " b"))
+        assertNull(normalizeTag(""))
         assertNull(normalizeTag("   "))
+        assertNull(normalizeTag(";;;"))
         assertNull(normalizeTag(" ; "))
         assertEquals("Migraine", normalizeTag(" migraine ", known = listOf("gym", "Migraine")))
+        assertEquals("Gym", normalizeTag("GYM", known = listOf("Gym")))
         assertEquals("travel", normalizeTag("travel", known = listOf("gym")))
+    }
+
+    @Test
+    fun normalizesEmojiAndNeverSplitsSurrogatePairAtMaxLength() {
+        assertEquals("💧", normalizeTag(" 💧 "))
+        assertEquals("🏃 gym run", normalizeTag(" 🏃  gym;run "))
+        assertEquals("😀".repeat(15), normalizeTag("😀".repeat(20)))
+        val boundary = normalizeTag("a".repeat(29) + "😀")!!
+        assertEquals("a".repeat(29), boundary)
+        assertFalse(boundary.last().isHighSurrogate())
+        assertEquals("💧 gym", normalizeTag("💧 GYM", known = listOf("💧 gym")))
     }
 
     @Test
@@ -57,9 +71,10 @@ class CustomTagsTest {
 
     @Test
     fun usedTagsAreDistinctIgnoringCaseAndSorted() {
+        assertEquals(emptyList<String>(), distinctSortedTags(emptyList()))
         assertEquals(
-            listOf("gym", "Migraine", "travel"),
-            distinctSortedTags(listOf("travel", "Migraine", "gym", "migraine", "Travel")),
+            listOf("gym", "Migraine", "travel", "💧 swim"),
+            distinctSortedTags(listOf("travel", "💧 swim", "Migraine", "gym", "migraine", "Travel", "💧 SWIM")),
         )
     }
 
