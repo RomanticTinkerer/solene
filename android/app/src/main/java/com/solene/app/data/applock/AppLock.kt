@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -89,8 +91,8 @@ class PinAttempts(private val maxTries: Int = 5, private val waitMs: Long = 30_0
 data class AppLockSettings(val enabled: Boolean, val biometric: Boolean)
 
 /** App lock keys live here, apart from UserProfile, so the PIN hash stays out of the rest of the app. */
-class AppLockStore(context: Context) {
-    private val dataStore = context.applicationContext.soleneDataStore
+class AppLockStore(private val dataStore: DataStore<Preferences>) {
+    constructor(context: Context) : this(context.applicationContext.soleneDataStore)
 
     val settings: Flow<AppLockSettings> = dataStore.data.map {
         AppLockSettings(enabled = it[PIN_HASH] != null, biometric = it[BIOMETRIC] ?: false)
