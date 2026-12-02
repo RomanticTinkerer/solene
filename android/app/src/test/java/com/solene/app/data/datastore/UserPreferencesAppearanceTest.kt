@@ -1,0 +1,59 @@
+package com.solene.app.data.datastore
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import com.materialkolor.PaletteStyle
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class UserPreferencesAppearanceTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private fun withStore(block: suspend (UserPreferencesRepository, DataStore<Preferences>) -> Unit) = runBlocking {
+        val dir = tempFolder.newFolder()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(dir, "p.preferences_pb") })
+            block(UserPreferencesRepository(store), store)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun defaultsThenRoundTrip() = withStore { repo, _ ->
+        assertEquals(Appearance(), repo.userProfile.first().appearance)
+        assertEquals(PaletteStyle.Vibrant, Appearance().style)
+
+        val custom = Appearance(ThemeMode.DARK, PaletteStyle.FruitSalad, ThemeContrast.HIGH, pureBlack = true, seed = 0xFFE8467C.toInt())
+        repo.updateAppearance { custom }
+        assertEquals(custom, repo.userProfile.first().appearance)
+
+        // Back to the wallpaper seed clears the stored colour.
+        repo.updateAppearance { it.copy(seed = null) }
+        assertEquals(custom.copy(seed = null), repo.userProfile.first().appearance)
+    }
+
+    @Test
+    fun unknownStoredValuesFallBackToDefaults() = withStore { repo, store ->
+        store.edit {
+            it[PreferenceKeys.THEME_MODE] = "SEPIA"
+            it[PreferenceKeys.PALETTE_STYLE] = "Glitter"
+            it[PreferenceKeys.THEME_CONTRAST] = "Reduced"
+        }
+        assertEquals(Appearance(), repo.userProfile.first().appearance)
+    }
+}

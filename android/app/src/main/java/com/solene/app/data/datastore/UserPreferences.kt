@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import com.materialkolor.PaletteStyle
 import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
@@ -90,6 +91,7 @@ data class UserProfile(
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
     /** Changes the after-birth period text on Home. */
     val breastfeeding: Boolean = false,
+    val appearance: Appearance = Appearance(),
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
@@ -179,6 +181,12 @@ object PreferenceKeys {
     val HORMONAL_BIRTH_CONTROL = booleanPreferencesKey("hormonal_birth_control")
     val TRACKING_GOAL = stringPreferencesKey("tracking_goal")
     val BREASTFEEDING = booleanPreferencesKey("breastfeeding")
+    // Appearance
+    val THEME_MODE = stringPreferencesKey("theme_mode")
+    val PALETTE_STYLE = stringPreferencesKey("palette_style")
+    val THEME_CONTRAST = stringPreferencesKey("theme_contrast")
+    val PURE_BLACK = booleanPreferencesKey("pure_black")
+    val THEME_SEED = intPreferencesKey("theme_seed")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -337,6 +345,7 @@ class UserPreferencesRepository(
             hormonalBirthControl = prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] ?: false,
             trackingGoal = prefs[PreferenceKeys.TRACKING_GOAL]?.let { runCatching { TrackingGoal.valueOf(it) }.getOrNull() } ?: TrackingGoal.CYCLE,
             breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,
+            appearance = prefs.appearance(),
         )
     }
 
@@ -684,7 +693,48 @@ class UserPreferencesRepository(
             prefs[PreferenceKeys.TRACKING_GOAL] = goal.name
         }
     }
+
+    /** Reads and writes in one edit, so quick taps on different controls don't undo each other. */
+    suspend fun updateAppearance(transform: (Appearance) -> Appearance) {
+        dataStore.edit { prefs ->
+            val appearance = transform(prefs.appearance())
+            prefs[PreferenceKeys.THEME_MODE] = appearance.mode.name
+            prefs[PreferenceKeys.PALETTE_STYLE] = appearance.style.name
+            prefs[PreferenceKeys.THEME_CONTRAST] = appearance.contrast.name
+            prefs[PreferenceKeys.PURE_BLACK] = appearance.pureBlack
+            if (appearance.seed == null) {
+                prefs.remove(PreferenceKeys.THEME_SEED)
+            } else {
+                prefs[PreferenceKeys.THEME_SEED] = appearance.seed
+            }
+        }
+    }
 }
+
+// Appearance
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/** Contrast levels from the Material colour spec. */
+enum class ThemeContrast(val level: Double) { STANDARD(0.0), MEDIUM(0.5), HIGH(1.0) }
+
+data class Appearance(
+    val mode: ThemeMode = ThemeMode.SYSTEM,
+    val style: PaletteStyle = PaletteStyle.Vibrant,
+    val contrast: ThemeContrast = ThemeContrast.STANDARD,
+    val pureBlack: Boolean = false,
+    /** ARGB seed colour. Null means the wallpaper colour on Android 12+, Solene purple below. */
+    val seed: Int? = null,
+)
+
+/** Unknown stored names fall back to the defaults. */
+private fun Preferences.appearance() = Appearance(
+    mode = this[PreferenceKeys.THEME_MODE].toEnumOrNull<ThemeMode>() ?: ThemeMode.SYSTEM,
+    style = this[PreferenceKeys.PALETTE_STYLE].toEnumOrNull<PaletteStyle>() ?: PaletteStyle.Vibrant,
+    contrast = this[PreferenceKeys.THEME_CONTRAST].toEnumOrNull<ThemeContrast>() ?: ThemeContrast.STANDARD,
+    pureBlack = this[PreferenceKeys.PURE_BLACK] ?: false,
+    seed = this[PreferenceKeys.THEME_SEED],
+)
 
 private inline fun <reified T> MutablePreferences.editJsonList(
     key: Preferences.Key<String>,
