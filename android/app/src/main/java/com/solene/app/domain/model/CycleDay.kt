@@ -89,6 +89,10 @@ enum class Symptom {
     HOT_FLASHES,
     NIGHT_SWEATS,
     SWELLING,
+    VAGINAL_DRYNESS,
+    BRAIN_FOG,
+    JOINT_PAIN,
+    HEART_PALPITATIONS,
 }
 
 enum class Medication {
