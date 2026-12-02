@@ -30,13 +30,27 @@ class UserPreferencesHideAppContentTest {
             )
             val repo = UserPreferencesRepository(dataStore)
 
-            assertTrue(repo.userProfile.first().hideAppContent)
+            val profile = repo.userProfile.first()
+            assertTrue(profile.hideAppContent)
+            assertTrue(profile.discreetNotifications)
+            assertTrue(profile.plainAppIcon)
+
+            val defaultModel = UserProfile()
+            assertTrue(defaultModel.hideAppContent)
+            assertTrue(defaultModel.discreetNotifications)
+            assertTrue(defaultModel.plainAppIcon)
 
             repo.updateHideAppContent(false)
             assertFalse(repo.userProfile.first().hideAppContent)
 
             repo.updateHideAppContent(true)
             assertTrue(repo.userProfile.first().hideAppContent)
+
+            repo.updatePlainAppIcon(false)
+            assertFalse(repo.userProfile.first().plainAppIcon)
+
+            repo.updatePlainAppIcon(true)
+            assertTrue(repo.userProfile.first().plainAppIcon)
         } finally {
             scope.cancel()
         }
