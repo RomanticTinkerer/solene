@@ -1,14 +1,31 @@
 package com.solene.app.ui.components
 
+import android.provider.Settings
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,7 +119,7 @@ fun SoleneButtonLarge(
 }
 
 /**
- * XLarge button — hero action on the home screen.
+ * XLarge button, the hero action on the home screen. A primary pill with a springy press.
  */
 @Composable
 fun SoleneButtonXLarge(
@@ -111,14 +128,22 @@ fun SoleneButtonXLarge(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
         modifier = modifier
-            .height(62.dp)
+            .springyPress(interaction)
+            .heightIn(min = 72.dp)
             .fillMaxWidth(),
         enabled = enabled,
-        shape = MaterialTheme.shapes.extraLarge,
-        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 16.dp),
+        shape = CircleShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp),
+        interactionSource = interaction,
+        contentPadding = PaddingValues(horizontal = 32.dp, vertical = 18.dp),
         content = content,
     )
 }
@@ -136,18 +161,23 @@ fun CycleProgressRing(
     cycleDayNumber: Int,
     totalDays: Int,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    textColor: Color = MaterialTheme.colorScheme.primary,
+    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(200.dp),
     ) {
-        // Wavy progress ring — M3 Expressive
+        val stroke = with(androidx.compose.ui.platform.LocalDensity.current) { Stroke(width = 14.dp.toPx()) }
         CircularWavyProgressIndicator(
             progress = { progress },
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.primary,
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            stroke = Stroke(width = 12.dp.value),
+            color = color,
+            trackColor = trackColor,
+            stroke = stroke,
+            trackStroke = stroke,
         )
 
         // Center content — day number
@@ -156,18 +186,20 @@ fun CycleProgressRing(
         ) {
             Text(
                 text = "Day",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = labelColor,
             )
             Text(
                 text = "$cycleDayNumber",
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 72.sp, lineHeight = 76.sp),
+                fontWeight = FontWeight.ExtraBold,
+                color = textColor,
             )
             Text(
                 text = "of $totalDays",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelLarge,
+                color = labelColor,
             )
         }
     }
@@ -344,4 +376,148 @@ fun SoleneDatePickerDialog(
     ) {
         DatePicker(state = datePickerState)
     }
+}
+
+// ─── Expressive kit ──────────────────────────────────────────────────
+// Shared pieces for bold, shape-rich screens. Colours always come from
+// MaterialTheme.colorScheme so every colour preset carries through.
+
+/** Card corner radius used across the app. */
+val ExpressiveCardShape = RoundedCornerShape(28.dp)
+
+private val PressSpring = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
+
+/**
+ * Scales the element down a little while [interactionSource] is pressed, then springs back.
+ * Pass the same source to the clickable (Card, Button, clickable) so the press is seen.
+ */
+fun Modifier.springyPress(interactionSource: InteractionSource, pressedScale: Float = 0.96f): Modifier = composed {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, PressSpring, label = "springyPress")
+    graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Tonal icon badge clipped to a MaterialShapes shape, e.g. `MaterialShapes.Sunny.toShape()`. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ShapeIconBadge(
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialShapes.Cookie9Sided.toShape(),
+    container: Color = MaterialTheme.colorScheme.primaryContainer,
+    content: Color = contentColorFor(container),
+    size: Dp = 48.dp,
+    contentDescription: String? = null,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(container),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = content, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+/**
+ * Rounded card with a springy press when [onClick] is set, an optional shape badge,
+ * an optional small [overline], a [title] and a body slot that animates its size.
+ * The badge defaults to the card's colours flipped, so it always contrasts.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ExpressiveCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    contentColor: Color = contentColorFor(containerColor),
+    shape: Shape = ExpressiveCardShape,
+    onClick: (() -> Unit)? = null,
+    icon: ImageVector? = null,
+    iconShape: Shape = MaterialShapes.Cookie9Sided.toShape(),
+    badgeColor: Color = contentColor,
+    onBadgeColor: Color = containerColor,
+    overline: String? = null,
+    title: String? = null,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+    val colors = CardDefaults.cardColors(containerColor = containerColor, contentColor = contentColor)
+    val body: @Composable ColumnScope.() -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow))
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (icon != null || overline != null || title != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (icon != null) {
+                        ShapeIconBadge(icon, shape = iconShape, container = badgeColor, content = onBadgeColor)
+                        Spacer(Modifier.width(14.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        overline?.let {
+                            Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+                        title?.let {
+                            Text(it, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            content()
+        }
+    }
+    if (onClick != null) {
+        val interaction = remember { MutableInteractionSource() }
+        Card(
+            onClick = onClick,
+            modifier = modifier.fillMaxWidth().springyPress(interaction),
+            shape = shape,
+            colors = colors,
+            interactionSource = interaction,
+            content = body,
+        )
+    } else {
+        Card(modifier = modifier.fillMaxWidth(), shape = shape, colors = colors, content = body)
+    }
+}
+
+/**
+ * Big decorative MaterialShapes blob that turns slowly. It stands still when the
+ * system animator duration scale is 0 (animations off / reduced motion).
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun HeroBlob(
+    modifier: Modifier = Modifier,
+    shape: Shape = MaterialShapes.Cookie12Sided.toShape(),
+    color: Color = MaterialTheme.colorScheme.primaryContainer,
+    periodMillis: Int = 40_000,
+) {
+    val context = LocalContext.current
+    val animate = remember(context) {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }
+    val rotation = if (animate) {
+        val transition = rememberInfiniteTransition(label = "heroBlob")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(periodMillis, easing = LinearEasing)),
+            label = "heroBlobRotation",
+        )
+    } else {
+        null
+    }
+    Box(
+        modifier = modifier
+            .graphicsLayer { rotationZ = rotation?.value ?: 0f }
+            .clip(shape)
+            .background(color),
+    )
 }
