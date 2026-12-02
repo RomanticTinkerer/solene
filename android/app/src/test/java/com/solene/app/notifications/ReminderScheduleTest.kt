@@ -31,10 +31,60 @@ class ReminderScheduleTest {
     }
 
     @Test
-    fun dailyReminderInADaylightSavingGapFiresAfterTheGap() {
+    fun dailyReminderAcrossMidnightSchedulesNextEarlyMorning() {
+        val fivePastMidnight = LocalTime.of(0, 5)
+        assertEquals(
+            at("2026-10-08T00:05"),
+            ReminderSchedule.nextDaily(at("2026-10-07T23:59"), fivePastMidnight),
+        )
+        assertEquals(
+            at("2026-10-08T00:05"),
+            ReminderSchedule.nextDaily(at("2026-10-08T00:04"), fivePastMidnight),
+        )
+        assertEquals(
+            at("2026-10-08T23:59"),
+            ReminderSchedule.nextDaily(at("2026-10-07T23:59:59"), LocalTime.of(23, 59)),
+        )
+    }
+
+    @Test
+    fun dailyReminderAcrossSpringForwardDstInBerlin() {
         val berlin = ZoneId.of("Europe/Berlin")
-        val next = ReminderSchedule.nextDaily(at("2026-03-28T23:00", berlin), LocalTime.of(2, 30))
-        assertEquals(at("2026-03-29T03:30", berlin).toInstant(), next.toInstant())
+        // Last Sunday of March 2026 is 2026-03-29 (02:00 CET -> 03:00 CEST).
+        val gap = ReminderSchedule.nextDaily(at("2026-03-28T23:00", berlin), LocalTime.of(2, 30))
+        assertEquals(at("2026-03-29T03:30", berlin).toInstant(), gap.toInstant())
+
+        val morning = ReminderSchedule.nextDaily(at("2026-03-28T23:00", berlin), eight)
+        assertEquals(at("2026-03-29T08:00", berlin), morning)
+        assertEquals(8 * 3600L, morning.toEpochSecond() - at("2026-03-28T23:00", berlin).toEpochSecond())
+
+        val sameMorning = ReminderSchedule.nextDaily(at("2026-03-29T01:30", berlin), LocalTime.of(3, 30))
+        assertEquals(at("2026-03-29T03:30", berlin), sameMorning)
+        assertEquals(3600L, sameMorning.toEpochSecond() - at("2026-03-29T01:30", berlin).toEpochSecond())
+    }
+
+    @Test
+    fun dailyReminderAcrossFallBackDstInBerlin() {
+        val berlin = ZoneId.of("Europe/Berlin")
+        // Last Sunday of October 2026 is 2026-10-25 (03:00 CEST -> 02:00 CET).
+        val beforeMidnight = at("2026-10-24T23:30", berlin)
+        val morning = ReminderSchedule.nextDaily(beforeMidnight, eight)
+        assertEquals(at("2026-10-25T08:00", berlin), morning)
+        assertEquals(9 * 3600L + 1800L, morning.toEpochSecond() - beforeMidnight.toEpochSecond())
+
+        // 02:30 happens twice on 2026-10-25; ZonedDateTime picks the earlier (+02:00) offset.
+        val firstOverlap = ZonedDateTime.of(2026, 10, 25, 2, 15, 0, 0, berlin).withEarlierOffsetAtOverlap()
+        assertEquals(
+            ZonedDateTime.of(2026, 10, 25, 2, 30, 0, 0, berlin).withEarlierOffsetAtOverlap(),
+            ReminderSchedule.nextDaily(firstOverlap, LocalTime.of(2, 30)),
+        )
+
+        // Once in the second (+01:00) pass of 02:15, the earlier 02:30+02:00 is already past, so move to Monday.
+        val secondOverlap = ZonedDateTime.of(2026, 10, 25, 2, 15, 0, 0, berlin).withLaterOffsetAtOverlap()
+        assertEquals(
+            at("2026-10-26T02:30", berlin),
+            ReminderSchedule.nextDaily(secondOverlap, LocalTime.of(2, 30)),
+        )
     }
 
     @Test

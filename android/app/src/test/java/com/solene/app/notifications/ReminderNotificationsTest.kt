@@ -23,7 +23,37 @@ class ReminderNotificationsTest {
     val tempFolder = TemporaryFolder()
 
     private val today = LocalDate.of(2026, 10, 10)
-    private val sensitiveTerms = listOf("period", "bleeding", "cycle", "fertil", "symptom", "cramp", "step")
+    private val sensitiveTerms = listOf(
+        "period",
+        "pill",
+        "bleed",
+        "cycle",
+        "fertil",
+        "ovulation",
+        "symptom",
+        "cramp",
+        "step",
+        "tired",
+        "motivat",
+        "headache",
+        "backache",
+        "tenderness",
+        "bloat",
+        "nausea",
+        "acne",
+        "craving",
+        "constipat",
+        "diarrhea",
+        "dizz",
+        "insomnia",
+        "discharge",
+        "hot flash",
+        "night sweat",
+        "swelling",
+        "temperature",
+        "mucus",
+        "cervix",
+    )
 
     @Test
     fun dailyReminderUsesNeutralCopyWhenDiscreet() {
@@ -65,18 +95,29 @@ class ReminderNotificationsTest {
         )
         assertEquals("Your period may start in 2 days", twoDays.title)
         assertEquals("Predicted for Oct 12. This is an estimate.", twoDays.text)
+        assertFalse(twoDays.includeWellbeingActions)
 
         val oneDay = selectNotificationCopy(
             ReminderNotificationSpec.Period(nextPeriod = today.plusDays(1), today = today),
             discreet = false,
         )
         assertEquals("Your period may start tomorrow", oneDay.title)
+        assertFalse(oneDay.includeWellbeingActions)
 
         val sameDay = selectNotificationCopy(
             ReminderNotificationSpec.Period(nextPeriod = today, today = today),
             discreet = false,
         )
         assertEquals("Your period may start today", sameDay.title)
+        assertFalse(sameDay.includeWellbeingActions)
+
+        val overdue = selectNotificationCopy(
+            ReminderNotificationSpec.Period(nextPeriod = today.minusDays(1), today = today),
+            discreet = false,
+        )
+        assertEquals("Your period may start today", overdue.title)
+        assertEquals("Predicted for Oct 9. This is an estimate.", overdue.text)
+        assertFalse(overdue.includeWellbeingActions)
     }
 
     @Test
@@ -102,6 +143,27 @@ class ReminderNotificationsTest {
         assertEquals(original.title, full.title)
         assertEquals(original.text, full.text)
         assertTrue(full.includeWellbeingActions)
+
+        val fallback = WellbeingNotificationCopy(
+            title = "How was today?",
+            text = "Take a moment to check in or log how you feel.",
+        )
+        val discreetFallback = selectNotificationCopy(
+            ReminderNotificationSpec.Wellbeing(fallback),
+            discreet = true,
+        )
+        assertEquals("Solene", discreetFallback.title)
+        assertEquals("Time to check in", discreetFallback.text)
+        assertFalse(discreetFallback.includeWellbeingActions)
+        assertNoSensitiveTerms(discreetFallback)
+
+        val fullFallback = selectNotificationCopy(
+            ReminderNotificationSpec.Wellbeing(fallback),
+            discreet = false,
+        )
+        assertEquals(fallback.title, fullFallback.title)
+        assertEquals(fallback.text, fullFallback.text)
+        assertTrue(fullFallback.includeWellbeingActions)
     }
 
     @Test
@@ -126,15 +188,24 @@ class ReminderNotificationsTest {
 
     @Test
     fun pillReminderShowsPackDayUnlessDiscreet() {
-        val day = PillPackDay(number = 12, activeDays = 21, breakDays = 7)
-        val full = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = false)
-        assertEquals("Time for your pill", full.title)
-        assertEquals("Pill 12 of 21", full.text)
+        val packs = listOf(
+            PillPackDay(number = 1, activeDays = 1, breakDays = 0) to "Pill 1 of 1",
+            PillPackDay(number = 12, activeDays = 21, breakDays = 7) to "Pill 12 of 21",
+            PillPackDay(number = 24, activeDays = 24, breakDays = 4) to "Pill 24 of 24",
+            PillPackDay(number = 28, activeDays = 28, breakDays = 0) to "Pill 28 of 28",
+        )
+        packs.forEach { (day, expectedText) ->
+            val full = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = false)
+            assertEquals("Time for your pill", full.title)
+            assertEquals(expectedText, full.text)
+            assertFalse(full.includeWellbeingActions)
 
-        val discreet = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = true)
-        assertEquals("Solene", discreet.title)
-        assertEquals("Time to check in", discreet.text)
-        assertFalse(discreet.text.contains("pill", ignoreCase = true))
+            val discreet = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = true)
+            assertEquals("Solene", discreet.title)
+            assertEquals("Time to check in", discreet.text)
+            assertFalse(discreet.includeWellbeingActions)
+            assertNoSensitiveTerms(discreet)
+        }
     }
 
     private fun assertNoSensitiveTerms(copy: NotificationCopy) {
