@@ -2,7 +2,10 @@ package com.solene.app.ui.onboarding
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,7 +25,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -33,7 +38,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.Instant
@@ -82,13 +89,17 @@ fun OnboardingScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             val motion = MaterialTheme.motionScheme
+            val slideSpring = spring<IntOffset>(
+                dampingRatio = 0.6f,
+                stiffness = Spring.StiffnessMediumLow,
+            )
             AnimatedContent(
                 targetState = uiState.currentPage,
                 transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(motion.defaultSpatialSpec()) { dir * it / 3 } +
+                    (slideInHorizontally(slideSpring) { dir * it / 2 } +
                         fadeIn(motion.defaultEffectsSpec())) togetherWith
-                        (slideOutHorizontally(motion.defaultSpatialSpec()) { -dir * it / 3 } +
+                        (slideOutHorizontally(slideSpring) { -dir * it / 2 } +
                             fadeOut(motion.fastEffectsSpec()))
                 },
                 modifier = Modifier
@@ -162,12 +173,19 @@ private fun groupShape(index: Int, count: Int): Shape {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun StepProgress(page: Int, total: Int) {
-    val progress by animateFloatAsState(
-        targetValue = (page + 1f) / total,
-        animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
-        label = "step_progress",
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val activeShapes = remember {
+        listOf(
+            MaterialShapes.Cookie9Sided,
+            MaterialShapes.Cookie4Sided,
+            MaterialShapes.Sunny,
+            MaterialShapes.Cookie6Sided,
+            MaterialShapes.Clover4Leaf,
+        )
+    }
+    val dotSpring = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
+    val sizeSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "Step ${page + 1} of $total",
@@ -186,10 +204,51 @@ private fun StepProgress(page: Int, total: Int) {
                 )
             }
         }
-        LinearWavyProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (index in 0 until total) {
+                val active = index == page
+                val completed = index < page
+                val targetShape = activeShapes[index % activeShapes.size]
+                val morph = remember(targetShape) { Morph(MaterialShapes.Circle, targetShape) }
+                val progress by animateFloatAsState(
+                    targetValue = if (active) 1f else 0f,
+                    animationSpec = dotSpring,
+                    label = "step_dot_morph_$index",
+                )
+                val dotSize by animateDpAsState(
+                    targetValue = when {
+                        active -> 24.dp
+                        completed -> 12.dp
+                        else -> 10.dp
+                    },
+                    animationSpec = sizeSpring,
+                    label = "step_dot_size_$index",
+                )
+                val dotColor by animateColorAsState(
+                    targetValue = when {
+                        active -> MaterialTheme.colorScheme.primary
+                        completed -> MaterialTheme.colorScheme.secondary
+                        else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                    },
+                    label = "step_dot_color_$index",
+                )
+                Box(
+                    modifier = Modifier
+                        .size(dotSize)
+                        .drawBehind {
+                            val path = morph.toPath(progress)
+                            path.transform(Matrix().apply { scale(size.width, size.height) })
+                            drawPath(path, dotColor)
+                        },
+                )
+            }
+        }
     }
 }
 
@@ -315,8 +374,32 @@ private fun ShapeBadge(
 }
 
 @Composable
-private fun PageHeader(icon: ImageVector, shape: Shape, title: String, subtitle: String) {
-    ShapeBadge(icon, shape)
+private fun PageHeader(
+    icon: ImageVector,
+    shape: Shape,
+    title: String,
+    subtitle: String,
+    container: Color = MaterialTheme.colorScheme.primaryContainer,
+    tint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+) {
+    val pop = remember { Animatable(0.75f) }
+    LaunchedEffect(Unit) {
+        pop.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow))
+    }
+    Box(
+        modifier = Modifier.graphicsLayer {
+            scaleX = pop.value
+            scaleY = pop.value
+        },
+    ) {
+        ShapeBadge(
+            icon = icon,
+            shape = shape,
+            size = 96,
+            container = container,
+            tint = tint,
+        )
+    }
     Spacer(modifier = Modifier.height(20.dp))
     Text(
         text = title,
@@ -351,18 +434,29 @@ private fun GroupRow(
     title: String,
     subtitle: String? = null,
     icon: ImageVector? = null,
+    badgeShape: Shape = RoundedCornerShape(14.dp),
+    badgeContainer: Color = MaterialTheme.colorScheme.primaryContainer,
+    badgeTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     trailing: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    ShapeBadge(icon, RoundedCornerShape(14.dp), size = 44)
+                    ShapeBadge(
+                        icon = icon,
+                        shape = badgeShape,
+                        size = 44,
+                        container = badgeContainer,
+                        tint = badgeTint,
+                    )
                     Spacer(modifier = Modifier.width(14.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -476,14 +570,16 @@ private fun PeriodDatePage(
             shape = MaterialShapes.Cookie4Sided.toShape(),
             title = "When did your last period start?",
             subtitle = "No default date is assumed. Pick the real start day.",
+            container = MaterialTheme.colorScheme.secondaryContainer,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
 
         // Springy press: the card dips a little and bounces back.
         val interaction = remember { MutableInteractionSource() }
         val pressed by interaction.collectIsPressedAsState()
         val scale by animateFloatAsState(
-            targetValue = if (pressed) 0.97f else 1f,
-            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+            targetValue = if (pressed) 0.96f else 1f,
+            animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
             label = "date_card_press",
         )
         val picked = selectedDate != null
@@ -542,6 +638,8 @@ private fun PeriodIntensityPage(
             shape = MaterialShapes.Sunny.toShape(),
             title = "How was each day of that period?",
             subtitle = "Day-by-day intensity feeds the on-device model. Leave unused days as None.",
+            container = MaterialTheme.colorScheme.errorContainer,
+            tint = MaterialTheme.colorScheme.onErrorContainer,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -572,9 +670,11 @@ private fun PeriodIntensityPage(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                 ),
-                                modifier = Modifier.semantics {
-                                    contentDescription = "Day $day, ${option.label}"
-                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .semantics {
+                                        contentDescription = "Day $day, ${option.label}"
+                                    },
                             ) { Text(option.label) }
                         }
                     }
@@ -598,6 +698,8 @@ private fun CycleInfoPage(
             shape = MaterialShapes.Cookie6Sided.toShape(),
             title = "Your cycle length",
             subtitle = "Nothing is pre-filled with a stock 28-day cycle. Enter what you know.",
+            container = MaterialTheme.colorScheme.tertiaryContainer,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -606,6 +708,9 @@ private fun CycleInfoPage(
                 icon = Icons.Outlined.Timelapse,
                 title = "Usual cycle length",
                 subtitle = "Required unless you list prior cycle lengths below",
+                badgeShape = MaterialShapes.Cookie6Sided.toShape(),
+                badgeContainer = MaterialTheme.colorScheme.tertiaryContainer,
+                badgeTint = MaterialTheme.colorScheme.onTertiaryContainer,
             ) {
                 OutlinedTextField(
                     value = cycleLength?.toString().orEmpty(),
@@ -653,6 +758,9 @@ private fun CycleInfoPage(
                 icon = Icons.Outlined.History,
                 title = "Prior cycle lengths",
                 subtitle = "Optional",
+                badgeShape = MaterialShapes.Cookie4Sided.toShape(),
+                badgeContainer = MaterialTheme.colorScheme.tertiaryContainer,
+                badgeTint = MaterialTheme.colorScheme.onTertiaryContainer,
             ) {
                 OutlinedTextField(
                     value = priorCycleLengthsText,
@@ -684,6 +792,8 @@ private fun OvulationTimingPage(
             shape = MaterialShapes.Clover4Leaf.toShape(),
             title = "Ovulation timing",
             subtitle = "Both are optional and only used until you have logged 3 cycles.",
+            container = MaterialTheme.colorScheme.secondaryContainer,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -692,6 +802,9 @@ private fun OvulationTimingPage(
                 icon = Icons.Outlined.Egg,
                 title = "Typical ovulation day",
                 subtitle = "The cycle day you usually ovulate",
+                badgeShape = MaterialShapes.Clover4Leaf.toShape(),
+                badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
+                badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 OutlinedTextField(
                     value = ovulationDay?.toString().orEmpty(),
@@ -708,6 +821,9 @@ private fun OvulationTimingPage(
                 icon = Icons.Outlined.HourglassBottom,
                 title = "Typical luteal length",
                 subtitle = "Days from ovulation to your next period",
+                badgeShape = MaterialShapes.Sunny.toShape(),
+                badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
+                badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 OutlinedTextField(
                     value = lutealLength?.toString().orEmpty(),
