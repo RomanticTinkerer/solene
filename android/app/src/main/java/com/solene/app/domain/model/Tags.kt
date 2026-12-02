@@ -11,9 +11,13 @@ const val MAX_TAG_LENGTH = 30
  */
 fun normalizeTag(text: String, known: Collection<String> = emptyList()): String? {
     val tag = text.replace(';', ' ').trim().replace(Regex("\\s+"), " ")
-        .take(MAX_TAG_LENGTH).trimEnd().ifEmpty { return null }
+        .takeMaxTagLength().trimEnd().ifEmpty { return null }
     return known.firstOrNull { it.equals(tag, ignoreCase = true) } ?: tag
 }
+
+/** Truncates to [MAX_TAG_LENGTH] UTF-16 code units without splitting a trailing surrogate pair. */
+internal fun String.takeMaxTagLength(): String =
+    take(MAX_TAG_LENGTH).let { if (it.isNotEmpty() && it.last().isHighSurrogate()) it.dropLast(1) else it }
 
 /** Each tag once (ignoring case, first spelling wins), sorted alphabetically ignoring case. */
 fun distinctSortedTags(tags: Iterable<String>): List<String> =

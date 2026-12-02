@@ -13,7 +13,6 @@ import com.solene.app.domain.model.CervixState
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.DesireLevel
 import com.solene.app.domain.model.Exercise
-import com.solene.app.domain.model.MAX_TAG_LENGTH
 import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
@@ -21,6 +20,7 @@ import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.distinctSortedTags
 import com.solene.app.domain.model.normalizeTag
+import com.solene.app.domain.model.takeMaxTagLength
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
@@ -213,7 +213,7 @@ class DayLogViewModel @Inject constructor(
 
     fun toggleTag(tag: String) = update { copy(tags = if (tag in tags) tags - tag else tags + tag) }
 
-    fun setTagDraft(text: String) = update { copy(tagDraft = text.take(MAX_TAG_LENGTH)) }
+    fun setTagDraft(text: String) = update { copy(tagDraft = text.takeMaxTagLength()) }
 
     /** Adds the typed tag to this day, reusing an existing spelling that matches ignoring case. */
     fun addTag() = update {
