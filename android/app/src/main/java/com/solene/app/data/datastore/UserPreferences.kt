@@ -89,6 +89,7 @@ data class UserProfile(
     /** Developer options "today" override; null means the real date. */
     val simulatedDate: LocalDate? = null,
     val hideAppContent: Boolean = true,
+    val allowScreenshots: Boolean = false,
     val pregnancyRecords: List<PregnancyRecord> = emptyList(),
     val predictionPolicy: PredictionPolicy = PredictionPolicy.AUTO,
     val plainAppIcon: Boolean = true,
@@ -185,6 +186,7 @@ object PreferenceKeys {
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
     val HIDE_APP_CONTENT = booleanPreferencesKey("hide_app_content")
+    val ALLOW_SCREENSHOTS = booleanPreferencesKey("allow_screenshots")
     val PREGNANCY_RECORDS = stringPreferencesKey("pregnancy_records")
     val PREDICTION_POLICY = stringPreferencesKey("prediction_policy")
     val CONTRACTION_SESSIONS = stringPreferencesKey("contraction_sessions")
@@ -360,6 +362,7 @@ class UserPreferencesRepository(
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
             hideAppContent = prefs[PreferenceKeys.HIDE_APP_CONTENT] ?: true,
+            allowScreenshots = prefs[PreferenceKeys.ALLOW_SCREENSHOTS] ?: false,
             pregnancyRecords = prefs[PreferenceKeys.PREGNANCY_RECORDS]?.let { raw ->
                 runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }
                     .getOrDefault(emptyList())
@@ -603,6 +606,12 @@ class UserPreferencesRepository(
     suspend fun updateHideAppContent(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.HIDE_APP_CONTENT] = enabled
+        }
+    }
+
+    suspend fun updateAllowScreenshots(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = enabled
         }
     }
 

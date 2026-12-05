@@ -86,9 +86,11 @@ class MainActivity : FragmentActivity() {
             val hideAppContent by remember {
                 userPrefsRepo.userProfile.map { it.hideAppContent }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = true)
+            val allowScreenshots by remember {
+                userPrefsRepo.userProfile.map { it.allowScreenshots }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = false)
             val appLock by remember { appLockStore.settings }.collectAsStateWithLifecycle(initialValue = null)
-            // With app lock on, Recents takes its snapshot before the relock in onStart, so keep it blank too.
-            val secure = hideAppContent || appLock?.enabled == true
+            val secure = blockScreenshots(hideAppContent, appLock?.enabled == true, allowScreenshots)
             LaunchedEffect(secure) {
                 if (secure) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)

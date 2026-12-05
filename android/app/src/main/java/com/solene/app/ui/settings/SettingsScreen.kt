@@ -725,6 +725,18 @@ fun SettingsScreen(
                 },
             )
             SettingsRow(
+                icon = Icons.Outlined.Screenshot,
+                title = "Allow screenshots",
+                subtitle = "Lets you take screenshots and screen recordings. Your data will also show in Recents.",
+                trailing = {
+                    SettingsSwitch(
+                        checked = uiState.allowScreenshots,
+                        onCheckedChange = { viewModel.setAllowScreenshots(it) },
+                        modifier = Modifier.semantics { contentDescription = "Allow screenshots" },
+                    )
+                },
+            )
+            SettingsRow(
                 icon = Icons.Outlined.Apps,
                 title = "Plain app icon",
                 subtitle = "Swaps Solene's icon for a plain one. Your launcher can take a few seconds to update, " +

@@ -95,6 +95,7 @@ data class SettingsUiState(
     val nfpMethod: String = FertilitySigns.MUCUS.label,
     val isNfpDropdownExpanded: Boolean = false,
     val hideAppContent: Boolean = true,
+    val allowScreenshots: Boolean = false,
     val healthConnectWritePeriods: Boolean = false,
     val hiddenDayLogSections: Set<String> = emptySet(),
     val hormonalBirthControl: Boolean = false,
@@ -236,6 +237,7 @@ class SettingsViewModel @Inject constructor(
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
                     hideAppContent = profile.hideAppContent,
+                    allowScreenshots = profile.allowScreenshots,
                     healthConnectWritePeriods = profile.healthConnectWritePeriods,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
                     hormonalBirthControl = profile.hormonalBirthControl,
@@ -336,6 +338,13 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(hideAppContent = enabled)
         viewModelScope.launch {
             userPrefs.updateHideAppContent(enabled)
+        }
+    }
+
+    fun setAllowScreenshots(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(allowScreenshots = enabled)
+        viewModelScope.launch {
+            userPrefs.updateAllowScreenshots(enabled)
         }
     }
 
