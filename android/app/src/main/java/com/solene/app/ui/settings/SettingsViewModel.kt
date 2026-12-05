@@ -106,6 +106,7 @@ data class SettingsUiState(
     val activePregnancyAgeText: String? = null,
     val activePregnancyDueDate: LocalDate? = null,
     val lastPeriodDateForStart: LocalDate? = null,
+    val priorCycleLengths: List<Int> = emptyList(),
     val showStartPregnancyDialog: Boolean = false,
     val showDueDatePicker: Boolean = false,
     val showEndPregnancyDialog: Boolean = false,
@@ -233,6 +234,7 @@ class SettingsViewModel @Inject constructor(
                     activePregnancyAgeText = ageText,
                     activePregnancyDueDate = due,
                     lastPeriodDateForStart = profile.lastPeriodDate,
+                    priorCycleLengths = profile.priorCycleLengths,
                     pillReminderEnabled = profile.pillReminderEnabled,
                     pillReminderTime = ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT),
                     pillActiveDays = profile.pillActiveDays,
@@ -485,6 +487,33 @@ class SettingsViewModel @Inject constructor(
     fun setSimulatedDate(date: LocalDate?) {
         viewModelScope.launch {
             userPrefs.updateSimulatedDate(date)
+        }
+    }
+
+    fun saveOnboardingCycleHistory(lastPeriod: LocalDate, priorLengths: List<Int>) {
+        viewModelScope.launch {
+            userPrefs.updateOnboardingCycleData(lastPeriod, priorLengths)
+        }
+    }
+
+    fun loggedDayCount(): Int = cycleRepository.getLoggedDays().size
+
+    /** Runs a confirmed [DevDataAction]. The confirm dialog has already said what it deletes. */
+    internal fun runDevDataAction(action: DevDataAction) {
+        viewModelScope.launch {
+            when (action) {
+                DevDataAction.DEMO -> {
+                    val today = LocalDate.now(clock)
+                    userPrefs.updateOnboardingCycleData(
+                        lastPeriodDate = DemoCycles.currentStart(today),
+                        priorCycleLengths = emptyList(),
+                        loggedDays = DemoCycles.days(today),
+                    )
+                    _uiState.value = _uiState.value.copy(toastMessage = "Demo cycles loaded")
+                }
+                DevDataAction.RESET_ONBOARDING -> userPrefs.resetOnboarding()
+                DevDataAction.WIPE -> userPrefs.wipeAllData()
+            }
         }
     }
 

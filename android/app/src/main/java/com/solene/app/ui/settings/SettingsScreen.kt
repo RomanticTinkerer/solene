@@ -206,6 +206,12 @@ fun SettingsScreen(
             out.bufferedWriter().use { it.write(data) }
         }
     }
+    val launchExport = {
+        exportLauncher.launch(
+            if (uiState.exportFormat == ExportFormat.CSV) "solene-export-${uiState.today}.csv"
+            else "solene-backup-${uiState.today}.json",
+        )
+    }
 
     // Time Picker dialog
     uiState.timePickerTarget?.let { target ->
@@ -287,6 +293,37 @@ fun SettingsScreen(
             internals,
             showOvulation = !uiState.hormonalBirthControl,
             onDismiss = { showPredictionInternals = false },
+        )
+    }
+
+    var showEditCycleHistory by remember { mutableStateOf(false) }
+    if (showEditCycleHistory) {
+        EditCycleHistoryDialog(
+            lastPeriod = uiState.lastPeriodDateForStart,
+            priorLengths = uiState.priorCycleLengths,
+            today = uiState.today,
+            onSave = { date, lengths ->
+                viewModel.saveOnboardingCycleHistory(date, lengths)
+                showEditCycleHistory = false
+            },
+            onDismiss = { showEditCycleHistory = false },
+        )
+    }
+
+    var devDataAction by remember { mutableStateOf<DevDataAction?>(null) }
+    devDataAction?.let { action ->
+        DevDataConfirmDialog(
+            action = action,
+            loggedDays = remember(action) { viewModel.loggedDayCount() },
+            onConfirm = {
+                viewModel.runDevDataAction(action)
+                devDataAction = null
+            },
+            onExportFirst = {
+                devDataAction = null
+                launchExport()
+            },
+            onDismiss = { devDataAction = null },
         )
     }
 
@@ -692,12 +729,7 @@ fun SettingsScreen(
                 trailing = {
                     SoleneSplitButton(
                         leadingText = "Export",
-                        onLeadingClick = {
-                            exportLauncher.launch(
-                                if (uiState.exportFormat == ExportFormat.CSV) "solene-export-${uiState.today}.csv"
-                                else "solene-backup-${uiState.today}.json",
-                            )
-                        },
+                        onLeadingClick = launchExport,
                         expanded = uiState.isExportDropdownExpanded,
                         onTrailingClick = { viewModel.toggleExportDropdown() },
                     )
@@ -813,6 +845,15 @@ fun SettingsScreen(
                     badgeShape = MaterialShapes.Gem,
                     onClick = { showPredictionInternals = true },
                 )
+                SettingsRow(
+                    icon = Icons.Outlined.EditCalendar,
+                    title = "Edit onboarding cycle history",
+                    subtitle = "Last period ${uiState.lastPeriodDateForStart
+                        ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: "not set"}, " +
+                        "prior cycles: ${uiState.priorCycleLengths.joinToString(", ").ifEmpty { "none" }}",
+                    badgeShape = MaterialShapes.Cookie7Sided,
+                    onClick = { showEditCycleHistory = true },
+                )
                 PregnancySettingsItem(
                     ageText = uiState.activePregnancyAgeText,
                     dueDate = uiState.activePregnancyDueDate,
@@ -843,6 +884,29 @@ fun SettingsScreen(
                             }
                         }
                     },
+                )
+            }
+            SettingsSection(title = "Data and reset", tone = Tone.Error) {
+                SettingsRow(
+                    icon = Icons.Outlined.Science,
+                    title = "Load demo cycles",
+                    subtitle = "Replace your cycle data with made-up cycles tagged ${DemoCycles.TAG}",
+                    onClick = { devDataAction = DevDataAction.DEMO },
+                )
+                SettingsRow(
+                    icon = Icons.Outlined.RestartAlt,
+                    title = "Reset onboarding",
+                    subtitle = "Run the first-start questions again",
+                    badgeShape = MaterialShapes.Cookie9Sided,
+                    onClick = { devDataAction = DevDataAction.RESET_ONBOARDING },
+                )
+                SettingsRow(
+                    icon = Icons.Outlined.DeleteForever,
+                    title = "Wipe all data",
+                    subtitle = "Delete everything Solene keeps on this phone",
+                    badgeShape = MaterialShapes.Burst,
+                    titleColor = MaterialTheme.colorScheme.error,
+                    onClick = { devDataAction = DevDataAction.WIPE },
                 )
             }
         }
