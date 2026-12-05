@@ -7,6 +7,7 @@ import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.fertility.FertilitySigns
+import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.importers.AppImport
 import com.solene.app.data.importers.appImportResult
@@ -89,6 +90,7 @@ data class SettingsUiState(
     val nfpMethod: String = FertilitySigns.MUCUS.label,
     val isNfpDropdownExpanded: Boolean = false,
     val hideAppContent: Boolean = true,
+    val healthConnectWritePeriods: Boolean = false,
     val hiddenDayLogSections: Set<String> = emptySet(),
     val hormonalBirthControl: Boolean = false,
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
@@ -224,6 +226,7 @@ class SettingsViewModel @Inject constructor(
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
                     hideAppContent = profile.hideAppContent,
+                    healthConnectWritePeriods = profile.healthConnectWritePeriods,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
                     hormonalBirthControl = profile.hormonalBirthControl,
                     trackingGoal = profile.trackingGoal,
@@ -295,6 +298,20 @@ class SettingsViewModel @Inject constructor(
                 breakDays = state.pillBreakDays,
                 packStart = state.pillPackStart,
             )
+        }
+    }
+
+    /** Turning it on asks for the write permission first and stays off until it is granted. */
+    fun setHealthConnectWritePeriods(enabled: Boolean, onMissingPermission: (Set<String>) -> Unit = {}) {
+        viewModelScope.launch {
+            if (enabled && !healthConnect.hasMenstruationWritePermission()) {
+                if (healthConnect.checkAvailability() == HealthConnectAvailability.AVAILABLE) {
+                    onMissingPermission(setOf(HealthConnectRepository.MENSTRUATION_WRITE_PERMISSION))
+                }
+                return@launch
+            }
+            _uiState.value = _uiState.value.copy(healthConnectWritePeriods = enabled)
+            userPrefs.updateHealthConnectWritePeriods(enabled)
         }
     }
 

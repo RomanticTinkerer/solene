@@ -34,6 +34,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.importers.appImportPrompt
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
@@ -99,6 +100,13 @@ fun SettingsScreen(
         contract = viewModel.getHealthPermissionContract(),
     ) { _ ->
         // Background reads fall back to a neutral prompt when permissions are not granted.
+    }
+    val writePeriodsLauncher = rememberLauncherForActivityResult(
+        contract = viewModel.getHealthPermissionContract(),
+    ) { granted ->
+        if (HealthConnectRepository.MENSTRUATION_WRITE_PERMISSION in granted) {
+            viewModel.setHealthConnectWritePeriods(true)
+        }
     }
 
     var activeToast by remember { mutableStateOf<Toast?>(null) }
@@ -594,6 +602,21 @@ fun SettingsScreen(
                     },
                 )
             }
+
+            SettingsRow(
+                icon = Icons.Outlined.Sync,
+                title = "Write periods to Health Connect",
+                subtitle = "Copies the bleeding days you log. Needs Health Connect.",
+                badgeShape = MaterialShapes.Cookie7Sided,
+                trailing = {
+                    SettingsSwitch(
+                        checked = uiState.healthConnectWritePeriods,
+                        onCheckedChange = { checked ->
+                            viewModel.setHealthConnectWritePeriods(checked) { writePeriodsLauncher.launch(it) }
+                        },
+                    )
+                },
+            )
 
             PillReminderRows(uiState, viewModel, enableReminder)
 
