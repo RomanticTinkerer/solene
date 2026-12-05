@@ -37,27 +37,44 @@ fun mergeCycleDaySymptom(
 }
 
 /**
- * Decides whether to post the evening step check and builds its copy.
- * [stepsToday] is null when background Health Connect reads are unavailable or denied.
+ * Decides whether to post the evening check and builds its copy.
+ * Only goals above zero count. A reading is null when Health Connect can't give it
+ * (no background access, permission denied). When none of the set goals can be read,
+ * a neutral prompt is posted. Otherwise it stays quiet once every readable goal is met.
  */
-fun evaluateEveningStepCheck(
+fun evaluateEveningCheck(
     enabled: Boolean,
     stepGoal: Int?,
     today: CycleDay?,
     stepsToday: Long?,
+    calorieGoal: Int? = null,
+    caloriesToday: Long? = null,
 ): WellbeingNotificationCopy? {
-    if (!enabled || stepGoal == null || stepGoal <= 0) return null
+    val steps = stepGoal?.takeIf { it > 0 }
+    val calories = calorieGoal?.takeIf { it > 0 }
+    if (!enabled || (steps == null && calories == null)) return null
     if (shouldSkipWellbeingCheck(today)) return null
-    if (stepsToday == null) {
+    val stepsShort = steps != null && stepsToday != null && stepsToday < steps
+    val caloriesShort = calories != null && caloriesToday != null && caloriesToday < calories
+    val anyRead = (steps != null && stepsToday != null) || (calories != null && caloriesToday != null)
+    if (!anyRead) {
         return WellbeingNotificationCopy(
             title = "How was today?",
             text = "Take a moment to check in or log how you feel.",
         )
     }
-    if (stepsToday >= stepGoal) return null
+    if (!stepsShort && !caloriesShort) return null
+    val parts = listOfNotNull(
+        if (stepsShort) "%,d of %,d steps".format(Locale.US, stepsToday, steps) else null,
+        if (caloriesShort) "%,d of %,d active kcal".format(Locale.US, caloriesToday, calories) else null,
+    )
     return WellbeingNotificationCopy(
-        title = "%,d of %,d steps today".format(Locale.US, stepsToday, stepGoal),
-        text = "A short walk could help close the gap, if you feel up to it.",
+        title = parts.joinToString(" and ") + " today",
+        text = if (stepsShort) {
+            "A short walk could help close the gap, if you feel up to it."
+        } else {
+            "A little gentle movement could help, if you feel up to it."
+        },
     )
 }
 
@@ -75,12 +92,16 @@ fun evaluateEveningCheckInCard(
     stepsToday: Long?,
     dismissedDate: LocalDate?,
     isPregnant: Boolean = false,
+    calorieGoal: Int? = null,
+    caloriesToday: Long? = null,
 ): WellbeingNotificationCopy? {
     if (isPregnant || dismissedDate == today || nowTime.isBefore(checkTime)) return null
-    return evaluateEveningStepCheck(
+    return evaluateEveningCheck(
         enabled = enabled,
         stepGoal = stepGoal,
         today = todayDay,
         stepsToday = stepsToday,
+        calorieGoal = calorieGoal,
+        caloriesToday = caloriesToday,
     )
 }

@@ -72,6 +72,7 @@ data class UserProfile(
     /** Opt-in: copy logged bleeding days to Health Connect. */
     val healthConnectWritePeriods: Boolean = false,
     val stepGoal: Int? = null,
+    val activeCalorieGoal: Int? = null,
     val wellbeingDismissedDate: LocalDate? = null,
     val exportFormat: String = "CSV",
     /** Daily bleeding scores for the most recent period (1=spotting … 4=heavy, 0=none). */
@@ -98,6 +99,9 @@ data class UserProfile(
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
+
+    val hasWellbeingGoal: Boolean
+        get() = (stepGoal ?: 0) > 0 || (activeCalorieGoal ?: 0) > 0
 }
 
 @Serializable
@@ -165,6 +169,7 @@ object PreferenceKeys {
     val DISCREET_NOTIFICATIONS = booleanPreferencesKey("discreet_notifications")
     val HEALTH_CONNECT_WRITE_PERIODS = booleanPreferencesKey("hc_write_periods")
     val STEP_GOAL = intPreferencesKey("step_goal")
+    val ACTIVE_CALORIE_GOAL = intPreferencesKey("active_calorie_goal")
     val WELLBEING_DISMISSED_DATE = stringPreferencesKey("wellbeing_dismissed_date")
     val EXPORT_FORMAT = stringPreferencesKey("export_format")
     val LAST_PERIOD_DAILY_SCORES = stringPreferencesKey("last_period_daily_scores")
@@ -324,6 +329,7 @@ class UserPreferencesRepository(
             discreetNotifications = prefs[PreferenceKeys.DISCREET_NOTIFICATIONS] ?: true,
             healthConnectWritePeriods = prefs[PreferenceKeys.HEALTH_CONNECT_WRITE_PERIODS] ?: false,
             stepGoal = prefs[PreferenceKeys.STEP_GOAL],
+            activeCalorieGoal = prefs[PreferenceKeys.ACTIVE_CALORIE_GOAL],
             wellbeingDismissedDate = prefs[PreferenceKeys.WELLBEING_DISMISSED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
@@ -519,13 +525,13 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun updateStepGoal(stepGoal: Int?) {
+    suspend fun updateStepGoal(stepGoal: Int?) = updateGoal(PreferenceKeys.STEP_GOAL, stepGoal)
+
+    suspend fun updateActiveCalorieGoal(goal: Int?) = updateGoal(PreferenceKeys.ACTIVE_CALORIE_GOAL, goal)
+
+    private suspend fun updateGoal(key: Preferences.Key<Int>, goal: Int?) {
         dataStore.edit { prefs ->
-            if (stepGoal != null && stepGoal > 0) {
-                prefs[PreferenceKeys.STEP_GOAL] = stepGoal
-            } else {
-                prefs.remove(PreferenceKeys.STEP_GOAL)
-            }
+            if (goal != null && goal > 0) prefs[key] = goal else prefs.remove(key)
         }
     }
 

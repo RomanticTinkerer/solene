@@ -83,6 +83,7 @@ data class SettingsUiState(
     val wellbeingCheckTime: LocalTime = ReminderTime.WELLBEING_DEFAULT,
     val discreetNotifications: Boolean = true,
     val stepGoalInput: String = "",
+    val calorieGoalInput: String = "",
     val exportFormat: ExportFormat = ExportFormat.CSV,
     val isExportDropdownExpanded: Boolean = false,
     val reminderTime: LocalTime = ReminderTime.DEFAULT,
@@ -199,12 +200,15 @@ class SettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             combine(userPrefs.userProfile, resumeTick) { profile, _ -> profile }.collect { profile ->
-                val currentParsedGoal = _uiState.value.stepGoalInput.toIntOrNull()?.takeIf { it > 0 }
-                val stepGoalInput = if (!hasLoadedProfile || profile.stepGoal != currentParsedGoal) {
-                    profile.stepGoal?.toString().orEmpty()
-                } else {
-                    _uiState.value.stepGoalInput
-                }
+                // Keep what the user is typing unless the stored goal changed underneath it.
+                fun goalInput(current: String, stored: Int?) =
+                    if (!hasLoadedProfile || stored != current.toIntOrNull()?.takeIf { it > 0 }) {
+                        stored?.toString().orEmpty()
+                    } else {
+                        current
+                    }
+                val stepGoalInput = goalInput(_uiState.value.stepGoalInput, profile.stepGoal)
+                val calorieGoalInput = goalInput(_uiState.value.calorieGoalInput, profile.activeCalorieGoal)
                 hasLoadedProfile = true
                 val today = LocalDate.now(clock)
                 val active = profile.activePregnancy
@@ -221,6 +225,7 @@ class SettingsViewModel @Inject constructor(
                     ),
                     discreetNotifications = profile.discreetNotifications,
                     stepGoalInput = stepGoalInput,
+                    calorieGoalInput = calorieGoalInput,
                     reminderTime = ReminderTime.parse(profile.reminderTime),
                     nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
@@ -437,6 +442,14 @@ class SettingsViewModel @Inject constructor(
         val goal = digits.toIntOrNull()?.takeIf { it > 0 }
         viewModelScope.launch {
             userPrefs.updateStepGoal(goal)
+        }
+    }
+
+    fun setCalorieGoalInput(input: String) {
+        val digits = input.filter { it.isDigit() }.take(5)
+        _uiState.value = _uiState.value.copy(calorieGoalInput = digits)
+        viewModelScope.launch {
+            userPrefs.updateActiveCalorieGoal(digits.toIntOrNull()?.takeIf { it > 0 })
         }
     }
 

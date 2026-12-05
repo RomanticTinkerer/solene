@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToLong
 import kotlin.reflect.KClass
 
 /**
@@ -40,6 +41,9 @@ data class HealthVitals(
     val sleepDurationMinutes: Long? = null,
 )
 
+/** Today's totals for the evening check. Each is null when it can't be read. */
+data class TodayActivity(val steps: Long? = null, val activeKcal: Long? = null)
+
 enum class HealthConnectAvailability {
     AVAILABLE,
     NOT_INSTALLED,
@@ -57,6 +61,8 @@ class HealthConnectRepository(private val context: Context) {
             HealthPermission.getWritePermission(MenstruationFlowRecord::class)
         val STEPS_PERMISSION =
             HealthPermission.getReadPermission(StepsRecord::class)
+        val ACTIVE_CALORIES_PERMISSION =
+            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class)
         val WEIGHT_PERMISSION =
             HealthPermission.getReadPermission(WeightRecord::class)
         const val BACKGROUND_READ_PERMISSION =
@@ -210,9 +216,9 @@ class HealthConnectRepository(private val context: Context) {
 
     fun wellbeingPermissions(): Set<String> =
         if (isBackgroundReadAvailable()) {
-            setOf(STEPS_PERMISSION, BACKGROUND_READ_PERMISSION)
+            setOf(STEPS_PERMISSION, ACTIVE_CALORIES_PERMISSION, BACKGROUND_READ_PERMISSION)
         } else {
-            setOf(STEPS_PERMISSION)
+            setOf(STEPS_PERMISSION, ACTIVE_CALORIES_PERMISSION)
         }
 
     suspend fun missingWellbeingPermissions(): Set<String> {
@@ -226,50 +232,41 @@ class HealthConnectRepository(private val context: Context) {
         }
     }
 
-    suspend fun canReadStepsInBackground(): Boolean {
-        if (!isBackgroundReadAvailable()) return false
+    /**
+     * Reads today's steps and active calories for the evening check, each only when granted.
+     * With [background] set (alarm context) it also needs background read access.
+     */
+    suspend fun readTodayActivity(background: Boolean): TodayActivity {
+        if (if (background) !isBackgroundReadAvailable() else checkAvailability() != HealthConnectAvailability.AVAILABLE) {
+            return TodayActivity()
+        }
         return try {
             val granted = getClient().permissionController.getGrantedPermissions()
-            STEPS_PERMISSION in granted && BACKGROUND_READ_PERMISSION in granted
+            if (background && BACKGROUND_READ_PERMISSION !in granted) return TodayActivity()
+            val readSteps = STEPS_PERMISSION in granted
+            val readKcal = ACTIVE_CALORIES_PERMISSION in granted
+            if (!readSteps && !readKcal) return TodayActivity()
+            val startOfDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+            val response = getClient().aggregate(
+                AggregateRequest(
+                    metrics = buildSet {
+                        if (readSteps) add(StepsRecord.COUNT_TOTAL)
+                        if (readKcal) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+                    },
+                    timeRangeFilter = TimeRangeFilter.between(startOfDay, Instant.now()),
+                ),
+            )
+            TodayActivity(
+                steps = if (readSteps) response[StepsRecord.COUNT_TOTAL] ?: 0L else null,
+                activeKcal = if (readKcal) {
+                    response[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories?.roundToLong() ?: 0L
+                } else {
+                    null
+                },
+            )
         } catch (_: Exception) {
-            false
+            TodayActivity()
         }
-    }
-
-    /**
-     * Reads today's step total from a background context, or null when unavailable or denied.
-     */
-    suspend fun readTodayStepsForWellbeing(): Long? {
-        if (!canReadStepsInBackground()) return null
-        return aggregateStepsToday()
-    }
-
-    /**
-     * Reads today's step total in the foreground when steps permission is granted, else null.
-     */
-    suspend fun readTodayStepsForHome(): Long? {
-        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return null
-        val granted = try {
-            getClient().permissionController.getGrantedPermissions()
-        } catch (_: Exception) {
-            return null
-        }
-        if (STEPS_PERMISSION !in granted) return null
-        return aggregateStepsToday()
-    }
-
-    private suspend fun aggregateStepsToday(): Long? = try {
-        val now = Instant.now()
-        val startOfDay = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-        val response = getClient().aggregate(
-            AggregateRequest(
-                metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(startOfDay, now),
-            ),
-        )
-        response[StepsRecord.COUNT_TOTAL] ?: 0L
-    } catch (_: Exception) {
-        null
     }
 
     /**

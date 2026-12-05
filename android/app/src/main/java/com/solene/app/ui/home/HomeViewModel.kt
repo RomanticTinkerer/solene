@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.data.insights.PerimenopauseSummary
 import com.solene.app.data.insights.perimenopauseSummary
 import com.solene.app.data.insights.personalPmsLeadDays
@@ -107,13 +108,13 @@ class HomeViewModel @Inject constructor(
         val todayDay = cycleRepository.getTodayCycleDay()
         val profile = userPrefs.userProfile.first()
         val checkTime = ReminderTime.parse(profile.wellbeingCheckTime, ReminderTime.WELLBEING_DEFAULT)
-        val shouldReadSteps = profile.wellbeingCheckEnabled &&
-            (profile.stepGoal ?: 0) > 0 &&
+        val shouldReadActivity = profile.wellbeingCheckEnabled &&
+            profile.hasWellbeingGoal &&
             activePregnancyDueDate == null &&
             profile.wellbeingDismissedDate != today &&
             !nowTime.isBefore(checkTime) &&
             !shouldSkipWellbeingCheck(todayDay)
-        val stepsToday = if (shouldReadSteps) healthConnect.readTodayStepsForHome() else null
+        val activity = if (shouldReadActivity) healthConnect.readTodayActivity(background = false) else TodayActivity()
         val eveningCheckIn = evaluateEveningCheckInCard(
             enabled = profile.wellbeingCheckEnabled,
             stepGoal = profile.stepGoal,
@@ -121,9 +122,11 @@ class HomeViewModel @Inject constructor(
             nowTime = nowTime,
             checkTime = checkTime,
             todayDay = todayDay,
-            stepsToday = stepsToday,
+            stepsToday = activity.steps,
             dismissedDate = profile.wellbeingDismissedDate,
             isPregnant = activePregnancyDueDate != null,
+            calorieGoal = profile.activeCalorieGoal,
+            caloriesToday = activity.activeKcal,
         )
 
         val pmsLead = if (activePregnancyDueDate == null) {

@@ -553,7 +553,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
                 title = "Evening well-being check",
-                subtitle = "Optional step check at $wellbeingTimeText",
+                subtitle = "Optional step and activity check at $wellbeingTimeText",
                 badgeShape = MaterialShapes.Clover4Leaf,
                 trailing = {
                     SettingsSwitch(
@@ -579,6 +579,17 @@ fun SettingsScreen(
                             label = { Text("Daily step goal") },
                             placeholder = { Text("7000") },
                             supportingText = { Text("Leave blank to turn step check off") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = uiState.calorieGoalInput,
+                            onValueChange = { viewModel.setCalorieGoalInput(it) },
+                            label = { Text("Daily active calorie goal (kcal)") },
+                            placeholder = { Text("300") },
+                            supportingText = { Text("Leave blank to turn calorie check off") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = MaterialTheme.shapes.large,

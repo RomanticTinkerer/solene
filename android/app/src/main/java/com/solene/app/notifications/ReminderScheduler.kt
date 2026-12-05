@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -71,7 +72,7 @@ class ReminderScheduler @Inject constructor(
         setAlarm(
             ACTION_WELLBEING,
             REQUEST_WELLBEING,
-            if (active && !periodPaused && profile.wellbeingCheckEnabled && (profile.stepGoal ?: 0) > 0) {
+            if (active && !periodPaused && profile.wellbeingCheckEnabled && profile.hasWellbeingGoal) {
                 ReminderSchedule.nextDaily(now, wellbeingTime)
             } else {
                 null
@@ -118,20 +119,22 @@ class ReminderScheduler @Inject constructor(
             ACTION_WELLBEING -> {
                 if (profile.activePregnancy != null) return
                 val todayDay = cycleRepository.getTodayCycleDay()
-                val stepsToday = if (
+                val activity = if (
                     profile.wellbeingCheckEnabled &&
-                    (profile.stepGoal ?: 0) > 0 &&
+                    profile.hasWellbeingGoal &&
                     !shouldSkipWellbeingCheck(todayDay)
                 ) {
-                    healthConnect.readTodayStepsForWellbeing()
+                    healthConnect.readTodayActivity(background = true)
                 } else {
-                    null
+                    TodayActivity()
                 }
-                evaluateEveningStepCheck(
+                evaluateEveningCheck(
                     enabled = profile.wellbeingCheckEnabled,
                     stepGoal = profile.stepGoal,
                     today = todayDay,
-                    stepsToday = stepsToday,
+                    stepsToday = activity.steps,
+                    calorieGoal = profile.activeCalorieGoal,
+                    caloriesToday = activity.activeKcal,
                 )?.let { notifications.showWellbeingReminder(it, discreet = profile.discreetNotifications) }
             }
             ACTION_PILL -> {
