@@ -41,6 +41,7 @@ import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.navigation.SoleneNavGraph
 import com.solene.app.navigation.SoleneRoutes
 import com.solene.app.notifications.ReminderNotifications
+import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneBottomNav
 import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.lock.AppLockScreen
@@ -115,12 +116,14 @@ class MainActivity : FragmentActivity() {
                 // Hidden until the lock setting has loaded, and while locked.
                 val hideContent = appLock == null || locked
                 Box(if (hideContent) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
-                    SoleneApp(
-                        userPrefsRepo = userPrefsRepo,
-                        clock = clock,
-                        logTodayRequested = logTodayRequested,
-                        onLogTodayHandled = { logTodayRequested = false },
-                    )
+                    CompositionLocalProvider(LocalClock provides clock) {
+                        SoleneApp(
+                            userPrefsRepo = userPrefsRepo,
+                            clock = clock,
+                            logTodayRequested = logTodayRequested,
+                            onLogTodayHandled = { logTodayRequested = false },
+                        )
+                    }
                 }
                 if (locked) AppLockScreen(this, appLockStore, useBiometric = appLock?.biometric == true)
             }

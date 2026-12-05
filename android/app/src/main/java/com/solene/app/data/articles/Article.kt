@@ -9,6 +9,8 @@ enum class ArticleTopic(val title: String) {
     PREGNANCY("Pregnancy"),
 }
 
+enum class ReviewStatus { UNREVIEWED, REVIEWED, STALE }
+
 data class ArticleMeta(
     val id: String,
     val title: String,
@@ -18,7 +20,14 @@ data class ArticleMeta(
     val license: String,
     val reviewedBy: String?,
     val reviewedOn: LocalDate?,
-)
+) {
+    /** A review counts for 365 days; from day 366 the article is due for a yearly review. */
+    fun reviewStatus(today: LocalDate): ReviewStatus = when {
+        reviewedBy.isNullOrBlank() || reviewedOn == null -> ReviewStatus.UNREVIEWED
+        reviewedOn.plusDays(365).isBefore(today) -> ReviewStatus.STALE
+        else -> ReviewStatus.REVIEWED
+    }
+}
 
 data class Article(
     val meta: ArticleMeta,

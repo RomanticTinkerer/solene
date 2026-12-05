@@ -7,10 +7,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -19,6 +27,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.articles.Article
+import com.solene.app.data.articles.ArticleMeta
+import com.solene.app.data.articles.ReviewStatus
+import java.time.Clock
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/** The app's injected clock, provided by MainActivity so article review dates follow the simulated today. */
+val LocalClock = staticCompositionLocalOf<Clock> { Clock.systemDefaultZone() }
 
 /**
  * Shared article view body rendering title, plain-Markdown content,
@@ -53,15 +69,12 @@ fun ArticleContent(
             fontWeight = FontWeight.SemiBold,
         )
 
+        ReviewBanner(article.meta, LocalDate.now(LocalClock.current))
+
         MarkdownBody(article.bodyMarkdown)
 
         HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp))
 
-        Text(
-            text = "General information only, not medical advice.",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         if (article.meta.sources.isNotEmpty()) {
             Text(
                 text = "Sources: ${article.meta.sources.joinToString(", ")}",
@@ -80,6 +93,32 @@ fun ArticleContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun ReviewBanner(meta: ArticleMeta, today: LocalDate) {
+    val status = meta.reviewStatus(today)
+    val reviewed = meta.reviewedOn?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+    val text = when (status) {
+        ReviewStatus.UNREVIEWED -> "Not yet medically reviewed."
+        ReviewStatus.REVIEWED -> "Reviewed by ${meta.reviewedBy} on $reviewed."
+        ReviewStatus.STALE -> "Reviewed by ${meta.reviewedBy} on $reviewed (due for yearly review)."
+    } + " General information only, not medical advice."
+    val reviewedNow = status == ReviewStatus.REVIEWED
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (reviewedNow) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = if (reviewedNow) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Info, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(text = text, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
