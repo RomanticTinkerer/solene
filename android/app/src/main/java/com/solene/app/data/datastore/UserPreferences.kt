@@ -539,6 +539,36 @@ class UserPreferencesRepository(
         }
     }
 
+    /**
+     * Developer options: replaces the cycle history entered at onboarding in one write.
+     * When [loggedDays] is given it also replaces every logged day, and the onboarding
+     * period scores go because they belong to the old last period.
+     */
+    suspend fun updateOnboardingCycleData(
+        lastPeriodDate: LocalDate,
+        priorCycleLengths: List<Int>,
+        loggedDays: List<CycleDay>? = null,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.LAST_PERIOD_DATE] = lastPeriodDate.format(dateFormatter)
+            prefs[PreferenceKeys.PRIOR_CYCLE_LENGTHS] = priorCycleLengths.joinToString(",")
+            if (loggedDays != null) {
+                prefs[PreferenceKeys.LOGGED_CYCLE_DAYS] = json.encodeToString(loggedDays.map { it.toStored() })
+                prefs.remove(PreferenceKeys.LAST_PERIOD_DAILY_SCORES)
+            }
+        }
+    }
+
+    /** Developer options: sends the user back through onboarding. Nothing is deleted until it finishes. */
+    suspend fun resetOnboarding() {
+        dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = false }
+    }
+
+    /** Developer options: deletes everything in this store, app lock included. */
+    suspend fun wipeAllData() {
+        dataStore.edit { it.clear() }
+    }
+
     suspend fun updateHideAppContent(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.HIDE_APP_CONTENT] = enabled
