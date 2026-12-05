@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -140,7 +142,10 @@ internal fun DevDataConfirmDialog(
         icon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null) },
         title = { Text(title) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(devDataWarning(action, loggedDays))
                 Text("Export a backup first if you might want this data back.")
             }
@@ -186,7 +191,10 @@ internal fun EditCycleHistoryDialog(
         icon = { Icon(Icons.Outlined.EditCalendar, contentDescription = null) },
         title = { Text("Onboarding cycle history") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text("Last period started", style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = { pickingDate = true }) {
                     Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))

@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -145,7 +146,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { viewModel.dismissAppImport() },
             title = { Text("Import from ${import.source}") },
-            text = { Text(appImportPrompt(import)) },
+            text = { Text(appImportPrompt(import), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(onClick = { viewModel.confirmAppImport() }) { Text("Import") }
             },
@@ -158,7 +159,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { viewModel.dismissAppImport() },
             title = { Text("Import from another app") },
-            text = { Text(message) },
+            text = { Text(message, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissAppImport() }) { Text("OK") }
             },
@@ -175,7 +176,10 @@ fun SettingsScreen(
             title = { Text("Restore backup") },
             text = {
                 val summary = restoreSummary(backup.days.size, backup.pregnancies.size)
-                Text("Restore $summary from this backup? Days already logged on the same dates will be replaced.")
+                Text(
+                    "Restore $summary from this backup? Days already logged on the same dates will be replaced.",
+                    Modifier.verticalScroll(rememberScrollState()),
+                )
             },
             confirmButton = {
                 TextButton(onClick = { viewModel.confirmBackupRestore() }) { Text("Restore") }
@@ -189,7 +193,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { viewModel.dismissRestoreError() },
             title = { Text("Could not restore backup") },
-            text = { Text(error) },
+            text = { Text(error, Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 TextButton(onClick = { viewModel.dismissRestoreError() }) { Text("OK") }
             },
@@ -430,7 +434,7 @@ fun SettingsScreen(
             icon = { Icon(Icons.Outlined.PrivacyTip, contentDescription = null) },
             title = { Text("Privacy Policy") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         "Your data stays on your device",
                         style = MaterialTheme.typography.titleSmall,
@@ -1002,7 +1006,7 @@ private fun appNotificationSettingsIntent(context: Context): Intent =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PregnancySettingsItem(
     ageText: String?,
@@ -1032,7 +1036,10 @@ private fun PregnancySettingsItem(
         },
         below = if (active) {
             {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     SoleneButtonSmall(onClick = onUpdateDueDate) {
                         Text("Update due date")
                     }
@@ -1086,7 +1093,10 @@ private fun StartPregnancyDialog(
         onDismissRequest = onDismiss,
         title = { Text("I'm pregnant") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     PregnancyStartMode.entries.forEachIndexed { index, option ->
                         SegmentedButton(
@@ -1097,7 +1107,7 @@ private fun StartPregnancyDialog(
                                 count = PregnancyStartMode.entries.size,
                             ),
                         ) {
-                            Text(option.label, style = MaterialTheme.typography.labelMedium)
+                            Text(option.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -1112,7 +1122,7 @@ private fun StartPregnancyDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 text = if (mode == PregnancyStartMode.LAST_PERIOD) {
                                     "First day of last period"
@@ -1202,7 +1212,7 @@ private fun EndPregnancyDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 text = "End date",
                                 style = MaterialTheme.typography.labelMedium,
