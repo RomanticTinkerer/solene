@@ -36,9 +36,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.CycleStats
+import com.solene.app.ui.components.FitText
 
 @Composable
 internal fun StatsShapeIcon(
@@ -102,6 +104,7 @@ internal fun TimeRangeSelector(
                     text = range.label,
                     style = MaterialTheme.typography.labelLarge,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -183,6 +186,7 @@ internal fun StatBubblesRow(
                             text = "Cycle consistency",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
                         )
                         Text(
                             text = "${(consistency * 100).toInt()}%",
@@ -232,21 +236,22 @@ private fun StatBubble(
                 .padding(8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                FitText(
                     text = value,
                     style = MaterialTheme.typography.displaySmall,
+                    modifier = Modifier.weight(1f, fill = false),
                     fontWeight = FontWeight.Bold,
                     color = contentColor,
-                    maxLines = 1,
-                    softWrap = false,
                 )
                 if (unit.isNotEmpty()) {
-                    Text(
+                    FitText(
                         text = unit,
                         style = MaterialTheme.typography.labelSmall,
                         color = contentColor.copy(alpha = 0.8f),
-                        maxLines = 1,
                     )
                 }
             }
@@ -257,6 +262,7 @@ private fun StatBubble(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
