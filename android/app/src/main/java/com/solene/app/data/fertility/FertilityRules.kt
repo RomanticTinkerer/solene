@@ -138,29 +138,28 @@ object FertilityRules {
                 DayFertility(
                     1,
                     FertilityLevel.INFERTILE,
-                    "With NFP rules, you may assume infertility through cycle day $lastDay, provided " +
-                        "you don't observe any fertile cervical mucus or cervix values.",
+                    "By NFP rules, you may assume infertility through cycle day $lastDay, as long as " +
+                        "you don't notice any fertile cervical mucus or cervix signs.",
                 )
             }
             post != null && date > post.start -> DayFertility(
                 3,
                 FertilityLevel.INFERTILE,
-                "We detected a temperature shift ($rule temperature rule), as well as a cervical " +
-                    "mucus/cervix shift according to NFP rules. You may assume infertility, but always " +
-                    "remember to double-check for yourself. Make sure the data makes sense to you.",
+                "NFP rules found a temperature shift ($rule temperature rule) and a cervical mucus " +
+                    "or cervix shift. You may assume infertility, but always double-check it yourself " +
+                    "and make sure the data makes sense to you.",
             )
             post != null && date == post.start -> DayFertility(
                 2,
                 FertilityLevel.FERTILE,
-                "Fertile phase ends in the evening. We detected a temperature shift ($rule temperature " +
-                    "rule), as well as a cervical mucus/cervix shift according to NFP rules. In the evening " +
-                    "today you may assume infertility, but always remember to double-check for yourself. " +
-                    "Make sure the data makes sense to you.",
+                "Fertile phase ends in the evening. NFP rules found a temperature shift ($rule temperature " +
+                    "rule) and a cervical mucus or cervix shift. From this evening you may assume infertility, " +
+                    "but always double-check it yourself and make sure the data makes sense to you.",
             )
             else -> DayFertility(
                 2,
                 FertilityLevel.FERTILE,
-                "We were not able to detect both a temperature shift and cervical mucus or cervix shift." +
+                "We couldn't detect both a temperature shift and a cervical mucus or cervix shift." +
                     if (cycle.none { it.temperature != null }) {
                         " Log your waking temperature each morning so the rules can find infertile days."
                     } else {

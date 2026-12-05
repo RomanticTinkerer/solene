@@ -231,7 +231,7 @@ class UserCycleRepository @Inject constructor(
         val unknown = FertilityStatus(
             phase = 0,
             status = FertilityLevel.UNKNOWN,
-            statusText = "Add your last period to unlock personalized predictions",
+            statusText = "Add your last period to get predictions based on your cycle",
             predictedNextPeriod = prediction?.predictedNextPeriod,
             daysUntilNextPeriod = prediction?.let { ChronoUnit.DAYS.between(today, it.predictedNextPeriod).toInt() },
             usedOnDeviceModel = prediction?.usedOnDeviceModel == true,

@@ -144,9 +144,9 @@ fun formatMenstruationImportSummary(
     }
     val importCount = preview.daysToImport.size
     val skippedNote = if (preview.skippedCount > 0) {
-        "${preview.skippedCount} already-logged ${dayWord(preview.skippedCount)} will be skipped and not overwritten."
+        "${preview.skippedCount} already-logged ${dayWord(preview.skippedCount)} will be skipped, not overwritten."
     } else {
-        "0 skipped. Existing logged days will not be overwritten."
+        "None skipped. Days you already logged won't be overwritten."
     }
     return "Ready to import $importCount bleeding ${dayWord(importCount)} " +
         "across ${preview.periodCount} ${periodWord(preview.periodCount)}$rangeText. $skippedNote"
