@@ -74,6 +74,7 @@ internal enum class LogSectionKey {
     EXERCISE,
     TAGS,
     NOTE,
+    PREGNANCY,
 }
 
 internal data class LogSectionStyle(
@@ -168,6 +169,11 @@ internal fun rememberSectionStyle(key: LogSectionKey): LogSectionStyle {
             containerColor = colors.secondaryContainer,
             onContainerColor = colors.onSecondaryContainer,
             badgeShape = MaterialShapes.Bun.toShape(),
+        )
+        LogSectionKey.PREGNANCY -> LogSectionStyle(
+            containerColor = colors.primaryContainer,
+            onContainerColor = colors.onPrimaryContainer,
+            badgeShape = MaterialShapes.Puffy.toShape(),
         )
     }
 }

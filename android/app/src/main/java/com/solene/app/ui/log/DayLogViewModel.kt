@@ -18,6 +18,7 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.distinctSortedTags
 import com.solene.app.domain.model.normalizeTag
 import com.solene.app.domain.model.takeMaxTagLength
@@ -63,6 +64,11 @@ data class DayLogUiState(
     val sex: SexActivity? = null,
     val ovulationTest: TestResult? = null,
     val pregnancyTest: TestResult? = null,
+    val pregnancySymptoms: Set<PregnancySymptom> = emptySet(),
+    /** Shown in pregnancy mode, or when this day already has pregnancy markers. */
+    val showPregnancySymptoms: Boolean = false,
+    /** Last sleep from Health Connect, only read for today in pregnancy mode. */
+    val sleepMinutes: Long? = null,
     val note: String = "",
     val tags: Set<String> = emptySet(),
     /** The tag being typed, kept here so Save does not drop it. */
@@ -108,6 +114,13 @@ class DayLogViewModel @Inject constructor(
             cycleRepository.updates.first()
             val day = cycleRepository.getCycleDay(date)
             val profile = userPrefs.userProfile.first()
+            val pregnancySymptoms = day?.pregnancySymptoms.orEmpty().toSet()
+            val showPregnancy = profile.activePregnancy != null || pregnancySymptoms.isNotEmpty()
+            val sleepMinutes = if (showPregnancy && date == today) {
+                runCatching { healthConnectRepository.readVitals().sleepDurationMinutes }.getOrNull()
+            } else {
+                null
+            }
             val saved = DayLogUiState(
                 date = date,
                 isToday = date == today,
@@ -132,6 +145,9 @@ class DayLogViewModel @Inject constructor(
                 sex = day?.sex,
                 ovulationTest = day?.ovulationTest,
                 pregnancyTest = day?.pregnancyTest,
+                pregnancySymptoms = pregnancySymptoms,
+                showPregnancySymptoms = showPregnancy,
+                sleepMinutes = sleepMinutes,
                 note = day?.note.orEmpty(),
                 tags = day?.tags.orEmpty().toSet(),
                 tagChoices = cycleRepository.getUsedTags(),
@@ -185,6 +201,9 @@ class DayLogViewModel @Inject constructor(
     fun togglePain(value: PainType) = update { copy(pain = if (value in pain) pain - value else pain + value) }
 
     fun toggleSymptom(value: Symptom) = update { copy(symptoms = if (value in symptoms) symptoms - value else symptoms + value) }
+
+    fun togglePregnancySymptom(value: PregnancySymptom) =
+        update { copy(pregnancySymptoms = if (value in pregnancySymptoms) pregnancySymptoms - value else pregnancySymptoms + value) }
 
     fun toggleMedication(value: Medication) = update { copy(medication = if (value in medication) medication - value else medication + value) }
     fun toggleExercise(value: Exercise) = update { copy(exercise = if (value in exercise) exercise - value else exercise + value) }
@@ -332,5 +351,6 @@ internal fun DayLogUiState.toCycleDay(): Result<CycleDay> =
             sex = sex,
             ovulationTest = ovulationTest,
             pregnancyTest = pregnancyTest,
+            pregnancySymptoms = PregnancySymptom.entries.filter { it in pregnancySymptoms },
         )
     }

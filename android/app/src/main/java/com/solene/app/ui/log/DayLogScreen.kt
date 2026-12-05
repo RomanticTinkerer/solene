@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.MonitorHeart
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.PregnantWoman
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Thermostat
@@ -70,6 +71,7 @@ import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
@@ -271,6 +273,26 @@ fun DayLogScreen(
                 ExpressiveChoiceChips(CervixFirmness.entries, { it == uiState.cervixFirmness }, style, viewModel::toggleCervixFirmness)
                 SubLabel("Position")
                 ExpressiveChoiceChips(CervixPosition.entries, { it == uiState.cervixPosition }, style, viewModel::toggleCervixPosition)
+            }
+
+            if (uiState.showPregnancySymptoms) {
+                LogSection(
+                    title = "Pregnancy",
+                    icon = Icons.Outlined.PregnantWoman,
+                    key = LogSectionKey.PREGNANCY,
+                    onInfoClick = { activeArticleId = "pregnancy-symptoms" },
+                ) { style ->
+                    ExpressiveChoiceChips(
+                        PregnancySymptom.entries,
+                        { it in uiState.pregnancySymptoms },
+                        style,
+                        viewModel::togglePregnancySymptom,
+                    )
+                    uiState.sleepMinutes?.let {
+                        SubLabel("Last sleep from Health Connect: ${it / 60} h ${it % 60} min")
+                    }
+                    SubLabel("Nausea, headache and backache are under Pain. Swelling is under Symptoms, and tiredness under Mood.")
+                }
             }
 
             if (DayLogSection.MOOD in uiState.shownSections) {
