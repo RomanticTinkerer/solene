@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.solene.app.ui.components.springyPress
 import com.solene.app.ui.theme.Palette
@@ -134,7 +135,7 @@ private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette)
     var editing by remember { mutableStateOf<Int?>(null) }
     Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
         colors.forEachIndexed { index, (name, argb) ->
-            ColorButton(name, Color(argb)) { editing = index }
+            ColorButton(name, Color(argb), Modifier.weight(1f)) { editing = index }
         }
     }
     editing?.let { index ->
@@ -153,19 +154,19 @@ private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette)
 
 /** A labelled colour circle that opens the picker. */
 @Composable
-internal fun ColorButton(name: String, color: Color, onClick: () -> Unit) {
+internal fun ColorButton(name: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
+        modifier = modifier
             .clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClickLabel = "Change colour", onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = "$name, #${color.toHex()}" }
             .padding(6.dp),
     ) {
         Box(Modifier.size(44.dp).border(1.dp, c.outline, CircleShape).padding(3.dp).background(color, CircleShape))
-        Text(name, style = MaterialTheme.typography.labelMedium, color = c.onSurface)
+        Text(name, style = MaterialTheme.typography.labelMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -295,7 +296,10 @@ internal fun PresetTile(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = palette.text,
-                maxLines = 1,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                // Keeps the name clear of the selected check in the corner.
+                modifier = Modifier.padding(end = 26.dp),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(palette.primary, palette.secondary, palette.tertiary, palette.error, palette.muted).forEach {

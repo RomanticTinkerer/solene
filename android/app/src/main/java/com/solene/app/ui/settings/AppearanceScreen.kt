@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -79,6 +80,7 @@ import com.solene.app.data.datastore.ShapeColor
 import com.solene.app.data.datastore.ThemeContrast
 import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.ui.components.FitText
 import com.solene.app.ui.theme.SeedSwatches
 import com.solene.app.ui.theme.SolenePurple
 import com.solene.app.ui.theme.ThemePreset
@@ -301,9 +303,18 @@ private fun PreviewCard() {
                         .background(blob),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Day", style = MaterialTheme.typography.labelMedium, color = onBlob)
-                        Text("14", style = MaterialTheme.typography.displaySmall, color = onBlob)
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        FitText("Day", style = MaterialTheme.typography.labelMedium, color = onBlob)
+                        FitText(
+                            "14",
+                            style = MaterialTheme.typography.displaySmall,
+                            modifier = Modifier.weight(1f, fill = false),
+                            color = onBlob,
+                        )
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -328,6 +339,7 @@ private fun Pill(text: String, container: Color, content: Color) {
         style = MaterialTheme.typography.labelLarge,
         color = content,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = Modifier
             .background(container, CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -344,7 +356,7 @@ private fun RowScope.MiniCard(icon: ImageVector, label: String, container: Color
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, contentDescription = null, tint = content)
-        Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -361,11 +373,11 @@ private fun StyleTile(name: String, scheme: ColorScheme, selected: Boolean, onCl
     )
     Column(
         modifier = Modifier
-            .width(92.dp)
+            .widthIn(min = 92.dp)
             .clip(MaterialTheme.shapes.large)
             .background(if (selected) c.secondaryContainer else c.surfaceContainerHigh)
             .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 14.dp),
+            .padding(horizontal = 8.dp, vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -431,7 +443,7 @@ internal fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (
                 selected = value == selected,
                 onClick = { onSelect(value) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) { Text(label) }
+            ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
