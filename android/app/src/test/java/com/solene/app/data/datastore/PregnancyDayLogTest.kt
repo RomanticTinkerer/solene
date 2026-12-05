@@ -2,6 +2,7 @@ package com.solene.app.data.datastore
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
+import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.ui.settings.BackupParseResult
@@ -75,5 +76,15 @@ class PregnancyDayLogTest {
         assertFalse("pregnancy_symptoms" in withoutField)
         val restored = parseJsonBackup(withoutField) as BackupParseResult.Success
         assertEquals(emptyList<PregnancySymptom>(), restored.days.single().pregnancySymptoms)
+    }
+
+    @Test
+    fun pregnancySymptomsArticleLoadsById() {
+        val dir = listOf(File("src/main/assets/articles"), File("android/app/src/main/assets/articles")).first(File::isDirectory)
+        val repo = ArticleRepository(
+            listFiles = { dir.list()?.toList().orEmpty() },
+            openFile = { name -> File(dir, name).inputStream() },
+        )
+        assertEquals("pregnancy-symptoms", repo.getById("pregnancy-symptoms")?.meta?.id)
     }
 }
