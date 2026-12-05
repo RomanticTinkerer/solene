@@ -99,14 +99,10 @@ class AppearanceViewModel @Inject constructor(
 
 private val Styles = listOf(
     PaletteStyle.TonalSpot to "Tonal spot",
-    PaletteStyle.Vibrant to "Vibrant",
     PaletteStyle.Expressive to "Expressive",
-    PaletteStyle.Rainbow to "Rainbow",
-    PaletteStyle.FruitSalad to "Fruit salad",
-    PaletteStyle.Content to "Content",
-    PaletteStyle.Fidelity to "Fidelity",
-    PaletteStyle.Neutral to "Neutral",
+    PaletteStyle.Vibrant to "Vibrant",
     PaletteStyle.Monochrome to "Monochrome",
+    PaletteStyle.FruitSalad to "Fruit salad",
 )
 
 /** Changes save at once and the whole app recolours, so this screen is its own preview. */

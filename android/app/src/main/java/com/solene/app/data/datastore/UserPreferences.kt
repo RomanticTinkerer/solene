@@ -715,6 +715,11 @@ class UserPreferencesRepository(
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** The five Material colour packs offered. Older stored styles read back as Vibrant. */
+val ColorPacks = setOf(
+    PaletteStyle.TonalSpot, PaletteStyle.Expressive, PaletteStyle.Vibrant, PaletteStyle.Monochrome, PaletteStyle.FruitSalad,
+)
+
 /** Contrast levels from the Material colour spec. */
 enum class ThemeContrast(val level: Double) { STANDARD(0.0), MEDIUM(0.5), HIGH(1.0) }
 
@@ -730,7 +735,7 @@ data class Appearance(
 /** Unknown stored names fall back to the defaults. */
 private fun Preferences.appearance() = Appearance(
     mode = this[PreferenceKeys.THEME_MODE].toEnumOrNull<ThemeMode>() ?: ThemeMode.SYSTEM,
-    style = this[PreferenceKeys.PALETTE_STYLE].toEnumOrNull<PaletteStyle>() ?: PaletteStyle.Vibrant,
+    style = this[PreferenceKeys.PALETTE_STYLE].toEnumOrNull<PaletteStyle>()?.takeIf { it in ColorPacks } ?: PaletteStyle.Vibrant,
     contrast = this[PreferenceKeys.THEME_CONTRAST].toEnumOrNull<ThemeContrast>() ?: ThemeContrast.STANDARD,
     pureBlack = this[PreferenceKeys.PURE_BLACK] ?: false,
     seed = this[PreferenceKeys.THEME_SEED],

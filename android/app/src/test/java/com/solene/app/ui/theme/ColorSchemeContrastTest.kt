@@ -3,6 +3,7 @@ package com.solene.app.ui.theme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.PaletteStyle
+import com.solene.app.data.datastore.ColorPacks
 import com.solene.app.data.datastore.ThemeContrast
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +18,7 @@ class ColorSchemeContrastTest {
     fun everyPresetReachesAaContrast() {
         val failures = mutableListOf<String>()
         for ((name, seed) in SeedSwatches) {
-            for (style in PaletteStyle.entries) {
+            for (style in ColorPacks) {
                 for (contrast in ThemeContrast.entries) {
                     for (dark in listOf(false, true)) {
                         val scheme = seedColorScheme(seed, style, dark, contrast)

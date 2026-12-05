@@ -56,4 +56,10 @@ class UserPreferencesAppearanceTest {
         }
         assertEquals(Appearance(), repo.userProfile.first().appearance)
     }
+
+    @Test
+    fun retiredStylesReadBackAsVibrant() = withStore { repo, store ->
+        store.edit { it[PreferenceKeys.PALETTE_STYLE] = PaletteStyle.Rainbow.name }
+        assertEquals(PaletteStyle.Vibrant, repo.userProfile.first().appearance.style)
+    }
 }
