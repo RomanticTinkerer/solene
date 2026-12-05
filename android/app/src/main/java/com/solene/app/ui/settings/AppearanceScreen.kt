@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.rounded.Check
@@ -74,6 +75,7 @@ import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.ui.theme.SeedSwatches
 import com.solene.app.ui.theme.SolenePurple
+import com.solene.app.ui.theme.ThemePreset
 import com.solene.app.ui.theme.appearanceColorScheme
 import com.solene.app.ui.theme.isDark
 import com.solene.app.ui.theme.wallpaperSeed
@@ -106,12 +108,10 @@ private val Styles = listOf(
 )
 
 /** Changes save at once and the whole app recolours, so this screen is its own preview. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
     val appearance = viewModel.appearance.collectAsStateWithLifecycle().value ?: return
     val dark = appearance.isDark()
-    val wallpaper = wallpaperSeed()
 
     Column(
         modifier = Modifier
@@ -122,67 +122,98 @@ fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
     ) {
         PreviewCard()
 
-        Section("Style") {
-            val listState = rememberLazyListState(
-                initialFirstVisibleItemIndex = Styles.indexOfFirst { it.first == appearance.style }.coerceAtLeast(0),
-            )
-            LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(Styles) { (style, name) ->
-                    StyleTile(
-                        name = name,
-                        scheme = appearanceColorScheme(appearance.copy(style = style), dark),
-                        selected = appearance.style == style,
-                        onClick = { viewModel.update { it.copy(style = style) } },
-                    )
-                }
+        SwitchRow(
+            icon = Icons.Outlined.Palette,
+            title = "Named themes",
+            subtitle = "Multi-colour palettes like Catppuccin, Nord and Dracula",
+            checked = appearance.preset != null,
+        ) { on ->
+            val preset = when {
+                !on -> null
+                dark -> ThemePreset.CatppuccinMocha
+                else -> ThemePreset.CatppuccinLatte
             }
+            viewModel.update { it.copy(preset = preset) }
         }
 
-        Section("Colour") {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (wallpaper != null) {
-                    Swatch(wallpaper, "Wallpaper", appearance.seed == null, Icons.Outlined.Wallpaper) {
-                        viewModel.update { it.copy(seed = null) }
-                    }
-                }
-                SeedSwatches.forEach { (name, color) ->
-                    val argb = color.toArgb()
-                    // Below Android 12 there's no wallpaper colour, so "no seed" means purple.
-                    val selected = appearance.seed == argb ||
-                        (wallpaper == null && appearance.seed == null && color == SolenePurple)
-                    Swatch(color, name, selected) { viewModel.update { it.copy(seed = argb) } }
-                }
-            }
-        }
-
-        Section("Mode") {
-            Choice(
-                options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
-                selected = appearance.mode,
-                onSelect = { mode -> viewModel.update { it.copy(mode = mode) } },
-            )
-            PureBlackRow(appearance.pureBlack) { on -> viewModel.update { it.copy(pureBlack = on) } }
-        }
-
-        Section("Contrast") {
-            Choice(
-                options = listOf(
-                    ThemeContrast.STANDARD to "Standard",
-                    ThemeContrast.MEDIUM to "Medium",
-                    ThemeContrast.HIGH to "High",
-                ),
-                selected = appearance.contrast,
-                onSelect = { contrast -> viewModel.update { it.copy(contrast = contrast) } },
-            )
+        if (appearance.preset != null) {
+            PresetPicker(appearance.preset) { preset -> viewModel.update { it.copy(preset = preset) } }
+        } else {
+            SeedSettings(appearance, dark, viewModel::update)
         }
     }
 }
 
+/** Style, colour, mode and contrast for the seed colour engine. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+private fun SeedSettings(appearance: Appearance, dark: Boolean, update: ((Appearance) -> Appearance) -> Unit) {
+    val wallpaper = wallpaperSeed()
+    Section("Style") {
+        val listState = rememberLazyListState(
+            initialFirstVisibleItemIndex = Styles.indexOfFirst { it.first == appearance.style }.coerceAtLeast(0),
+        )
+        LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(Styles) { (style, name) ->
+                StyleTile(
+                    name = name,
+                    scheme = appearanceColorScheme(appearance.copy(style = style), dark),
+                    selected = appearance.style == style,
+                    onClick = { update { it.copy(style = style) } },
+                )
+            }
+        }
+    }
+
+    Section("Colour") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (wallpaper != null) {
+                Swatch(wallpaper, "Wallpaper", appearance.seed == null, Icons.Outlined.Wallpaper) {
+                    update { it.copy(seed = null) }
+                }
+            }
+            SeedSwatches.forEach { (name, color) ->
+                val argb = color.toArgb()
+                // Below Android 12 there's no wallpaper colour, so "no seed" means purple.
+                val selected = appearance.seed == argb ||
+                    (wallpaper == null && appearance.seed == null && color == SolenePurple)
+                Swatch(color, name, selected) { update { it.copy(seed = argb) } }
+            }
+        }
+    }
+
+    Section("Mode") {
+        Choice(
+            options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
+            selected = appearance.mode,
+            onSelect = { mode -> update { it.copy(mode = mode) } },
+        )
+        SwitchRow(
+            icon = Icons.Outlined.DarkMode,
+            title = "Pure black",
+            subtitle = "Black background in dark mode. Easier on OLED screens.",
+            checked = appearance.pureBlack,
+        ) { on -> update { it.copy(pureBlack = on) } }
+    }
+
+    Section("Contrast") {
+        Choice(
+            options = listOf(
+                ThemeContrast.STANDARD to "Standard",
+                ThemeContrast.MEDIUM to "Medium",
+                ThemeContrast.HIGH to "High",
+            ),
+            selected = appearance.contrast,
+            onSelect = { contrast -> update { it.copy(contrast = contrast) } },
+        )
+    }
+}
+
+@Composable
+internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = title,
@@ -311,7 +342,7 @@ private fun StyleTile(name: String, scheme: ColorScheme, selected: Boolean, onCl
 }
 
 @Composable
-private fun Swatch(color: Color, name: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
+internal fun Swatch(color: Color, name: String, selected: Boolean, icon: ImageVector? = null, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
@@ -333,7 +364,7 @@ private fun Swatch(color: Color, name: String, selected: Boolean, icon: ImageVec
 }
 
 @Composable
-private fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+internal fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (value, label) ->
             SegmentedButton(
@@ -346,17 +377,17 @@ private fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (T
 }
 
 @Composable
-private fun PureBlackRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     ListItem(
-        headlineContent = { Text("Pure black", style = MaterialTheme.typography.bodyLarge) },
+        headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
         supportingContent = {
             Text(
-                "Black background in dark mode. Easier on OLED screens.",
+                subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
-        leadingContent = { Icon(Icons.Outlined.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = {
             Switch(
                 checked = checked,

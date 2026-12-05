@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.materialkolor.PaletteStyle
+import com.solene.app.ui.theme.ThemePreset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,5 +62,14 @@ class UserPreferencesAppearanceTest {
     fun retiredStylesReadBackAsVibrant() = withStore { repo, store ->
         store.edit { it[PreferenceKeys.PALETTE_STYLE] = PaletteStyle.Rainbow.name }
         assertEquals(PaletteStyle.Vibrant, repo.userProfile.first().appearance.style)
+    }
+
+    @Test
+    fun presetRoundTripsAndUnknownNamesTurnItOff() = withStore { repo, store ->
+        repo.updateAppearance { it.copy(preset = ThemePreset.Dracula) }
+        assertEquals(ThemePreset.Dracula, repo.userProfile.first().appearance.preset)
+
+        store.edit { it[PreferenceKeys.THEME_PRESET] = "Monokai" }
+        assertEquals(null, repo.userProfile.first().appearance.preset)
     }
 }

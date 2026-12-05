@@ -25,6 +25,7 @@ import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.ui.theme.ThemePreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -187,6 +188,7 @@ object PreferenceKeys {
     val THEME_CONTRAST = stringPreferencesKey("theme_contrast")
     val PURE_BLACK = booleanPreferencesKey("pure_black")
     val THEME_SEED = intPreferencesKey("theme_seed")
+    val THEME_PRESET = stringPreferencesKey("theme_preset")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -702,11 +704,8 @@ class UserPreferencesRepository(
             prefs[PreferenceKeys.PALETTE_STYLE] = appearance.style.name
             prefs[PreferenceKeys.THEME_CONTRAST] = appearance.contrast.name
             prefs[PreferenceKeys.PURE_BLACK] = appearance.pureBlack
-            if (appearance.seed == null) {
-                prefs.remove(PreferenceKeys.THEME_SEED)
-            } else {
-                prefs[PreferenceKeys.THEME_SEED] = appearance.seed
-            }
+            prefs.setOrRemove(PreferenceKeys.THEME_SEED, appearance.seed)
+            prefs.setOrRemove(PreferenceKeys.THEME_PRESET, appearance.preset?.name)
         }
     }
 }
@@ -730,6 +729,8 @@ data class Appearance(
     val pureBlack: Boolean = false,
     /** ARGB seed colour. Null means the wallpaper colour on Android 12+, Solene purple below. */
     val seed: Int? = null,
+    /** A named theme like Catppuccin Mocha. It replaces the seed engine while set. */
+    val preset: ThemePreset? = null,
 )
 
 /** Unknown stored names fall back to the defaults. */
@@ -739,7 +740,12 @@ private fun Preferences.appearance() = Appearance(
     contrast = this[PreferenceKeys.THEME_CONTRAST].toEnumOrNull<ThemeContrast>() ?: ThemeContrast.STANDARD,
     pureBlack = this[PreferenceKeys.PURE_BLACK] ?: false,
     seed = this[PreferenceKeys.THEME_SEED],
+    preset = this[PreferenceKeys.THEME_PRESET].toEnumOrNull<ThemePreset>(),
 )
+
+private fun <T> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {
+    if (value == null) remove(key) else this[key] = value
+}
 
 private inline fun <reified T> MutablePreferences.editJsonList(
     key: Preferences.Key<String>,

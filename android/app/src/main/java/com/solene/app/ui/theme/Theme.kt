@@ -25,7 +25,7 @@ import com.solene.app.data.datastore.ThemeMode
 /**
  * Solene's theme. Colours come from a seed colour and a palette style, the same
  * way Android builds its own wallpaper themes. The user picks both on the
- * Appearance screen.
+ * Appearance screen. A named theme (see ThemePresets.kt) replaces all of that.
  */
 
 private val SoleneShapes = Shapes(
@@ -54,7 +54,7 @@ fun wallpaperSeed(): Color? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) colorResource(android.R.color.system_accent1_500) else null
 
 @Composable
-fun Appearance.isDark(): Boolean = when (mode) {
+fun Appearance.isDark(): Boolean = palette()?.dark ?: when (mode) {
     ThemeMode.SYSTEM -> isSystemInDarkTheme()
     ThemeMode.LIGHT -> false
     ThemeMode.DARK -> true
@@ -65,18 +65,20 @@ fun appearanceColorScheme(appearance: Appearance, dark: Boolean): ColorScheme {
     val context = LocalContext.current
     val wallpaper = wallpaperSeed()
     return remember(appearance, dark, wallpaper) {
-        val scheme = if (
-            wallpaper != null && appearance.seed == null &&
-            appearance.style == PaletteStyle.TonalSpot && appearance.contrast == ThemeContrast.STANDARD &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        ) {
-            // The system's own scheme, so it matches the launcher exactly.
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        } else {
-            val seed = appearance.seed?.let(::Color) ?: wallpaper ?: SolenePurple
-            seedColorScheme(seed, appearance.style, dark, appearance.contrast)
+        appearance.palette()?.colorScheme() ?: run {
+            val scheme = if (
+                wallpaper != null && appearance.seed == null &&
+                appearance.style == PaletteStyle.TonalSpot && appearance.contrast == ThemeContrast.STANDARD &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ) {
+                // The system's own scheme, so it matches the launcher exactly.
+                if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            } else {
+                val seed = appearance.seed?.let(::Color) ?: wallpaper ?: SolenePurple
+                seedColorScheme(seed, appearance.style, dark, appearance.contrast)
+            }
+            if (dark && appearance.pureBlack) scheme.pureBlack() else scheme
         }
-        if (dark && appearance.pureBlack) scheme.pureBlack() else scheme
     }
 }
 
