@@ -16,7 +16,7 @@ reviewed_by: null
 reviewed_on: null
 ---
 
-Most couples who have regular sex without contraception get pregnant within a year. It often takes a few months, so try not to worry if it does not happen right away.
+Most couples who have regular sex without contraception get pregnant within a year. It often takes a few months, so try not to worry if it doesn't happen right away.
 
 ## Timing
 
@@ -24,13 +24,13 @@ You can only get pregnant on a few days in each cycle. Sperm can live for up to 
 
 Ovulation usually happens about 12 to 16 days before your next period, not always on day 14. The dates Solene shows are estimates based on your logged cycles.
 
-The NHS suggests having sex every 2 to 3 days through the whole cycle. That way you do not have to pin down the exact day, and it takes some pressure off.
+The NHS suggests having sex every 2 to 3 days through the whole cycle. That way you don't have to pin down the exact day, and it takes some pressure off.
 
 ## Ovulation (LH) tests
 
-Ovulation tests check your pee for a rise in luteinizing hormone (LH). This rise usually comes 1 to 2 days before ovulation. A positive test means your most fertile days are now.
+Ovulation tests check your pee for a rise in luteinizing hormone (LH). This rise usually comes 1 to 2 days before ovulation. A positive test means you're in your most fertile days right now.
 
-They can help if your cycles vary, but they are not needed. Some health conditions, such as polycystic ovary syndrome (PCOS), can give misleading results. You can log your results in the day log.
+They can help if your cycles vary, but you don't need them. Some health conditions, such as polycystic ovary syndrome (PCOS), can give misleading results. You can log your results in the day log.
 
 ## When to take a pregnancy test
 

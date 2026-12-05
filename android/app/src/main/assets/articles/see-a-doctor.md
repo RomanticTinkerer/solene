@@ -43,4 +43,4 @@ If you might be pregnant, take a pregnancy test first.
 
 Get urgent help if you are bleeding very heavily, feel dizzy or faint, or have severe pain in your lower belly.
 
-Solene can point out changes in your logs, but it cannot tell you why they happen. Bring your logs to the appointment. Dates and lengths often help a doctor see the pattern quickly.
+Solene can point out changes in your logs, but it can't tell you why they happen. Bring your logs to the appointment. Dates and lengths often help a doctor see the pattern quickly.

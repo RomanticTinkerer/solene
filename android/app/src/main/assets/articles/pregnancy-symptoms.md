@@ -41,11 +41,11 @@ If Health Connect is connected, Solene shows your last sleep length next to the 
 
 ## Baby movements
 
-Most people start feeling movements between 16 and 24 weeks, sometimes after 20 weeks in a first pregnancy. There is no set number of movements to feel each day. What matters is getting to know your baby's usual pattern.
+Most people start feeling movements between 16 and 24 weeks, sometimes after 20 weeks in a first pregnancy. There's no set number of movements to feel each day. Instead, get to know your baby's usual pattern.
 
-If you notice your baby moving less than usual, contact your midwife or maternity unit straight away. Don't wait until tomorrow, even if it is the middle of the night. The same goes if you cannot feel movements anymore, or the pattern changes.
+If you notice your baby moving less than usual, contact your midwife or maternity unit straight away. Don't wait until tomorrow, even if it's the middle of the night. The same goes if you cannot feel movements anymore, or the pattern changes.
 
-Tapping Fetal movement in the day log is a simple note. It is not a check on your baby's health.
+Tapping Fetal movement in the day log just saves a note. It doesn't check on your baby's health.
 
 ## Get help straight away
 

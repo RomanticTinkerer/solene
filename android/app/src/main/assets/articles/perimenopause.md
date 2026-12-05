@@ -35,7 +35,7 @@ Logging them in Solene can help you spot patterns and gives you something concre
 
 ## Irregular cycles
 
-During perimenopause your cycles often change. They can get shorter or longer, your periods can be lighter or heavier, and you might skip a month or several. This is common, so Solene does not flag irregular cycles in this mode.
+During perimenopause your cycles often change. They can get shorter or longer, your periods can be lighter or heavier, and you might skip a month or several. This is common, so Solene doesn't flag irregular cycles in this mode.
 
 ## You still need contraception
 

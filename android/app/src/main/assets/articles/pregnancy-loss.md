@@ -13,7 +13,7 @@ reviewed_by: null
 reviewed_on: null
 ---
 
-We're so sorry for your loss. Whatever happened and however you feel, your feelings are valid. This page covers what your body may go through in the weeks after and where to find support. It is general information, not medical advice. Your doctor or midwife knows your situation best.
+We're so sorry for your loss. Whatever happened and however you feel, your feelings are valid. This page covers what your body may go through in the weeks after and where to find support. It's general information, not medical advice. Your doctor or midwife knows your situation best.
 
 ## Bleeding
 
@@ -34,7 +34,7 @@ These can be signs of infection or of tissue left behind, and they can be treate
 
 Your period usually comes back within 4 to 8 weeks. The first one may be heavier or different from usual. When it comes, log it in Solene and predictions will start again from that period.
 
-You can get pregnant again before your first period. If you do not want to get pregnant yet, talk to your doctor about contraception.
+You can get pregnant again before your first period. If you don't want to get pregnant yet, talk to your doctor about contraception.
 
 If the loss happened later in pregnancy, your body may make breast milk. This can be very hard. Your midwife or doctor can help with it.
 

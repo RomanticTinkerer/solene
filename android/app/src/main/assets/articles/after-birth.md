@@ -15,11 +15,11 @@ reviewed_by: null
 reviewed_on: null
 ---
 
-Your body goes through a lot of change in the weeks after giving birth. This is a short guide to what is common and when to get help. It is general information, not medical advice. Your midwife, health visitor or doctor knows your situation best.
+Your body goes through a lot of change in the weeks after giving birth. This short guide covers what's common and when to get help. It's general information, not medical advice. Your midwife, health visitor or doctor knows your situation best.
 
 ## Bleeding after birth
 
-Bleeding after birth is called lochia. It is normal and happens after both vaginal births and caesareans.
+Bleeding after birth is called lochia. It's normal and happens after both vaginal births and caesareans.
 
 - It is usually heaviest in the first few days and often bright red.
 - Over the next weeks it gets lighter and turns pink, brown, then yellowish white.
@@ -44,19 +44,19 @@ This depends a lot on how you feed your baby.
 - If you are not breastfeeding, your first period often comes back about 5 to 8 weeks after birth.
 - If you are breastfeeding, periods can take months to come back. Some people have none until they stop or cut down on breastfeeding.
 
-Your first few periods may be heavier, lighter or less regular than before. That is common. If they are very heavy or painful, talk to your doctor.
+Your first few periods may be heavier, lighter or less regular than before. That's common. If they are very heavy or painful, talk to your doctor.
 
-When your first period comes, log it in Solene. Predictions start again from that period.
+When your first period comes, log it in Solene, and predictions will start again from there.
 
 ## You can get pregnant before your first period
 
 You release an egg before your first period, so you can get pregnant before you know your fertility is back. The NHS says this can happen from about 3 weeks after birth, even if you are breastfeeding.
 
-Breastfeeding can work as contraception only under strict conditions: your baby is under 6 months, you feed only breast milk day and night, and your periods have not come back. If any of these change, it is much less reliable. Ask your midwife, health visitor or doctor about other options.
+Breastfeeding can work as contraception only under strict conditions: your baby is under 6 months, you feed only breast milk day and night, and your periods have not come back. If any of these change, it's much less reliable. Ask your midwife, health visitor or doctor about other options.
 
 ## Your 6 week check
 
-In the UK, the NHS offers a postnatal check with a GP about 6 to 8 weeks after birth. Other countries have similar checks. It is a good time to:
+In the UK, the NHS offers a postnatal check with a GP about 6 to 8 weeks after birth. Other countries have similar checks. It's a good time to:
 
 - talk about contraception
 - mention any bleeding, pain or problems with stitches, peeing or pooing
@@ -74,6 +74,6 @@ If low mood lasts longer than two weeks, or starts later in the first year, it m
 - finding it hard to bond with your baby
 - scary or unwanted thoughts
 
-Postnatal depression is common, it is not your fault, and it can be treated. Talk to your doctor, midwife or health visitor. The NHS page on postnatal depression has more on signs and support.
+Postnatal depression is common, it's not your fault, and it can be treated. Talk to your doctor, midwife or health visitor. The NHS page on postnatal depression has more on signs and support.
 
 If you have thoughts of harming yourself or your baby, get help straight away. Call your local emergency number or go to an emergency department.
