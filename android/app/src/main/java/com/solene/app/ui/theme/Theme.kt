@@ -1,6 +1,8 @@
 package com.solene.app.ui.theme
 
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -94,7 +96,7 @@ fun SoleneTheme(
     content: @Composable () -> Unit,
 ) {
     MaterialExpressiveTheme(
-        colorScheme = appearanceColorScheme(appearance, darkTheme),
+        colorScheme = appearanceColorScheme(appearance, darkTheme).animated(),
         motionScheme = MotionScheme.expressive(),
         shapes = SoleneShapes,
         typography = SoleneTypography,
@@ -110,6 +112,50 @@ fun SoleneTheme(
         CompositionLocalProvider(LocalShapeColor provides shape, content = content)
     }
 }
+
+/** Fades between schemes so switching packs, presets or custom colours doesn't snap. */
+@Composable
+private fun ColorScheme.animated(): ColorScheme = copy(
+    primary = primary.animated(),
+    onPrimary = onPrimary.animated(),
+    primaryContainer = primaryContainer.animated(),
+    onPrimaryContainer = onPrimaryContainer.animated(),
+    inversePrimary = inversePrimary.animated(),
+    secondary = secondary.animated(),
+    onSecondary = onSecondary.animated(),
+    secondaryContainer = secondaryContainer.animated(),
+    onSecondaryContainer = onSecondaryContainer.animated(),
+    tertiary = tertiary.animated(),
+    onTertiary = onTertiary.animated(),
+    tertiaryContainer = tertiaryContainer.animated(),
+    onTertiaryContainer = onTertiaryContainer.animated(),
+    background = background.animated(),
+    onBackground = onBackground.animated(),
+    surface = surface.animated(),
+    onSurface = onSurface.animated(),
+    surfaceVariant = surfaceVariant.animated(),
+    onSurfaceVariant = onSurfaceVariant.animated(),
+    surfaceTint = surfaceTint.animated(),
+    inverseSurface = inverseSurface.animated(),
+    inverseOnSurface = inverseOnSurface.animated(),
+    error = error.animated(),
+    onError = onError.animated(),
+    errorContainer = errorContainer.animated(),
+    onErrorContainer = onErrorContainer.animated(),
+    outline = outline.animated(),
+    outlineVariant = outlineVariant.animated(),
+    scrim = scrim.animated(),
+    surfaceBright = surfaceBright.animated(),
+    surfaceDim = surfaceDim.animated(),
+    surfaceContainer = surfaceContainer.animated(),
+    surfaceContainerHigh = surfaceContainerHigh.animated(),
+    surfaceContainerHighest = surfaceContainerHighest.animated(),
+    surfaceContainerLow = surfaceContainerLow.animated(),
+    surfaceContainerLowest = surfaceContainerLowest.animated(),
+)
+
+@Composable
+private fun Color.animated(): Color = animateColorAsState(this, tween(350), label = "colorScheme").value
 
 /** The user's colour for decorative shapes, or null to keep each shape's own (Mixed). */
 val LocalShapeColor = compositionLocalOf<Color?> { null }
