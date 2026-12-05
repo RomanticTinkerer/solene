@@ -11,10 +11,10 @@ reviewed_by: null
 reviewed_on: null
 ---
 
-The app allows you to keep track of different kinds of pain you experience.
+You can keep track of the different kinds of pain you feel.
 
-It may be influenced by or have an impact on your menstrual cycles and hormonal changes.
+Your cycle and hormone changes may affect your pain, and your pain may affect them too.
 
-The app allows you to track this symptom for your information; it is not taken into account for any calculation.
+This is just for your own information. The app doesn't use it in any calculation.
 
-If you are curious to learn more about the symptothermal method used for fertility tracking within the app, you can visit https://gitlab.com/bloodyhealth/drip/wikis/home.
+If you want to learn more about the symptothermal method the app uses for fertility tracking, see https://gitlab.com/bloodyhealth/drip/wikis/home.

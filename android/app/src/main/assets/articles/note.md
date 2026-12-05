@@ -11,8 +11,8 @@ reviewed_by: null
 reviewed_on: null
 ---
 
-Note allows you to track any extra information you want to save.
+Use notes to save anything else you want to remember.
 
-The app allows you to track this for your information; it is not taken into account for any calculation.
+This is just for your own information. The app doesn't use it in any calculation.
 
-If you are curious to learn more about the symptothermal method used for fertility tracking within the app, you can visit https://gitlab.com/bloodyhealth/drip/wikis/home.
+If you want to learn more about the symptothermal method the app uses for fertility tracking, see https://gitlab.com/bloodyhealth/drip/wikis/home.

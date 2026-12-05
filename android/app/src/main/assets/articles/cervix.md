@@ -11,26 +11,24 @@ reviewed_by: null
 reviewed_on: null
 ---
 
-The cervix is located inside of the body at the end of the vaginal canal, between the vagina and the uterus.
+Your cervix sits inside your body at the end of the vaginal canal, between the vagina and the uterus.
 
-Tracking how open or closed and how firm or soft the cervix feels can help determine in which phase of the menstrual cycle you are.
+Checking how open or closed it is, and how firm or soft it feels, can help you work out which phase of your cycle you're in.
 
-By default, the secondary symptom the app uses for NFP evaluation is cervical mucus, but you can change it to cervix in **Settings -> Fertility signs**.
+For NFP, the app uses cervical mucus as the second sign by default. You can switch it to cervix in **Settings -> Fertility signs**.
 
-## How to identify a fertile cervix?
+## What a fertile cervix feels like
 
-A fertile cervix is open and feels soft like your earlobes. In contrast, an infertile cervix feels closed and hard, like the tip of your nose. If the cervix feels anything other than closed and hard, Solene takes it as a sign of fertility.
+A fertile cervix is open and feels soft, like your earlobe. An infertile cervix feels closed and hard, like the tip of your nose. If your cervix feels like anything other than closed and hard, Solene counts it as a sign of fertility.
 
-When both a valid temperature shift and a cervical mucus or cervix shift have been detected, Solene marks the end of the peri-ovulatory phase and the beginning of the post-ovulatory phase.
+Once Solene has found both a valid temperature shift and a cervical mucus or cervix shift, it marks the end of the peri-ovulatory phase (the days around ovulation) and the start of the post-ovulatory phase (the days after it).
 
-When, on a daily or regular basis, you track:
+Solene can help you work out which phase of your cycle you're in if you log these every day, or at least regularly:
 
 - your basal body temperature
-- your cervical mucus OR your cervix
-- and menstrual bleeding
+- either your cervical mucus or your cervix
+- your period bleeding
 
-the app helps you identify in which phase of the menstrual cycle you are.
+Solene estimates your periods and helps you apply the NFP (natural family planning) fertility awareness rules. But people made this app, and people make mistakes, so always ask yourself: "Does this make sense?" You don't need an app to understand your cycle. Solene is here to support you and to make period tracking easier, clearer and more secure.
 
-Solene makes period estimates for you and helps you apply NFP fertility awareness rules. Remember that this app is made by humans, and humans make mistakes. Always think for yourself: "Does this make sense?" Remember, you do not need an app to understand your cycle. Solene wants to support you and make period tracking easier, more transparent, and secure.
-
-More information on the symptothermal method is in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.
+You can read more about the symptothermal method in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.

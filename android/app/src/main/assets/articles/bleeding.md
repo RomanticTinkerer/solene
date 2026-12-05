@@ -11,26 +11,24 @@ reviewed_by: null
 reviewed_on: null
 ---
 
-Tracking menstrual bleeding allows you to know the beginning and the end of a menstrual cycle.
+Logging your period bleeding tells you when each cycle starts and ends.
 
-After tracking menstrual cycles, Solene gives you an overview of:
+Once you've tracked your cycles, Solene shows you:
 
 - how long your cycles last on average (in Stats)
-- whether the length of your cycles varies (in Stats)
+- whether your cycle length changes from cycle to cycle (in Stats)
 - your estimated next period date (on Home and Calendar)
 
-The app allows you to track different intensities of bleeding. On the calendar, bleeding values are marked in red. Every bleeding value that is not excluded is taken into account for fertility calculation and estimating the start of next cycles.
+You can log how heavy the bleeding is. The calendar marks bleeding days in red. Solene uses every bleeding entry you haven't excluded to work out fertility and to estimate when your next cycles start.
 
-Excluding bleeding values is for tracking bleeding when it is not marking the start of a new cycle or the continuation of menstrual bleeding the day(s) before, for example bleeding caused by ovulation or a miscarriage.
+Exclude a bleeding entry when it doesn't mark the start of a new cycle and isn't a continuation of your period from the day or days before. Bleeding caused by ovulation or by a miscarriage are two examples.
 
-When, on a daily or regular basis, you track:
+Solene can help you work out which phase of your cycle you're in if you log these every day, or at least regularly:
 
 - your basal body temperature
-- your cervical mucus OR your cervix
-- and menstrual bleeding
+- either your cervical mucus or your cervix
+- your period bleeding
 
-the app helps you identify in which phase of the menstrual cycle you are.
+Solene estimates your periods and helps you apply the NFP (natural family planning) fertility awareness rules. But people made this app, and people make mistakes, so always ask yourself: "Does this make sense?" You don't need an app to understand your cycle. Solene is here to support you and to make period tracking easier, clearer and more secure.
 
-Solene makes period estimates for you and helps you apply NFP fertility awareness rules. Remember that this app is made by humans, and humans make mistakes. Always think for yourself: "Does this make sense?" Remember, you do not need an app to understand your cycle. Solene wants to support you and make period tracking easier, more transparent, and secure.
-
-More information on the symptothermal method is in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.
+You can read more about the symptothermal method in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.
