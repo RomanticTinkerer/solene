@@ -38,6 +38,8 @@ import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.importers.appImportPrompt
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
+import com.solene.app.notifications.WellbeingPhase
+import java.util.Locale
 import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneDatePickerDialog
@@ -610,6 +612,45 @@ fun SettingsScreen(
                     onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) },
                     trailing = {
                         TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) }) { Text("Change") }
+                    },
+                )
+
+                var phaseGoalsOpen by remember { mutableStateOf(false) }
+                SettingsRow(
+                    icon = Icons.Outlined.Tune,
+                    title = "Adjust goals by cycle phase",
+                    subtitle = "Goals are only suggestions. Ease them on days you want to take it slow.",
+                    badgeShape = MaterialShapes.Cookie4Sided,
+                    onClick = { phaseGoalsOpen = !phaseGoalsOpen },
+                    trailing = {
+                        Icon(
+                            if (phaseGoalsOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = if (phaseGoalsOpen) "Hide phase goals" else "Show phase goals",
+                        )
+                    },
+                    below = if (phaseGoalsOpen) {
+                        {
+                            listOf(
+                                WellbeingPhase.MENSTRUAL to "Period days",
+                                WellbeingPhase.FOLLICULAR to "After your period",
+                                WellbeingPhase.FERTILE to "Fertile window (estimate)",
+                                WellbeingPhase.LUTEAL to "Before your period",
+                            ).forEach { (phase, label) ->
+                                val multiplier = uiState.phaseMultipliers[phase] ?: 1f
+                                Text(
+                                    "$label: %.1fx".format(Locale.US, multiplier),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Slider(
+                                    value = multiplier,
+                                    onValueChange = { viewModel.setPhaseMultiplier(phase, it) },
+                                    valueRange = 0.5f..1.2f,
+                                    steps = 6,
+                                )
+                            }
+                        }
+                    } else {
+                        null
                     },
                 )
             }

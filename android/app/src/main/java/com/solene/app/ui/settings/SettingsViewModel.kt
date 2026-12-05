@@ -35,6 +35,7 @@ import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderTime
+import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.notifications.pillPackDay
 import com.solene.app.notifications.pillStatusText
 import com.solene.app.ui.log.DayLogSection
@@ -67,6 +68,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
+import kotlin.math.roundToInt
 import javax.inject.Inject
 
 enum class TimePickerTarget {
@@ -84,6 +86,7 @@ data class SettingsUiState(
     val discreetNotifications: Boolean = true,
     val stepGoalInput: String = "",
     val calorieGoalInput: String = "",
+    val phaseMultipliers: Map<WellbeingPhase, Float> = emptyMap(),
     val exportFormat: ExportFormat = ExportFormat.CSV,
     val isExportDropdownExpanded: Boolean = false,
     val reminderTime: LocalTime = ReminderTime.DEFAULT,
@@ -226,6 +229,7 @@ class SettingsViewModel @Inject constructor(
                     discreetNotifications = profile.discreetNotifications,
                     stepGoalInput = stepGoalInput,
                     calorieGoalInput = calorieGoalInput,
+                    phaseMultipliers = profile.wellbeingMultipliers,
                     reminderTime = ReminderTime.parse(profile.reminderTime),
                     nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
@@ -443,6 +447,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPrefs.updateStepGoal(goal)
         }
+    }
+
+    fun setPhaseMultiplier(phase: WellbeingPhase, value: Float) {
+        val rounded = (value * 10).roundToInt() / 10f
+        _uiState.value = _uiState.value.copy(phaseMultipliers = _uiState.value.phaseMultipliers + (phase to rounded))
+        viewModelScope.launch { userPrefs.updateWellbeingMultiplier(phase, rounded) }
     }
 
     fun setCalorieGoalInput(input: String) {
