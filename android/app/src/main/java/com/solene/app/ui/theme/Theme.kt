@@ -5,12 +5,15 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
 import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.ShapeColor
 import com.solene.app.data.datastore.ThemeContrast
 import com.solene.app.data.datastore.ThemeMode
 
@@ -94,6 +98,25 @@ fun SoleneTheme(
         motionScheme = MotionScheme.expressive(),
         shapes = SoleneShapes,
         typography = SoleneTypography,
-        content = content,
-    )
+    ) {
+        val c = MaterialTheme.colorScheme
+        val shape = when (appearance.shapeColor) {
+            ShapeColor.MIXED -> null
+            ShapeColor.PRIMARY -> c.primary
+            ShapeColor.SECONDARY -> c.secondary
+            ShapeColor.TERTIARY -> c.tertiary
+            ShapeColor.CUSTOM -> appearance.shapeCustom?.let(::Color) ?: c.primary
+        }
+        CompositionLocalProvider(LocalShapeColor provides shape, content = content)
+    }
+}
+
+/** The user's colour for decorative shapes, or null to keep each shape's own (Mixed). */
+val LocalShapeColor = compositionLocalOf<Color?> { null }
+
+/** A shape's fill and the colour drawn on it: the user's shape colour when set, else [fill] and [content]. */
+@Composable
+fun shapeColors(fill: Color, content: Color): Pair<Color, Color> {
+    val shape = LocalShapeColor.current ?: return fill to content
+    return shape to readableOn(shape, MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface)
 }

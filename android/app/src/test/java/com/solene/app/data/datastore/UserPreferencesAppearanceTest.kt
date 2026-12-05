@@ -82,4 +82,15 @@ class UserPreferencesAppearanceTest {
         store.edit { it[PreferenceKeys.CUSTOM_PALETTE] = "{not json" }
         assertEquals(null, repo.userProfile.first().appearance.custom)
     }
+
+    @Test
+    fun shapeColourRoundTrips() = withStore { repo, store ->
+        repo.updateAppearance { it.copy(shapeColor = ShapeColor.CUSTOM, shapeCustom = 0xFF50FA7B.toInt()) }
+        val stored = repo.userProfile.first().appearance
+        assertEquals(ShapeColor.CUSTOM, stored.shapeColor)
+        assertEquals(0xFF50FA7B.toInt(), stored.shapeCustom)
+
+        store.edit { it[PreferenceKeys.SHAPE_COLOR] = "Plaid" }
+        assertEquals(ShapeColor.MIXED, repo.userProfile.first().appearance.shapeColor)
+    }
 }

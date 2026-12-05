@@ -29,7 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bedtime
+import androidx.compose.material.icons.outlined.Colorize
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Interests
 import androidx.compose.material.icons.outlined.Mood
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Wallpaper
@@ -52,6 +54,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +75,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.materialkolor.PaletteStyle
 import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.ShapeColor
 import com.solene.app.data.datastore.ThemeContrast
 import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
@@ -78,6 +84,7 @@ import com.solene.app.ui.theme.SolenePurple
 import com.solene.app.ui.theme.ThemePreset
 import com.solene.app.ui.theme.appearanceColorScheme
 import com.solene.app.ui.theme.isDark
+import com.solene.app.ui.theme.shapeColors
 import com.solene.app.ui.theme.wallpaperSeed
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -141,6 +148,58 @@ fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
         } else {
             SeedSettings(appearance, dark, viewModel::update)
         }
+
+        ShapeColorSection(appearance, viewModel::update)
+    }
+}
+
+/** One colour for every decorative shape, or Mixed to keep each badge's own. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShapeColorSection(appearance: Appearance, update: ((Appearance) -> Appearance) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val custom = appearance.shapeCustom?.let(::Color)
+    var picking by remember { mutableStateOf(false) }
+    Section("Shape colour") {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Swatch(c.surfaceContainerHighest, "Mixed", appearance.shapeColor == ShapeColor.MIXED, Icons.Outlined.Interests) {
+                update { it.copy(shapeColor = ShapeColor.MIXED) }
+            }
+            listOf(
+                Triple(ShapeColor.PRIMARY, "Primary", c.primary),
+                Triple(ShapeColor.SECONDARY, "Secondary", c.secondary),
+                Triple(ShapeColor.TERTIARY, "Tertiary", c.tertiary),
+            ).forEach { (choice, name, color) ->
+                Swatch(color, name, appearance.shapeColor == choice) { update { it.copy(shapeColor = choice) } }
+            }
+            Swatch(custom ?: c.surfaceContainerHighest, "Custom", appearance.shapeColor == ShapeColor.CUSTOM, Icons.Outlined.Colorize) {
+                picking = true
+            }
+        }
+        Text(
+            text = if (appearance.shapeColor == ShapeColor.MIXED) {
+                "Each badge keeps its own colour."
+            } else {
+                "Badges, blobs and the Home cookie all use this colour."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = c.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+    if (picking) {
+        ColorPickerDialog(
+            title = "Shape colour",
+            initial = custom ?: c.primary,
+            onDismiss = { picking = false },
+            onPick = { color ->
+                picking = false
+                update { it.copy(shapeColor = ShapeColor.CUSTOM, shapeCustom = color.toArgb()) }
+            },
+        )
     }
 }
 
@@ -231,6 +290,7 @@ internal fun Section(title: String, content: @Composable ColumnScope.() -> Unit)
 @Composable
 private fun PreviewCard() {
     val c = MaterialTheme.colorScheme
+    val (blob, onBlob) = shapeColors(c.primary, c.onPrimary)
     Surface(shape = MaterialTheme.shapes.extraLarge, color = c.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -238,12 +298,12 @@ private fun PreviewCard() {
                     modifier = Modifier
                         .size(96.dp)
                         .clip(MaterialShapes.SoftBurst.toShape())
-                        .background(c.primary),
+                        .background(blob),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Day", style = MaterialTheme.typography.labelMedium, color = c.onPrimary)
-                        Text("14", style = MaterialTheme.typography.displaySmall, color = c.onPrimary)
+                        Text("Day", style = MaterialTheme.typography.labelMedium, color = onBlob)
+                        Text("14", style = MaterialTheme.typography.displaySmall, color = onBlob)
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

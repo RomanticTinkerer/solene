@@ -190,6 +190,8 @@ object PreferenceKeys {
     val THEME_SEED = intPreferencesKey("theme_seed")
     val THEME_PRESET = stringPreferencesKey("theme_preset")
     val CUSTOM_PALETTE = stringPreferencesKey("custom_palette")
+    val SHAPE_COLOR = stringPreferencesKey("shape_color")
+    val SHAPE_CUSTOM = intPreferencesKey("shape_custom")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -708,6 +710,8 @@ class UserPreferencesRepository(
             prefs.setOrRemove(PreferenceKeys.THEME_SEED, appearance.seed)
             prefs.setOrRemove(PreferenceKeys.THEME_PRESET, appearance.preset?.name)
             prefs.setOrRemove(PreferenceKeys.CUSTOM_PALETTE, appearance.custom?.let { json.encodeToString(it) })
+            prefs[PreferenceKeys.SHAPE_COLOR] = appearance.shapeColor.name
+            prefs.setOrRemove(PreferenceKeys.SHAPE_CUSTOM, appearance.shapeCustom)
         }
     }
 }
@@ -735,7 +739,14 @@ data class Appearance(
     val preset: ThemePreset? = null,
     /** The user's own palette, shown when [preset] is Custom. Kept while other presets are tried. */
     val custom: CustomPalette? = null,
+    /** Fill for badges, blobs and the Home cookie. */
+    val shapeColor: ShapeColor = ShapeColor.MIXED,
+    /** ARGB used when [shapeColor] is CUSTOM. */
+    val shapeCustom: Int? = null,
 )
+
+/** Mixed keeps each shape's own colour role. */
+enum class ShapeColor { MIXED, PRIMARY, SECONDARY, TERTIARY, CUSTOM }
 
 /** ARGB colours the user picked. Text, surfaces and on-colours are derived from them. */
 @Serializable
@@ -750,6 +761,8 @@ private fun Preferences.appearance() = Appearance(
     seed = this[PreferenceKeys.THEME_SEED],
     preset = this[PreferenceKeys.THEME_PRESET].toEnumOrNull<ThemePreset>(),
     custom = this[PreferenceKeys.CUSTOM_PALETTE]?.let { runCatching { json.decodeFromString<CustomPalette>(it) }.getOrNull() },
+    shapeColor = this[PreferenceKeys.SHAPE_COLOR].toEnumOrNull<ShapeColor>() ?: ShapeColor.MIXED,
+    shapeCustom = this[PreferenceKeys.SHAPE_CUSTOM],
 )
 
 private fun <T> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {

@@ -33,6 +33,7 @@ import com.solene.app.ui.components.CycleProgressRing
 import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.HeroBlob
 import com.solene.app.ui.components.ShapeIconBadge
+import com.solene.app.ui.theme.shapeColors
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneWavyLoader
@@ -431,7 +432,8 @@ private fun CycleHero(
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(modifier = Modifier.size(300.dp), contentAlignment = Alignment.Center) {
-            HeroBlob(modifier = Modifier.fillMaxSize(), color = colors.primaryContainer)
+            val (blob, onBlob) = shapeColors(colors.primaryContainer, colors.onPrimaryContainer)
+            HeroBlob(modifier = Modifier.fillMaxSize(), color = blob)
             CycleProgressRing(
                 progress = progress,
                 cycleDayNumber = cycleDayNumber,
@@ -439,8 +441,8 @@ private fun CycleHero(
                 modifier = Modifier.size(216.dp),
                 color = colors.primary,
                 trackColor = colors.surfaceContainerLowest,
-                textColor = colors.onPrimaryContainer,
-                labelColor = colors.onPrimaryContainer,
+                textColor = onBlob,
+                labelColor = onBlob,
             )
         }
         phaseText?.let {

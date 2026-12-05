@@ -27,6 +27,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import com.solene.app.ui.theme.shapeColors
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -155,7 +156,10 @@ fun IconBadge(
     size: Dp = 44.dp,
     badgeShape: RoundedPolygon? = null,
 ) {
-    val (container, content) = tone.badgeColors()
+    // Error badges keep their warning colour whatever the shape colour is.
+    val (container, content) = tone.badgeColors().let { (fill, onFill) ->
+        if (tone == Tone.Error) fill to onFill else shapeColors(fill, onFill)
+    }
     val shape = (badgeShape ?: tone.shape).toShape()
     Box(
         modifier = Modifier
