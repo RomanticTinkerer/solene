@@ -518,8 +518,8 @@ private fun WelcomePage() {
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Predictions run on your phone with an XGBoost model trained on NFP cycle data. " +
-                    "We only use what you enter, never stock cycles.",
+                text = "Solene predicts your cycle on your phone with an XGBoost model trained on NFP cycle data. " +
+                    "It only uses what you enter and never fills in made-up cycles.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -569,7 +569,7 @@ private fun PeriodDatePage(
             icon = Icons.Outlined.CalendarMonth,
             shape = MaterialShapes.Cookie4Sided.toShape(),
             title = "When did your last period start?",
-            subtitle = "No default date is assumed. Pick the real start day.",
+            subtitle = "There's no default date. Pick the day it actually started.",
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -617,7 +617,7 @@ private fun PeriodDatePage(
                     Text("Start date", style = MaterialTheme.typography.labelLarge)
                     Text(
                         text = selectedDate?.format(DateTimeFormatter.ofPattern("MMMM d, yyyy"))
-                            ?: "Tap to choose date",
+                            ?: "Tap to choose a date",
                         style = MaterialTheme.typography.headlineSmall,
                     )
                 }
@@ -637,7 +637,7 @@ private fun PeriodIntensityPage(
             icon = Icons.Outlined.WaterDrop,
             shape = MaterialShapes.Sunny.toShape(),
             title = "How was each day of that period?",
-            subtitle = "Day-by-day intensity feeds the on-device model. Leave unused days as None.",
+            subtitle = "The on-device model uses how heavy each day was. Leave days you didn't bleed as None.",
             container = MaterialTheme.colorScheme.errorContainer,
             tint = MaterialTheme.colorScheme.onErrorContainer,
         )
@@ -697,7 +697,7 @@ private fun CycleInfoPage(
             icon = Icons.Outlined.Loop,
             shape = MaterialShapes.Cookie6Sided.toShape(),
             title = "Your cycle length",
-            subtitle = "Nothing is pre-filled with a stock 28-day cycle. Enter what you know.",
+            subtitle = "Solene won't fill in a standard 28-day cycle for you. Enter what you know.",
             container = MaterialTheme.colorScheme.tertiaryContainer,
             tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
@@ -768,7 +768,7 @@ private fun CycleInfoPage(
                     label = { Text("Prior completed cycle lengths") },
                     placeholder = { Text("e.g. 27, 29, 28") },
                     supportingText = {
-                        Text("Oldest first, only lengths you actually remember. With 1 or 2, the on-device model fills in. From 3 on, the median of your recent cycles is used.")
+                        Text("Oldest first, and only the ones you actually remember. With 1 or 2, the on-device model fills in the rest. With 3 or more, Solene uses the median of your recent cycles.")
                     },
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
@@ -791,7 +791,7 @@ private fun OvulationTimingPage(
             icon = Icons.Outlined.Science,
             shape = MaterialShapes.Clover4Leaf.toShape(),
             title = "Ovulation timing",
-            subtitle = "Both are optional and only used until you have logged 3 cycles.",
+            subtitle = "Both are optional. Solene only uses them until you've logged 3 cycles.",
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )

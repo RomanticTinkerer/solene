@@ -207,11 +207,11 @@ class OnboardingViewModel @Inject constructor(
     private fun validationForPage(page: Int, state: OnboardingUiState): String? = when (page) {
         1 -> when {
             state.lastPeriodDate == null -> "Pick the real start date of your last period"
-            state.lastPeriodDate.isAfter(LocalDate.now(clock)) -> "Period start cannot be in the future"
+            state.lastPeriodDate.isAfter(LocalDate.now(clock)) -> "Your period can't start in the future"
             else -> null
         }
         2 -> if (state.periodDayScores.none { it > 0 }) {
-            "Mark bleeding intensity for at least one day of your last period"
+            "Mark the flow for at least one day of your last period"
         } else null
         3 -> when {
             state.averageCycleLength == null && state.priorCycleLengths.isEmpty() ->
