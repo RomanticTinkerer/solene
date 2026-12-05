@@ -6,11 +6,34 @@ import com.solene.app.domain.model.PainType
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
+import kotlin.math.roundToInt
 
 data class WellbeingNotificationCopy(
     val title: String,
     val text: String,
 )
+
+/** Where today sits in the cycle, so goals can be eased or kept as they are. */
+enum class WellbeingPhase { MENSTRUAL, FOLLICULAR, FERTILE, LUTEAL, UNKNOWN }
+
+/**
+ * Bleeding logged today means MENSTRUAL. Otherwise [fertilityPhase] is
+ * FertilityStatus.phase: 1 pre-ovulatory, 2 fertile (or shift not seen yet), 3 post-ovulatory.
+ */
+fun wellbeingPhase(today: CycleDay?, fertilityPhase: Int): WellbeingPhase = when {
+    today?.bleeding != null -> WellbeingPhase.MENSTRUAL
+    fertilityPhase == 1 -> WellbeingPhase.FOLLICULAR
+    fertilityPhase == 2 -> WellbeingPhase.FERTILE
+    fertilityPhase == 3 -> WellbeingPhase.LUTEAL
+    else -> WellbeingPhase.UNKNOWN
+}
+
+/** [baseGoal] scaled by the user's multiplier for [phase]. Missing or UNKNOWN uses 1.0. */
+fun effectiveGoal(baseGoal: Int?, phase: WellbeingPhase, multipliers: Map<WellbeingPhase, Float>): Int? {
+    val goal = baseGoal?.takeIf { it > 0 } ?: return null
+    val multiplier = if (phase == WellbeingPhase.UNKNOWN) 1f else multipliers[phase] ?: 1f
+    return (goal * multiplier).roundToInt().coerceAtLeast(1)
+}
 
 /** True when logged pain, tiredness, or low motivation already explains taking it easy today. */
 fun shouldSkipWellbeingCheck(today: CycleDay?): Boolean =

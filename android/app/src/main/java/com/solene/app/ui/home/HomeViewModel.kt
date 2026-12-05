@@ -22,7 +22,9 @@ import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderTime
 import com.solene.app.notifications.WellbeingNotificationCopy
 import com.solene.app.notifications.evaluateEveningCheckInCard
+import com.solene.app.notifications.effectiveGoal
 import com.solene.app.notifications.shouldSkipWellbeingCheck
+import com.solene.app.notifications.wellbeingPhase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,9 +117,10 @@ class HomeViewModel @Inject constructor(
             !nowTime.isBefore(checkTime) &&
             !shouldSkipWellbeingCheck(todayDay)
         val activity = if (shouldReadActivity) healthConnect.readTodayActivity(background = false) else TodayActivity()
+        val phase = wellbeingPhase(todayDay, fertility.phase)
         val eveningCheckIn = evaluateEveningCheckInCard(
             enabled = profile.wellbeingCheckEnabled,
-            stepGoal = profile.stepGoal,
+            stepGoal = effectiveGoal(profile.stepGoal, phase, profile.wellbeingMultipliers),
             today = today,
             nowTime = nowTime,
             checkTime = checkTime,
@@ -125,7 +128,7 @@ class HomeViewModel @Inject constructor(
             stepsToday = activity.steps,
             dismissedDate = profile.wellbeingDismissedDate,
             isPregnant = activePregnancyDueDate != null,
-            calorieGoal = profile.activeCalorieGoal,
+            calorieGoal = effectiveGoal(profile.activeCalorieGoal, phase, profile.wellbeingMultipliers),
             caloriesToday = activity.activeKcal,
         )
 

@@ -20,6 +20,7 @@ import com.solene.app.domain.model.Exercise
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
@@ -73,6 +74,8 @@ data class UserProfile(
     val healthConnectWritePeriods: Boolean = false,
     val stepGoal: Int? = null,
     val activeCalorieGoal: Int? = null,
+    /** Per-phase goal multipliers. A missing phase means 1.0. */
+    val wellbeingMultipliers: Map<WellbeingPhase, Float> = emptyMap(),
     val wellbeingDismissedDate: LocalDate? = null,
     val exportFormat: String = "CSV",
     /** Daily bleeding scores for the most recent period (1=spotting … 4=heavy, 0=none). */
@@ -170,6 +173,7 @@ object PreferenceKeys {
     val HEALTH_CONNECT_WRITE_PERIODS = booleanPreferencesKey("hc_write_periods")
     val STEP_GOAL = intPreferencesKey("step_goal")
     val ACTIVE_CALORIE_GOAL = intPreferencesKey("active_calorie_goal")
+    fun multiplier(phase: WellbeingPhase) = floatPreferencesKey("wellbeing_multiplier_${phase.name.lowercase()}")
     val WELLBEING_DISMISSED_DATE = stringPreferencesKey("wellbeing_dismissed_date")
     val EXPORT_FORMAT = stringPreferencesKey("export_format")
     val LAST_PERIOD_DAILY_SCORES = stringPreferencesKey("last_period_daily_scores")
@@ -330,6 +334,9 @@ class UserPreferencesRepository(
             healthConnectWritePeriods = prefs[PreferenceKeys.HEALTH_CONNECT_WRITE_PERIODS] ?: false,
             stepGoal = prefs[PreferenceKeys.STEP_GOAL],
             activeCalorieGoal = prefs[PreferenceKeys.ACTIVE_CALORIE_GOAL],
+            wellbeingMultipliers = WellbeingPhase.entries.mapNotNull { phase ->
+                prefs[PreferenceKeys.multiplier(phase)]?.let { phase to it }
+            }.toMap(),
             wellbeingDismissedDate = prefs[PreferenceKeys.WELLBEING_DISMISSED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
@@ -528,6 +535,10 @@ class UserPreferencesRepository(
     suspend fun updateStepGoal(stepGoal: Int?) = updateGoal(PreferenceKeys.STEP_GOAL, stepGoal)
 
     suspend fun updateActiveCalorieGoal(goal: Int?) = updateGoal(PreferenceKeys.ACTIVE_CALORIE_GOAL, goal)
+
+    suspend fun updateWellbeingMultiplier(phase: WellbeingPhase, multiplier: Float) {
+        dataStore.edit { prefs -> prefs[PreferenceKeys.multiplier(phase)] = multiplier }
+    }
 
     private suspend fun updateGoal(key: Preferences.Key<Int>, goal: Int?) {
         dataStore.edit { prefs ->

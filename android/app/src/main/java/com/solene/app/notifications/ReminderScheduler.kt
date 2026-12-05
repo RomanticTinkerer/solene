@@ -128,12 +128,13 @@ class ReminderScheduler @Inject constructor(
                 } else {
                     TodayActivity()
                 }
+                val phase = wellbeingPhase(todayDay, cycleRepository.getFertilityStatus().phase)
                 evaluateEveningCheck(
                     enabled = profile.wellbeingCheckEnabled,
-                    stepGoal = profile.stepGoal,
+                    stepGoal = effectiveGoal(profile.stepGoal, phase, profile.wellbeingMultipliers),
                     today = todayDay,
                     stepsToday = activity.steps,
-                    calorieGoal = profile.activeCalorieGoal,
+                    calorieGoal = effectiveGoal(profile.activeCalorieGoal, phase, profile.wellbeingMultipliers),
                     caloriesToday = activity.activeKcal,
                 )?.let { notifications.showWellbeingReminder(it, discreet = profile.discreetNotifications) }
             }
