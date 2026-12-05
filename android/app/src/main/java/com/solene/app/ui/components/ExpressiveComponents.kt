@@ -24,10 +24,15 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -181,23 +186,26 @@ fun CycleProgressRing(
             trackStroke = stroke,
         )
 
-        // Center content — day number
+        // Center content: the square that fits inside the ring, so big font sizes shrink instead of spilling.
         Column(
+            modifier = Modifier.fillMaxSize(0.62f),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Text(
+            FitText(
                 text = "Day",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = labelColor,
             )
-            Text(
+            FitText(
                 text = "$cycleDayNumber",
                 style = MaterialTheme.typography.displayLarge.copy(fontSize = 72.sp, lineHeight = 76.sp),
+                modifier = Modifier.weight(1f, fill = false),
                 fontWeight = FontWeight.ExtraBold,
                 color = textColor,
             )
-            Text(
+            FitText(
                 text = "of $totalDays",
                 style = MaterialTheme.typography.labelLarge,
                 color = labelColor,
@@ -377,6 +385,55 @@ fun SoleneDatePickerDialog(
     ) {
         DatePicker(state = datePickerState)
     }
+}
+
+// ─── Shrink-to-fit text ──────────────────────────────────────────────
+
+/** Next font size (sp) to try after an overflow: 90% of [current], never below [floor]. */
+internal fun shrinkFontSize(current: Float, floor: Float): Float = maxOf(floor, current * 0.9f)
+
+/**
+ * Text that steps its font size down until it fits its box, stopping at [minFontSize]
+ * and ellipsizing past that. For big numbers and labels inside fixed shapes, so large
+ * system font sizes can't spill them out. It stays hidden until it settles, so no
+ * oversized frame flashes.
+ */
+@Composable
+fun FitText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Unspecified,
+    fontWeight: FontWeight? = null,
+    textAlign: TextAlign? = null,
+    maxLines: Int = 1,
+    minFontSize: TextUnit = 8.sp,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    // Keyed on length, not text, so a ticking clock or counter doesn't restart the fit every update.
+    var size by remember(text.length, style, fontScale) { mutableFloatStateOf(style.fontSize.value) }
+    var settled by remember(text.length, style, fontScale) { mutableStateOf(false) }
+    val ratio = size / style.fontSize.value
+    Text(
+        text = text,
+        modifier = modifier.drawWithContent { if (settled) drawContent() },
+        color = color,
+        fontWeight = fontWeight,
+        textAlign = textAlign,
+        style = style.copy(
+            fontSize = size.sp,
+            lineHeight = if (style.lineHeight.isSp) (style.lineHeight.value * ratio).sp else style.lineHeight,
+        ),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result ->
+            if (result.hasVisualOverflow && size > minFontSize.value) {
+                size = shrinkFontSize(size, minFontSize.value)
+            } else {
+                settled = true
+            }
+        },
+    )
 }
 
 // ─── Expressive kit ──────────────────────────────────────────────────
