@@ -1,0 +1,213 @@
+package com.solene.app.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.MucusQuality
+import com.solene.app.ui.components.SoleneDatePickerDialog
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.math.roundToInt
+
+/** Same bounds onboarding uses for a prior cycle length. */
+internal val DEV_CYCLE_LENGTH_RANGE = 18..60
+
+/** Whole numbers split by commas or spaces. Null when any of them is not a length in range. */
+internal fun parseCycleLengths(text: String): List<Int>? {
+    val numbers = text.split(",", " ", ";", "\n").filter { it.isNotBlank() }.map { it.trim().toIntOrNull() }
+    return numbers.takeIf { all -> all.all { it != null && it in DEV_CYCLE_LENGTH_RANGE } }?.filterNotNull()
+}
+
+/** Why the onboarding history can't be saved, or null when it can. */
+internal fun cycleHistoryError(lastPeriod: LocalDate, lengthsText: String, today: LocalDate): String? = when {
+    lastPeriod.isAfter(today) -> "The last period can't start in the future"
+    parseCycleLengths(lengthsText) == null ->
+        "Cycle lengths must be whole days between ${DEV_CYCLE_LENGTH_RANGE.first} and ${DEV_CYCLE_LENGTH_RANGE.last}"
+    else -> null
+}
+
+/**
+ * Made-up cycles for trying the app: completed cycles of [LENGTHS] (oldest first),
+ * then a current cycle that is on day [CURRENT_CYCLE_DAY] today. Every day carries
+ * the [TAG] tag so demo days are always visible as demo, in the app and in exports.
+ */
+internal object DemoCycles {
+    val LENGTHS = listOf(29, 27, 30, 28, 31, 28)
+    const val CURRENT_CYCLE_DAY = 9
+    const val TAG = "Demo"
+    private val PERIOD = listOf(
+        BleedingIntensity.MEDIUM,
+        BleedingIntensity.HEAVY,
+        BleedingIntensity.MEDIUM,
+        BleedingIntensity.LIGHT,
+        BleedingIntensity.SPOTTING,
+    )
+    private const val LUTEAL_DAYS = 14
+
+    fun currentStart(today: LocalDate): LocalDate = today.minusDays(CURRENT_CYCLE_DAY - 1L)
+
+    fun days(today: LocalDate): List<CycleDay> {
+        val current = currentStart(today)
+        var start = current.minusDays(LENGTHS.sum().toLong())
+        val cycles = LENGTHS.map { length -> (start to length).also { start = start.plusDays(length.toLong()) } } +
+            (current to LENGTHS.last())
+        return cycles.flatMap { (cycleStart, length) ->
+            (0 until length).map { cycleStart.plusDays(it.toLong()) }
+                .filter { !it.isAfter(today) }
+                .mapIndexed { index, date -> demoDay(date, index, length - LUTEAL_DAYS) }
+        }
+    }
+
+    /** One day of a textbook cycle: a 5-day period, mucus building to ovulation, then a temperature rise. */
+    private fun demoDay(date: LocalDate, index: Int, ovulationIndex: Int): CycleDay {
+        val wobble = ((index * 7) % 5 - 2) * 0.03
+        val base = if (index > ovulationIndex) 36.75 else 36.4
+        return CycleDay(
+            date = date,
+            bleeding = PERIOD.getOrNull(index),
+            temperature = ((base + wobble) * 100).roundToInt() / 100.0,
+            mucus = when {
+                index < PERIOD.size -> null
+                index in ovulationIndex - 1..ovulationIndex -> MucusQuality.EGG_WHITE
+                index in ovulationIndex - 4 until ovulationIndex - 1 -> MucusQuality.CREAMY
+                index < ovulationIndex -> MucusQuality.STICKY
+                else -> MucusQuality.DRY
+            },
+            tags = listOf(TAG),
+        )
+    }
+}
+
+internal enum class DevDataAction { DEMO, RESET_ONBOARDING, WIPE }
+
+/** Exactly what each action deletes, so the confirm dialog never undersells it. */
+internal fun devDataWarning(action: DevDataAction, loggedDays: Int): String {
+    val days = "$loggedDays logged ${if (loggedDays == 1) "day" else "days"}"
+    return when (action) {
+        DevDataAction.DEMO ->
+            "This deletes your $days, your onboarding last period date and your prior cycle lengths. " +
+                "${DemoCycles.LENGTHS.size + 1} made-up cycles take their place, each day tagged \"${DemoCycles.TAG}\". " +
+                "Pregnancy records and settings stay."
+        DevDataAction.RESET_ONBOARDING ->
+            "Onboarding opens again. Nothing is deleted until you finish it, but then your answers replace " +
+                "your $days, your last period date and your prior cycle lengths. " +
+                "Pregnancy records and settings stay."
+        DevDataAction.WIPE ->
+            "This deletes everything Solene keeps on this phone: your $days, your profile and cycle history, " +
+                "pregnancy records, contraction and kick sessions, the pill log, reminders, appearance, " +
+                "developer options and the app lock PIN. It can't be undone."
+    }
+}
+
+/** Confirm step for a developer action that deletes data, with export offered first. */
+@Composable
+internal fun DevDataConfirmDialog(
+    action: DevDataAction,
+    loggedDays: Int,
+    onConfirm: () -> Unit,
+    onExportFirst: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val (title, confirm) = when (action) {
+        DevDataAction.DEMO -> "Replace with demo cycles?" to "Replace"
+        DevDataAction.RESET_ONBOARDING -> "Reset onboarding?" to "Reset"
+        DevDataAction.WIPE -> "Wipe all data?" to "Wipe"
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null) },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(devDataWarning(action, loggedDays))
+                Text("Export a backup first if you might want this data back.")
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { Text(confirm) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onExportFirst) { Text("Export first") }
+            }
+        },
+    )
+}
+
+/** Edits the last period date and prior cycle lengths that onboarding saved. */
+@Composable
+internal fun EditCycleHistoryDialog(
+    lastPeriod: LocalDate?,
+    priorLengths: List<Int>,
+    today: LocalDate,
+    onSave: (LocalDate, List<Int>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var date by remember { mutableStateOf(lastPeriod ?: today) }
+    var lengthsText by remember { mutableStateOf(priorLengths.joinToString(", ")) }
+    var pickingDate by remember { mutableStateOf(false) }
+    val error = cycleHistoryError(date, lengthsText, today)
+
+    if (pickingDate) {
+        SoleneDatePickerDialog(
+            initialDate = date,
+            onDateSelected = { date = it; pickingDate = false },
+            onDismiss = { pickingDate = false },
+        )
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.EditCalendar, contentDescription = null) },
+        title = { Text("Onboarding cycle history") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Last period started", style = MaterialTheme.typography.labelLarge)
+                TextButton(onClick = { pickingDate = true }) {
+                    Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+                }
+                OutlinedTextField(
+                    value = lengthsText,
+                    onValueChange = { lengthsText = it },
+                    label = { Text("Prior cycle lengths") },
+                    supportingText = { Text(error ?: "Oldest first, in days, split by commas. Leave empty for none.") },
+                    isError = error != null,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { parseCycleLengths(lengthsText)?.let { onSave(date, it) } },
+                enabled = error == null,
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
