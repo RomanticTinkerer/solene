@@ -32,6 +32,7 @@ import com.solene.app.notifications.WellbeingNotificationCopy
 import com.solene.app.ui.components.CycleProgressRing
 import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.HeroBlob
+import com.solene.app.ui.components.ReadMoreLink
 import com.solene.app.ui.components.ShapeIconBadge
 import com.solene.app.ui.theme.shapeColors
 import com.solene.app.ui.components.SoleneButtonXLarge
@@ -395,6 +396,8 @@ private fun EveningCheckInCard(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
         ) {
+            ReadMoreLink("exercise")
+            Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onDismiss) {
                 Text("Dismiss")
             }

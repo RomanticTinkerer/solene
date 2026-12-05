@@ -37,6 +37,20 @@ class ArticleLookupTest {
     }
 
     @Test
+    fun resolvesEveryWellbeingAndPregnancyLinkById() {
+        val repo = bundledRepo()
+        // Home cards (TTC, perimenopause, after birth, loss, evening check-in, PMS) and Stats cycle changes.
+        val ids = listOf(
+            "trying-to-conceive", "perimenopause", "after-birth", "pregnancy-loss",
+            "exercise", "symptoms", "see-a-doctor",
+        )
+
+        for (id in ids) {
+            assertEquals(id, repo.getById(id)?.meta?.id)
+        }
+    }
+
+    @Test
     fun fallsBackToParentTagWhenSpecificArticleMissing() {
         val repo = bundledRepo()
 

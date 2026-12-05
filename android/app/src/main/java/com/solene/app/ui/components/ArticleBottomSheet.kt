@@ -17,14 +17,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.articles.Article
+import com.solene.app.data.articles.ArticleRepository
 
 /**
  * Modal bottom sheet displaying an offline health article's title, plain-Markdown
@@ -77,5 +85,19 @@ fun ArticleBottomSheet(
             }
             ArticleContent(article = article)
         }
+    }
+}
+
+/** Small "Read more" text button that opens the bundled article [articleId] in [ArticleBottomSheet]. */
+@Composable
+fun ReadMoreLink(articleId: String) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { open = true }) {
+        Text("Read more", fontWeight = FontWeight.SemiBold)
+    }
+    if (open) {
+        val context = LocalContext.current
+        val article = remember(context, articleId) { ArticleRepository(context).getById(articleId) }
+        ArticleBottomSheet(article = article, onDismiss = { open = false })
     }
 }

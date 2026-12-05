@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.solene.app.ui.components.ExpressiveCard
+import com.solene.app.ui.components.ReadMoreLink
 
 /** Compact card shown on Home when the user is near or inside their personal PMS window. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -34,5 +35,6 @@ fun PmsWindowCard(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        ReadMoreLink("symptoms")
     }
 }
