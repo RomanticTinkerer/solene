@@ -27,6 +27,7 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
@@ -720,7 +721,7 @@ internal fun buildCsvExport(
     kickSessions: List<KickSession> = emptyList(),
 ): String {
     return buildString {
-        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise")
+        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise,pregnancy_symptoms")
         days.forEach { day ->
             // opening/firmness/position, with an empty slot for anything not recorded
             val cervix = day.cervix?.let {
@@ -748,6 +749,7 @@ internal fun buildCsvExport(
                 day.medication.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.periodProducts.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.exercise.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
+                day.pregnancySymptoms.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
             )
             appendLine(columns.joinToString(",") { csvField(it) })
         }
@@ -855,6 +857,9 @@ internal fun buildJsonExport(
                     if (day.periodProducts.isNotEmpty()) {
                         putJsonArray("period_products") { day.periodProducts.forEach { add(it.name.lowercase(Locale.ROOT)) } }
                     }
+                    if (day.pregnancySymptoms.isNotEmpty()) {
+                        putJsonArray("pregnancy_symptoms") { day.pregnancySymptoms.forEach { add(it.name.lowercase(Locale.ROOT)) } }
+                    }
                 }
             }
         }
@@ -955,6 +960,7 @@ private data class JsonBackupDay(
     @SerialName("ovulation_test") val ovulationTest: String? = null,
     @SerialName("pregnancy_test") val pregnancyTest: String? = null,
     @SerialName("period_products") val periodProducts: List<String> = emptyList(),
+    @SerialName("pregnancy_symptoms") val pregnancySymptoms: List<String> = emptyList(),
 )
 
 @Serializable
@@ -1001,6 +1007,7 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
             sex = dto.sex.toEnumIgnoreCase<SexActivity>(),
             ovulationTest = dto.ovulationTest.toEnumIgnoreCase<TestResult>(),
             pregnancyTest = dto.pregnancyTest.toEnumIgnoreCase<TestResult>(),
+            pregnancySymptoms = dto.pregnancySymptoms.mapNotNull { it.toEnumIgnoreCase<PregnancySymptom>() },
         )
     }
     val validDays = parsedDays.filter { it.hasData() }.associateBy { it.date }.values.toList()

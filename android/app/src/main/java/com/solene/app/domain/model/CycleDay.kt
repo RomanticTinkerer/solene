@@ -32,6 +32,8 @@ data class CycleDay(
     val sex: SexActivity? = null,
     val ovulationTest: TestResult? = null,
     val pregnancyTest: TestResult? = null,
+    /** Markers logged in pregnancy mode. Nausea, headache, tiredness and swelling reuse the existing chips. */
+    val pregnancySymptoms: List<PregnancySymptom> = emptyList(),
 ) {
     /** False when nothing was recorded, so the day can be dropped from storage. */
     fun hasData(): Boolean =
@@ -39,7 +41,8 @@ data class CycleDay(
             (cervix != null && !cervix.isEmpty()) || moods.isNotEmpty() || pain.isNotEmpty() ||
             symptoms.isNotEmpty() || medication.isNotEmpty() || exercise.isNotEmpty() ||
             desire != null || !note.isNullOrBlank() || tags.isNotEmpty() ||
-            sex != null || ovulationTest != null || pregnancyTest != null
+            sex != null || ovulationTest != null || pregnancyTest != null ||
+            pregnancySymptoms.isNotEmpty()
 }
 
 enum class BleedingIntensity {
@@ -93,6 +96,10 @@ enum class Symptom {
     BRAIN_FOG,
     JOINT_PAIN,
     HEART_PALPITATIONS,
+}
+
+enum class PregnancySymptom {
+    HEARTBURN, POOR_SLEEP, FETAL_MOVEMENT
 }
 
 enum class Medication {

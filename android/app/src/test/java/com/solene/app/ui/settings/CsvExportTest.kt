@@ -13,6 +13,7 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
@@ -33,7 +34,7 @@ class CsvExportTest {
     fun csvExportPinsFullHeaderAndColumnOrder() {
         val header = buildCsvExport(emptyList(), emptyList()).lineSequence().first()
         assertEquals(
-            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise",
+            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise,pregnancy_symptoms",
             header,
         )
     }
@@ -46,7 +47,7 @@ class CsvExportTest {
             buildJsonExport(days, emptyList(), LocalDate.of(2026, 4, 10), "1.0.0"),
         ).jsonObject["cycle_days"]!!.jsonArray
 
-        assertEquals(20, csv.headers.size)
+        assertEquals(21, csv.headers.size)
         assertEquals(days.size, csv.rows.size)
 
         days.forEachIndexed { idx, day ->
@@ -77,6 +78,7 @@ class CsvExportTest {
             assertEquals(jsonStrings(jsonObj["medication"]), row["medication"]?.split(';'))
             assertEquals(jsonStrings(jsonObj["period_products"]), row["period_products"]?.split(';'))
             assertEquals(jsonStrings(jsonObj["exercise"]), row["exercise"]?.split(';'))
+            assertEquals(jsonStrings(jsonObj["pregnancy_symptoms"]), row["pregnancy_symptoms"]?.split(';'))
         }
 
         // Verify every constant of every enum appears in both CSV and JSON with identical spelling.
@@ -100,6 +102,7 @@ class CsvExportTest {
         assertAllConstantsExported(Symptom.entries) { it["symptoms"]!!.split(';') }
         assertAllConstantsExported(Medication.entries) { it["medication"]!!.split(';') }
         assertAllConstantsExported(Exercise.entries) { it["exercise"]!!.split(';') }
+        assertAllConstantsExported(PregnancySymptom.entries) { it["pregnancy_symptoms"]!!.split(';') }
         assertAllConstantsExported(DesireLevel.entries) { listOf(it["desire"]!!) }
         assertAllConstantsExported(SexActivity.entries) { listOf(it["sex"]!!) }
         assertAllConstantsExported(TestResult.entries) { listOf(it["ovulation_test"]!!) }

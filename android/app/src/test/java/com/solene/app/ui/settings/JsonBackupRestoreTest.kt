@@ -18,6 +18,7 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
@@ -292,6 +293,7 @@ internal fun allEnumCycleDays(): List<CycleDay> {
             sex = SexActivity.entries[i % SexActivity.entries.size],
             ovulationTest = TestResult.entries[i % TestResult.entries.size],
             pregnancyTest = TestResult.entries[(i + 1) % TestResult.entries.size],
+            pregnancySymptoms = slice(PregnancySymptom.entries, i),
         )
     }
 }

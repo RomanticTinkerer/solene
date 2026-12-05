@@ -22,6 +22,7 @@ import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
@@ -235,6 +236,7 @@ private data class StoredCycleDay(
     val sex: String? = null,
     val ovulationTest: String? = null,
     val pregnancyTest: String? = null,
+    val pregnancySymptoms: List<String> = emptyList(),
 )
 
 private inline fun <reified T : Enum<T>> String?.toEnumOrNull(): T? =
@@ -266,6 +268,7 @@ private fun StoredCycleDay.toCycleDay(): CycleDay? {
         sex = sex.toEnumOrNull<SexActivity>(),
         ovulationTest = ovulationTest.toEnumOrNull<TestResult>(),
         pregnancyTest = pregnancyTest.toEnumOrNull<TestResult>(),
+        pregnancySymptoms = pregnancySymptoms.mapNotNull { it.toEnumOrNull<PregnancySymptom>() },
     )
 }
 
@@ -292,6 +295,7 @@ private fun CycleDay.toStored() = StoredCycleDay(
     sex = sex?.name,
     ovulationTest = ovulationTest?.name,
     pregnancyTest = pregnancyTest?.name,
+    pregnancySymptoms = pregnancySymptoms.map { it.name },
 )
 
 /**
