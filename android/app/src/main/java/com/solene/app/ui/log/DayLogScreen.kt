@@ -109,7 +109,7 @@ fun DayLogScreen(
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard changes?") },
-            text = { Text("Your edits to this day have not been saved.") },
+            text = { Text("You haven't saved your changes to this day.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
@@ -133,7 +133,7 @@ fun DayLogScreen(
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear this day?") },
-            text = { Text("Everything logged for this date will be removed.") },
+            text = { Text("This removes everything you logged for this day.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
@@ -256,7 +256,7 @@ fun DayLogScreen(
                 onInfoClick = { activeArticleId = "mucus" },
             ) { style ->
                 SubLabel(
-                    "The most fertile sign of the day. Dry: feels dry. Nothing: no feeling, nothing seen. " +
+                    "Pick the most fertile sign you noticed today. Dry: feels dry. Nothing: no feeling, nothing seen. " +
                         "Moist: feels moist, nothing seen. Egg white includes a slippery feeling.",
                 )
                 ExpressiveChoiceChips(MucusQuality.entries, { it == uiState.mucus }, style, viewModel::toggleMucus)

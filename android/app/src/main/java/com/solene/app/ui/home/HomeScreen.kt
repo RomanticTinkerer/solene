@@ -138,9 +138,9 @@ fun HomeScreen(
             } else {
                 Text(
                     text = if (uiState.awaitingPostPregnancyPeriod) {
-                        "Pregnancy ended. Log your next period to resume cycle tracking."
+                        "Pregnancy ended. Log your next period to start tracking your cycle again."
                     } else {
-                        "Complete onboarding to see your personalized cycle"
+                        "Finish setup to see your cycle here"
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -183,7 +183,7 @@ fun HomeScreen(
                     overline = "Birth control",
                 ) {
                     Text(
-                        text = "Fertility estimates are off while on hormonal birth control",
+                        text = "Fertility estimates are off while you're on hormonal birth control",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -241,8 +241,8 @@ fun HomeScreen(
                 text = if (uiState.fertilityStatus?.pausedForBirthControl == true) {
                     "Period dates are estimates and not medical advice."
                 } else {
-                    "Period dates are estimates. Fertility status applies NFP (Sensiplan) rules to " +
-                        "what you log; it is not medical advice, so double-check it yourself."
+                    "Period dates are estimates. Fertility status uses NFP (Sensiplan) rules on " +
+                        "what you log. It isn't medical advice, so double-check it yourself."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -263,7 +263,7 @@ fun HomeScreen(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = if (uiState.todayLogged) "Edit today's log" else "Log Today",
+                text = if (uiState.todayLogged) "Edit today's log" else "Log today",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
