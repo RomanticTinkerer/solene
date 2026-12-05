@@ -227,6 +227,7 @@ fun DayLogScreen(
                             text = "Prefilled from Health Connect",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = viewModel::clearTemperaturePrefill) {
                             Text("Clear")

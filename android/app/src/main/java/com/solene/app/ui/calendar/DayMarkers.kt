@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.solene.app.ui.components.FitText
 
 internal enum class DayMarkerKind {
     PERIOD,
@@ -237,18 +238,20 @@ private fun DayMarkerBox(
             verticalArrangement = Arrangement.Center,
         ) {
             val dimFuture = onClick == null && kind == DayMarkerKind.PLAIN
-            Text(
+            FitText(
                 text = "$day",
                 style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f, fill = false),
                 fontWeight = if (isToday || kind != DayMarkerKind.PLAIN) FontWeight.Bold else FontWeight.Medium,
                 color = if (dimFuture) textColor.copy(alpha = 0.45f) else textColor,
             )
             if (weekLabel != null) {
-                Text(
+                FitText(
                     text = weekLabel,
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
                     fontWeight = FontWeight.SemiBold,
                     color = if (kind == DayMarkerKind.PLAIN) colors.primary else textColor,
+                    minFontSize = 6.sp,
                 )
             }
         }

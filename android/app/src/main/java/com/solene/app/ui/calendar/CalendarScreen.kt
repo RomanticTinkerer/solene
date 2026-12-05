@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.ui.components.FitText
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -187,13 +188,12 @@ private fun MonthNavigationHeader(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
+                FitText(
                     text = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()),
                     style = MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
                 )
                 Text(
                     text = month.year.toString(),
@@ -257,13 +257,13 @@ private fun WeekdayHeaderRow() {
             DayOfWeek.SUNDAY,
         )
         daysOfWeek.forEach { day ->
-            Text(
+            FitText(
                 text = day.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                 style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.weight(1f),
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
             )
         }
     }
