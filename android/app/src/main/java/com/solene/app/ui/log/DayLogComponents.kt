@@ -361,7 +361,7 @@ internal fun ExpressivePillChip(
         } else {
             null
         },
-        label = { Text(label) },
+        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier
             .animateContentSize(animationSpec = ExpressiveSectionSpring)
             .graphicsLayer {
@@ -410,7 +410,7 @@ internal fun StickySaveBar(
             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp)
+                .heightIn(min = 56.dp)
                 .graphicsLayer {
                     scaleX = scale
                     scaleY = scale

@@ -60,7 +60,7 @@ fun SoleneButtonXSmall(
 ) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.height(28.dp),
+        modifier = modifier.heightIn(min = 28.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
         content = content,
@@ -79,7 +79,7 @@ fun SoleneButtonSmall(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.height(34.dp),
+        modifier = modifier.heightIn(min = 34.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         content = content,
@@ -98,7 +98,7 @@ fun SoleneButtonMedium(
 ) {
     FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.height(42.dp),
+        modifier = modifier.heightIn(min = 42.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
         content = content,
@@ -117,7 +117,7 @@ fun SoleneButtonLarge(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.height(52.dp),
+        modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
         content = content,
@@ -257,6 +257,8 @@ fun SoleneSplitButton(
                 Text(
                     text = leadingText,
                     style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         },
@@ -342,11 +344,13 @@ fun StatRow(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 12.dp),
         )
     }
 }
