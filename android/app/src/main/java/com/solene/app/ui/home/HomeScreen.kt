@@ -392,7 +392,7 @@ private fun EveningCheckInCard(
             AssistChip(onClick = onQuickLogTired, label = { Text("Tired") })
             AssistChip(onClick = onQuickLogUnmotivated, label = { Text("Low motivation") })
         }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
         ) {
@@ -460,7 +460,7 @@ private fun CycleHero(
         }
         nextPeriodText?.let {
             Spacer(modifier = Modifier.height(12.dp))
-            Surface(shape = CircleShape, color = colors.tertiary, contentColor = colors.onTertiary) {
+            Surface(shape = RoundedCornerShape(24.dp), color = colors.tertiary, contentColor = colors.onTertiary) {
                 Row(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,

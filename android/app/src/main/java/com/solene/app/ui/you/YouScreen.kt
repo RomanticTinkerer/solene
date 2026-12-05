@@ -99,7 +99,7 @@ fun YouScreen(
         AlertDialog(
             onDismissRequest = { viewModel.dismissMenstruationImport() },
             title = { Text("Import periods") },
-            text = { Text(formatMenstruationImportSummary(preview)) },
+            text = { Text(formatMenstruationImportSummary(preview), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 if (preview.daysToImport.isNotEmpty()) {
                     TextButton(onClick = { viewModel.confirmMenstruationImport() }) {
@@ -402,7 +402,7 @@ fun YouScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileHeader(
     averageCycleLength: String,
@@ -440,7 +440,10 @@ private fun ProfileHeader(
         val pills = listOfNotNull(cycleSummary, periodSummary)
         if (pills.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 pills.forEachIndexed { index, text ->
                     val container = if (index == 0) {
                         MaterialTheme.colorScheme.secondaryContainer
@@ -790,11 +793,13 @@ private fun HealthVitalsGrid(
                     }",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
             } ?: Text(
                 text = "Tap refresh to sync",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
 
             IconButton(
@@ -858,6 +863,7 @@ private fun VitalTile(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (unit.isNotEmpty()) {
                         Text(

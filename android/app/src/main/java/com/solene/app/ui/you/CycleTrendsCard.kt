@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.healthconnect.CycleTrend
@@ -91,7 +92,7 @@ internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTr
                         .weight(1f)
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Resting HR", maxLines = 1)
+                    Text("Resting HR", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 ToggleButton(
                     checked = showTemperature,
@@ -107,7 +108,7 @@ internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTr
                         .weight(1f)
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Temperature", maxLines = 1)
+                    Text("Temperature", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))

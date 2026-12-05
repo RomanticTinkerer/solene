@@ -19,18 +19,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.Check
@@ -210,121 +214,125 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
                         .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f)),
                 )
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .systemBarsPadding()
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box(
+                // Centred when it fits, scrollable when large text pushes the keypad past the screen.
+                BoxWithConstraints(modifier = Modifier.fillMaxSize().systemBarsPadding()) {
+                    Column(
                         modifier = Modifier
-                            .size(64.dp)
-                            .clip(MaterialShapes.Pentagon.toShape())
-                            .background(MaterialTheme.colorScheme.primary),
-                        contentAlignment = Alignment.Center,
+                            .verticalScroll(rememberScrollState())
+                            .heightIn(min = maxHeight)
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(
-                            Icons.Outlined.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(30.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(MaterialShapes.Pentagon.toShape())
+                                .background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(30.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text(
+                            "Enter your PIN",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
                         )
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        "Enter your PIN",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    PinShapeDots(length = pin.length)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = when {
-                            waitMs > 0 -> "Too many wrong PINs. Try again in ${(waitMs + 999) / 1000} s."
-                            wrong -> "Wrong PIN"
-                            else -> ""
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.heightIn(min = 24.dp),
-                    )
-                    Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(18.dp))
+                        PinShapeDots(length = pin.length)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = when {
+                                waitMs > 0 -> "Too many wrong PINs. Try again in ${(waitMs + 999) / 1000} s."
+                                wrong -> "Wrong PIN"
+                                else -> ""
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.heightIn(min = 24.dp),
+                        )
+                        Spacer(Modifier.height(14.dp))
 
-                    listOf("123", "456", "789").forEach { row ->
-                        Row {
-                            row.forEach { digit ->
-                                PinPadKey(
-                                    shape = CircleShape,
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                    enabled = inputEnabled,
-                                    onClick = { if (pin.length < MAX_PIN) pin += digit; wrong = false },
-                                ) {
-                                    Text(
-                                        digit.toString(),
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                        listOf("123", "456", "789").forEach { row ->
+                            Row {
+                                row.forEach { digit ->
+                                    PinPadKey(
+                                        shape = CircleShape,
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        enabled = inputEnabled,
+                                        onClick = { if (pin.length < MAX_PIN) pin += digit; wrong = false },
+                                    ) {
+                                        Text(
+                                            digit.toString(),
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PinPadKey(
-                            shape = backspaceShape,
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            enabled = inputEnabled,
-                            onClick = { pin = pin.dropLast(1) },
-                        ) {
-                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Delete")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PinPadKey(
+                                shape = backspaceShape,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                enabled = inputEnabled,
+                                onClick = { pin = pin.dropLast(1) },
+                            ) {
+                                Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Delete")
+                            }
+                            PinPadKey(
+                                shape = CircleShape,
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                enabled = inputEnabled,
+                                onClick = { if (pin.length < MAX_PIN) pin += "0"; wrong = false },
+                            ) {
+                                Text(
+                                    "0",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            val submitEnabled = inputEnabled && pin.length >= MIN_PIN
+                            PinPadKey(
+                                shape = unlockShape,
+                                containerColor = if (submitEnabled) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                contentColor = if (submitEnabled) {
+                                    MaterialTheme.colorScheme.onPrimary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                },
+                                enabled = submitEnabled,
+                                onClick = ::submit,
+                            ) {
+                                Icon(Icons.Outlined.Check, contentDescription = "Unlock")
+                            }
                         }
-                        PinPadKey(
-                            shape = CircleShape,
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            enabled = inputEnabled,
-                            onClick = { if (pin.length < MAX_PIN) pin += "0"; wrong = false },
-                        ) {
-                            Text(
-                                "0",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                        val submitEnabled = inputEnabled && pin.length >= MIN_PIN
-                        PinPadKey(
-                            shape = unlockShape,
-                            containerColor = if (submitEnabled) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            contentColor = if (submitEnabled) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            },
-                            enabled = submitEnabled,
-                            onClick = ::submit,
-                        ) {
-                            Icon(Icons.Outlined.Check, contentDescription = "Unlock")
-                        }
-                    }
-                    if (canBiometric) {
-                        Spacer(Modifier.height(10.dp))
-                        TextButton(
-                            onClick = { promptBiometric(activity, ::unlock) },
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                        ) {
-                            Icon(Icons.Outlined.Fingerprint, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text("Use fingerprint or face")
+                        if (canBiometric) {
+                            Spacer(Modifier.height(10.dp))
+                            TextButton(
+                                onClick = { promptBiometric(activity, ::unlock) },
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            ) {
+                                Icon(Icons.Outlined.Fingerprint, contentDescription = null)
+                                Spacer(Modifier.size(8.dp))
+                                Text("Use fingerprint or face")
+                            }
                         }
                     }
                 }
