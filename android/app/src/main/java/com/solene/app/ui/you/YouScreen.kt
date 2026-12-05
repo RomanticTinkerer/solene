@@ -200,13 +200,13 @@ fun YouScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Health Library",
+                            text = "Health library",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            text = "Offline cycle and symptom information",
+                            text = "Offline articles on cycles and symptoms",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                         )
@@ -224,7 +224,7 @@ fun YouScreen(
             // Personal Info card
             val fieldShape = RoundedCornerShape(16.dp)
             SectionCard(
-                title = "Personal Info",
+                title = "Personal info",
                 icon = Icons.Outlined.Person,
                 badgeShape = MaterialShapes.Cookie4Sided.toShape(),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -259,7 +259,7 @@ fun YouScreen(
                 OutlinedTextField(
                     value = uiState.birthDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy")) ?: "",
                     onValueChange = {},
-                    label = { Text("Birth Date") },
+                    label = { Text("Birth date") },
                     readOnly = true,
                     enabled = false,
                     shape = fieldShape,
@@ -295,7 +295,7 @@ fun YouScreen(
 
             // Cycle Preferences card
             SectionCard(
-                title = "Cycle Preferences",
+                title = "Cycle preferences",
                 icon = Icons.Outlined.Loop,
                 badgeShape = MaterialShapes.Clover8Leaf.toShape(),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -306,7 +306,7 @@ fun YouScreen(
                 OutlinedTextField(
                     value = uiState.averageCycleLength,
                     onValueChange = { viewModel.updateCycleLength(it) },
-                    label = { Text("Average Cycle Length (days)") },
+                    label = { Text("Average cycle length (days)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = fieldShape,
@@ -319,7 +319,7 @@ fun YouScreen(
                 OutlinedTextField(
                     value = uiState.averagePeriodLength,
                     onValueChange = { viewModel.updatePeriodLength(it) },
-                    label = { Text("Average Period Length (days)") },
+                    label = { Text("Average period length (days)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = fieldShape,
@@ -348,7 +348,7 @@ fun YouScreen(
 
             // Partner Links card (placeholder)
             SectionCard(
-                title = "Partner Links",
+                title = "Partner links",
                 icon = Icons.Outlined.Link,
                 badgeShape = MaterialShapes.Puffy.toShape(),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -430,7 +430,7 @@ private fun ProfileHeader(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Your Profile",
+            text = "Your profile",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
         )
@@ -490,7 +490,7 @@ private fun HealthVitalsCard(
     onRefresh: () -> Unit,
 ) {
     SectionCard(
-        title = "Health Vitals",
+        title = "Health vitals",
         icon = Icons.Outlined.MonitorHeart,
         badgeShape = MaterialShapes.Heart.toShape(),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -578,7 +578,7 @@ private fun HealthVitalsCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Allow basal temperature to prefill day log",
+                                text = "Prefill basal temperature in the day log",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
@@ -674,7 +674,7 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.Outlined.FavoriteBorder,
-                label = "Heart Rate",
+                label = "Heart rate",
                 value = vitals.heartRate?.let { "$it" },
                 unit = "bpm",
                 badgeShape = MaterialShapes.Heart.toShape(),
@@ -700,7 +700,7 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.Outlined.Thermostat,
-                label = "Body Temp",
+                label = "Body temp",
                 value = vitals.bodyTemperature?.let { "%.1f".format(it) },
                 unit = "°C",
                 badgeShape = MaterialShapes.Sunny.toShape(),
@@ -726,7 +726,7 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.Outlined.Speed,
-                label = "Blood Pressure",
+                label = "Blood pressure",
                 value = if (vitals.systolicBp != null && vitals.diastolicBp != null) {
                     "%.0f/%.0f".format(vitals.systolicBp, vitals.diastolicBp)
                 } else null,
@@ -754,7 +754,7 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
-                label = "Steps Today",
+                label = "Steps today",
                 value = vitals.stepsToday?.let { "%,d".format(it) },
                 unit = "",
                 badgeShape = MaterialShapes.VerySunny.toShape(),

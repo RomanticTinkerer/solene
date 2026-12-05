@@ -75,7 +75,7 @@ fun StatsScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Text(
-            text = "Time Range",
+            text = "Time range",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -184,7 +184,7 @@ private fun DetailsCard(stats: CycleStats) {
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
                 Text(
-                    text = "Cycle Details",
+                    text = "Cycle details",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,

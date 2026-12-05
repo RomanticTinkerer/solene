@@ -119,7 +119,7 @@ class YouViewModel @Inject constructor(
                     loadMenstruationImportPreview()
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        snackbarMessage = "Menstruation permission is needed to import periods",
+                        snackbarMessage = "Allow menstruation access to import periods",
                     )
                 }
             }
@@ -301,7 +301,7 @@ class YouViewModel @Inject constructor(
             }
             if (cycleLen !in 18..60 || periodLen !in 1..10) {
                 _uiState.value = _uiState.value.copy(
-                    snackbarMessage = "Cycle length must be 18–60 days and period length 1–10 days",
+                    snackbarMessage = "Cycle length must be 18 to 60 days and period length 1 to 10 days",
                 )
                 return@launch
             }
