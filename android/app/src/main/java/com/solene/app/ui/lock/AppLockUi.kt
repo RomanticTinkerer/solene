@@ -489,7 +489,7 @@ private fun SetPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
                 PinField(pin, { pin = it }, "PIN, 4 to 8 digits")
                 PinField(again, { again = it }, "Enter it again", error = "PINs don't match".takeIf { mismatch })
                 Text(
-                    "If you forget your PIN you will need to clear the app's data.",
+                    "If you forget your PIN, you'll need to clear the app's data.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
