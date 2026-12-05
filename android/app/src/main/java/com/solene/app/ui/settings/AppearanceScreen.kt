@@ -137,7 +137,7 @@ fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
         }
 
         if (appearance.preset != null) {
-            PresetPicker(appearance.preset) { preset -> viewModel.update { it.copy(preset = preset) } }
+            PresetPicker(appearance, viewModel::update)
         } else {
             SeedSettings(appearance, dark, viewModel::update)
         }

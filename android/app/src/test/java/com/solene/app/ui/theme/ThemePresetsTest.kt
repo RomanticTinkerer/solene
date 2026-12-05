@@ -1,6 +1,8 @@
 package com.solene.app.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.CustomPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +19,29 @@ class ThemePresetsTest {
                 problems(s).map { "${preset.name} $it" }
         }
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun awkwardCustomPalettesStayReadable() {
+        val white = 0xFFFFFFFF.toInt()
+        val black = 0xFF000000.toInt()
+        val grey = 0xFF777777.toInt()
+        val palettes = listOf(
+            CustomPalette(0xFFFFFDF0.toInt(), 0xFFFFF59D.toInt(), 0xFFFFF9C4.toInt(), 0xFFFFFFE0.toInt()),
+            CustomPalette(black, black, black, black),
+            CustomPalette(white, white, white, white),
+            CustomPalette(grey, grey, grey, grey),
+        )
+        val failures = palettes.flatMap { custom -> problems(custom.palette().colorScheme()).map { "$custom $it" } }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun customFallsBackToMochaWhenNothingIsStored() {
+        val appearance = Appearance(preset = ThemePreset.Custom)
+        assertEquals(ThemePreset.CatppuccinMocha.palette, appearance.palette())
+        val custom = ThemePreset.Dracula.palette.toCustom()
+        assertEquals(ThemePreset.Dracula.palette.background, appearance.copy(custom = custom).palette()?.background)
     }
 
     @Test

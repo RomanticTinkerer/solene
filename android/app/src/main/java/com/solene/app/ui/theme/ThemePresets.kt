@@ -6,7 +6,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.CustomPalette
 import kotlin.math.max
 import kotlin.math.min
 
@@ -91,10 +93,38 @@ enum class ThemePreset(val label: String, val palette: Palette) {
         "Everforest",
         Palette(true, c(0x2D353B), c(0x343F44), c(0x3D484D), c(0xD3C6AA), lerp(c(0xD3C6AA), c(0x2D353B), 0.35f), c(0xA7C080), c(0x7FBBB3), c(0xD699B6), c(0xE67E80)),
     ),
+
+    /** The user's own colours from [Appearance.custom]. This palette is only the fallback. */
+    Custom("Custom", CatppuccinMocha.palette),
 }
 
 /** The named theme's palette, or null when the seed colour engine is in charge. */
-fun Appearance.palette(): Palette? = preset?.palette
+fun Appearance.palette(): Palette? =
+    if (preset == ThemePreset.Custom) custom?.palette() ?: preset.palette else preset?.palette
+
+/** Text and surfaces come from the background, so whatever the user picks stays readable. */
+fun CustomPalette.palette(): Palette {
+    val picked = Color(background)
+    val dark = contrast(Color.White, picked) >= contrast(Color.Black, picked)
+    val far = if (dark) Color.White else Color.Black
+    // A mid grey leaves no room for text on the darker card steps, so lighten or darken it a little.
+    val bg = nudge(picked, if (dark) Color.Black else Color.White, 7.0, listOf(far))
+    val text = lerp(bg, far, 0.88f)
+    return Palette(
+        dark = dark,
+        background = bg,
+        surface = lerp(bg, text, 0.06f),
+        surfaceHigh = lerp(bg, text, 0.12f),
+        text = text,
+        muted = lerp(text, bg, 0.3f),
+        primary = Color(primary),
+        secondary = Color(secondary),
+        tertiary = Color(tertiary),
+        error = if (dark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A),
+    )
+}
+
+fun Palette.toCustom() = CustomPalette(background.toArgb(), primary.toArgb(), secondary.toArgb(), tertiary.toArgb())
 
 /** WCAG contrast ratio, 1 to 21. */
 fun contrast(a: Color, b: Color): Double {

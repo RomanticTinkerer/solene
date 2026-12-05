@@ -1,6 +1,33 @@
 package com.solene.app.ui.settings
 
+import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.CustomPalette
+import com.solene.app.ui.theme.SeedSwatches
+import com.solene.app.ui.theme.palette
+import com.solene.app.ui.theme.toCustom
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -47,9 +74,9 @@ private val Families = listOf(
     "More" to listOf(ThemePreset.Dracula, ThemePreset.TokyoNight, ThemePreset.Everforest),
 )
 
-/** Named themes grouped by family, two tiles a row. */
+/** Named themes grouped by family, two tiles a row, then the user's own palette. */
 @Composable
-internal fun PresetPicker(selected: ThemePreset, onSelect: (ThemePreset) -> Unit) {
+internal fun PresetPicker(appearance: Appearance, update: ((Appearance) -> Appearance) -> Unit) {
     Families.forEach { (family, presets) ->
         Section(family) {
             presets.chunked(2).forEach { pair ->
@@ -59,14 +86,181 @@ internal fun PresetPicker(selected: ThemePreset, onSelect: (ThemePreset) -> Unit
                             name = preset.label.removePrefix(family).trim().ifEmpty { preset.label },
                             label = preset.label,
                             palette = preset.palette,
-                            selected = preset == selected,
-                            onClick = { onSelect(preset) },
+                            selected = preset == appearance.preset,
+                            onClick = { update { it.copy(preset = preset) } },
                             modifier = Modifier.weight(1f),
                         )
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+    }
+
+    // Until the user edits it, the custom palette starts as a copy of the theme they're on.
+    val custom = appearance.custom ?: appearance.palette()?.toCustom() ?: return
+    Section("Custom") {
+        PresetTile(
+            name = "Custom",
+            label = "Custom palette",
+            palette = custom.palette(),
+            selected = appearance.preset == ThemePreset.Custom,
+            onClick = { update { it.copy(preset = ThemePreset.Custom, custom = it.custom ?: it.palette()?.toCustom()) } },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (appearance.preset == ThemePreset.Custom) {
+            CustomPaletteEditor(custom) { edited -> update { it.copy(custom = edited) } }
+        }
+    }
+}
+
+/** Light or dark base, then the four colours the user can set. Everything else is derived. */
+@Composable
+private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette) -> Unit) {
+    Choice(
+        options = listOf(false to "Light", true to "Dark"),
+        selected = custom.palette().dark,
+        onSelect = { dark ->
+            val base = if (dark) ThemePreset.CatppuccinMocha else ThemePreset.CatppuccinLatte
+            onChange(custom.copy(background = base.palette.background.toArgb()))
+        },
+    )
+    val colors = listOf<Triple<String, Int, (Int) -> CustomPalette>>(
+        Triple("Background", custom.background) { custom.copy(background = it) },
+        Triple("Primary", custom.primary) { custom.copy(primary = it) },
+        Triple("Secondary", custom.secondary) { custom.copy(secondary = it) },
+        Triple("Tertiary", custom.tertiary) { custom.copy(tertiary = it) },
+    )
+    var editing by remember { mutableStateOf<Int?>(null) }
+    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+        colors.forEachIndexed { index, (name, argb) ->
+            ColorButton(name, Color(argb)) { editing = index }
+        }
+    }
+    editing?.let { index ->
+        val (name, argb, set) = colors[index]
+        ColorPickerDialog(
+            title = name,
+            initial = Color(argb),
+            onDismiss = { editing = null },
+            onPick = {
+                editing = null
+                onChange(set(it.toArgb()))
+            },
+        )
+    }
+}
+
+/** A labelled colour circle that opens the picker. */
+@Composable
+internal fun ColorButton(name: String, color: Color, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClickLabel = "Change colour", onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "$name, #${color.toHex()}" }
+            .padding(6.dp),
+    ) {
+        Box(Modifier.size(44.dp).border(1.dp, c.outline, CircleShape).padding(3.dp).background(color, CircleShape))
+        Text(name, style = MaterialTheme.typography.labelMedium, color = c.onSurface)
+    }
+}
+
+/** Six hex digits, with or without a leading #. Anything else is null. */
+fun parseHex(text: String): Color? {
+    val digits = text.trim().removePrefix("#")
+    if (digits.length != 6 || !digits.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) return null
+    return Color(0xFF000000 or digits.toLong(16))
+}
+
+fun Color.toHex(): String = "%06X".format(toArgb() and 0xFFFFFF)
+
+/** Hue, saturation and brightness sliders, a hex field and quick swatches. */
+@Composable
+internal fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> Unit, onPick: (Color) -> Unit) {
+    val start = remember { FloatArray(3).also { AndroidColor.colorToHSV(initial.toArgb(), it) } }
+    var hue by remember { mutableFloatStateOf(start[0]) }
+    var sat by remember { mutableFloatStateOf(start[1]) }
+    var value by remember { mutableFloatStateOf(start[2]) }
+    var hex by remember { mutableStateOf(initial.toHex()) }
+    val color = Color.hsv(hue, sat, value)
+
+    fun setHsv(h: Float = hue, s: Float = sat, v: Float = value, keepHex: Boolean = false) {
+        hue = h.coerceIn(0f, 360f)
+        sat = s.coerceIn(0f, 1f)
+        value = v.coerceIn(0f, 1f)
+        if (!keepHex) hex = Color.hsv(hue, sat, value).toHex()
+    }
+    fun setColor(picked: Color, keepHex: Boolean = false) {
+        val hsv = FloatArray(3).also { AndroidColor.colorToHSV(picked.toArgb(), it) }
+        setHsv(hsv[0], hsv[1], hsv[2], keepHex)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        confirmButton = { TextButton(onClick = { onPick(color) }) { Text("Done") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(64.dp).clip(MaterialTheme.shapes.large).background(color))
+                    OutlinedTextField(
+                        value = hex,
+                        onValueChange = { text ->
+                            hex = text.take(7)
+                            parseHex(hex)?.let { setColor(it, keepHex = true) }
+                        },
+                        label = { Text("Hex") },
+                        prefix = { Text("#") },
+                        singleLine = true,
+                        isError = parseHex(hex) == null,
+                        supportingText = if (parseHex(hex) == null) {
+                            { Text("6 digits, like FF79C6") }
+                        } else {
+                            null
+                        },
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
+                    )
+                }
+                GradientSlider("Hue", hue / 360f, Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f, 1f, 1f) })) {
+                    setHsv(h = it * 360f)
+                }
+                GradientSlider("Saturation", sat, Brush.horizontalGradient(listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)))) {
+                    setHsv(s = it)
+                }
+                GradientSlider("Brightness", value, Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, sat, 1f)))) {
+                    setHsv(v = it)
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(SeedSwatches) { (name, swatch) ->
+                        Swatch(swatch, name, selected = swatch.toArgb() == color.toArgb()) { setColor(swatch) }
+                    }
+                }
+            }
+        },
+    )
+}
+
+/** A slider drawn over a gradient track that shows what moving it does. */
+@Composable
+private fun GradientSlider(label: String, value: Float, track: Brush, onChange: (Float) -> Unit) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(14.dp).clip(CircleShape).background(track))
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                colors = SliderDefaults.colors(activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent),
+                modifier = Modifier.semantics { contentDescription = label },
+            )
         }
     }
 }

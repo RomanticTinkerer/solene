@@ -72,4 +72,14 @@ class UserPreferencesAppearanceTest {
         store.edit { it[PreferenceKeys.THEME_PRESET] = "Monokai" }
         assertEquals(null, repo.userProfile.first().appearance.preset)
     }
+
+    @Test
+    fun customPaletteRoundTripsAndBadJsonIsDropped() = withStore { repo, store ->
+        val custom = CustomPalette(0xFF1E1E2E.toInt(), 0xFFCBA6F7.toInt(), 0xFFF5C2E7.toInt(), 0xFF94E2D5.toInt())
+        repo.updateAppearance { it.copy(preset = ThemePreset.Custom, custom = custom) }
+        assertEquals(custom, repo.userProfile.first().appearance.custom)
+
+        store.edit { it[PreferenceKeys.CUSTOM_PALETTE] = "{not json" }
+        assertEquals(null, repo.userProfile.first().appearance.custom)
+    }
 }

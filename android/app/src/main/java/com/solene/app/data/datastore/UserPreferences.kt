@@ -189,6 +189,7 @@ object PreferenceKeys {
     val PURE_BLACK = booleanPreferencesKey("pure_black")
     val THEME_SEED = intPreferencesKey("theme_seed")
     val THEME_PRESET = stringPreferencesKey("theme_preset")
+    val CUSTOM_PALETTE = stringPreferencesKey("custom_palette")
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -706,6 +707,7 @@ class UserPreferencesRepository(
             prefs[PreferenceKeys.PURE_BLACK] = appearance.pureBlack
             prefs.setOrRemove(PreferenceKeys.THEME_SEED, appearance.seed)
             prefs.setOrRemove(PreferenceKeys.THEME_PRESET, appearance.preset?.name)
+            prefs.setOrRemove(PreferenceKeys.CUSTOM_PALETTE, appearance.custom?.let { json.encodeToString(it) })
         }
     }
 }
@@ -731,7 +733,13 @@ data class Appearance(
     val seed: Int? = null,
     /** A named theme like Catppuccin Mocha. It replaces the seed engine while set. */
     val preset: ThemePreset? = null,
+    /** The user's own palette, shown when [preset] is Custom. Kept while other presets are tried. */
+    val custom: CustomPalette? = null,
 )
+
+/** ARGB colours the user picked. Text, surfaces and on-colours are derived from them. */
+@Serializable
+data class CustomPalette(val background: Int, val primary: Int, val secondary: Int, val tertiary: Int)
 
 /** Unknown stored names fall back to the defaults. */
 private fun Preferences.appearance() = Appearance(
@@ -741,6 +749,7 @@ private fun Preferences.appearance() = Appearance(
     pureBlack = this[PreferenceKeys.PURE_BLACK] ?: false,
     seed = this[PreferenceKeys.THEME_SEED],
     preset = this[PreferenceKeys.THEME_PRESET].toEnumOrNull<ThemePreset>(),
+    custom = this[PreferenceKeys.CUSTOM_PALETTE]?.let { runCatching { json.decodeFromString<CustomPalette>(it) }.getOrNull() },
 )
 
 private fun <T> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T?) {
