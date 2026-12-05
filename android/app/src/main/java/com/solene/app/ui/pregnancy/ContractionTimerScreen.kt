@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,6 +62,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.pregnancy.ContractionStats
+import com.solene.app.ui.components.FitText
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -138,7 +141,7 @@ fun ContractionTimerScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.weight(1f).semantics { heading() },
                 )
                 if (uiState.canStartNewSession) {
                     TextButton(
@@ -294,7 +297,7 @@ private fun HeroTimerCard(
                 color = contentColor.copy(alpha = 0.8f),
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
+            FitText(
                 text = formattedClock,
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 56.sp,
@@ -339,7 +342,7 @@ private fun HeroTimerCard(
                     modifier = Modifier.size(40.dp),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                FitText(
                     text = if (isActive) "Stop" else "Start",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -430,7 +433,7 @@ private fun MetricColumn(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AlertRuleCard(
     rule: ContractionAlertRule?,
@@ -477,7 +480,7 @@ private fun AlertRuleCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
                     onClick = onEditClick,
                     shape = PregnancyPillShape,
@@ -534,10 +537,11 @@ private fun ContractionRowCard(
                     .background(
                         if (isActive) MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.primaryContainer,
-                    ),
+                    )
+                    .padding(4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                FitText(
                     text = "#$number",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,

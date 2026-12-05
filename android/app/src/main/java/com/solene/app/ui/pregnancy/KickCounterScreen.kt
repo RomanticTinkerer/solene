@@ -49,6 +49,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
+import com.solene.app.ui.components.FitText
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 
@@ -206,11 +207,12 @@ private fun IdleSessionCard(
                     modifier = Modifier.size(40.dp),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                FitText(
                     text = "Start session",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
             }
         }
@@ -293,10 +295,12 @@ private fun ActiveSessionCard(
                     modifier = Modifier.size(40.dp),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
+                FitText(
                     text = "+1 movement",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
                 )
             }
             Spacer(modifier = Modifier.height(18.dp))

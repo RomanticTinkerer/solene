@@ -1,7 +1,8 @@
 package com.solene.app.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -31,7 +32,7 @@ import com.solene.app.data.pregnancy.PregnancyWeeks
 import com.solene.app.ui.components.ExpressiveCard
 
 /** Card on Home showing week-by-week fetal size, body changes, and browsing controls. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PregnancyWeekCard(
     currentWeek: Int,
@@ -66,7 +67,7 @@ fun PregnancyWeekCard(
         WeekDetailLine(label = "Baby", text = entry.baby)
         WeekDetailLine(label = "You", text = entry.you)
         entry.tip?.let { WeekDetailLine(label = "Tip", text = it) }
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
