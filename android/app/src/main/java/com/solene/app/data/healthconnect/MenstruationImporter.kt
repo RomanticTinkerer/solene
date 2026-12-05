@@ -42,6 +42,31 @@ fun mapMenstruationFlow(flow: Int): BleedingIntensity = when (flow) {
 }
 
 /**
+ * Reverse of [mapMenstruationFlow], so a written day reads back as the same intensity.
+ * Spotting and excluded bleeds are not period flow, so they have no record (null).
+ */
+fun menstruationFlowFor(day: CycleDay?): Int? {
+    if (day == null || day.bleedingExcluded) return null
+    return when (day.bleeding) {
+        BleedingIntensity.LIGHT -> MenstruationFlowRecord.FLOW_LIGHT
+        BleedingIntensity.MEDIUM -> MenstruationFlowRecord.FLOW_MEDIUM
+        BleedingIntensity.HEAVY -> MenstruationFlowRecord.FLOW_HEAVY
+        BleedingIntensity.SPOTTING, null -> null
+    }
+}
+
+/** One Health Connect change after a day is saved. A null [flow] deletes Solene's record for [date]. */
+data class MenstruationWriteBack(val date: LocalDate, val flow: Int?)
+
+/** Null when write-back is off or the day's flow did not change. */
+fun planMenstruationWriteBack(enabled: Boolean, previous: CycleDay?, updated: CycleDay): MenstruationWriteBack? {
+    if (!enabled) return null
+    val flow = menstruationFlowFor(updated)
+    if (flow == menstruationFlowFor(previous)) return null
+    return MenstruationWriteBack(updated.date, flow)
+}
+
+/**
  * Maps Health Connect flow and period records into candidate [CycleDay] entries
  * without overwriting any date that already has logged data in [existingDays].
  */

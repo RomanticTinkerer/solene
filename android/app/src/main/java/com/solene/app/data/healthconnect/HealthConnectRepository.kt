@@ -7,6 +7,7 @@ import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.feature.ExperimentalFeatureAvailabilityApi
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.*
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -52,6 +53,8 @@ class HealthConnectRepository(private val context: Context) {
             HealthPermission.getReadPermission(BasalBodyTemperatureRecord::class)
         val MENSTRUATION_PERMISSION =
             HealthPermission.getReadPermission(MenstruationFlowRecord::class)
+        val MENSTRUATION_WRITE_PERMISSION =
+            HealthPermission.getWritePermission(MenstruationFlowRecord::class)
         val STEPS_PERMISSION =
             HealthPermission.getReadPermission(StepsRecord::class)
         val WEIGHT_PERMISSION =
@@ -117,6 +120,42 @@ class HealthConnectRepository(private val context: Context) {
         }
     }
 
+    suspend fun hasMenstruationWritePermission(): Boolean {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
+        return try {
+            MENSTRUATION_WRITE_PERMISSION in getClient().permissionController.getGrantedPermissions()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Writes or deletes Solene's own flow record for one day. The fixed clientRecordId makes a
+     * rewrite replace the old record instead of adding a second one. Never throws, so logging
+     * a day keeps working when Health Connect is missing or denied.
+     */
+    suspend fun writeMenstruationFlow(change: MenstruationWriteBack) {
+        if (!hasMenstruationWritePermission()) return
+        try {
+            val id = "solene-flow-${change.date}"
+            if (change.flow == null) {
+                getClient().deleteRecords(MenstruationFlowRecord::class, emptyList(), listOf(id))
+            } else {
+                // Noon keeps the record on the same date when the importer maps it back.
+                val time = change.date.atTime(12, 0).atZone(ZoneId.systemDefault())
+                val metadata = Metadata(
+                    clientRecordId = id,
+                    clientRecordVersion = System.currentTimeMillis(),
+                    recordingMethod = Metadata.RECORDING_METHOD_MANUAL_ENTRY,
+                )
+                getClient().insertRecords(
+                    listOf(MenstruationFlowRecord(time.toInstant(), time.offset, change.flow, metadata)),
+                )
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     suspend fun hasWeightPermission(): Boolean {
         if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
         return try {
@@ -142,15 +181,17 @@ class HealthConnectRepository(private val context: Context) {
 
     /**
      * Reads all [MenstruationFlowRecord] and [MenstruationPeriodRecord] entries accessible
-     * to Solene. Returns empty lists when permission is missing.
+     * to Solene, minus the ones Solene wrote itself so write-back never comes back as an import.
+     * Returns empty lists when permission is missing.
      */
     suspend fun readMenstruationRecords(): Pair<List<MenstruationFlowSample>, List<MenstruationPeriodSample>> {
         if (!hasMenstruationPermission()) return emptyList<MenstruationFlowSample>() to emptyList()
         val client = getClient()
         val range = TimeRangeFilter.between(Instant.EPOCH, Instant.now().plus(1, ChronoUnit.DAYS))
-        val flows = readAllRecords(client, MenstruationFlowRecord::class, range).map {
-            MenstruationFlowSample(it.time, it.zoneOffset, it.flow)
-        }
+        val ownPackage = context.packageName
+        val flows = readAllRecords(client, MenstruationFlowRecord::class, range)
+            .filter { it.metadata.dataOrigin.packageName != ownPackage }
+            .map { MenstruationFlowSample(it.time, it.zoneOffset, it.flow) }
         val periods = readAllRecords(client, MenstruationPeriodRecord::class, range).map {
             MenstruationPeriodSample(it.startTime, it.startZoneOffset, it.endTime, it.endZoneOffset)
         }

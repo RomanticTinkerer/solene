@@ -5,6 +5,8 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.fertility.FertilityRules
 import com.solene.app.data.fertility.FertilitySigns
+import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.healthconnect.planMenstruationWriteBack
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.CyclePrediction
 import com.solene.app.data.prediction.CyclePredictionEngine
@@ -35,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -53,6 +56,7 @@ class UserCycleRepository @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val predictionEngine: CyclePredictionEngine,
     private val clock: SoleneClock,
+    private val healthConnect: HealthConnectRepository? = null,
 ) : CycleRepository {
 
     private data class Snapshot(
@@ -353,6 +357,9 @@ class UserCycleRepository @Inject constructor(
         }
         snapshot.value = buildSnapshot(profile, updated)
         userPrefs.saveLoggedCycleDays(updated)
+        // Runs after the save and never throws, so Health Connect can't break logging.
+        planMenstruationWriteBack(profile.healthConnectWritePeriods, days.find { it.date == day.date }, day)
+            ?.let { change -> withTimeoutOrNull(5_000) { healthConnect?.writeMenstruationFlow(change) } }
     }
 
     override suspend fun saveMissingCycleDays(days: List<CycleDay>): Int {

@@ -69,6 +69,8 @@ data class UserProfile(
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: String = "07:00 PM",
     val discreetNotifications: Boolean = true,
+    /** Opt-in: copy logged bleeding days to Health Connect. */
+    val healthConnectWritePeriods: Boolean = false,
     val stepGoal: Int? = null,
     val wellbeingDismissedDate: LocalDate? = null,
     val exportFormat: String = "CSV",
@@ -161,6 +163,7 @@ object PreferenceKeys {
     val WELLBEING_CHECK_ENABLED = booleanPreferencesKey("wellbeing_check_enabled")
     val WELLBEING_CHECK_TIME = stringPreferencesKey("wellbeing_check_time")
     val DISCREET_NOTIFICATIONS = booleanPreferencesKey("discreet_notifications")
+    val HEALTH_CONNECT_WRITE_PERIODS = booleanPreferencesKey("hc_write_periods")
     val STEP_GOAL = intPreferencesKey("step_goal")
     val WELLBEING_DISMISSED_DATE = stringPreferencesKey("wellbeing_dismissed_date")
     val EXPORT_FORMAT = stringPreferencesKey("export_format")
@@ -319,6 +322,7 @@ class UserPreferencesRepository(
             wellbeingCheckEnabled = prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] ?: false,
             wellbeingCheckTime = prefs[PreferenceKeys.WELLBEING_CHECK_TIME] ?: "07:00 PM",
             discreetNotifications = prefs[PreferenceKeys.DISCREET_NOTIFICATIONS] ?: true,
+            healthConnectWritePeriods = prefs[PreferenceKeys.HEALTH_CONNECT_WRITE_PERIODS] ?: false,
             stepGoal = prefs[PreferenceKeys.STEP_GOAL],
             wellbeingDismissedDate = prefs[PreferenceKeys.WELLBEING_DISMISSED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
@@ -506,6 +510,12 @@ class UserPreferencesRepository(
     suspend fun updateDiscreetNotifications(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.DISCREET_NOTIFICATIONS] = enabled
+        }
+    }
+
+    suspend fun updateHealthConnectWritePeriods(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.HEALTH_CONNECT_WRITE_PERIODS] = enabled
         }
     }
 
