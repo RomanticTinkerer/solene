@@ -177,7 +177,7 @@ fun SettingsScreen(
             text = {
                 val summary = restoreSummary(backup.days.size, backup.pregnancies.size)
                 Text(
-                    "Restore $summary from this backup? Days already logged on the same dates will be replaced.",
+                    "Restore $summary from this backup? This replaces any days you've already logged on the same dates.",
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             },
@@ -252,9 +252,9 @@ fun SettingsScreen(
             title = {
                 Text(
                     when (target) {
-                        TimePickerTarget.WELLBEING -> "Set Check Time"
-                        TimePickerTarget.PILL -> "Set Pill Time"
-                        TimePickerTarget.REMINDER -> "Set Reminder Time"
+                        TimePickerTarget.WELLBEING -> "Set check time"
+                        TimePickerTarget.PILL -> "Set pill time"
+                        TimePickerTarget.REMINDER -> "Set reminder time"
                     },
                 )
             },
@@ -432,7 +432,7 @@ fun SettingsScreen(
                 TextButton(onClick = { viewModel.togglePrivacyDialog() }) { Text("Close") }
             },
             icon = { Icon(Icons.Outlined.PrivacyTip, contentDescription = null) },
-            title = { Text("Privacy Policy") },
+            title = { Text("Privacy policy") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
@@ -442,13 +442,12 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Solene stores all your cycle data locally on your device. " +
-                            "No data is sent to any server, cloud service, or third party.\n\n" +
-                            "• All tracking data is stored in local app storage\n" +
-                            "• No analytics or tracking SDKs are included\n" +
-                            "• No internet permission is required\n" +
-                            "• Export is manual and under your full control\n\n" +
-                            "You own your data. Always.",
+                        "Solene keeps all your cycle data on your device. It never sends anything " +
+                            "to a server, cloud service or third party.\n\n" +
+                            "• Everything you log is saved in the app's own storage\n" +
+                            "• There are no analytics or tracking SDKs\n" +
+                            "• The app has no internet permission, so it can't send anything anywhere\n" +
+                            "• Your data only leaves the app when you export it yourself",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -815,7 +814,7 @@ fun SettingsScreen(
         SettingsSection(title = "Data", tone = Tone.Primary) {
             SettingsRow(
                 icon = Icons.Outlined.FileDownload,
-                title = "Export Data",
+                title = "Export data",
                 subtitle = "Format: ${uiState.exportFormat.label}",
                 trailing = {
                     SoleneSplitButton(
@@ -876,7 +875,7 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Outlined.PrivacyTip,
-                title = "Privacy Policy",
+                title = "Privacy policy",
                 subtitle = "Your data stays on your device",
                 onClick = { viewModel.togglePrivacyDialog() },
             )
