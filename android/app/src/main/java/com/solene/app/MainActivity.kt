@@ -36,7 +36,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
-import com.solene.app.data.datastore.Appearance
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.navigation.SoleneNavGraph
@@ -99,9 +98,10 @@ class MainActivity : FragmentActivity() {
 
             val locked = appLock?.enabled == true && !AppLockSession.unlocked
 
-            val appearance by remember {
+            // Null until loaded, so the theme doesn't fade in from the defaults at every launch.
+            val appearance = remember {
                 userPrefsRepo.userProfile.map { it.appearance }.distinctUntilChanged()
-            }.collectAsStateWithLifecycle(initialValue = Appearance())
+            }.collectAsStateWithLifecycle(initialValue = null).value ?: return@setContent
             val dark = appearance.isDark()
             // Bar icons follow the app's own light or dark choice, not only the system's.
             LaunchedEffect(dark) {
