@@ -56,7 +56,7 @@ fun ArticleContent(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "This information could not be loaded.",
+                text = "This article couldn't be loaded.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

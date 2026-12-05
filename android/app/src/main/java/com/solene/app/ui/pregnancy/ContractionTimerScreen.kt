@@ -201,7 +201,7 @@ fun ContractionTimerScreen(
 
         item(key = "disclaimer") {
             Text(
-                text = "Personal log, not medical advice. Contact your midwife or doctor with questions.",
+                text = "This is a personal log, not medical advice. Ask your midwife or doctor if you have questions.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -244,7 +244,7 @@ private fun AlertMatchedCard(rule: ContractionAlertRule) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Contractions are <= ${rule.maxIntervalMinutes} min apart, lasting >= ${rule.minDurationSeconds} sec, for ${rule.sustainedMinutes} min. Contact your midwife or doctor.",
+                    text = "Contractions are ${rule.maxIntervalMinutes} min apart or less, lasting ${rule.minDurationSeconds} sec or more, for ${rule.sustainedMinutes} min. Contact your midwife or doctor.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -473,7 +473,7 @@ private fun AlertRuleCard(
             }
             Text(
                 text = if (rule != null) {
-                    "Alert me when contractions are <= ${rule.maxIntervalMinutes} min apart, lasting >= ${rule.minDurationSeconds} sec, for ${rule.sustainedMinutes} min."
+                    "Alert me when contractions are ${rule.maxIntervalMinutes} min apart or less, lasting ${rule.minDurationSeconds} sec or more, for ${rule.sustainedMinutes} min."
                 } else {
                     "Optional. Enter what your midwife or doctor advised."
                 },
@@ -643,7 +643,7 @@ private fun AlertRuleDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Enter what your midwife or doctor advised. Solene ships no built-in clinical rule.",
+                    text = "Enter what your midwife or doctor advised. Solene doesn't come with a built-in clinical rule.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
