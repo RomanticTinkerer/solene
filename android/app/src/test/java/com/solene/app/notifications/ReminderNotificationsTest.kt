@@ -70,7 +70,7 @@ class ReminderNotificationsTest {
         val copy = selectNotificationCopy(ReminderNotificationSpec.Daily, discreet = false)
 
         assertEquals("Time to log today", copy.title)
-        assertEquals("Bleeding, temperature or how you feel — it only takes a moment.", copy.text)
+        assertEquals("Log bleeding, temperature or how you feel. It only takes a moment.", copy.text)
         assertFalse(copy.includeWellbeingActions)
     }
 

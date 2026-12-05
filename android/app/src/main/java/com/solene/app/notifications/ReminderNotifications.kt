@@ -215,7 +215,7 @@ internal fun selectNotificationCopy(
     } else {
         NotificationCopy(
             title = "Time to log today",
-            text = "Bleeding, temperature or how you feel — it only takes a moment.",
+            text = "Log bleeding, temperature or how you feel. It only takes a moment.",
         )
     }
     is ReminderNotificationSpec.Period -> if (discreet) {
