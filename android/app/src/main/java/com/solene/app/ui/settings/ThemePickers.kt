@@ -33,6 +33,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,6 +60,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.solene.app.ui.components.springyPress
@@ -116,6 +119,7 @@ internal fun PresetPicker(appearance: Appearance, update: ((Appearance) -> Appea
 }
 
 /** Light or dark base, then the four colours the user can set. Everything else is derived. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette) -> Unit) {
     Choice(
@@ -133,7 +137,8 @@ private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette)
         Triple("Tertiary", custom.tertiary) { custom.copy(tertiary = it) },
     )
     var editing by remember { mutableStateOf<Int?>(null) }
-    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
+    // Flows onto a second line when a whole name won't fit, so big fonts never cut a label.
+    FlowRow(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
         colors.forEachIndexed { index, (name, argb) ->
             ColorButton(name, Color(argb), Modifier.weight(1f)) { editing = index }
         }
@@ -166,7 +171,7 @@ internal fun ColorButton(name: String, color: Color, modifier: Modifier = Modifi
             .padding(6.dp),
     ) {
         Box(Modifier.size(44.dp).border(1.dp, c.outline, CircleShape).padding(3.dp).background(color, CircleShape))
-        Text(name, style = MaterialTheme.typography.labelMedium, color = c.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, style = MaterialTheme.typography.labelMedium, color = c.onSurface, textAlign = TextAlign.Center)
     }
 }
 

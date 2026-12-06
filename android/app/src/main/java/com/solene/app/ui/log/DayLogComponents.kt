@@ -363,7 +363,8 @@ internal fun ExpressivePillChip(
         } else {
             null
         },
-        label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // Two lines fit any built-in label at big font sizes; only a very long custom tag gets cut.
+        label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         modifier = Modifier
             .animateContentSize(animationSpec = ExpressiveSectionSpring)
             .graphicsLayer {
