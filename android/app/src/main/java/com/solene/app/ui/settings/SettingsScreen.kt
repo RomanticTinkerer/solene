@@ -28,7 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -1118,7 +1118,7 @@ private fun StartPregnancyDialog(
                                 count = PregnancyStartMode.entries.size,
                             ),
                         ) {
-                            Text(option.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(option.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
                         }
                     }
                 }
