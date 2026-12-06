@@ -20,6 +20,7 @@ enum class FertilitySigns(val label: String, val secondary: SecondarySymptom?) {
     }
 }
 
+/** [phase] is 1 to 3, or 0 when there are no temperatures for the rules to work with. */
 data class DayFertility(val phase: Int, val level: FertilityLevel, val text: String)
 
 /** drip's adapter between logged days and [Sympto], with drip's status texts. */
@@ -42,7 +43,7 @@ object FertilityRules {
 
     /**
      * [DayFertility.phase] for every day of [year]/[month] on or after the first
-     * period start, as [forDay] would give it. Builds each cycle once for the month.
+     * period start, as [forDay] would give it, leaving out phase 0. Builds each cycle once for the month.
      */
     fun phasesForMonth(
         year: Int,
@@ -61,7 +62,7 @@ object FertilityRules {
             .mapNotNull { date ->
                 val index = periodStarts.indexOfLast { !it.isAfter(date) }.takeIf { it >= 0 } ?: return@mapNotNull null
                 val status = statuses.getOrPut(index) { statusAt(index, cycles, secondary) }
-                date to describe(date, status, cycles[index]).phase
+                describe(date, status, cycles[index]).phase.takeIf { it > 0 }?.let { date to it }
             }
             .toMap()
     }
@@ -155,6 +156,15 @@ object FertilityRules {
                 "Fertile phase ends in the evening. NFP rules found a temperature shift ($rule temperature " +
                     "rule) and a cervical mucus or cervix shift. From this evening you may assume infertility, " +
                     "but always double-check it yourself and make sure the data makes sense to you.",
+            )
+            // sympto falls back to the fertile phase from day 1 when it has nothing to go on. Without a
+            // single temperature that's a default, not a finding, so don't label the day "Fertile".
+            pre == null && cycle.none { it.temperature != null } -> DayFertility(
+                0,
+                FertilityLevel.UNKNOWN,
+                "No temperatures logged this cycle, so the NFP rules can't tell fertile from infertile " +
+                    "days yet. Until they can, treat every day as possibly fertile. Log your waking " +
+                    "temperature each morning, plus cervical mucus or cervix.",
             )
             else -> DayFertility(
                 2,

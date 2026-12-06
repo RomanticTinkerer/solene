@@ -10,6 +10,7 @@ import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.Mood
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -410,6 +411,37 @@ class UserCycleRepositoryTest {
                 while (repo.getFertilityStatus().pausedForBirthControl) repo.updates.first()
             }
             assertEquals(before, repo.getFertilityStatus())
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
+    fun dayOneWithNoSignsIsNotCalledFertile() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("day_one_no_signs")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            prefs.completeOnboarding(
+                lastPeriodDate = today,
+                avgCycleLength = 30,
+                avgPeriodLength = 5,
+                priorCycleLengths = listOf(29, 30),
+            )
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+
+            assertEquals(1, repo.getCurrentCycleDayNumber())
+            val status = repo.getFertilityStatus()
+            assertTrue(status.fertilityTracked)
+            assertEquals(FertilityLevel.UNKNOWN, status.status)
+            assertEquals(0, status.phase)
+            assertNull(repo.getFertilityPhasesForMonth(today.year, today.monthValue)[today])
         } finally {
             dataStoreScope.cancel()
         }
