@@ -223,8 +223,10 @@ fun CycleProgressRing(
 
 // ─── Moving waves ───────────────────────────────────────────────────
 // The library's determinate default flattens the wave below 10% and above 95%,
-// so bars looked plain there. These keep a full wave at every value, moving one
-// wavelength per second (the library's own speed), and hold still when animations are off.
+// so bars looked plain there. These keep a full wave up to the end and move one
+// wavelength per second (the library's own speed), holding still when animations are off.
+// The wave grows in over the first 10%: a full wave on a very short arc draws a blob.
+private val waveAmplitude: (Float) -> Float = { progress -> (progress / 0.1f).coerceIn(0f, 1f) }
 
 /** False when the system "remove animations" setting is on (animator duration scale 0). */
 @Composable
@@ -247,7 +249,7 @@ fun SoleneLinearWave(
         modifier = modifier,
         color = color,
         trackColor = trackColor,
-        amplitude = { 1f },
+        amplitude = waveAmplitude,
         wavelength = wavelength,
         waveSpeed = if (animationsEnabled()) wavelength else 0.dp,
     )
@@ -270,7 +272,7 @@ fun SoleneCircularWave(
         trackColor = trackColor,
         stroke = stroke,
         trackStroke = stroke,
-        amplitude = { 1f },
+        amplitude = waveAmplitude,
         wavelength = wavelength,
         waveSpeed = if (animationsEnabled()) wavelength else 0.dp,
     )
