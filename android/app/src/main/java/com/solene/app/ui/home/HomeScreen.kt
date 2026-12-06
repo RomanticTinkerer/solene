@@ -447,7 +447,7 @@ private fun CycleHero(
                 totalDays = totalDays,
                 modifier = Modifier.size(216.dp),
                 color = colors.primary,
-                trackColor = colors.surfaceContainerLowest,
+                trackColor = onBlob.copy(alpha = 0.24f), // soft band in the blob's own hue, readable on any shape colour
                 textColor = onBlob,
                 labelColor = onBlob,
             )
