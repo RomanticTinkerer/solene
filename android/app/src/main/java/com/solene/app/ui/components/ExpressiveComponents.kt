@@ -48,6 +48,14 @@ import java.time.ZoneOffset
 
 // ─── Five-Size Button Scale ──────────────────────────────────────────
 
+/** Labels wrap instead of clipping on big font sizes, so keep the lines centred like the single-line label. */
+@Composable
+private fun RowScope.CenteredLabel(content: @Composable RowScope.() -> Unit) {
+    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(textAlign = TextAlign.Center)) {
+        content()
+    }
+}
+
 /**
  * XSmall button — icon-only actions (edit, delete, favorite).
  */
@@ -63,7 +71,7 @@ fun SoleneButtonXSmall(
         modifier = modifier.heightIn(min = 28.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-        content = content,
+        content = { CenteredLabel(content) },
     )
 }
 
@@ -82,7 +90,7 @@ fun SoleneButtonSmall(
         modifier = modifier.heightIn(min = 34.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-        content = content,
+        content = { CenteredLabel(content) },
     )
 }
 
@@ -101,7 +109,7 @@ fun SoleneButtonMedium(
         modifier = modifier.heightIn(min = 42.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-        content = content,
+        content = { CenteredLabel(content) },
     )
 }
 
@@ -120,7 +128,7 @@ fun SoleneButtonLarge(
         modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
-        content = content,
+        content = { CenteredLabel(content) },
     )
 }
 
@@ -150,7 +158,7 @@ fun SoleneButtonXLarge(
         elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp, pressedElevation = 1.dp),
         interactionSource = interaction,
         contentPadding = PaddingValues(horizontal = 32.dp, vertical = 18.dp),
-        content = content,
+        content = { CenteredLabel(content) },
     )
 }
 
@@ -311,8 +319,7 @@ fun SoleneSplitButton(
                 Text(
                     text = leadingText,
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         },

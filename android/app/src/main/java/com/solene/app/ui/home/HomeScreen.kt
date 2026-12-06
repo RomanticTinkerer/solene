@@ -266,6 +266,7 @@ fun HomeScreen(
                 text = if (uiState.todayLogged) "Edit today's log" else "Log today",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
             )
         }
 
