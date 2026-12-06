@@ -6,6 +6,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,7 +41,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.healthconnect.CycleTrend
@@ -51,7 +53,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Resting HR or temperature by cycle day against the user's own first-half baseline. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTrend?) {
     var showTemperature by rememberSaveable { mutableStateOf(restingHeartRate == null) }
@@ -74,9 +76,11 @@ internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTr
                 ),
             ),
         ) {
-            Row(
+            // Flows onto a second line when a whole word won't fit, so big fonts never cut a label.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
             ) {
                 ToggleButton(
                     checked = !showTemperature,
@@ -90,9 +94,10 @@ internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTr
                     ),
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxRowHeight()
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Resting HR", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Resting HR", textAlign = TextAlign.Center)
                 }
                 ToggleButton(
                     checked = showTemperature,
@@ -106,9 +111,10 @@ internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTr
                     ),
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxRowHeight()
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Temperature", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Temperature", textAlign = TextAlign.Center)
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))

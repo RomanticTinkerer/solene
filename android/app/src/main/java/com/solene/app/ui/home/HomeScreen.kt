@@ -274,7 +274,7 @@ fun HomeScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PregnancyHomeCard(
     gestationalAgeText: String,
@@ -336,14 +336,17 @@ private fun PregnancyHomeCard(
                 Text("Update due date")
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
+            // Flows onto a second line when a whole word won't fit, so big fonts never cut a label.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 FilledTonalButton(
                     onClick = onOpenKickCounter,
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxRowHeight()
                         .defaultMinSize(minHeight = 48.dp),
                 ) {
                     Text("Kick counter", textAlign = TextAlign.Center)
@@ -352,6 +355,7 @@ private fun PregnancyHomeCard(
                     onClick = onOpenContractions,
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxRowHeight()
                         .defaultMinSize(minHeight = 48.dp),
                 ) {
                     Text("Contraction timer", textAlign = TextAlign.Center)

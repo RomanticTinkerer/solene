@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -245,9 +246,11 @@ internal fun ConnectedBleedingChoice(
     onToggle: (BleedingIntensity) -> Unit,
 ) {
     val entries = BleedingIntensity.entries
-    Row(
+    // Flows onto a second line when a whole word won't fit, so big fonts never cut a label.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         entries.forEachIndexed { index, option ->
             val isSelected = option == selected
@@ -277,6 +280,7 @@ internal fun ConnectedBleedingChoice(
                 interactionSource = interactionSource,
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxRowHeight()
                     .heightIn(min = 48.dp)
                     .graphicsLayer {
                         scaleX = scale
@@ -286,9 +290,7 @@ internal fun ConnectedBleedingChoice(
                 Text(
                     text = option.label(),
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }

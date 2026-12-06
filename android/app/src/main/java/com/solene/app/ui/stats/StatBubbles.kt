@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -68,7 +70,7 @@ internal fun StatsShapeIcon(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun TimeRangeSelector(
     selected: TimeRange,
@@ -76,9 +78,11 @@ internal fun TimeRangeSelector(
     modifier: Modifier = Modifier,
 ) {
     val entries = TimeRange.entries
-    Row(
+    // Flows onto a second line when a whole word won't fit, so big fonts never cut a label.
+    FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
     ) {
         entries.forEachIndexed { index, range ->
             val isSelected = selected == range
@@ -98,13 +102,13 @@ internal fun TimeRangeSelector(
                 ),
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxRowHeight()
                     .heightIn(min = 48.dp),
             ) {
                 Text(
                     text = range.label,
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
