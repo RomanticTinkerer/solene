@@ -2,7 +2,8 @@ package com.solene.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,6 +125,7 @@ internal fun devDataWarning(action: DevDataAction, loggedDays: Int): String {
 }
 
 /** Confirm step for a developer action that deletes data, with export offered first. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DevDataConfirmDialog(
     action: DevDataAction,
@@ -157,7 +159,7 @@ internal fun DevDataConfirmDialog(
             ) { Text(confirm) }
         },
         dismissButton = {
-            Row {
+            FlowRow {
                 TextButton(onClick = onDismiss) { Text("Cancel") }
                 TextButton(onClick = onExportFirst) { Text("Export first") }
             }
