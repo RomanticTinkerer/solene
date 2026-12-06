@@ -3,7 +3,9 @@ package com.solene.app.ui.components
 import android.provider.Settings
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -18,7 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import com.solene.app.ui.theme.shapeColors
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -36,6 +42,10 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
+import kotlin.math.PI
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 import java.time.LocalDate
 import java.time.ZoneOffset
 
@@ -165,8 +175,8 @@ fun SoleneButtonXLarge(
 // ─── Wavy Progress Hero ──────────────────────────────────────────────
 
 /**
- * Large hero circular wavy progress indicator with cycle day info overlay.
- * Uses M3 Expressive CircularWavyProgressIndicator.
+ * Large hero ring with cycle day info overlay. A plain track with a sine wave
+ * drawn on top for the progress, moving along the arc one wavelength per second.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -184,14 +194,29 @@ fun CycleProgressRing(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(200.dp),
     ) {
-        val stroke = with(androidx.compose.ui.platform.LocalDensity.current) { Stroke(width = 14.dp.toPx()) }
-        SoleneCircularWave(
-            progress = { progress },
-            modifier = Modifier.fillMaxSize(),
-            color = color,
-            trackColor = trackColor,
-            stroke = stroke,
-        )
+        val shown by animateFloatAsState(progress, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ringProgress")
+        val phase = if (animationsEnabled()) {
+            rememberInfiniteTransition(label = "ringWave").animateFloat(
+                initialValue = 0f,
+                targetValue = (2 * PI).toFloat(),
+                animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+                label = "ringWavePhase",
+            )
+        } else {
+            null
+        }
+        Canvas(Modifier.fillMaxSize().progressSemantics(progress.coerceIn(0f, 1f))) {
+            val strokeWidth = RING_STROKE.toPx()
+            val amplitude = RING_AMPLITUDE.toPx()
+            val radius = size.minDimension / 2 - strokeWidth / 2 - amplitude
+            drawCircle(trackColor, radius, style = Stroke(strokeWidth))
+            val points = wavyArcPoints(center, radius, amplitude, shown, phase?.value ?: 0f, RING_WAVES, 360f / RING_WAVES)
+            val path = Path().apply {
+                moveTo(points[0].x, points[0].y)
+                for (i in 1 until points.size) lineTo(points[i].x, points[i].y)
+            }
+            drawPath(path, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
 
         // Center content: the square that fits inside the ring, so big font sizes shrink instead of spilling.
         Column(
@@ -218,6 +243,33 @@ fun CycleProgressRing(
                 color = labelColor,
             )
         }
+    }
+}
+
+private val RING_STROKE = 9.dp
+private val RING_AMPLITUDE = 3.dp
+private const val RING_WAVES = 16 // whole number, so a full ring has no seam at 12 o'clock
+
+/**
+ * Points of a wave that follows a circle: radius + amplitude * sin(waves * angle - phase),
+ * starting at 12 o'clock and going clockwise by progress * 360 degrees, but never less
+ * than [minSweepDegrees] so a short arc still shows a wave. Raising [phase] moves the wave forward.
+ */
+internal fun wavyArcPoints(
+    center: Offset,
+    radius: Float,
+    amplitude: Float,
+    progress: Float,
+    phase: Float,
+    waves: Int,
+    minSweepDegrees: Float,
+): List<Offset> {
+    val sweep = (progress.coerceIn(0f, 1f) * 360f).coerceIn(minSweepDegrees, 360f)
+    val steps = ceil(sweep).toInt().coerceAtLeast(2)
+    return List(steps + 1) { i ->
+        val angle = Math.toRadians(sweep * i / steps.toDouble())
+        val r = radius + amplitude * sin(waves * angle - phase)
+        Offset(center.x + (r * sin(angle)).toFloat(), center.y - (r * cos(angle)).toFloat())
     }
 }
 
@@ -249,29 +301,6 @@ fun SoleneLinearWave(
         modifier = modifier,
         color = color,
         trackColor = trackColor,
-        amplitude = waveAmplitude,
-        wavelength = wavelength,
-        waveSpeed = if (animationsEnabled()) wavelength else 0.dp,
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun SoleneCircularWave(
-    progress: () -> Float,
-    modifier: Modifier = Modifier,
-    color: Color = WavyProgressIndicatorDefaults.indicatorColor,
-    trackColor: Color = WavyProgressIndicatorDefaults.trackColor,
-    stroke: Stroke = WavyProgressIndicatorDefaults.circularIndicatorStroke,
-) {
-    val wavelength = WavyProgressIndicatorDefaults.CircularWavelength
-    CircularWavyProgressIndicator(
-        progress = progress,
-        modifier = modifier,
-        color = color,
-        trackColor = trackColor,
-        stroke = stroke,
-        trackStroke = stroke,
         amplitude = waveAmplitude,
         wavelength = wavelength,
         waveSpeed = if (animationsEnabled()) wavelength else 0.dp,
