@@ -25,6 +25,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.notifications.WellbeingNotificationCopy
@@ -130,9 +131,7 @@ fun HomeScreen(
                     progress = uiState.cycleProgress,
                     cycleDayNumber = uiState.cycleDayNumber,
                     totalDays = uiState.cycleLength,
-                    phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let {
-                        "Phase ${it.phase} · ${fertilityLabel(it.status)}"
-                    },
+                    phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertilityTitle(it, "·") },
                     nextPeriodText = uiState.daysUntilNextPeriod?.let(::nextPeriodText),
                 )
             } else {
@@ -163,7 +162,7 @@ fun HomeScreen(
                     icon = fertilityIcon,
                     iconShape = MaterialShapes.Clover4Leaf.toShape(),
                     overline = "Fertility",
-                    title = "Phase ${fertility.phase} • ${fertilityLabel(fertility.status)}",
+                    title = fertilityTitle(fertility, "•"),
                 ) {
                     Text(
                         text = fertility.statusText,
@@ -412,10 +411,15 @@ private fun EveningCheckInCard(
     }
 }
 
-private fun fertilityLabel(level: FertilityLevel): String = when (level) {
-    FertilityLevel.FERTILE -> "Fertile"
-    FertilityLevel.INFERTILE -> "Infertile"
-    FertilityLevel.UNKNOWN -> "Unknown"
+/** Phase 0 means the rules had nothing to go on, so there is no phase to name. */
+private fun fertilityTitle(status: FertilityStatus, dot: String): String {
+    if (status.phase == 0) return "Fertility unknown"
+    val label = when (status.status) {
+        FertilityLevel.FERTILE -> "Fertile"
+        FertilityLevel.INFERTILE -> "Infertile"
+        FertilityLevel.UNKNOWN -> "Unknown"
+    }
+    return "Phase ${status.phase} $dot $label"
 }
 
 private fun nextPeriodText(days: Int): String = when {
