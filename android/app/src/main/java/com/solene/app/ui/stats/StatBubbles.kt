@@ -18,7 +18,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.ui.components.FitText
+import com.solene.app.ui.components.SoleneLinearWave
 
 @Composable
 internal fun StatsShapeIcon(
@@ -195,7 +195,7 @@ internal fun StatBubblesRow(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    LinearWavyProgressIndicator(
+                    SoleneLinearWave(
                         progress = { consistency },
                         modifier = Modifier
                             .fillMaxWidth()

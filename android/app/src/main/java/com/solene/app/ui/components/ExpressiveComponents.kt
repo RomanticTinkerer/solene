@@ -177,13 +177,12 @@ fun CycleProgressRing(
         modifier = modifier.size(200.dp),
     ) {
         val stroke = with(androidx.compose.ui.platform.LocalDensity.current) { Stroke(width = 14.dp.toPx()) }
-        CircularWavyProgressIndicator(
+        SoleneCircularWave(
             progress = { progress },
             modifier = Modifier.fillMaxSize(),
             color = color,
             trackColor = trackColor,
             stroke = stroke,
-            trackStroke = stroke,
         )
 
         // Center content: the square that fits inside the ring, so big font sizes shrink instead of spilling.
@@ -212,6 +211,61 @@ fun CycleProgressRing(
             )
         }
     }
+}
+
+// ─── Moving waves ───────────────────────────────────────────────────
+// The library's determinate default flattens the wave below 10% and above 95%,
+// so bars looked plain there. These keep a full wave at every value, moving one
+// wavelength per second (the library's own speed), and hold still when animations are off.
+
+/** False when the system "remove animations" setting is on (animator duration scale 0). */
+@Composable
+fun animationsEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SoleneLinearWave(
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    color: Color = WavyProgressIndicatorDefaults.indicatorColor,
+    trackColor: Color = WavyProgressIndicatorDefaults.trackColor,
+) {
+    val wavelength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength
+    LinearWavyProgressIndicator(
+        progress = progress,
+        modifier = modifier,
+        color = color,
+        trackColor = trackColor,
+        amplitude = { 1f },
+        wavelength = wavelength,
+        waveSpeed = if (animationsEnabled()) wavelength else 0.dp,
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SoleneCircularWave(
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    color: Color = WavyProgressIndicatorDefaults.indicatorColor,
+    trackColor: Color = WavyProgressIndicatorDefaults.trackColor,
+    stroke: Stroke = WavyProgressIndicatorDefaults.circularIndicatorStroke,
+) {
+    val wavelength = WavyProgressIndicatorDefaults.CircularWavelength
+    CircularWavyProgressIndicator(
+        progress = progress,
+        modifier = modifier,
+        color = color,
+        trackColor = trackColor,
+        stroke = stroke,
+        trackStroke = stroke,
+        amplitude = { 1f },
+        wavelength = wavelength,
+        waveSpeed = if (animationsEnabled()) wavelength else 0.dp,
+    )
 }
 
 // ─── Indeterminate Wavy Loader ──────────────────────────────────────
@@ -562,11 +616,7 @@ fun HeroBlob(
     color: Color = MaterialTheme.colorScheme.primaryContainer,
     periodMillis: Int = 40_000,
 ) {
-    val context = LocalContext.current
-    val animate = remember(context) {
-        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    }
-    val rotation = if (animate) {
+    val rotation = if (animationsEnabled()) {
         val transition = rememberInfiniteTransition(label = "heroBlob")
         transition.animateFloat(
             initialValue = 0f,
