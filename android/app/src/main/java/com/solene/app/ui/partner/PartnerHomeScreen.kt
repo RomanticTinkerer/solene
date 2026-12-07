@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.partner.PartnerSnapshot
+import com.solene.app.data.partner.PartnerTip
+import com.solene.app.data.partner.partnerTips
 import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneButtonLarge
@@ -49,13 +51,13 @@ fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = h
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val latest = state.latest
+        val today = LocalDate.now(LocalClock.current)
         if (latest == null) {
             EmptyPartnerCard(paired = state.settings.paired, name = state.settings.partnerLabel, onOpenPartner = onOpenPartner)
         } else {
-            SharedCycleCard(state.settings.partnerName?.takeIf { it.isNotBlank() } ?: "Your partner", latest, LocalDate.now(LocalClock.current))
+            SharedCycleCard(state.settings.partnerName?.takeIf { it.isNotBlank() } ?: "Your partner", latest, today)
+            PartnerTipsCard(tipsFor(latest, today))
         }
-
-        // PARTNER TIPS SPOT: PartnerTipsCard (ui/partner/PartnerTipsCard.kt) goes here once both branches merge.
     }
 }
 
@@ -131,6 +133,20 @@ private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: Loca
             modifier = Modifier.padding(top = 4.dp),
         )
     }
+}
+
+/** Tips from the snapshot moved on to [today]. Bleeding and symptoms only count on the day they were shared. */
+private fun tipsFor(snapshot: PartnerSnapshot, today: LocalDate): List<PartnerTip> {
+    val daysAgo = ChronoUnit.DAYS.between(snapshot.atTime().toLocalDate(), today).coerceAtLeast(0)
+    val sameDay = daysAgo == 0L
+    return partnerTips(
+        onPeriod = sameDay && snapshot.bleeding == true,
+        cycleDay = (snapshot.day + daysAgo).toInt(),
+        phase = snapshot.phase?.takeIf { sameDay },
+        daysUntilPeriod = snapshot.period?.let { runCatching { ChronoUnit.DAYS.between(today, LocalDate.parse(it)).toInt() }.getOrNull() },
+        symptoms = snapshot.symptoms?.takeIf { sameDay }.orEmpty().toSet(),
+        pregnancyWeek = snapshot.week?.let { (it + daysAgo / 7).toInt() },
+    )
 }
 
 @Composable
