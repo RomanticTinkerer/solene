@@ -51,6 +51,7 @@ import com.solene.app.ui.components.SoleneSplitButton
 import com.solene.app.ui.lock.AppLockSettingsRows
 import com.solene.app.ui.log.DayLogSection
 import com.solene.app.ui.settings.dev.PartnerPreviewRow
+import com.solene.app.ui.settings.dev.PhaseJumpRow
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.LocalDate
@@ -994,6 +995,7 @@ fun SettingsScreen(
                     enabled = !partnerMode,
                 )
                 PartnerPreviewRow()
+                PhaseJumpRow(enabled = !partnerMode)
                 SettingsRow(
                     icon = Icons.Outlined.NotificationsActive,
                     title = "Test notifications",
