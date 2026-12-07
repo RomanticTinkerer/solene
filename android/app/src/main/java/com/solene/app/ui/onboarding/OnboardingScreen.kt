@@ -1175,7 +1175,7 @@ private fun PrivacyPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var dialog by remember { mutableStateOf<AppLockDialog?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<AppLockDialog?>(null) }
     var biometricError by remember { mutableStateOf<String?>(null) }
     val appLockEnabled = appLockSettings?.enabled == true
     val showBiometricRow = appLockEnabled && biometricStatus != BiometricStatus.UNAVAILABLE

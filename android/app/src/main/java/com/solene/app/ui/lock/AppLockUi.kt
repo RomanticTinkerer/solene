@@ -68,6 +68,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -570,7 +571,7 @@ fun AppLockSettingsRows() {
     var bioStatus by remember { mutableStateOf(biometricStatus(context)) }
     val bioLabel = remember { biometricLabel(context) }
     val scope = rememberCoroutineScope()
-    var dialog by remember { mutableStateOf<AppLockDialog?>(null) }
+    var dialog by rememberSaveable { mutableStateOf<AppLockDialog?>(null) }
     var biometricError by remember { mutableStateOf<String?>(null) }
     val enabled = settings?.enabled == true
 
