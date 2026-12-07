@@ -186,9 +186,8 @@ fun SettingsScreen(
             onDismissRequest = { viewModel.dismissBackupRestore() },
             title = { Text("Restore backup") },
             text = {
-                val summary = restoreSummary(backup.days.size, backup.pregnancies.size)
                 Text(
-                    "Restore $summary from this backup? This replaces any days you've already logged on the same dates.",
+                    restoreConfirmText(backup),
                     Modifier.verticalScroll(rememberScrollState()),
                 )
             },

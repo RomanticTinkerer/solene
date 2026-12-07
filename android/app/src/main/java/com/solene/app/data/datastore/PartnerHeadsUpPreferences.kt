@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
-private val PARTNER_PERIOD_HEADS_UP = booleanPreferencesKey("partner_period_heads_up")
+internal val PARTNER_PERIOD_HEADS_UP = booleanPreferencesKey("partner_period_heads_up")
 private val PARTNER_HEADS_UP_NAME = stringPreferencesKey("partner_heads_up_name")
 private val PARTNER_HEADS_UP_DATE = stringPreferencesKey("partner_heads_up_date")
 

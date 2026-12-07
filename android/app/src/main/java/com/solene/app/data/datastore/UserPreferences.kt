@@ -858,6 +858,10 @@ class UserPreferencesRepository(
         }
         failure?.let { throw IllegalStateException("Refusing to overwrite corrupt ${PreferenceKeys.CUSTOM_PALETTE.name}", it) }
     }
+
+    internal suspend fun editPreferences(transform: (MutablePreferences) -> Unit) {
+        dataStore.edit(transform)
+    }
 }
 
 // Appearance

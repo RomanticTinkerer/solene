@@ -1,13 +1,25 @@
 package com.solene.app.ui.settings
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.materialkolor.PaletteStyle
 import com.solene.app.data.applock.AppLockSession
+import com.solene.app.data.datastore.ColorPacks
+import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionSession
+import com.solene.app.data.datastore.CustomPalette
 import com.solene.app.data.datastore.KickSession
+import com.solene.app.data.datastore.PARTNER_PERIOD_HEADS_UP
+import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.datastore.ShapeColor
+import com.solene.app.data.datastore.ThemeContrast
+import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.datastore.cleanDisplayName
+import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.ui.partner.PartnerInbox
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectAvailability
@@ -15,7 +27,10 @@ import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.importers.AppImport
 import com.solene.app.data.importers.appImportResult
 import com.solene.app.data.importers.parseOtherAppExport
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.prediction.PredictionInternals
+import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
@@ -37,12 +52,16 @@ import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
+import com.solene.app.notifications.ReminderScheduler
 import com.solene.app.notifications.ReminderTime
 import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.notifications.pillPackDay
 import com.solene.app.notifications.pillStatusText
 import com.solene.app.ui.log.DayLogSection
+import com.solene.app.ui.theme.ThemePreset
+import com.solene.app.widget.CycleWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +74,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -188,6 +208,9 @@ class SettingsViewModel @Inject constructor(
     private val reminderNotifications: ReminderNotifications,
     private val clock: Clock,
     private val healthConnect: HealthConnectRepository,
+    private val partnerStore: PartnerStore,
+    private val reminderScheduler: ReminderScheduler,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState(today = LocalDate.now(clock)))
@@ -393,6 +416,9 @@ class SettingsViewModel @Inject constructor(
             val pregnancies = profile.pregnancyRecords
             val contractions = userPrefs.contractionSessions.first()
             val kicks = userPrefs.kickSessions.first()
+            val alertRule = userPrefs.contractionAlertRule.first()
+            val partnerHeadsUp = appContext.partnerPeriodHeadsUp.first()
+            val role = partnerStore.settings.first().role
             val data = when (_uiState.value.exportFormat) {
                 ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
                 ExportFormat.JSON -> buildJsonExport(
@@ -403,6 +429,12 @@ class SettingsViewModel @Inject constructor(
                     contractionSessions = contractions,
                     kickSessions = kicks,
                     displayName = profile.displayName,
+                    settings = buildBackupSettings(
+                        profile = profile,
+                        contractionAlertRule = alertRule,
+                        partnerPeriodHeadsUp = partnerHeadsUp,
+                        role = role,
+                    ),
                 )
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
@@ -649,10 +681,20 @@ class SettingsViewModel @Inject constructor(
         val backup = _uiState.value.pendingRestore ?: return
         _uiState.value = _uiState.value.copy(pendingRestore = null)
         viewModelScope.launch {
+            backup.settings?.let { restoreBackupSettings(it, userPrefs, partnerStore) }
             userPrefs.restorePregnancyData(backup.pregnancies, backup.contractionSessions, backup.kickSessions)
             backup.displayName?.let { userPrefs.updateDisplayName(it) }
             val saved = cycleRepository.restoreCycleDays(backup.days)
-            _uiState.value = _uiState.value.copy(toastMessage = "Restored ${restoreSummary(saved, backup.pregnancies.size)}")
+            if (backup.settings != null) {
+                reminderScheduler.reschedule()
+                CycleWidgetProvider.requestUpdate(appContext)
+            }
+            val summary = when {
+                backup.settings == null -> restoreSummary(saved, backup.pregnancies.size)
+                saved == 0 && backup.pregnancies.isEmpty() -> "settings"
+                else -> "${restoreSummary(saved, backup.pregnancies.size)} and settings"
+            }
+            _uiState.value = _uiState.value.copy(toastMessage = "Restored $summary")
         }
     }
 
@@ -712,7 +754,27 @@ internal fun restoreSummary(days: Int, pregnancies: Int): String {
     return "$dayText and $pregnancies ${if (pregnancies == 1) "pregnancy" else "pregnancies"}"
 }
 
+internal fun restoreConfirmText(backup: BackupParseResult.Success): String {
+    val summary = restoreSummary(backup.days.size, backup.pregnancies.size)
+    return when {
+        backup.settings == null ->
+            "Restore $summary from this backup, replacing any days logged on the same dates?"
+        backup.days.isEmpty() && backup.pregnancies.isEmpty() ->
+            "Restore your settings from this backup, replacing your current settings?"
+        else ->
+            "Restore $summary and your settings from this backup, replacing your current settings and any days logged on the same dates?"
+    }
+}
+
 private val prettyExportJson = Json { prettyPrint = true }
+private val plainPrefsJson = Json { ignoreUnknownKeys = true }
+
+@OptIn(ExperimentalSerializationApi::class)
+private val backupExportJson = Json {
+    prettyPrint = true
+    explicitNulls = false
+    namingStrategy = JsonNamingStrategy.SnakeCase
+}
 
 internal fun buildCsvExport(
     days: List<CycleDay>,
@@ -812,6 +874,7 @@ internal fun buildJsonExport(
     contractionSessions: List<ContractionSession> = emptyList(),
     kickSessions: List<KickSession> = emptyList(),
     displayName: String? = null,
+    settings: BackupSettings? = null,
 ): String {
     val export = buildJsonObject {
         put("export_date", exportDate.toString())
@@ -819,6 +882,7 @@ internal fun buildJsonExport(
         put("version", appVersion)
         // The profile photo stays out of backups on purpose.
         displayName?.let { put("display_name", it) }
+        settings?.let { put("settings", backupExportJson.encodeToJsonElement(BackupSettings.serializer(), it)) }
         putJsonArray("cycle_days") {
             days.forEach { day ->
                 addJsonObject {
@@ -914,6 +978,245 @@ internal fun buildJsonExport(
     return prettyExportJson.encodeToString(JsonObject.serializer(), export)
 }
 
+@Serializable
+data class BackupAppearance(
+    val mode: String? = null,
+    val style: String? = null,
+    val contrast: String? = null,
+    val pureBlack: Boolean? = null,
+    val seed: Int? = null,
+    val preset: String? = null,
+    val custom: CustomPalette? = null,
+    val shapeColor: String? = null,
+    val shapeCustom: Int? = null,
+)
+
+@Serializable
+data class BackupContractionAlertRule(
+    val maxIntervalMinutes: Int,
+    val minDurationSeconds: Int,
+    val sustainedMinutes: Int,
+)
+
+/**
+ * User settings and onboarding setup history saved in JSON backups.
+ *
+ * Excluded on purpose:
+ * - app lock PIN hash, biometric flag, and attempt counters (a backup file shouldn't unlock the app)
+ * - partner keys, pairing, share toggles, heads-up target, and snapshots (tied to this phone's keystore)
+ * - simulated date, developer options, and partner preview state (device-local debug state)
+ * - pregnancy preview undo copy (device-local undo file)
+ * - one-time seen/dismissed flags such as period_reminder_sent_for, wellbeing_dismissed_date, and partner_bluetooth_asked
+ * - Health Connect import timestamps (hc_last_import_epoch_ms)
+ * - profile photo (stays out of backups on purpose)
+ */
+@Serializable
+data class BackupSettings(
+    val version: Int = 1,
+    val onboardingCompleted: Boolean? = null,
+    val lastPeriodDate: String? = null,
+    val priorCycleLengths: List<Int>? = null,
+    val lastPeriodDailyScores: List<Int>? = null,
+    val avgCycleLength: Int? = null,
+    val avgPeriodLength: Int? = null,
+    val typicalOvulationDay: Int? = null,
+    val typicalLutealLength: Int? = null,
+    val birthDate: String? = null,
+    val heightCm: Int? = null,
+    val weightKg: Float? = null,
+    val nfpMethod: String? = null,
+    val hormonalBirthControl: Boolean? = null,
+    val trackingGoal: String? = null,
+    val breastfeeding: Boolean? = null,
+    val predictionPolicy: String? = null,
+    val hiddenDayLogSections: List<String>? = null,
+    val contractionAlertRule: BackupContractionAlertRule? = null,
+    val exportFormat: String? = null,
+    val pillReminderEnabled: Boolean? = null,
+    val pillReminderTime: String? = null,
+    val pillActiveDays: Int? = null,
+    val pillBreakDays: Int? = null,
+    val pillPackStart: String? = null,
+    val pillTakenDates: List<String>? = null,
+    val reminderEnabled: Boolean? = null,
+    val reminderTime: String? = null,
+    val periodReminderEnabled: Boolean? = null,
+    val wellbeingCheckEnabled: Boolean? = null,
+    val wellbeingCheckTime: String? = null,
+    val stepGoal: Int? = null,
+    val activeCalorieGoal: Int? = null,
+    val wellbeingMultipliers: Map<String, Float>? = null,
+    val healthConnectWritePeriods: Boolean? = null,
+    val appearance: BackupAppearance? = null,
+    val discreetNotifications: Boolean? = null,
+    val hideAppContent: Boolean? = null,
+    val allowScreenshots: Boolean? = null,
+    val plainAppIcon: Boolean? = null,
+    val partnerPeriodHeadsUp: Boolean? = null,
+    val role: String? = null,
+)
+
+internal fun buildBackupSettings(
+    profile: UserProfile,
+    contractionAlertRule: ContractionAlertRule? = null,
+    partnerPeriodHeadsUp: Boolean = false,
+    role: PartnerRole = PartnerRole.TRACKER,
+): BackupSettings = BackupSettings(
+    version = 1,
+    onboardingCompleted = profile.onboardingCompleted,
+    lastPeriodDate = profile.lastPeriodDate?.toString(),
+    priorCycleLengths = profile.priorCycleLengths,
+    lastPeriodDailyScores = profile.lastPeriodDailyScores,
+    avgCycleLength = profile.averageCycleLength,
+    avgPeriodLength = profile.averagePeriodLength,
+    typicalOvulationDay = profile.typicalOvulationDay,
+    typicalLutealLength = profile.typicalLutealLength,
+    birthDate = profile.birthDate?.toString(),
+    heightCm = profile.heightCm,
+    weightKg = profile.weightKg,
+    nfpMethod = profile.nfpMethod,
+    hormonalBirthControl = profile.hormonalBirthControl,
+    trackingGoal = profile.trackingGoal.name,
+    breastfeeding = profile.breastfeeding,
+    predictionPolicy = profile.predictionPolicy.name,
+    hiddenDayLogSections = profile.hiddenDayLogSections.sorted(),
+    contractionAlertRule = contractionAlertRule?.let {
+        BackupContractionAlertRule(
+            maxIntervalMinutes = it.maxIntervalMinutes,
+            minDurationSeconds = it.minDurationSeconds,
+            sustainedMinutes = it.sustainedMinutes,
+        )
+    },
+    exportFormat = profile.exportFormat,
+    pillReminderEnabled = profile.pillReminderEnabled,
+    pillReminderTime = profile.pillReminderTime,
+    pillActiveDays = profile.pillActiveDays,
+    pillBreakDays = profile.pillBreakDays,
+    pillPackStart = profile.pillPackStart?.toString(),
+    pillTakenDates = profile.pillTakenDates.sorted(),
+    reminderEnabled = profile.reminderEnabled,
+    reminderTime = profile.reminderTime,
+    periodReminderEnabled = profile.periodReminderEnabled,
+    wellbeingCheckEnabled = profile.wellbeingCheckEnabled,
+    wellbeingCheckTime = profile.wellbeingCheckTime,
+    stepGoal = profile.stepGoal,
+    activeCalorieGoal = profile.activeCalorieGoal,
+    wellbeingMultipliers = profile.wellbeingMultipliers.entries
+        .sortedBy { it.key.name }
+        .associate { (phase, value) -> phase.name.lowercase(Locale.ROOT) to value },
+    healthConnectWritePeriods = profile.healthConnectWritePeriods,
+    appearance = BackupAppearance(
+        mode = profile.appearance.mode.name,
+        style = profile.appearance.style.name,
+        contrast = profile.appearance.contrast.name,
+        pureBlack = profile.appearance.pureBlack,
+        seed = profile.appearance.seed,
+        preset = profile.appearance.preset?.name,
+        custom = profile.appearance.custom,
+        shapeColor = profile.appearance.shapeColor.name,
+        shapeCustom = profile.appearance.shapeCustom,
+    ),
+    discreetNotifications = profile.discreetNotifications,
+    hideAppContent = profile.hideAppContent,
+    allowScreenshots = profile.allowScreenshots,
+    plainAppIcon = profile.plainAppIcon,
+    partnerPeriodHeadsUp = partnerPeriodHeadsUp,
+    role = role.name,
+)
+
+/** Writes only the settings present in [settings], leaving anything missing untouched on the phone. */
+internal suspend fun restoreBackupSettings(
+    settings: BackupSettings,
+    userPrefs: UserPreferencesRepository,
+    partnerStore: PartnerStore,
+) {
+    userPrefs.editPreferences { prefs ->
+        settings.onboardingCompleted?.let { prefs[PreferenceKeys.ONBOARDING_COMPLETED] = it }
+        settings.lastPeriodDate?.let { prefs[PreferenceKeys.LAST_PERIOD_DATE] = it }
+        settings.priorCycleLengths?.let { prefs[PreferenceKeys.PRIOR_CYCLE_LENGTHS] = it.joinToString(",") }
+        settings.lastPeriodDailyScores?.let { prefs[PreferenceKeys.LAST_PERIOD_DAILY_SCORES] = it.joinToString(",") }
+        settings.avgCycleLength?.takeIf { it >= 0 }?.let { prefs[PreferenceKeys.AVG_CYCLE_LENGTH] = it }
+        settings.avgPeriodLength?.takeIf { it >= 0 }?.let { prefs[PreferenceKeys.AVG_PERIOD_LENGTH] = it }
+        settings.typicalOvulationDay?.let { prefs[PreferenceKeys.TYPICAL_OVULATION_DAY] = it }
+        settings.typicalLutealLength?.let { prefs[PreferenceKeys.TYPICAL_LUTEAL_LENGTH] = it }
+        settings.birthDate?.let { prefs[PreferenceKeys.BIRTH_DATE] = it }
+        settings.heightCm?.let { prefs[PreferenceKeys.HEIGHT_CM] = it }
+        settings.weightKg?.let { prefs[PreferenceKeys.WEIGHT_KG] = it }
+        settings.nfpMethod?.let { prefs[PreferenceKeys.NFP_METHOD] = it }
+        settings.hormonalBirthControl?.let { prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = it }
+        settings.trackingGoal?.toEnumIgnoreCase<TrackingGoal>()?.let { prefs[PreferenceKeys.TRACKING_GOAL] = it.name }
+        settings.breastfeeding?.let { prefs[PreferenceKeys.BREASTFEEDING] = it }
+        settings.predictionPolicy?.toEnumIgnoreCase<PredictionPolicy>()?.let {
+            prefs[PreferenceKeys.PREDICTION_POLICY] = it.name
+        }
+        settings.hiddenDayLogSections?.let { prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS] = it.toSet() }
+        settings.contractionAlertRule?.let { rule ->
+            prefs[PreferenceKeys.CONTRACTION_ALERT_RULE] = plainPrefsJson.encodeToString(
+                ContractionAlertRule(
+                    maxIntervalMinutes = rule.maxIntervalMinutes,
+                    minDurationSeconds = rule.minDurationSeconds,
+                    sustainedMinutes = rule.sustainedMinutes,
+                ),
+            )
+        }
+        settings.exportFormat?.let { prefs[PreferenceKeys.EXPORT_FORMAT] = it }
+        settings.pillReminderEnabled?.let { prefs[PreferenceKeys.PILL_REMINDER_ENABLED] = it }
+        settings.pillReminderTime?.let { prefs[PreferenceKeys.PILL_REMINDER_TIME] = it }
+        settings.pillActiveDays?.takeIf { it in 1..99 }?.let { prefs[PreferenceKeys.PILL_ACTIVE_DAYS] = it }
+        settings.pillBreakDays?.takeIf { it in 0..99 }?.let { prefs[PreferenceKeys.PILL_BREAK_DAYS] = it }
+        settings.pillPackStart?.let { prefs[PreferenceKeys.PILL_PACK_START] = it }
+        settings.pillTakenDates?.let { prefs[PreferenceKeys.PILL_TAKEN_DATES] = it.toSet() }
+        settings.reminderEnabled?.let { prefs[PreferenceKeys.REMINDER_ENABLED] = it }
+        settings.reminderTime?.let { prefs[PreferenceKeys.REMINDER_TIME] = it }
+        settings.periodReminderEnabled?.let { prefs[PreferenceKeys.PERIOD_REMINDER_ENABLED] = it }
+        settings.wellbeingCheckEnabled?.let { prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] = it }
+        settings.wellbeingCheckTime?.let { prefs[PreferenceKeys.WELLBEING_CHECK_TIME] = it }
+        settings.stepGoal?.let {
+            if (it > 0) prefs[PreferenceKeys.STEP_GOAL] = it else prefs.remove(PreferenceKeys.STEP_GOAL)
+        }
+        settings.activeCalorieGoal?.let {
+            if (it > 0) prefs[PreferenceKeys.ACTIVE_CALORIE_GOAL] = it else prefs.remove(PreferenceKeys.ACTIVE_CALORIE_GOAL)
+        }
+        settings.wellbeingMultipliers?.let { multipliers ->
+            val parsed = multipliers.entries.mapNotNull { (key, value) ->
+                val phase = WellbeingPhase.entries.firstOrNull { it.name.equals(key, ignoreCase = true) }
+                    ?: return@mapNotNull null
+                if (!value.isFinite() || value <= 0f) return@mapNotNull null
+                phase to value
+            }.toMap()
+            WellbeingPhase.entries.forEach { phase ->
+                val value = parsed[phase]
+                if (value != null) prefs[PreferenceKeys.multiplier(phase)] = value
+                else prefs.remove(PreferenceKeys.multiplier(phase))
+            }
+        }
+        settings.healthConnectWritePeriods?.let { prefs[PreferenceKeys.HEALTH_CONNECT_WRITE_PERIODS] = it }
+        settings.appearance?.let { appearance ->
+            appearance.mode?.toEnumIgnoreCase<ThemeMode>()?.let { prefs[PreferenceKeys.THEME_MODE] = it.name }
+            appearance.style?.toEnumIgnoreCase<PaletteStyle>()?.takeIf { it in ColorPacks }?.let {
+                prefs[PreferenceKeys.PALETTE_STYLE] = it.name
+            }
+            appearance.contrast?.toEnumIgnoreCase<ThemeContrast>()?.let {
+                prefs[PreferenceKeys.THEME_CONTRAST] = it.name
+            }
+            appearance.pureBlack?.let { prefs[PreferenceKeys.PURE_BLACK] = it }
+            appearance.seed?.let { prefs[PreferenceKeys.THEME_SEED] = it }
+            appearance.preset?.toEnumIgnoreCase<ThemePreset>()?.let { prefs[PreferenceKeys.THEME_PRESET] = it.name }
+            appearance.custom?.let { prefs[PreferenceKeys.CUSTOM_PALETTE] = plainPrefsJson.encodeToString(it) }
+            appearance.shapeColor?.toEnumIgnoreCase<ShapeColor>()?.let {
+                prefs[PreferenceKeys.SHAPE_COLOR] = it.name
+            }
+            appearance.shapeCustom?.let { prefs[PreferenceKeys.SHAPE_CUSTOM] = it }
+        }
+        settings.discreetNotifications?.let { prefs[PreferenceKeys.DISCREET_NOTIFICATIONS] = it }
+        settings.hideAppContent?.let { prefs[PreferenceKeys.HIDE_APP_CONTENT] = it }
+        settings.allowScreenshots?.let { prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = it }
+        settings.plainAppIcon?.let { prefs[PreferenceKeys.PLAIN_APP_ICON] = it }
+        settings.partnerPeriodHeadsUp?.let { prefs[PARTNER_PERIOD_HEADS_UP] = it }
+    }
+    settings.role?.toEnumIgnoreCase<PartnerRole>()?.let { partnerStore.setRole(it) }
+}
+
 sealed interface BackupParseResult {
     data class Success(
         val days: List<CycleDay>,
@@ -921,6 +1224,7 @@ sealed interface BackupParseResult {
         val contractionSessions: List<ContractionSession> = emptyList(),
         val kickSessions: List<KickSession> = emptyList(),
         val displayName: String? = null,
+        val settings: BackupSettings? = null,
     ) : BackupParseResult
     data class Error(val message: String) : BackupParseResult
 }
@@ -941,6 +1245,7 @@ private data class JsonBackupRoot(
     @SerialName("contraction_sessions") val contractionSessions: List<ContractionSession> = emptyList(),
     @SerialName("kick_sessions") val kickSessions: List<KickSession> = emptyList(),
     @SerialName("display_name") val displayName: String? = null,
+    val settings: BackupSettings? = null,
 )
 
 @Serializable
@@ -1023,11 +1328,25 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
             }
         }
     }
-    if (validDays.isEmpty() && root.pregnancies.isEmpty()) {
+    root.settings?.let { settings ->
+        listOfNotNull(settings.lastPeriodDate, settings.birthDate, settings.pillPackStart)
+            .plus(settings.pillTakenDates.orEmpty())
+            .forEach { date ->
+                if (runCatching { LocalDate.parse(date) }.isFailure) {
+                    return BackupParseResult.Error("Invalid date in backup: $date")
+                }
+            }
+    }
+    if (validDays.isEmpty() && root.pregnancies.isEmpty() && root.settings == null) {
         return BackupParseResult.Error("No logged days found in this backup")
     }
     return BackupParseResult.Success(
-        validDays, root.pregnancies, root.contractionSessions, root.kickSessions, cleanDisplayName(root.displayName),
+        validDays,
+        root.pregnancies,
+        root.contractionSessions,
+        root.kickSessions,
+        cleanDisplayName(root.displayName),
+        root.settings,
     )
 }
 
