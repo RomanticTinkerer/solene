@@ -35,6 +35,7 @@ import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.HeroBlob
 import com.solene.app.ui.components.ReadMoreLink
 import com.solene.app.ui.components.ShapeIconBadge
+import com.solene.app.ui.theme.contrast
 import com.solene.app.ui.theme.shapeColors
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
@@ -464,7 +465,7 @@ private fun CycleHero(
                 cycleDayNumber = cycleDayNumber,
                 totalDays = totalDays,
                 modifier = Modifier.size(216.dp),
-                color = colors.primary,
+                color = if (contrast(colors.primary, blob) >= 3.0) colors.primary else onBlob,
                 trackColor = onBlob.copy(alpha = 0.24f), // soft band in the blob's own hue, readable on any shape colour
                 textColor = onBlob,
                 labelColor = onBlob,

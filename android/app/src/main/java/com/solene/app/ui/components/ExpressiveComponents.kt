@@ -195,7 +195,8 @@ fun CycleProgressRing(
         contentAlignment = Alignment.Center,
         modifier = modifier.size(200.dp),
     ) {
-        val shown by animateFloatAsState(progress, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ringProgress")
+        val clamped = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
+        val shown by animateFloatAsState(clamped, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ringProgress")
         val phase = if (animationsEnabled()) {
             rememberInfiniteTransition(label = "ringWave").animateFloat(
                 initialValue = 0f,
@@ -206,17 +207,20 @@ fun CycleProgressRing(
         } else {
             null
         }
-        Canvas(Modifier.fillMaxSize().progressSemantics(progress.coerceIn(0f, 1f))) {
+        Canvas(Modifier.fillMaxSize().progressSemantics(clamped)) {
             val strokeWidth = RING_STROKE.toPx()
             val amplitude = RING_AMPLITUDE.toPx()
             val radius = size.minDimension / 2 - strokeWidth / 2 - amplitude
             drawCircle(trackColor, radius, style = Stroke(strokeWidth))
             val points = wavyArcPoints(center, radius, amplitude, shown, phase?.value ?: 0f, RING_WAVES, 360f / RING_WAVES)
-            val path = Path().apply {
-                moveTo(points[0].x, points[0].y)
-                for (i in 1 until points.size) lineTo(points[i].x, points[i].y)
+            if (points.size >= 2) {
+                val path = Path().apply {
+                    moveTo(points[0].x, points[0].y)
+                    for (i in 1 until points.size) lineTo(points[i].x, points[i].y)
+                    if (shown >= 1f) close()
+                }
+                drawPath(path, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
-            drawPath(path, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
 
         // Center content: the square that fits inside the ring, so big font sizes shrink instead of spilling.
@@ -265,6 +269,7 @@ internal fun wavyArcPoints(
     waves: Int,
     minSweepDegrees: Float,
 ): List<Offset> {
+    if (progress.isNaN() || progress <= 0f) return emptyList()
     val sweep = (progress.coerceIn(0f, 1f) * 360f).coerceIn(minSweepDegrees, 360f)
     val steps = ceil(sweep).toInt().coerceAtLeast(2)
     return List(steps + 1) { i ->

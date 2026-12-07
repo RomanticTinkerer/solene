@@ -22,6 +22,13 @@ class WavyArcPointsTest {
     }
 
     @Test
+    fun zeroOrInvalidProgressDrawsNoArc() {
+        assertTrue(points(0f).isEmpty())
+        assertTrue(points(-0.1f).isEmpty())
+        assertTrue(points(Float.NaN).isEmpty())
+    }
+
+    @Test
     fun shortArcGetsAtLeastOneWavelength() {
         val end = points(0.03f).last()
         assertEquals(minSweep, sweepOf(end), 0.01f)
