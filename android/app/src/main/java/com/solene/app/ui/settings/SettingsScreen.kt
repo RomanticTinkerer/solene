@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -269,7 +270,7 @@ fun SettingsScreen(
         )
     }
 
-    var showSimulatedDatePicker by remember { mutableStateOf(false) }
+    var showSimulatedDatePicker by rememberSaveable { mutableStateOf(false) }
     if (showSimulatedDatePicker) {
         // The Material date picker works in UTC midnight millis.
         val datePickerState = rememberDatePickerState(
@@ -300,7 +301,7 @@ fun SettingsScreen(
         }
     }
 
-    var showPredictionInternals by remember { mutableStateOf(false) }
+    var showPredictionInternals by rememberSaveable { mutableStateOf(false) }
     if (showPredictionInternals) {
         val internals by viewModel.predictionInternals.collectAsStateWithLifecycle()
         PredictionInternalsDialog(
@@ -310,7 +311,7 @@ fun SettingsScreen(
         )
     }
 
-    var showEditCycleHistory by remember { mutableStateOf(false) }
+    var showEditCycleHistory by rememberSaveable { mutableStateOf(false) }
     if (showEditCycleHistory) {
         EditCycleHistoryDialog(
             lastPeriod = uiState.lastPeriodDateForStart,
@@ -324,7 +325,7 @@ fun SettingsScreen(
         )
     }
 
-    var devDataAction by remember { mutableStateOf<DevDataAction?>(null) }
+    var devDataAction by rememberSaveable { mutableStateOf<DevDataAction?>(null) }
     devDataAction?.let { action ->
         DevDataConfirmDialog(
             action = action,
@@ -341,7 +342,7 @@ fun SettingsScreen(
         )
     }
 
-    var showDayLogSections by remember { mutableStateOf(false) }
+    var showDayLogSections by rememberSaveable { mutableStateOf(false) }
     if (showDayLogSections) {
         AlertDialog(
             onDismissRequest = { showDayLogSections = false },
@@ -625,7 +626,7 @@ fun SettingsScreen(
                     },
                 )
 
-                var phaseGoalsOpen by remember { mutableStateOf(false) }
+                var phaseGoalsOpen by rememberSaveable { mutableStateOf(false) }
                 SettingsRow(
                     icon = Icons.Outlined.Tune,
                     title = "Adjust goals by cycle phase",
@@ -1111,10 +1112,12 @@ private fun StartPregnancyDialog(
     onConfirm: (lastPeriodDate: LocalDate, dueDate: LocalDate) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var mode by remember { mutableStateOf(PregnancyStartMode.LAST_PERIOD) }
-    var lastPeriodDate by remember { mutableStateOf(initialLastPeriod) }
-    var dueDate by remember { mutableStateOf(PregnancyDates.dueDateFromLastPeriod(initialLastPeriod)) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var mode by rememberSaveable { mutableStateOf(PregnancyStartMode.LAST_PERIOD) }
+    var lastPeriodDateIso by rememberSaveable { mutableStateOf(initialLastPeriod.toString()) }
+    var dueDateIso by rememberSaveable { mutableStateOf(PregnancyDates.dueDateFromLastPeriod(initialLastPeriod).toString()) }
+    val lastPeriodDate = LocalDate.parse(lastPeriodDateIso)
+    val dueDate = LocalDate.parse(dueDateIso)
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
     if (showDatePicker) {
@@ -1123,11 +1126,11 @@ private fun StartPregnancyDialog(
             initialDate = current,
             onDateSelected = { picked ->
                 if (mode == PregnancyStartMode.LAST_PERIOD) {
-                    lastPeriodDate = picked
-                    dueDate = PregnancyDates.dueDateFromLastPeriod(picked)
+                    lastPeriodDateIso = picked.toString()
+                    dueDateIso = PregnancyDates.dueDateFromLastPeriod(picked).toString()
                 } else {
-                    dueDate = picked
-                    lastPeriodDate = PregnancyDates.lastPeriodFromDueDate(picked)
+                    dueDateIso = picked.toString()
+                    lastPeriodDateIso = PregnancyDates.lastPeriodFromDueDate(picked).toString()
                 }
                 showDatePicker = false
             },
@@ -1217,17 +1220,18 @@ private fun EndPregnancyDialog(
     onConfirm: (endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var endedDate by remember { mutableStateOf(initialEndDate) }
-    var hideAfterEnd by remember { mutableStateOf(false) }
-    var outcomeLabel by remember { mutableStateOf<String?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
+    var endedDateIso by rememberSaveable { mutableStateOf(initialEndDate.toString()) }
+    val endedDate = LocalDate.parse(endedDateIso)
+    var hideAfterEnd by rememberSaveable { mutableStateOf(false) }
+    var outcomeLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
     if (showDatePicker) {
         SoleneDatePickerDialog(
             initialDate = endedDate,
             onDateSelected = {
-                endedDate = it
+                endedDateIso = it.toString()
                 showDatePicker = false
             },
             onDismiss = { showDatePicker = false },
