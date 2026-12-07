@@ -50,6 +50,9 @@ private const val PAGE_HEIGHT = 842
 private const val MARGIN = 48f
 private const val FOOTER = "Made with Solene. Data logged by the user, not a medical record."
 
+internal fun fitPdfText(text: String, fit: Int): String =
+    if (fit < text.length) text.take((fit - 3).coerceAtLeast(0)) + "..." else text
+
 /** Draws [lines] onto A4 pages, adding pages as needed, with the footer and page number on each. */
 internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream) {
     val doc = PdfDocument()
@@ -85,7 +88,7 @@ internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream) {
 
     fun Canvas.drawFitted(text: String, x: Float, maxWidth: Float, paint: Paint) {
         val fit = paint.breakText(text, true, maxWidth, null)
-        drawText(if (fit < text.length) text.take(fit - 3) + "..." else text, x, y, paint)
+        drawText(fitPdfText(text, fit), x, y, paint)
     }
 
     try {

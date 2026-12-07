@@ -160,4 +160,12 @@ class DoctorReportTest {
         assertTrue("Oct 4, 2026: Felt dizzy..." in text)
         assertTrue("No finished cycles in this range" in text)
     }
+
+    @Test
+    fun fitPdfTextHandlesVeryNarrowColumns() {
+        assertEquals("short", fitPdfText("short", 5))
+        assertEquals("ab...", fitPdfText("abcdef", 5))
+        assertEquals("...", fitPdfText("abcdef", 2))
+        assertEquals("...", fitPdfText("abcdef", 0))
+    }
 }
