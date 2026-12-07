@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -172,6 +173,14 @@ class MainActivity : FragmentActivity() {
 private val LightNavScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val DarkNavScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
+private val TRACKER_ONLY_ROUTES = setOf(
+    SoleneRoutes.CALENDAR,
+    SoleneRoutes.STATS,
+    SoleneRoutes.LOG,
+    SoleneRoutes.CONTRACTIONS,
+    SoleneRoutes.KICK_COUNTER,
+)
+
 private fun Intent?.requestsLogToday(): Boolean = this?.action == ReminderNotifications.ACTION_LOG_TODAY
 
 /** A partner code shared in from a messenger. The text is untrusted; the Partner screen checks it. */
@@ -204,14 +213,14 @@ private fun SoleneApp(
     val partnerSettings = partner ?: return
     val partnerMode = partnerSettings.role == PartnerRole.PARTNER
 
-    val startDestination = if (isOnboardingCompleted == true) {
-        SoleneRoutes.HOME
-    } else {
-        SoleneRoutes.ONBOARDING
+    // Kept fixed once chosen so finishing onboarding doesn't rebuild NavHost and drop Partner.
+    val startDestination = rememberSaveable {
+        if (isOnboardingCompleted == true) SoleneRoutes.HOME else SoleneRoutes.ONBOARDING
     }
 
     // Hide shell chrome during onboarding
-    val isOnboarding = currentRoute == SoleneRoutes.ONBOARDING
+    val isOnboarding = currentRoute == SoleneRoutes.ONBOARDING ||
+        (currentRoute == null && startDestination == SoleneRoutes.ONBOARDING)
     val isSubScreen = currentRoute == SoleneRoutes.LOG ||
         currentRoute == SoleneRoutes.LIBRARY ||
         currentRoute == SoleneRoutes.ARTICLE ||
@@ -297,6 +306,22 @@ private fun SoleneApp(
         }
 
         // Must sit after the NavHost in this slot so its graph is set before navigating.
+        LaunchedEffect(isOnboardingCompleted) {
+            if (isOnboardingCompleted == false && navController.currentDestination?.route != SoleneRoutes.ONBOARDING) {
+                navController.navigate(SoleneRoutes.ONBOARDING) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+        LaunchedEffect(partnerMode, currentRoute) {
+            if (partnerMode && currentRoute in TRACKER_ONLY_ROUTES) {
+                navController.navigate(SoleneRoutes.HOME) {
+                    popUpTo(SoleneRoutes.HOME) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+        }
         LaunchedEffect(logTodayRequested) {
             if (!logTodayRequested) return@LaunchedEffect
             if (isOnboardingCompleted == true && !partnerMode) {
