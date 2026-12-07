@@ -2,11 +2,13 @@ package com.solene.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.cleanDisplayName
+import com.solene.app.ui.partner.PartnerInbox
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthConnectRepository
@@ -564,7 +566,12 @@ class SettingsViewModel @Inject constructor(
                     _uiState.value = _uiState.value.copy(toastMessage = "Demo cycles loaded")
                 }
                 DevDataAction.RESET_ONBOARDING -> userPrefs.resetOnboarding()
-                DevDataAction.WIPE -> userPrefs.wipeAllData()
+                DevDataAction.WIPE -> {
+                    userPrefs.wipeAllData()
+                    PartnerInbox.pending = null
+                    AppLockSession.unlocked = false
+                    AppLockSession.attempts.reset()
+                }
             }
         }
     }

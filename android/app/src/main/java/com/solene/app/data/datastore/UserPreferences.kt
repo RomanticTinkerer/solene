@@ -326,6 +326,7 @@ class UserPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
     /** The profile photo, deleted by [wipeAllData]. Null in tests. */
     private val profilePhoto: File? = null,
+    private val onWipe: (suspend () -> Unit)? = null,
 ) {
     val userProfile: Flow<UserProfile> = dataStore.data.map { prefs ->
         UserProfile(
@@ -629,10 +630,16 @@ class UserPreferencesRepository(
         dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = false }
     }
 
-    /** Developer options: deletes everything in this store, app lock included, and the profile photo. */
+    /** Deletes everything in this store, app lock and partner keys included, and the profile photo. */
     suspend fun wipeAllData() {
         dataStore.edit { it.clear() }
-        profilePhoto?.let { withContext(Dispatchers.IO) { it.delete() } }
+        onWipe?.invoke()
+        profilePhoto?.let {
+            withContext(Dispatchers.IO) {
+                it.delete()
+                File(it.path + ".tmp").delete()
+            }
+        }
     }
 
     suspend fun updateHideAppContent(enabled: Boolean) {

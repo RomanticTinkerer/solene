@@ -881,6 +881,15 @@ fun SettingsScreen(
                     )
                 },
             )
+            SettingsRow(
+                icon = Icons.Outlined.DeleteForever,
+                title = "Wipe all data",
+                subtitle = "Delete everything Solene keeps on this phone",
+                tone = Tone.Error,
+                badgeShape = MaterialShapes.Burst,
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = { devDataAction = DevDataAction.WIPE },
+            )
         }
 
         SettingsSection(title = "About", tone = Tone.Neutral) {
@@ -1012,14 +1021,6 @@ fun SettingsScreen(
                     subtitle = "Run the first-start questions again",
                     badgeShape = MaterialShapes.Cookie9Sided,
                     onClick = { devDataAction = DevDataAction.RESET_ONBOARDING },
-                )
-                SettingsRow(
-                    icon = Icons.Outlined.DeleteForever,
-                    title = "Wipe all data",
-                    subtitle = "Delete everything Solene keeps on this phone",
-                    badgeShape = MaterialShapes.Burst,
-                    titleColor = MaterialTheme.colorScheme.error,
-                    onClick = { devDataAction = DevDataAction.WIPE },
                 )
             }
         }

@@ -118,9 +118,10 @@ internal fun devDataWarning(action: DevDataAction, loggedDays: Int): String {
                 "your $days, your last period date and your prior cycle lengths. " +
                 "Pregnancy records and settings stay."
         DevDataAction.WIPE ->
-            "This deletes everything Solene keeps on this phone: your $days, your profile and cycle history, " +
-                "pregnancy records, contraction and kick sessions, the pill log, reminders, appearance, " +
-                "developer options and the app lock PIN. It can't be undone."
+            "This permanently deletes everything Solene keeps on this phone: your $days, your profile and photo, " +
+                "cycle history, pregnancy records, contraction and kick sessions, the pill log, " +
+                "partner pairing keys and updates, reminders, appearance and the app lock PIN. " +
+                "This is permanent and can't be undone."
     }
 }
 

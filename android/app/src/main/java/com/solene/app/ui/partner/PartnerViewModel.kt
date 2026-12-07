@@ -62,11 +62,17 @@ class PartnerViewModel @Inject constructor(
 ) : ViewModel() {
 
     val uiState: StateFlow<PartnerUiState> =
-        combine(store.settings, store.latestSnapshot, cycleRepository.updates, context.partnerPeriodHeadsUp) { settings, latest, _, headsUp ->
+        combine(
+            store.settings,
+            store.latestSnapshot,
+            cycleRepository.updates,
+            context.partnerPeriodHeadsUp,
+            userPrefs.isOnboardingCompleted,
+        ) { settings, latest, _, headsUp, onboarded ->
             PartnerUiState(
                 settings = settings,
-                myCode = store.myPairingCode(),
-                safetyNumber = store.safetyNumber(),
+                myCode = if (onboarded) store.myPairingCode() else null,
+                safetyNumber = if (onboarded) store.safetyNumber() else null,
                 latest = latest,
                 canShare = cycleRepository.getCurrentCycleDayNumber() != null,
                 headsUp = headsUp,

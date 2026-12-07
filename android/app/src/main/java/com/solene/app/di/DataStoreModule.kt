@@ -4,6 +4,7 @@ import android.content.Context
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.profilePhotoFile
 import com.solene.app.data.datastore.soleneDataStore
+import com.solene.app.data.partner.PartnerStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -22,7 +23,12 @@ object DataStoreModule {
     @Singleton
     fun provideUserPreferencesRepository(
         @ApplicationContext context: Context,
+        partnerStore: PartnerStore,
     ): UserPreferencesRepository {
-        return UserPreferencesRepository(context.soleneDataStore, profilePhotoFile(context))
+        return UserPreferencesRepository(
+            dataStore = context.soleneDataStore,
+            profilePhoto = profilePhotoFile(context),
+            onWipe = partnerStore::wipe,
+        )
     }
 }

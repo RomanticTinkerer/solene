@@ -129,6 +129,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
      */
     suspend fun unpair() {
         identityLock.withLock {
+            withContext(Dispatchers.IO) { KeystoreWrap.delete() }
             dataStore.edit {
                 it.remove(PEER_KEY)
                 it.remove(PARTNER_NAME)
@@ -136,6 +137,25 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
                 it.remove(MY_PUBLIC)
                 it.remove(MY_PRIVATE_WRAPPED)
                 clearPreviewBackup(it)
+            }
+        }
+    }
+
+    /** Deletes every partner key, snapshot, role and setting, plus the AndroidKeyStore wrap key. */
+    suspend fun wipe() {
+        identityLock.withLock {
+            withContext(Dispatchers.IO) { KeystoreWrap.delete() }
+            dataStore.edit { prefs ->
+                prefs.remove(ROLE)
+                prefs.remove(MY_NAME)
+                prefs.remove(MY_PUBLIC)
+                prefs.remove(MY_PRIVATE_WRAPPED)
+                prefs.remove(PARTNER_NAME)
+                prefs.remove(PEER_KEY)
+                prefs.remove(LAST_SNAPSHOT)
+                prefs.remove(BLUETOOTH_ASKED)
+                ShareField.entries.forEach { prefs.remove(booleanPreferencesKey(it.key)) }
+                clearPreviewBackup(prefs)
             }
         }
     }
@@ -276,4 +296,11 @@ private object KeystoreWrap {
         Cipher.getInstance("AES/GCM/NoPadding").apply {
             init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, wrapped, 0, 12))
         }.doFinal(wrapped, 12, wrapped.size - 12)
+
+    fun delete() {
+        runCatching {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
+        }
+    }
 }
