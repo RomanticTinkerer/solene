@@ -1,10 +1,28 @@
 package com.solene.app.ui.settings
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import com.materialkolor.PaletteStyle
+import com.solene.app.data.applock.AppLockStore
+import com.solene.app.data.datastore.Appearance
+import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionEntry
 import com.solene.app.data.datastore.ContractionSession
+import com.solene.app.data.datastore.CustomPalette
 import com.solene.app.data.datastore.KickSession
+import com.solene.app.data.datastore.PARTNER_PERIOD_HEADS_UP
 import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.datastore.ShapeColor
+import com.solene.app.data.datastore.ThemeContrast
+import com.solene.app.data.datastore.ThemeMode
+import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.mergeById
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
+import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -22,12 +40,46 @@ import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
+import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.notifications.WellbeingPhase
+import com.solene.app.ui.theme.ThemePreset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.time.LocalDate
 
 class JsonBackupRestoreTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private fun <T> withStore(
+        name: String,
+        block: suspend (UserPreferencesRepository, PartnerStore, DataStore<Preferences>) -> T,
+    ): T = runBlocking {
+        val dir = tempFolder.newFolder()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val store = PreferenceDataStoreFactory.create(
+                scope = scope,
+                produceFile = { File(dir, "$name.preferences_pb") },
+            )
+            block(UserPreferencesRepository(store), PartnerStore(store), store)
+        } finally {
+            scope.cancel()
+        }
+    }
 
     @Test
     fun roundTripsCycleDaysThroughExportAndParse() {
@@ -258,6 +310,259 @@ class JsonBackupRestoreTest {
         assertEquals("120 days", restoreSummary(120, 0))
         assertEquals("1 day and 1 pregnancy", restoreSummary(1, 1))
         assertEquals("0 days and 2 pregnancies", restoreSummary(0, 2))
+    }
+
+    @Test
+    fun roundTripsSettingsAndSetupHistoryIntoEmptyStore() {
+        val exported = withStore("source") { prefs, partner, store ->
+            prefs.completeOnboarding(
+                lastPeriodDate = LocalDate.of(2026, 8, 12),
+                avgCycleLength = 30,
+                avgPeriodLength = 6,
+                birthDate = LocalDate.of(1995, 4, 3),
+                heightCm = 165,
+                weightKg = 60.5f,
+                lastPeriodDailyScores = listOf(4, 3, 2, 1),
+                priorCycleLengths = listOf(28, 31, 29),
+                typicalOvulationDay = 15,
+                typicalLutealLength = 14,
+            )
+            prefs.updateNfpMethod("Temperature + cervix")
+            prefs.updateHormonalBirthControl(true)
+            prefs.updateTrackingGoal(TrackingGoal.TRYING_TO_CONCEIVE)
+            prefs.updateBreastfeeding(true)
+            prefs.updatePredictionPolicy(PredictionPolicy.PREFER_MODEL)
+            prefs.updateDayLogSectionHidden("MOOD", true)
+            prefs.updateDayLogSectionHidden("PAIN", true)
+            prefs.updateContractionAlertRule(ContractionAlertRule(5, 60, 45))
+            prefs.updateExportFormat("JSON")
+            prefs.updatePillReminder(
+                enabled = true,
+                time = "09:30 PM",
+                activeDays = 24,
+                breakDays = 4,
+                packStart = LocalDate.of(2026, 8, 1),
+            )
+            prefs.markPillTaken(LocalDate.of(2026, 8, 1))
+            prefs.markPillTaken(LocalDate.of(2026, 8, 2))
+            prefs.updateReminder(enabled = true, time = "07:15 AM")
+            prefs.updatePeriodReminder(true)
+            prefs.updateWellbeingCheck(enabled = true, time = "08:45 PM")
+            prefs.updateStepGoal(9000)
+            prefs.updateActiveCalorieGoal(450)
+            prefs.updateWellbeingMultiplier(WellbeingPhase.MENSTRUAL, 0.7f)
+            prefs.updateWellbeingMultiplier(WellbeingPhase.FOLLICULAR, 1.2f)
+            prefs.updateHealthConnectWritePeriods(true)
+            prefs.updateAppearance {
+                Appearance(
+                    mode = ThemeMode.DARK,
+                    style = PaletteStyle.FruitSalad,
+                    contrast = ThemeContrast.HIGH,
+                    pureBlack = true,
+                    seed = 0xFFE8467C.toInt(),
+                    preset = ThemePreset.Custom,
+                    custom = CustomPalette(
+                        background = 0xFF1E1E2E.toInt(),
+                        primary = 0xFFCBA6F7.toInt(),
+                        secondary = 0xFFF5C2E7.toInt(),
+                        tertiary = 0xFF94E2D5.toInt(),
+                    ),
+                    shapeColor = ShapeColor.CUSTOM,
+                    shapeCustom = 0xFF50FA7B.toInt(),
+                )
+            }
+            prefs.updateDiscreetNotifications(false)
+            prefs.updateHideAppContent(false)
+            prefs.updateAllowScreenshots(true)
+            prefs.updatePlainAppIcon(false)
+            store.edit {
+                it[PARTNER_PERIOD_HEADS_UP] = true
+                it[longPreferencesKey("hc_last_import_epoch_ms")] = 1_700_000_000_000L
+            }
+            partner.setRole(PartnerRole.PARTNER)
+            // Device-local state that must stay out of backups.
+            AppLockStore(store).setPin("1234")
+            prefs.updateDeveloperOptions(true)
+            prefs.updateSimulatedDate(LocalDate.of(2026, 9, 1))
+            prefs.markPeriodReminderSent(LocalDate.of(2026, 8, 12))
+            prefs.dismissWellbeingForDate(LocalDate.of(2026, 8, 20))
+
+            buildJsonExport(
+                days = listOf(CycleDay(date = LocalDate.of(2026, 8, 12), bleeding = BleedingIntensity.HEAVY)),
+                pregnancies = emptyList(),
+                exportDate = LocalDate.of(2026, 9, 2),
+                appVersion = "1.0.0",
+                settings = buildBackupSettings(
+                    profile = prefs.userProfile.first(),
+                    contractionAlertRule = prefs.contractionAlertRule.first(),
+                    partnerPeriodHeadsUp = store.data.first()[PARTNER_PERIOD_HEADS_UP] ?: false,
+                    role = partner.settings.first().role,
+                ),
+            )
+        }
+
+        assertFalse(exported.contains("app_lock_pin_hash"))
+        assertFalse(exported.contains("simulated_date"))
+        assertFalse(exported.contains("developer_options"))
+        assertFalse(exported.contains("hc_last_import_epoch_ms"))
+
+        val parsed = parseJsonBackup(exported) as BackupParseResult.Success
+        assertEquals(1, parsed.settings?.version)
+
+        withStore("target") { targetPrefs, targetPartner, targetStore ->
+            restoreBackupSettings(parsed.settings!!, targetPrefs, targetPartner)
+
+            val restored = targetPrefs.userProfile.first()
+            assertTrue(restored.onboardingCompleted)
+            assertEquals(LocalDate.of(2026, 8, 12), restored.lastPeriodDate)
+            assertEquals(listOf(28, 31, 29), restored.priorCycleLengths)
+            assertEquals(listOf(4, 3, 2, 1), restored.lastPeriodDailyScores)
+            assertEquals(30, restored.averageCycleLength)
+            assertEquals(6, restored.averagePeriodLength)
+            assertEquals(15, restored.typicalOvulationDay)
+            assertEquals(14, restored.typicalLutealLength)
+            assertEquals(LocalDate.of(1995, 4, 3), restored.birthDate)
+            assertEquals(165, restored.heightCm)
+            assertEquals(60.5f, restored.weightKg)
+            assertEquals("Temperature + cervix", restored.nfpMethod)
+            assertTrue(restored.hormonalBirthControl)
+            assertEquals(TrackingGoal.TRYING_TO_CONCEIVE, restored.trackingGoal)
+            assertTrue(restored.breastfeeding)
+            assertEquals(PredictionPolicy.PREFER_MODEL, restored.predictionPolicy)
+            assertEquals(setOf("MOOD", "PAIN"), restored.hiddenDayLogSections)
+            assertEquals(ContractionAlertRule(5, 60, 45), targetPrefs.contractionAlertRule.first())
+            assertEquals("JSON", restored.exportFormat)
+            assertTrue(restored.pillReminderEnabled)
+            assertEquals("09:30 PM", restored.pillReminderTime)
+            assertEquals(24, restored.pillActiveDays)
+            assertEquals(4, restored.pillBreakDays)
+            assertEquals(LocalDate.of(2026, 8, 1), restored.pillPackStart)
+            assertEquals(setOf("2026-08-01", "2026-08-02"), restored.pillTakenDates)
+            assertTrue(restored.reminderEnabled)
+            assertEquals("07:15 AM", restored.reminderTime)
+            assertTrue(restored.periodReminderEnabled)
+            assertTrue(restored.wellbeingCheckEnabled)
+            assertEquals("08:45 PM", restored.wellbeingCheckTime)
+            assertEquals(9000, restored.stepGoal)
+            assertEquals(450, restored.activeCalorieGoal)
+            assertEquals(
+                mapOf(WellbeingPhase.MENSTRUAL to 0.7f, WellbeingPhase.FOLLICULAR to 1.2f),
+                restored.wellbeingMultipliers,
+            )
+            assertTrue(restored.healthConnectWritePeriods)
+            assertEquals(ThemeMode.DARK, restored.appearance.mode)
+            assertEquals(PaletteStyle.FruitSalad, restored.appearance.style)
+            assertEquals(ThemeContrast.HIGH, restored.appearance.contrast)
+            assertTrue(restored.appearance.pureBlack)
+            assertEquals(0xFFE8467C.toInt(), restored.appearance.seed)
+            assertEquals(ThemePreset.Custom, restored.appearance.preset)
+            assertEquals(
+                CustomPalette(
+                    background = 0xFF1E1E2E.toInt(),
+                    primary = 0xFFCBA6F7.toInt(),
+                    secondary = 0xFFF5C2E7.toInt(),
+                    tertiary = 0xFF94E2D5.toInt(),
+                ),
+                restored.appearance.custom,
+            )
+            assertEquals(ShapeColor.CUSTOM, restored.appearance.shapeColor)
+            assertEquals(0xFF50FA7B.toInt(), restored.appearance.shapeCustom)
+            assertFalse(restored.discreetNotifications)
+            assertFalse(restored.hideAppContent)
+            assertTrue(restored.allowScreenshots)
+            assertFalse(restored.plainAppIcon)
+            assertEquals(true, targetStore.data.first()[PARTNER_PERIOD_HEADS_UP])
+            assertEquals(PartnerRole.PARTNER, targetPartner.settings.first().role)
+
+            // Excluded keys stayed unset in the target store.
+            assertFalse(AppLockStore(targetStore).settings.first().enabled)
+            assertFalse(restored.developerOptionsEnabled)
+            assertNull(restored.simulatedDate)
+            assertNull(restored.periodReminderSentFor)
+            assertNull(restored.wellbeingDismissedDate)
+        }
+    }
+
+    @Test
+    fun oldBackupWithoutSettingsLeavesCurrentSettingsUntouched() {
+        val oldBackup = """
+            {
+              "app": "Solene",
+              "export_date": "2025-01-10",
+              "version": "0.9.0",
+              "cycle_days": [
+                { "date": "2025-01-01", "bleeding": "medium" }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = parseJsonBackup(oldBackup) as BackupParseResult.Success
+        assertNull(parsed.settings)
+
+        withStore("keep_settings") { prefs, partner, store ->
+            prefs.updateNfpMethod("Off, periods only")
+            prefs.updateStepGoal(8000)
+            partner.setRole(PartnerRole.PARTNER)
+            store.edit { it[PARTNER_PERIOD_HEADS_UP] = true }
+
+            val beforeProfile = prefs.userProfile.first()
+            parsed.settings?.let { restoreBackupSettings(it, prefs, partner) }
+
+            assertEquals(beforeProfile, prefs.userProfile.first())
+            assertEquals(PartnerRole.PARTNER, partner.settings.first().role)
+            assertEquals(true, store.data.first()[PARTNER_PERIOD_HEADS_UP])
+        }
+    }
+
+    @Test
+    fun backupWithUnknownAndMissingSettingKeysRestoresKnownAndPreservesRest() {
+        val newerBackup = """
+            {
+              "app": "Solene",
+              "cycle_days": [],
+              "settings": {
+                "version": 99,
+                "future_toggle": true,
+                "nfp_method": "Off, periods only",
+                "tracking_goal": "FUTURE_GOAL",
+                "wellbeing_multipliers": {
+                  "follicular": 1.3,
+                  "future_phase": 0.9
+                },
+                "appearance": {
+                  "mode": "DARK",
+                  "preset": "FuturePreset",
+                  "future_color": 123
+                }
+              }
+            }
+        """.trimIndent()
+
+        val parsed = parseJsonBackup(newerBackup) as BackupParseResult.Success
+
+        withStore("partial_restore") { prefs, partner, store ->
+            prefs.updateHormonalBirthControl(true)
+            prefs.updateStepGoal(7500)
+            prefs.updateTrackingGoal(TrackingGoal.PERIMENOPAUSE)
+            prefs.updateAppearance { it.copy(preset = ThemePreset.Dracula, pureBlack = true) }
+            partner.setRole(PartnerRole.PARTNER)
+            store.edit { it[PARTNER_PERIOD_HEADS_UP] = true }
+
+            restoreBackupSettings(parsed.settings!!, prefs, partner)
+
+            val restored = prefs.userProfile.first()
+            assertEquals("Off, periods only", restored.nfpMethod)
+            assertEquals(mapOf(WellbeingPhase.FOLLICULAR to 1.3f), restored.wellbeingMultipliers)
+            assertEquals(ThemeMode.DARK, restored.appearance.mode)
+            // Missing or unknown keys leave existing values untouched.
+            assertTrue(restored.hormonalBirthControl)
+            assertEquals(7500, restored.stepGoal)
+            assertEquals(TrackingGoal.PERIMENOPAUSE, restored.trackingGoal)
+            assertEquals(ThemePreset.Dracula, restored.appearance.preset)
+            assertTrue(restored.appearance.pureBlack)
+            assertEquals(PartnerRole.PARTNER, partner.settings.first().role)
+            assertEquals(true, store.data.first()[PARTNER_PERIOD_HEADS_UP])
+        }
     }
 }
 
