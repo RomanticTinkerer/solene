@@ -68,7 +68,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -82,6 +81,7 @@ import com.solene.app.data.datastore.ThemeContrast
 import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.ui.components.FitText
+import com.solene.app.ui.components.SegmentedLabel
 import com.solene.app.ui.theme.SeedSwatches
 import com.solene.app.ui.theme.SolenePurple
 import com.solene.app.ui.theme.ThemePreset
@@ -444,7 +444,7 @@ internal fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (
                 selected = value == selected,
                 onClick = { onSelect(value) },
                 shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) { Text(label, textAlign = TextAlign.Center) }
+            ) { SegmentedLabel(label) }
         }
     }
 }

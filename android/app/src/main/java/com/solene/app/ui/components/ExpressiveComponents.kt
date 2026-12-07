@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -528,6 +529,28 @@ fun FitText(
             } else {
                 settled = true
             }
+        },
+    )
+}
+
+/**
+ * Label for a Material SegmentedButton. The button measures its label at the full
+ * segment width and then puts the checkmark slot next to it, so a long word spills
+ * past the edge or breaks mid-word. This takes the slot off first, then shrinks the
+ * text until it fits on one line.
+ */
+@Composable
+fun SegmentedLabel(text: String, style: TextStyle = LocalTextStyle.current) {
+    FitText(
+        text = text,
+        style = style,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.layout { measurable, constraints ->
+            // Checkmark size plus Material's 8dp gap before the label.
+            val slot = (SegmentedButtonDefaults.IconSize + 8.dp).roundToPx()
+            val maxWidth = if (constraints.hasBoundedWidth) (constraints.maxWidth - slot).coerceAtLeast(0) else constraints.maxWidth
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = maxWidth))
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         },
     )
 }

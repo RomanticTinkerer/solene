@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -41,6 +40,7 @@ import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.WellbeingPhase
 import java.util.Locale
+import com.solene.app.ui.components.SegmentedLabel
 import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneDatePickerDialog
@@ -1118,7 +1118,7 @@ private fun StartPregnancyDialog(
                                 count = PregnancyStartMode.entries.size,
                             ),
                         ) {
-                            Text(option.label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                            SegmentedLabel(option.label, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
