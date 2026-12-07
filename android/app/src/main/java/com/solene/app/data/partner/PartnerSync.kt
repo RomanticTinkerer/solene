@@ -83,8 +83,8 @@ class PartnerSync @Inject constructor(
         permissionsChanged.value++
     }
 
-    /** Tracker side: build, seal and send the latest snapshot. Wi-Fi first, then Bluetooth. */
-    suspend fun push(): SyncResult = pushLock.withLock {
+    /** Tracker side: build, seal and send the latest snapshot. Wi-Fi first, then Bluetooth, or just [only]. */
+    suspend fun push(only: PartnerTransport? = null): SyncResult = pushLock.withLock {
         val settings = store.settings.first()
         val peer = settings.peerPublicKey
         if (peer == null || settings.role != PartnerRole.TRACKER) return SyncResult.NOT_PAIRED
@@ -95,8 +95,10 @@ class PartnerSync @Inject constructor(
         val payload = runCatching { store.seal(snapshot) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
         val peerId = PartnerCrypto.deviceId(Base64.getDecoder().decode(peer))
         when {
-            wifi.push(peerId, payload, timeoutMs = 8_000) -> SyncResult.WIFI
-            bluetooth.push(peerId, payload, timeoutMs = 12_000) -> SyncResult.BLUETOOTH
+            only != PartnerTransport.BLUETOOTH &&
+                PartnerSyncLog.push(PartnerTransport.WIFI, payload.size) { wifi.push(peerId, payload, timeoutMs = 8_000) } -> SyncResult.WIFI
+            only != PartnerTransport.WIFI &&
+                PartnerSyncLog.push(PartnerTransport.BLUETOOTH, payload.size) { bluetooth.push(peerId, payload, timeoutMs = 12_000) } -> SyncResult.BLUETOOTH
             else -> SyncResult.UNREACHABLE
         }
     }
@@ -111,7 +113,7 @@ class PartnerSync @Inject constructor(
 
     private suspend fun listen() {
         val myId = runCatching { PartnerCrypto.deviceId(store.myPublicKey()) }.getOrNull() ?: return
-        val onReceive: suspend (ByteArray) -> Unit = { store.receive(String(it, Charsets.UTF_8)) }
+        val onReceive: suspend (ByteArray) -> Unit = { PartnerSyncLog.opened(store.receive(String(it, Charsets.UTF_8))) }
         val open = listOfNotNull(
             runCatching { wifi.listen(myId, onReceive) }.getOrNull(),
             runCatching { bluetooth.listen(myId, onReceive) }.getOrNull(),

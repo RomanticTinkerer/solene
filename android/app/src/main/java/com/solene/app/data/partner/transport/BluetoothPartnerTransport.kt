@@ -26,6 +26,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
+import com.solene.app.data.partner.PartnerSyncLog
+import com.solene.app.data.partner.PartnerTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -137,7 +139,7 @@ class BluetoothPartnerTransport(context: Context) {
      */
     suspend fun push(peerId: String, payload: ByteArray, timeoutMs: Long = 15_000): Boolean {
         if (peerId.isBlank() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
-        if (!isAvailable() || !hasPushPermissions()) return false
+        if (!isAvailable() || !hasPushPermissions()) return false.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Can't push: Bluetooth off or permission missing") }
         val scanner = bluetoothManager?.adapter?.bluetoothLeScanner ?: return false
         val targetUuid = serviceUuid(peerId)
 
@@ -149,6 +151,7 @@ class BluetoothPartnerTransport(context: Context) {
                 activeScan?.let { cb -> runCatching { scanner.stopScan(cb) } }
                 activeScan = null
                 if (device == null) return@withTimeoutOrNull false
+                PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Discovered peer")
 
                 val events = Channel<GattEvent>(Channel.UNLIMITED)
                 val ack = CompletableDeferred<Boolean>()
@@ -157,6 +160,7 @@ class BluetoothPartnerTransport(context: Context) {
                     ?: return@withTimeoutOrNull false
 
                 if (!awaitConnected(events)) return@withTimeoutOrNull false
+                PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Connected")
 
                 val mtu = if (gatt.requestMtu(MAX_MTU)) {
                     val exchanged = withTimeoutOrNull(MTU_TIMEOUT_MS) { awaitMtu(events) }
@@ -191,11 +195,13 @@ class BluetoothPartnerTransport(context: Context) {
                     if (ack.isCompleted && !ack.await()) return@withTimeoutOrNull false
                     offset = end
                 }
+                PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Sent ${payload.size} bytes in $chunkSize byte chunks, waiting for ack")
 
                 ack.await()
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Push error: ${e.javaClass.simpleName}")
                 false
             } finally {
                 activeScan?.let { cb -> runCatching { scanner.stopScan(cb) } }
@@ -204,7 +210,7 @@ class BluetoothPartnerTransport(context: Context) {
                     runCatching { g.close() }
                 }
             }
-        } ?: false
+        } ?: false.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Timed out after $timeoutMs ms") }
     }
 
     /**
@@ -212,7 +218,7 @@ class BluetoothPartnerTransport(context: Context) {
      * Returns a no-op [Closeable] when BLE or required permissions are unavailable.
      */
     fun listen(myId: String, onReceive: suspend (ByteArray) -> Unit): Closeable {
-        if (myId.isBlank() || !isAvailable() || !hasListenPermissions()) return Closeable { }
+        if (myId.isBlank() || !isAvailable() || !hasListenPermissions()) return Closeable { }.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Can't listen: Bluetooth off or permission missing") }
         val manager = bluetoothManager ?: return Closeable { }
         val advertiser = manager.adapter?.bluetoothLeAdvertiser ?: return Closeable { }
 
@@ -244,7 +250,10 @@ class BluetoothPartnerTransport(context: Context) {
             addCharacteristic(ackChar)
         }
 
-        val advertiseCallback = object : AdvertiseCallback() {}
+        val advertiseCallback = object : AdvertiseCallback() {
+            override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) = PartnerSyncLog.listening(PartnerTransport.BLUETOOTH, true)
+            override fun onStartFailure(errorCode: Int) = PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Couldn't start advertising (error $errorCode)")
+        }
 
         val serverCallback = object : BluetoothGattServerCallback() {
             override fun onServiceAdded(status: Int, service: BluetoothGattService?) {
@@ -339,6 +348,7 @@ class BluetoothPartnerTransport(context: Context) {
 
                 when (step) {
                     FrameBuffer.Step.Invalid -> {
+                        PartnerSyncLog.result(PartnerTransport.BLUETOOTH, false, "Rejected malformed frame", session.startNanos)
                         sessions.remove(addr)?.cancelTimeout()
                         runCatching { gattServer?.cancelConnection(device) }
                         if (responseNeeded) {
@@ -374,6 +384,7 @@ class BluetoothPartnerTransport(context: Context) {
                             } catch (_: Throwable) {
                                 ACK_ERR
                             }
+                            PartnerSyncLog.result(PartnerTransport.BLUETOOTH, ackByte == ACK_OK, "Received ${step.payload.size} bytes, ack ${if (ackByte == ACK_OK) "ok" else "error"}", session.startNanos)
                             if (notify && !closed.get()) {
                                 notifyAckCompat(gattServer, device, ackChar, ackByte)
                             }
@@ -399,6 +410,7 @@ class BluetoothPartnerTransport(context: Context) {
 
         return Closeable {
             if (!closed.compareAndSet(false, true)) return@Closeable
+            PartnerSyncLog.listening(PartnerTransport.BLUETOOTH, false)
             serverScope.cancel()
             sessions.values.forEach { it.cancelTimeout() }
             sessions.clear()
@@ -619,6 +631,7 @@ class BluetoothPartnerTransport(context: Context) {
     }
 
     private class ClientSession {
+        val startNanos = System.nanoTime()
         var buffer = FrameBuffer()
         var notificationsEnabled = false
         private var timeoutJob: Job? = null

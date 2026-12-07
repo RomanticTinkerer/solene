@@ -6,6 +6,8 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.solene.app.data.partner.PartnerSyncLog
+import com.solene.app.data.partner.PartnerTransport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +70,7 @@ class WifiPartnerTransport(context: Context) {
                 try {
                     val peer = resolveWithMulticastLock(nsdManager, serviceNameFor(peerId))
                         ?: return@withTimeoutOrNull false
+                    PartnerSyncLog.event(PartnerTransport.WIFI, "Discovered peer on port ${peer.port}")
 
                     for (address in peer.addresses) {
                         val remainingMs = (deadlineNanos - System.nanoTime()) / 1_000_000L
@@ -80,10 +83,11 @@ class WifiPartnerTransport(context: Context) {
                     false
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    PartnerSyncLog.event(PartnerTransport.WIFI, "Push error: ${e.javaClass.simpleName}")
                     false
                 }
-            } ?: false
+            } ?: false.also { PartnerSyncLog.event(PartnerTransport.WIFI, "Timed out after $timeoutMs ms") }
         }
     }
 
@@ -120,11 +124,12 @@ class WifiPartnerTransport(context: Context) {
                 }
                 if (shouldUnregister) {
                     runCatching { nsdManager?.unregisterService(this) }
-                }
+                } else PartnerSyncLog.listening(PartnerTransport.WIFI, true)
             }
 
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                 synchronized(regLock) { regState = RegState.DONE }
+                PartnerSyncLog.event(PartnerTransport.WIFI, "Couldn't advertise on the network (NSD error $errorCode)")
             }
 
             override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
@@ -166,6 +171,7 @@ class WifiPartnerTransport(context: Context) {
                 }
 
                 launch {
+                    val start = System.nanoTime()
                     // soTimeout only bounds each read, so a byte-at-a-time sender is cut off here.
                     val deadline = launch {
                         delay(CONNECTION_TIMEOUT_MS.toLong())
@@ -173,13 +179,16 @@ class WifiPartnerTransport(context: Context) {
                     }
                     try {
                         client.soTimeout = CONNECTION_TIMEOUT_MS
-                        val payload = readFrame(client.getInputStream()) ?: return@launch
+                        val payload = readFrame(client.getInputStream())
+                            ?: return@launch PartnerSyncLog.result(PartnerTransport.WIFI, false, "Rejected oversized frame", start)
                         onReceive(payload)
                         writeAck(client.getOutputStream())
+                        PartnerSyncLog.result(PartnerTransport.WIFI, true, "Received ${payload.size} bytes, sent ack", start)
                     } catch (e: CancellationException) {
                         throw e
-                    } catch (_: Throwable) {
+                    } catch (e: Throwable) {
                         // Drop malformed, slow, or unaccepted payloads without stopping the listener.
+                        PartnerSyncLog.result(PartnerTransport.WIFI, false, "Receive failed: ${e.javaClass.simpleName}", start)
                     } finally {
                         deadline.cancel()
                         connectionPermits.release()
@@ -201,6 +210,7 @@ class WifiPartnerTransport(context: Context) {
             }
             if (unregisterNow) {
                 runCatching { nsdManager?.unregisterService(registrationListener) }
+                PartnerSyncLog.listening(PartnerTransport.WIFI, false)
             }
             runCatching { serverSocket.close() }
             scope.cancel()
@@ -369,6 +379,7 @@ class WifiPartnerTransport(context: Context) {
             Socket().use { socket ->
                 socket.soTimeout = timeoutMs
                 socket.connect(InetSocketAddress(address, port), timeoutMs)
+                PartnerSyncLog.event(PartnerTransport.WIFI, "Connected, sending ${payload.size} bytes")
                 writeFrameAndReadAck(socket.getInputStream(), socket.getOutputStream(), payload)
             }
         } catch (_: IOException) {
