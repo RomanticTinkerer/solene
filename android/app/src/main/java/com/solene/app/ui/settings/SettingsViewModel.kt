@@ -35,7 +35,6 @@ import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
-import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderTime
 import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.notifications.pillPackDay
@@ -567,25 +566,6 @@ class SettingsViewModel @Inject constructor(
                 DevDataAction.RESET_ONBOARDING -> userPrefs.resetOnboarding()
                 DevDataAction.WIPE -> userPrefs.wipeAllData()
             }
-        }
-    }
-
-    fun sendTestDailyReminder() {
-        reminderNotifications.createChannels()
-        reminderNotifications.showDailyReminder(discreet = _uiState.value.discreetNotifications)
-    }
-
-    fun sendTestPeriodReminder() {
-        viewModelScope.launch {
-            cycleRepository.updates.first()
-            val nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod
-                ?: LocalDate.now(clock).plusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE)
-            reminderNotifications.createChannels()
-            reminderNotifications.showPeriodReminder(
-                nextPeriod = nextPeriod,
-                today = LocalDate.now(clock),
-                discreet = _uiState.value.discreetNotifications,
-            )
         }
     }
 

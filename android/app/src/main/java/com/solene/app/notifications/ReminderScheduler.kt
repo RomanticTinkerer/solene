@@ -99,10 +99,29 @@ class ReminderScheduler @Inject constructor(
         setAlarm(ACTION_PARTNER_HEADS_UP, REQUEST_PARTNER_HEADS_UP, partnerHeadsUpAt(ZonedDateTime.now(), nextPeriod, enabled))
     }
 
+    /** Developer test: the normal daily reminder through the receiver, about a minute from now. */
+    fun scheduleTestDailyReminder() {
+        val pending = PendingIntent.getBroadcast(
+            context,
+            REQUEST_TEST_DAILY,
+            Intent(context, ReminderReceiver::class.java).setAction(ACTION_TEST_DAILY),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        alarmManager.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            System.currentTimeMillis() + 60_000L,
+            pending,
+        )
+    }
+
     /** Posts the reminder for a fired alarm unless it was turned off or is no longer needed. */
     suspend fun onAlarm(action: String) {
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
+        if (action == ACTION_TEST_DAILY) {
+            notifications.showDailyReminder(discreet = profile.discreetNotifications)
+            return
+        }
         if (action == ACTION_PARTNER_HEADS_UP) {
             if (context.partnerPeriodHeadsUp.first()) {
                 notifications.showPartnerHeadsUp(context.partnerHeadsUpTarget.first().name, profile.discreetNotifications)
@@ -186,6 +205,8 @@ class ReminderScheduler @Inject constructor(
         const val ACTION_WELLBEING = "com.solene.app.action.WELLBEING_CHECK"
         const val ACTION_PILL = "com.solene.app.action.PILL_REMINDER"
         const val ACTION_PARTNER_HEADS_UP = "com.solene.app.action.PARTNER_HEADS_UP"
+        const val ACTION_TEST_DAILY = "com.solene.app.action.TEST_DAILY_REMINDER"
+        private const val REQUEST_TEST_DAILY = 6
         private const val REQUEST_PILL = 4
         private const val REQUEST_PARTNER_HEADS_UP = 5
         private const val REQUEST_DAILY = 1

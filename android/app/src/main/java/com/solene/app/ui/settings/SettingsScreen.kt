@@ -40,11 +40,11 @@ import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.WellbeingPhase
 import java.util.Locale
+import com.solene.app.ui.settings.dev.NotificationTester
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.ui.partner.PartnerModeRow
 import com.solene.app.ui.partner.PartnerViewModel
 import com.solene.app.ui.components.SegmentedLabel
-import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneSplitButton
@@ -207,17 +207,6 @@ fun SettingsScreen(
             },
         )
     }
-    val sendTestNotification: (() -> Unit) -> Unit = { send ->
-        enableReminder {
-            if (areNotificationsAllowed(context)) {
-                send()
-            } else {
-                permissionDenied = true
-                showShortToast("Notifications are off in system settings")
-            }
-        }
-    }
-
     // Export saves a file the user picks, so large backups never go through an intent extra
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(if (uiState.exportFormat == ExportFormat.CSV) "text/csv" else "application/json"),
@@ -996,32 +985,9 @@ fun SettingsScreen(
                 )
                 PartnerPreviewRow()
                 PhaseJumpRow(enabled = !partnerMode)
-                SettingsRow(
-                    icon = Icons.Outlined.NotificationsActive,
-                    title = "Test notifications",
-                    subtitle = if (partnerMode) PARTNER_MODE_DISABLED else null,
-                    badgeShape = MaterialShapes.Burst,
-                    enabled = !partnerMode,
-                    below = if (partnerMode) {
-                        null
-                    } else {
-                        {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SoleneButtonMedium(
-                                    onClick = { sendTestNotification { viewModel.sendTestDailyReminder() } },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text("Send daily reminder now")
-                                }
-                                SoleneButtonMedium(
-                                    onClick = { sendTestNotification { viewModel.sendTestPeriodReminder() } },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text("Send period reminder now")
-                                }
-                            }
-                        }
-                    },
+                NotificationTester(
+                    partnerMode = partnerMode,
+                    discreetDefault = uiState.discreetNotifications,
                 )
             }
             SettingsSection(title = "Data and reset", tone = Tone.Error) {
