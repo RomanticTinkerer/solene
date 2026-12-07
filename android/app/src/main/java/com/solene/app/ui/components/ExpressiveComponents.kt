@@ -511,11 +511,12 @@ fun FitText(
     maxLines: Int = 1,
     minFontSize: TextUnit = 8.sp,
 ) {
+    val baseSize = if (style.fontSize.isSp) style.fontSize.value else 14f
     val fontScale = LocalDensity.current.fontScale
     // Keyed on length, not text, so a ticking clock or counter doesn't restart the fit every update.
-    var size by remember(text.length, style, fontScale) { mutableFloatStateOf(style.fontSize.value) }
+    var size by remember(text.length, style, fontScale) { mutableFloatStateOf(baseSize) }
     var settled by remember(text.length, style, fontScale) { mutableStateOf(false) }
-    val ratio = size / style.fontSize.value
+    val ratio = size / baseSize
     Text(
         text = text,
         modifier = modifier.drawWithContent { if (settled) drawContent() },
