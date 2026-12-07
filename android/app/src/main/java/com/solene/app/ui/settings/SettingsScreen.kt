@@ -838,16 +838,21 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.FileDownload,
                 title = "Export data",
-                subtitle = "Format: ${uiState.exportFormat.label}",
-                trailing = {
-                    SoleneSplitButton(
-                        leadingText = "Export",
-                        onLeadingClick = launchExport,
-                        expanded = uiState.isExportDropdownExpanded,
-                        onTrailingClick = { viewModel.toggleExportDropdown() },
-                    )
+                subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Format: ${uiState.exportFormat.label}",
+                enabled = !partnerMode,
+                trailing = if (partnerMode) {
+                    null
+                } else {
+                    {
+                        SoleneSplitButton(
+                            leadingText = "Export",
+                            onLeadingClick = launchExport,
+                            expanded = uiState.isExportDropdownExpanded,
+                            onTrailingClick = { viewModel.toggleExportDropdown() },
+                        )
+                    }
                 },
-                below = if (uiState.isExportDropdownExpanded) {
+                below = if (!partnerMode && uiState.isExportDropdownExpanded) {
                     {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExportFormat.entries.forEach { format ->
@@ -865,8 +870,9 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.FileUpload,
                 title = "Restore from backup",
-                subtitle = "Import day logs from a Solene JSON file",
+                subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Import day logs from a Solene JSON file",
                 badgeShape = MaterialShapes.Cookie9Sided,
+                enabled = !partnerMode,
                 onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
             )
             if (!partnerMode) SettingsRow(
@@ -886,7 +892,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.Info,
                 title = "About Solene",
-                subtitle = "Free and open-source cycle tracker, forked from drip. Your data never leaves your device.",
+                subtitle = "Free and open-source cycle tracker, forked from drip. Your data stays on your phone unless you share it with a partner.",
                 badgeShape = MaterialShapes.Circle,
             )
             SettingsRow(
@@ -899,7 +905,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.PrivacyTip,
                 title = "Privacy policy",
-                subtitle = "Your data stays on your device",
+                subtitle = "Stays on your phone unless you share it with a partner",
                 onClick = { viewModel.togglePrivacyDialog() },
             )
             SettingsRow(
@@ -954,17 +960,23 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = Icons.Outlined.Insights,
                     title = "Prediction internals",
-                    subtitle = "Sources, model output, features and scores",
+                    subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Sources, model output, features and scores",
                     badgeShape = MaterialShapes.Gem,
+                    enabled = !partnerMode,
                     onClick = { showPredictionInternals = true },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.EditCalendar,
                     title = "Edit onboarding cycle history",
-                    subtitle = "Last period ${uiState.lastPeriodDateForStart
-                        ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: "not set"}, " +
-                        "prior cycles: ${uiState.priorCycleLengths.joinToString(", ").ifEmpty { "none" }}",
+                    subtitle = if (partnerMode) {
+                        PARTNER_MODE_DISABLED
+                    } else {
+                        "Last period ${uiState.lastPeriodDateForStart
+                            ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: "not set"}, " +
+                            "prior cycles: ${uiState.priorCycleLengths.joinToString(", ").ifEmpty { "none" }}"
+                    },
                     badgeShape = MaterialShapes.Cookie7Sided,
+                    enabled = !partnerMode,
                     onClick = { showEditCycleHistory = true },
                 )
                 PregnancySettingsItem(
@@ -976,24 +988,31 @@ fun SettingsScreen(
                     },
                     onUpdateDueDate = { viewModel.openDueDatePicker() },
                     onEndPregnancy = { viewModel.openEndPregnancyDialog() },
+                    enabled = !partnerMode,
                 )
                 SettingsRow(
                     icon = Icons.Outlined.NotificationsActive,
                     title = "Test notifications",
+                    subtitle = if (partnerMode) PARTNER_MODE_DISABLED else null,
                     badgeShape = MaterialShapes.Burst,
-                    below = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SoleneButtonMedium(
-                                onClick = { sendTestNotification { viewModel.sendTestDailyReminder() } },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Send daily reminder now")
-                            }
-                            SoleneButtonMedium(
-                                onClick = { sendTestNotification { viewModel.sendTestPeriodReminder() } },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Send period reminder now")
+                    enabled = !partnerMode,
+                    below = if (partnerMode) {
+                        null
+                    } else {
+                        {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SoleneButtonMedium(
+                                    onClick = { sendTestNotification { viewModel.sendTestDailyReminder() } },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Send daily reminder now")
+                                }
+                                SoleneButtonMedium(
+                                    onClick = { sendTestNotification { viewModel.sendTestPeriodReminder() } },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Send period reminder now")
+                                }
                             }
                         }
                     },
@@ -1003,7 +1022,12 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = Icons.Outlined.Science,
                     title = "Load demo cycles",
-                    subtitle = "Replace your cycle data with made-up cycles tagged ${DemoCycles.TAG}",
+                    subtitle = if (partnerMode) {
+                        PARTNER_MODE_DISABLED
+                    } else {
+                        "Replace your cycle data with made-up cycles tagged ${DemoCycles.TAG}"
+                    },
+                    enabled = !partnerMode,
                     onClick = { devDataAction = DevDataAction.DEMO },
                 )
                 SettingsRow(
@@ -1028,6 +1052,8 @@ fun SettingsScreen(
     }
 }
 
+private const val PARTNER_MODE_DISABLED = "Not used in partner mode"
+
 private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -1048,27 +1074,30 @@ private fun PregnancySettingsItem(
     onToggle: (Boolean) -> Unit,
     onUpdateDueDate: () -> Unit,
     onEndPregnancy: () -> Unit,
+    enabled: Boolean = true,
 ) {
     val active = dueDate != null
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
     SettingsRow(
         icon = Icons.Outlined.ChildCare,
         title = if (active) "Pregnancy mode" else "I'm pregnant",
-        subtitle = if (active) {
-            "${ageText ?: "Active"} · Est. due ${dueDate!!.format(dateFormatter)}"
-        } else {
-            "Pause cycle predictions and period reminders"
+        subtitle = when {
+            !enabled -> PARTNER_MODE_DISABLED
+            active -> "${ageText ?: "Active"} · Est. due ${dueDate!!.format(dateFormatter)}"
+            else -> "Pause cycle predictions and period reminders"
         },
         badgeShape = MaterialShapes.Heart,
+        enabled = enabled,
         onClick = { onToggle(!active) },
         trailing = {
             SettingsSwitch(
                 checked = active,
                 onCheckedChange = onToggle,
+                enabled = enabled,
                 modifier = Modifier.semantics { contentDescription = "Pregnancy mode" },
             )
         },
-        below = if (active) {
+        below = if (enabled && active) {
             {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
