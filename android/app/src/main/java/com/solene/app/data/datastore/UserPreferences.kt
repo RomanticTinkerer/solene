@@ -39,6 +39,8 @@ import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import java.util.logging.Level
+import java.util.logging.Logger
 
 /**
  * DataStore-backed user preferences for Solene.
@@ -189,15 +191,19 @@ object PreferenceKeys {
     val TYPICAL_OVULATION_DAY = intPreferencesKey("typical_ovulation_day")
     val TYPICAL_LUTEAL_LENGTH = intPreferencesKey("typical_luteal_length")
     val LOGGED_CYCLE_DAYS = stringPreferencesKey("logged_cycle_days")
+    val DAY_LOG_CORRUPT_BACKUP = stringPreferencesKey("day_log_corrupt_backup")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
     val HIDE_APP_CONTENT = booleanPreferencesKey("hide_app_content")
     val ALLOW_SCREENSHOTS = booleanPreferencesKey("allow_screenshots")
     val PREGNANCY_RECORDS = stringPreferencesKey("pregnancy_records")
+    val PREGNANCY_RECORDS_CORRUPT_BACKUP = stringPreferencesKey("pregnancy_records_corrupt_backup")
     val PREDICTION_POLICY = stringPreferencesKey("prediction_policy")
     val CONTRACTION_SESSIONS = stringPreferencesKey("contraction_sessions")
+    val CONTRACTION_SESSIONS_CORRUPT_BACKUP = stringPreferencesKey("contraction_sessions_corrupt_backup")
     val CONTRACTION_ALERT_RULE = stringPreferencesKey("contraction_alert_rule")
     val KICK_SESSIONS = stringPreferencesKey("kick_sessions")
+    val KICK_SESSIONS_CORRUPT_BACKUP = stringPreferencesKey("kick_sessions_corrupt_backup")
     val PLAIN_APP_ICON = booleanPreferencesKey("plain_app_icon")
     val HIDDEN_DAY_LOG_SECTIONS = stringSetPreferencesKey("hidden_day_log_sections")
     val HORMONAL_BIRTH_CONTROL = booleanPreferencesKey("hormonal_birth_control")
@@ -211,6 +217,7 @@ object PreferenceKeys {
     val THEME_SEED = intPreferencesKey("theme_seed")
     val THEME_PRESET = stringPreferencesKey("theme_preset")
     val CUSTOM_PALETTE = stringPreferencesKey("custom_palette")
+    val CUSTOM_PALETTE_CORRUPT_BACKUP = stringPreferencesKey("custom_palette_corrupt_backup")
     val SHAPE_COLOR = stringPreferencesKey("shape_color")
     val SHAPE_CUSTOM = intPreferencesKey("shape_custom")
 }
@@ -229,7 +236,11 @@ fun capDisplayName(text: String): String {
 /** Trims, folds runs of whitespace into one space and caps the length. Blank means no name. */
 fun cleanDisplayName(raw: String?): String? =
     raw?.let { capDisplayName(it.trim().replace(Regex("\\s+"), " ")).trim() }?.takeIf { it.isNotEmpty() }
-private val json = Json { ignoreUnknownKeys = true }
+private val json = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+}
+private val logger = Logger.getLogger("UserPreferences")
 
 @Serializable
 private data class StoredCycleDay(
@@ -386,10 +397,7 @@ class UserPreferencesRepository(
             },
             hideAppContent = prefs[PreferenceKeys.HIDE_APP_CONTENT] ?: true,
             allowScreenshots = prefs[PreferenceKeys.ALLOW_SCREENSHOTS] ?: false,
-            pregnancyRecords = prefs[PreferenceKeys.PREGNANCY_RECORDS]?.let { raw ->
-                runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }
-                    .getOrDefault(emptyList())
-            }.orEmpty(),
+            pregnancyRecords = prefs.decodeJsonOrNull<List<PregnancyRecord>>(PreferenceKeys.PREGNANCY_RECORDS).orEmpty(),
             predictionPolicy = prefs[PreferenceKeys.PREDICTION_POLICY].toEnumOrNull<PredictionPolicy>()
                 ?: PredictionPolicy.AUTO,
             plainAppIcon = prefs[PreferenceKeys.PLAIN_APP_ICON] ?: true,
@@ -407,30 +415,22 @@ class UserPreferencesRepository(
 
     /** Null until days have been saved once; an empty list means the user cleared them. */
     val loggedCycleDays: Flow<List<CycleDay>?> = dataStore.data.map { prefs ->
-        val raw = prefs[PreferenceKeys.LOGGED_CYCLE_DAYS] ?: return@map null
-        runCatching { json.decodeFromString<List<StoredCycleDay>>(raw) }
-            .getOrDefault(emptyList())
+        if (PreferenceKeys.LOGGED_CYCLE_DAYS !in prefs) return@map null
+        prefs.decodeJsonOrNull<List<StoredCycleDay>>(PreferenceKeys.LOGGED_CYCLE_DAYS)
+            .orEmpty()
             .mapNotNull { it.toCycleDay() }
     }
 
     val contractionSessions: Flow<List<ContractionSession>> = dataStore.data.map { prefs ->
-        prefs[PreferenceKeys.CONTRACTION_SESSIONS]?.let { raw ->
-            runCatching { json.decodeFromString<List<ContractionSession>>(raw) }
-                .getOrDefault(emptyList())
-        }.orEmpty()
+        prefs.decodeJsonOrNull<List<ContractionSession>>(PreferenceKeys.CONTRACTION_SESSIONS).orEmpty()
     }
 
     val contractionAlertRule: Flow<ContractionAlertRule?> = dataStore.data.map { prefs ->
-        prefs[PreferenceKeys.CONTRACTION_ALERT_RULE]?.let { raw ->
-            runCatching { json.decodeFromString<ContractionAlertRule>(raw) }.getOrNull()
-        }
+        prefs.decodeJsonOrNull<ContractionAlertRule>(PreferenceKeys.CONTRACTION_ALERT_RULE)
     }
 
     val kickSessions: Flow<List<KickSession>> = dataStore.data.map { prefs ->
-        prefs[PreferenceKeys.KICK_SESSIONS]?.let { raw ->
-            runCatching { json.decodeFromString<List<KickSession>>(raw) }
-                .getOrDefault(emptyList())
-        }.orEmpty()
+        prefs.decodeJsonOrNull<List<KickSession>>(PreferenceKeys.KICK_SESSIONS).orEmpty()
     }
 
     suspend fun completeOnboarding(
@@ -464,9 +464,10 @@ class UserPreferencesRepository(
 
     suspend fun saveLoggedCycleDays(days: List<CycleDay>) {
         val stored = days.map { it.toStored() }
-        dataStore.edit { prefs ->
-            prefs[PreferenceKeys.LOGGED_CYCLE_DAYS] = json.encodeToString(stored)
-        }
+        dataStore.editGuardedJsonList<StoredCycleDay>(
+            PreferenceKeys.LOGGED_CYCLE_DAYS,
+            PreferenceKeys.DAY_LOG_CORRUPT_BACKUP,
+        ) { stored }
     }
 
     suspend fun updatePersonalInfo(
@@ -726,7 +727,11 @@ class UserPreferencesRepository(
     }
 
     private suspend fun editPregnancyRecords(transform: (List<PregnancyRecord>) -> List<PregnancyRecord>) {
-        dataStore.edit { it.editJsonList(PreferenceKeys.PREGNANCY_RECORDS, transform) }
+        dataStore.editGuardedJsonList(
+            PreferenceKeys.PREGNANCY_RECORDS,
+            PreferenceKeys.PREGNANCY_RECORDS_CORRUPT_BACKUP,
+            transform,
+        )
     }
 
     suspend fun startContraction(nowEpochMs: Long) {
@@ -760,7 +765,11 @@ class UserPreferencesRepository(
     private suspend fun editContractionSessions(
         transform: (List<ContractionSession>) -> List<ContractionSession>,
     ) {
-        dataStore.edit { it.editJsonList(PreferenceKeys.CONTRACTION_SESSIONS, transform) }
+        dataStore.editGuardedJsonList(
+            PreferenceKeys.CONTRACTION_SESSIONS,
+            PreferenceKeys.CONTRACTION_SESSIONS_CORRUPT_BACKUP,
+            transform,
+        )
     }
 
     suspend fun startKickSession(nowEpochMs: Long) {
@@ -782,7 +791,11 @@ class UserPreferencesRepository(
     }
 
     private suspend fun editKickSessions(transform: (List<KickSession>) -> List<KickSession>) {
-        dataStore.edit { it.editJsonList(PreferenceKeys.KICK_SESSIONS, transform) }
+        dataStore.editGuardedJsonList(
+            PreferenceKeys.KICK_SESSIONS,
+            PreferenceKeys.KICK_SESSIONS_CORRUPT_BACKUP,
+            transform,
+        )
     }
 
     /** Merges backup records into the stored ones in one write. Backup wins on the same id, other records stay. */
@@ -791,17 +804,29 @@ class UserPreferencesRepository(
         contractionSessions: List<ContractionSession>,
         kickSessions: List<KickSession>,
     ) {
+        val errors = mutableListOf<Throwable>()
         dataStore.edit { prefs ->
-            prefs.editJsonList<PregnancyRecord>(PreferenceKeys.PREGNANCY_RECORDS) { current ->
+            errors.clear()
+            prefs.editJsonList<PregnancyRecord>(
+                PreferenceKeys.PREGNANCY_RECORDS,
+                PreferenceKeys.PREGNANCY_RECORDS_CORRUPT_BACKUP,
+            ) { current ->
                 mergeById(current, pregnancies) { it.id }.sortedBy { it.lastPeriodDate }
-            }
-            prefs.editJsonList<ContractionSession>(PreferenceKeys.CONTRACTION_SESSIONS) { current ->
+            }?.let(errors::add)
+            prefs.editJsonList<ContractionSession>(
+                PreferenceKeys.CONTRACTION_SESSIONS,
+                PreferenceKeys.CONTRACTION_SESSIONS_CORRUPT_BACKUP,
+            ) { current ->
                 mergeById(current, contractionSessions) { it.id }.sortedBy { it.startedAtEpochMs }
-            }
-            prefs.editJsonList<KickSession>(PreferenceKeys.KICK_SESSIONS) { current ->
+            }?.let(errors::add)
+            prefs.editJsonList<KickSession>(
+                PreferenceKeys.KICK_SESSIONS,
+                PreferenceKeys.KICK_SESSIONS_CORRUPT_BACKUP,
+            ) { current ->
                 mergeById(current, kickSessions) { it.id }.sortedBy { it.startedAtEpochMs }
-            }
+            }?.let(errors::add)
         }
+        errors.firstOrNull()?.let { throw IllegalStateException("Refusing to overwrite corrupt pregnancy data", it) }
     }
 
     suspend fun updateTrackingGoal(goal: TrackingGoal) {
@@ -812,7 +837,14 @@ class UserPreferencesRepository(
 
     /** Reads and writes in one edit, so quick taps on different controls don't undo each other. */
     suspend fun updateAppearance(transform: (Appearance) -> Appearance) {
+        var failure: Throwable? = null
         dataStore.edit { prefs ->
+            val check = prefs.decodeForWriteOrBackup<CustomPalette>(
+                PreferenceKeys.CUSTOM_PALETTE,
+                PreferenceKeys.CUSTOM_PALETTE_CORRUPT_BACKUP,
+            )
+            failure = check.exceptionOrNull()
+            if (failure != null) return@edit
             val appearance = transform(prefs.appearance())
             prefs[PreferenceKeys.THEME_MODE] = appearance.mode.name
             prefs[PreferenceKeys.PALETTE_STYLE] = appearance.style.name
@@ -824,6 +856,7 @@ class UserPreferencesRepository(
             prefs[PreferenceKeys.SHAPE_COLOR] = appearance.shapeColor.name
             prefs.setOrRemove(PreferenceKeys.SHAPE_CUSTOM, appearance.shapeCustom)
         }
+        failure?.let { throw IllegalStateException("Refusing to overwrite corrupt ${PreferenceKeys.CUSTOM_PALETTE.name}", it) }
     }
 }
 
@@ -871,7 +904,7 @@ private fun Preferences.appearance() = Appearance(
     pureBlack = this[PreferenceKeys.PURE_BLACK] ?: false,
     seed = this[PreferenceKeys.THEME_SEED],
     preset = this[PreferenceKeys.THEME_PRESET].toEnumOrNull<ThemePreset>(),
-    custom = this[PreferenceKeys.CUSTOM_PALETTE]?.let { runCatching { json.decodeFromString<CustomPalette>(it) }.getOrNull() },
+    custom = decodeJsonOrNull<CustomPalette>(PreferenceKeys.CUSTOM_PALETTE),
     shapeColor = this[PreferenceKeys.SHAPE_COLOR].toEnumOrNull<ShapeColor>() ?: ShapeColor.MIXED,
     shapeCustom = this[PreferenceKeys.SHAPE_CUSTOM],
 )
@@ -880,14 +913,47 @@ private fun <T> MutablePreferences.setOrRemove(key: Preferences.Key<T>, value: T
     if (value == null) remove(key) else this[key] = value
 }
 
+private inline fun <reified T : Any> Preferences.decodeJsonOrNull(key: Preferences.Key<String>): T? {
+    val raw = this[key] ?: return null
+    return runCatching { json.decodeFromString<T>(raw) }
+        .onFailure { logger.log(Level.WARNING, "Failed to decode ${key.name}", it) }
+        .getOrNull()
+}
+
+private inline fun <reified T : Any> MutablePreferences.decodeForWriteOrBackup(
+    key: Preferences.Key<String>,
+    backupKey: Preferences.Key<String>,
+): Result<T?> {
+    val raw = this[key] ?: return Result.success(null)
+    val decoded = runCatching { json.decodeFromString<T>(raw) }
+    val err = decoded.exceptionOrNull() ?: return Result.success(decoded.getOrThrow())
+    logger.log(Level.WARNING, "Refusing to overwrite corrupt ${key.name}", err)
+    if (this[backupKey] == null) this[backupKey] = raw
+    return Result.failure(err)
+}
+
 private inline fun <reified T> MutablePreferences.editJsonList(
     key: Preferences.Key<String>,
+    backupKey: Preferences.Key<String>,
     transform: (List<T>) -> List<T>,
+): Throwable? {
+    val decoded = decodeForWriteOrBackup<List<T>>(key, backupKey)
+    val err = decoded.exceptionOrNull()
+    if (err != null) return err
+    this[key] = json.encodeToString(transform(decoded.getOrNull().orEmpty()))
+    return null
+}
+
+private suspend inline fun <reified T> DataStore<Preferences>.editGuardedJsonList(
+    key: Preferences.Key<String>,
+    backupKey: Preferences.Key<String>,
+    crossinline transform: (List<T>) -> List<T>,
 ) {
-    val current = this[key]?.let { raw ->
-        runCatching { json.decodeFromString<List<T>>(raw) }.getOrDefault(emptyList())
-    }.orEmpty()
-    this[key] = json.encodeToString(transform(current))
+    var failure: Throwable? = null
+    edit { prefs ->
+        failure = prefs.editJsonList(key, backupKey) { transform(it) }
+    }
+    failure?.let { throw IllegalStateException("Refusing to overwrite corrupt ${key.name}", it) }
 }
 
 internal fun <T> mergeById(current: List<T>, backup: List<T>, id: (T) -> String): List<T> {
