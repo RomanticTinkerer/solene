@@ -1,0 +1,141 @@
+package com.solene.app.data.partner
+
+import android.Manifest
+import android.content.Context
+import com.solene.app.data.datastore.partnerPeriodHeadsUp
+import com.solene.app.data.partner.transport.BluetoothPartnerTransport
+import com.solene.app.data.partner.transport.WifiPartnerTransport
+import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.notifications.schedulePartnerPeriodHeadsUp
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Clock
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.util.Base64
+import javax.inject.Inject
+import javax.inject.Singleton
+
+enum class SyncResult { WIFI, BLUETOOTH, UNREACHABLE, NOTHING_TO_SEND, NOT_PAIRED }
+
+/**
+ * Moves sealed snapshots between paired phones while Solene is in the foreground.
+ * The partner's phone listens on Wi-Fi and Bluetooth; the tracker's phone pushes
+ * when the app opens, when what the partner would see changes, and on Sync now.
+ */
+@Singleton
+class PartnerSync @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val store: PartnerStore,
+    private val cycleRepository: CycleRepository,
+    private val clock: Clock,
+) {
+    private val wifi = WifiPartnerTransport(context)
+    private val bluetooth = BluetoothPartnerTransport(context)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val pushLock = Mutex()
+    private val permissionsChanged = MutableStateFlow(0)
+    private var running: Job? = null
+
+    private data class Mode(val role: PartnerRole, val peer: String?, val shared: Set<ShareField>, val epoch: Int)
+
+    /** Call from the activity's onStart. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun start() {
+        if (running?.isActive == true) return
+        running = scope.launch {
+            launch { keepHeadsUpScheduled() }
+            combine(store.settings, permissionsChanged) { s, epoch -> Mode(s.role, s.peerPublicKey, s.shared, epoch) }
+                .distinctUntilChanged()
+                .collectLatest { mode ->
+                    if (mode.peer == null) return@collectLatest
+                    if (mode.role == PartnerRole.PARTNER) listen() else pushOnChanges(mode.shared)
+                }
+        }
+    }
+
+    /** Call from the activity's onStop. Closes every socket, scan and GATT server. */
+    fun stop() {
+        running?.cancel()
+        running = null
+    }
+
+    /** Bluetooth permissions this role still needs. The partner only listens, so it never needs location. */
+    fun missingBluetoothPermissions(role: PartnerRole): List<String> =
+        bluetooth.missingPermissions().filter { role == PartnerRole.TRACKER || it != Manifest.permission.ACCESS_FINE_LOCATION }
+
+    /** After a permission answer, so listeners pick up Bluetooth without a restart. */
+    fun onPermissionsChanged() {
+        permissionsChanged.value++
+    }
+
+    /** Tracker side: build, seal and send the latest snapshot. Wi-Fi first, then Bluetooth. */
+    suspend fun push(): SyncResult = pushLock.withLock {
+        val settings = store.settings.first()
+        val peer = settings.peerPublicKey
+        if (peer == null || settings.role != PartnerRole.TRACKER) return SyncResult.NOT_PAIRED
+        cycleRepository.updates.first()
+        val snapshot = runCatching {
+            PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared)
+        }.getOrNull() ?: return SyncResult.NOTHING_TO_SEND
+        val payload = runCatching { store.seal(snapshot) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
+        val peerId = PartnerCrypto.deviceId(Base64.getDecoder().decode(peer))
+        when {
+            wifi.push(peerId, payload, timeoutMs = 8_000) -> SyncResult.WIFI
+            bluetooth.push(peerId, payload, timeoutMs = 12_000) -> SyncResult.BLUETOOTH
+            else -> SyncResult.UNREACHABLE
+        }
+    }
+
+    /** Pushes once now, then again whenever the snapshot (ignoring its time stamp) changes. */
+    private suspend fun pushOnChanges(shared: Set<ShareField>) {
+        cycleRepository.updates
+            .map { runCatching { PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), shared) }.getOrNull()?.copy(at = "") }
+            .distinctUntilChanged()
+            .collectLatest { if (it != null) push() }
+    }
+
+    private suspend fun listen() {
+        val myId = runCatching { PartnerCrypto.deviceId(store.myPublicKey()) }.getOrNull() ?: return
+        val onReceive: suspend (ByteArray) -> Unit = { store.receive(String(it, Charsets.UTF_8)) }
+        val open = listOfNotNull(
+            runCatching { wifi.listen(myId, onReceive) }.getOrNull(),
+            runCatching { bluetooth.listen(myId, onReceive) }.getOrNull(),
+        )
+        try {
+            awaitCancellation()
+        } finally {
+            open.forEach { runCatching { it.close() } }
+        }
+    }
+
+    /**
+     * One place keeps the partner's heads-up in step with the latest snapshot and the switch,
+     * whether the update came over the air, from a QR code or from pasted text.
+     */
+    private suspend fun keepHeadsUpScheduled() {
+        combine(store.latestSnapshot, store.settings, context.partnerPeriodHeadsUp) { snapshot, settings, on ->
+            Triple(
+                settings.partnerName,
+                snapshot?.period?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                on && settings.role == PartnerRole.PARTNER,
+            )
+        }.distinctUntilChanged().collect { (name, period, on) ->
+            runCatching { schedulePartnerPeriodHeadsUp(context, name, period, on) }
+        }
+    }
+}

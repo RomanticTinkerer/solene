@@ -41,6 +41,7 @@ import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
+import com.solene.app.data.partner.PartnerSync
 import com.solene.app.navigation.SoleneNavGraph
 import com.solene.app.navigation.SoleneRoutes
 import com.solene.app.notifications.ReminderNotifications
@@ -78,6 +79,9 @@ class MainActivity : FragmentActivity() {
 
     @Inject
     lateinit var partnerStore: PartnerStore
+
+    @Inject
+    lateinit var partnerSync: PartnerSync
 
     /** Set when a reminder asks to open today's log; cleared once handled. */
     private var logTodayRequested by mutableStateOf(false)
@@ -147,11 +151,13 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         AppLockSession.onStart(SystemClock.elapsedRealtime())
+        partnerSync.start()
     }
 
     override fun onStop() {
         super.onStop()
         AppLockSession.onStop(SystemClock.elapsedRealtime())
+        partnerSync.stop()
     }
 
     override fun onNewIntent(intent: Intent) {
