@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.KeyStore
+import java.time.Instant
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -77,6 +78,9 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
         prefs[LAST_SNAPSHOT]?.let(PartnerSnapshot::fromJson)
     }
 
+    /** True while developer preview data is active over the real partner state. */
+    internal val previewActive: Flow<Boolean> = dataStore.data.map { it[DEV_PREVIEW_ACTIVE] ?: false }
+
     suspend fun setRole(role: PartnerRole) {
         dataStore.edit { it[ROLE] = role.name }
     }
@@ -114,6 +118,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
             if (it[PEER_KEY] != encode(code.publicKey)) it.remove(LAST_SNAPSHOT)
             it[PEER_KEY] = encode(code.publicKey)
             it[PARTNER_NAME] = code.name
+            clearPreviewBackup(it)
         }
         return true
     }
@@ -130,6 +135,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
                 it.remove(LAST_SNAPSHOT)
                 it.remove(MY_PUBLIC)
                 it.remove(MY_PRIVATE_WRAPPED)
+                clearPreviewBackup(it)
             }
         }
     }
@@ -142,9 +148,15 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
 
     /** The AES key shared with the paired partner, or null when not paired. */
     suspend fun sharedKey(): SecretKey? {
+        val peerBytes = dataStore.data.first()[PEER_KEY]?.let(::decode) ?: return null
+        return sharedKeyForPeer(peerBytes)
+    }
+
+    /** Shared key with an arbitrary peer key using this phone's Keystore-wrapped key, without saving it. */
+    internal suspend fun sharedKeyForPeer(peerX509: ByteArray): SecretKey? {
         myPublicKey()
         val prefs = dataStore.data.first()
-        val peer = prefs[PEER_KEY]?.let { PartnerCrypto.publicKey(decode(it)) } ?: return null
+        val peer = PartnerCrypto.publicKey(peerX509) ?: return null
         val wrapped = prefs[MY_PRIVATE_WRAPPED] ?: return null
         return withContext(Dispatchers.IO) {
             PartnerCrypto.sharedKey(PartnerCrypto.privateKey(KeystoreWrap.unwrap(decode(wrapped))), peer)
@@ -159,10 +171,62 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
      * The one entry point for every transport.
      */
     suspend fun receive(raw: String): Opened {
-        val key = sharedKey() ?: return Opened.Error.WRONG_KEY
-        val opened = PartnerCrypto.open(raw, key, latestSnapshot.first())
+        val peerBytes = dataStore.data.first()[PEER_KEY]?.let(::decode) ?: return Opened.Error.WRONG_KEY
+        val opened = openWithPeerKey(raw, peerBytes, latestSnapshot.first())
         if (opened is Opened.Ok) dataStore.edit { it[LAST_SNAPSHOT] = PartnerSnapshot.toJson(opened.snapshot) }
         return opened
+    }
+
+    /** Same open path as [receive] against an arbitrary peer key, without modifying stored data. */
+    internal suspend fun openWithPeerKey(
+        raw: String,
+        peerX509: ByteArray,
+        latest: PartnerSnapshot?,
+        now: Instant = Instant.now(),
+    ): Opened {
+        val key = sharedKeyForPeer(peerX509) ?: return Opened.Error.WRONG_KEY
+        return PartnerCrypto.open(raw, key, latest, now)
+    }
+
+    /** Developer hook: saves the real partner state once, then writes a fake snapshot for previewing. */
+    internal suspend fun setPreviewSnapshot(
+        snapshot: PartnerSnapshot,
+        partnerName: String?,
+        switchToPartnerRole: Boolean,
+    ) {
+        dataStore.edit { prefs ->
+            if (prefs[DEV_PREVIEW_ACTIVE] != true) {
+                prefs[ROLE]?.let { prefs[DEV_SAVED_ROLE] = it } ?: prefs.remove(DEV_SAVED_ROLE)
+                prefs[PARTNER_NAME]?.let { prefs[DEV_SAVED_PARTNER_NAME] = it } ?: prefs.remove(DEV_SAVED_PARTNER_NAME)
+                prefs[LAST_SNAPSHOT]?.let { prefs[DEV_SAVED_SNAPSHOT] = it } ?: prefs.remove(DEV_SAVED_SNAPSHOT)
+                prefs[DEV_PREVIEW_ACTIVE] = true
+            }
+            prefs[LAST_SNAPSHOT] = PartnerSnapshot.toJson(snapshot)
+            if (partnerName.isNullOrBlank()) {
+                prefs.remove(PARTNER_NAME)
+            } else {
+                prefs[PARTNER_NAME] = partnerName.trim().take(40)
+            }
+            if (switchToPartnerRole) prefs[ROLE] = PartnerRole.PARTNER.name
+        }
+    }
+
+    /** Developer hook: restores the partner state saved before previewing started. */
+    internal suspend fun clearPreview() {
+        dataStore.edit { prefs ->
+            if (prefs[DEV_PREVIEW_ACTIVE] != true) return@edit
+            prefs[DEV_SAVED_ROLE]?.let { prefs[ROLE] = it } ?: prefs.remove(ROLE)
+            prefs[DEV_SAVED_PARTNER_NAME]?.let { prefs[PARTNER_NAME] = it } ?: prefs.remove(PARTNER_NAME)
+            prefs[DEV_SAVED_SNAPSHOT]?.let { prefs[LAST_SNAPSHOT] = it } ?: prefs.remove(LAST_SNAPSHOT)
+            clearPreviewBackup(prefs)
+        }
+    }
+
+    private fun clearPreviewBackup(prefs: androidx.datastore.preferences.core.MutablePreferences) {
+        prefs.remove(DEV_PREVIEW_ACTIVE)
+        prefs.remove(DEV_SAVED_ROLE)
+        prefs.remove(DEV_SAVED_PARTNER_NAME)
+        prefs.remove(DEV_SAVED_SNAPSHOT)
     }
 
     private fun encode(bytes: ByteArray) = Base64.getEncoder().encodeToString(bytes)
@@ -177,6 +241,10 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
         val PEER_KEY = stringPreferencesKey("partner_peer_public_key")
         val LAST_SNAPSHOT = stringPreferencesKey("partner_last_snapshot")
         val BLUETOOTH_ASKED = booleanPreferencesKey("partner_bluetooth_asked")
+        val DEV_PREVIEW_ACTIVE = booleanPreferencesKey("partner_dev_preview_active")
+        val DEV_SAVED_ROLE = stringPreferencesKey("partner_dev_saved_role")
+        val DEV_SAVED_PARTNER_NAME = stringPreferencesKey("partner_dev_saved_partner_name")
+        val DEV_SAVED_SNAPSHOT = stringPreferencesKey("partner_dev_saved_snapshot")
     }
 }
 
