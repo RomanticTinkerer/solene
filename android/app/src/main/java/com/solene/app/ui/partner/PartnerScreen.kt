@@ -1,5 +1,8 @@
 package com.solene.app.ui.partner
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,10 +21,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.VolunteerActivism
@@ -47,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.journeyapps.barcodescanner.ScanContract
@@ -101,6 +107,62 @@ fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
             val text = withContext(Dispatchers.IO) { decodeQrImage(context, uri) }
             if (text == null) viewModel.message = "Couldn't find a QR code in that picture." else viewModel.handleCode(text)
         }
+    }
+
+    // Bluetooth is only ever asked for here, once, after pairing or at Sync now.
+    var afterBluetooth by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val bluetoothLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        viewModel.bluetoothAnswered()
+        afterBluetooth?.invoke()
+        afterBluetooth = null
+    }
+    var askBluetooth by remember { mutableStateOf<List<String>>(emptyList()) }
+    val withBluetooth: (() -> Unit) -> Unit = { then ->
+        val missing = viewModel.bluetoothToAsk()
+        if (missing.isEmpty()) {
+            then()
+        } else {
+            afterBluetooth = then
+            askBluetooth = missing
+        }
+    }
+    LaunchedEffect(settings.paired, settings.bluetoothAsked) {
+        if (settings.paired) withBluetooth {}
+    }
+    if (askBluetooth.isNotEmpty()) {
+        val missing = askBluetooth
+        val dismiss = {
+            askBluetooth = emptyList()
+            viewModel.bluetoothAnswered()
+            afterBluetooth?.invoke()
+            afterBluetooth = null
+        }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = { Text("Use Bluetooth too?") },
+            text = {
+                Text(
+                    "Bluetooth lets Solene reach ${settings.partnerLabel}'s phone when you're close by " +
+                        "but not on the same Wi-Fi. It's only used for this, while Solene is open.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    askBluetooth = emptyList()
+                    bluetoothLauncher.launch(missing.toTypedArray())
+                }) { Text("Allow") }
+            },
+            dismissButton = { TextButton(onClick = dismiss) { Text("Not now") } },
+        )
+    }
+
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) viewModel.setHeadsUp(true)
+    }
+    val turnOnHeadsUp = {
+        val needsAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        if (needsAsk) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.setHeadsUp(true)
     }
 
     LaunchedEffect(PartnerInbox.pending) {
@@ -217,6 +279,26 @@ fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
             }
         }
 
+        if (settings.role == PartnerRole.PARTNER) {
+            SettingsSection(title = "Reminders", tone = Tone.Tertiary) {
+                val onHeadsUp: (Boolean) -> Unit = { if (it) turnOnHeadsUp() else viewModel.setHeadsUp(false) }
+                SettingsRow(
+                    icon = Icons.Outlined.NotificationsActive,
+                    title = "Heads-up 3 days before their period",
+                    subtitle = "Uses the latest update from ${settings.partnerLabel}, so it's only as good as that estimate",
+                    badgeShape = MaterialShapes.Cookie6Sided,
+                    onClick = { onHeadsUp(!state.headsUp) },
+                    trailing = {
+                        SettingsSwitch(
+                            checked = state.headsUp,
+                            onCheckedChange = onHeadsUp,
+                            modifier = Modifier.semantics { contentDescription = "Heads-up 3 days before their period" },
+                        )
+                    },
+                )
+            }
+        }
+
         SettingsSection(title = "Add a code", tone = Tone.Secondary) {
             SettingsRow(
                 icon = Icons.Outlined.QrCodeScanner,
@@ -284,6 +366,20 @@ fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
                             enabled = state.canShare,
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text("Share update") }
+                    },
+                )
+                SettingsRow(
+                    icon = Icons.Outlined.Sync,
+                    title = "Sync now",
+                    subtitle = "Sends it straight to ${settings.partnerLabel}'s phone over Wi-Fi or Bluetooth. " +
+                        "Solene needs to be open on their phone.",
+                    badgeShape = MaterialShapes.Cookie9Sided,
+                    below = {
+                        SoleneButtonMedium(
+                            onClick = { withBluetooth { viewModel.syncNow() } },
+                            enabled = state.canShare && !viewModel.syncing,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(if (viewModel.syncing) "Sending…" else "Sync now") }
                     },
                 )
             }

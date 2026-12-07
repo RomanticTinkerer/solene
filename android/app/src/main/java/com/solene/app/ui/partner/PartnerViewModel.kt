@@ -1,11 +1,14 @@
 package com.solene.app.ui.partner
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.partnerPeriodHeadsUp
+import com.solene.app.data.datastore.setPartnerPeriodHeadsUp
 import com.solene.app.data.partner.Opened
 import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerRole
@@ -13,9 +16,12 @@ import com.solene.app.data.partner.PartnerSettings
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.partner.PartnerSnapshotBuilder
 import com.solene.app.data.partner.PartnerStore
+import com.solene.app.data.partner.PartnerSync
+import com.solene.app.data.partner.SyncResult
 import com.solene.app.data.partner.ShareField
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -40,6 +46,8 @@ data class PartnerUiState(
     val latest: PartnerSnapshot? = null,
     /** False until there's a cycle day to share. */
     val canShare: Boolean = false,
+    /** Partner side: the "period in 3 days" notification. */
+    val headsUp: Boolean = false,
     val loaded: Boolean = false,
 )
 
@@ -49,16 +57,19 @@ class PartnerViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
     private val userPrefs: UserPreferencesRepository,
     private val clock: Clock,
+    private val sync: PartnerSync,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     val uiState: StateFlow<PartnerUiState> =
-        combine(store.settings, store.latestSnapshot, cycleRepository.updates) { settings, latest, _ ->
+        combine(store.settings, store.latestSnapshot, cycleRepository.updates, context.partnerPeriodHeadsUp) { settings, latest, _, headsUp ->
             PartnerUiState(
                 settings = settings,
                 myCode = store.myPairingCode(),
                 safetyNumber = store.safetyNumber(),
                 latest = latest,
                 canShare = cycleRepository.getCurrentCycleDayNumber() != null,
+                headsUp = headsUp,
                 loaded = true,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PartnerUiState())
@@ -68,6 +79,41 @@ class PartnerViewModel @Inject constructor(
 
     /** The sealed update to show full screen, null when closed. */
     var shareCode by mutableStateOf<String?>(null)
+
+    /** True while Sync now is trying to reach the partner. */
+    var syncing by mutableStateOf(false)
+        private set
+
+    fun syncNow() {
+        if (syncing) return
+        syncing = true
+        viewModelScope.launch {
+            val name = uiState.value.settings.partnerLabel
+            message = when (sync.push()) {
+                SyncResult.WIFI -> "Sent over Wi-Fi."
+                SyncResult.BLUETOOTH -> "Sent over Bluetooth."
+                SyncResult.UNREACHABLE -> "Couldn't reach $name. Make sure Solene is open on their phone, or send a code instead."
+                SyncResult.NOTHING_TO_SEND -> "Log a period first, so there's a cycle day to share."
+                SyncResult.NOT_PAIRED -> "Pair with your partner first."
+            }
+            syncing = false
+        }
+    }
+
+    /** Bluetooth permissions to ask for, empty once asked or when nothing is missing. */
+    fun bluetoothToAsk(): List<String> {
+        val settings = uiState.value.settings
+        return if (!settings.paired || settings.bluetoothAsked) emptyList() else sync.missingBluetoothPermissions(settings.role)
+    }
+
+    /** Whatever the answer, don't ask again. A no just leaves Bluetooth out. */
+    fun bluetoothAnswered() = viewModelScope.launch {
+        store.markBluetoothAsked()
+        sync.onPermissionsChanged()
+    }
+
+    /** The heads-up alarm itself follows this setting in [PartnerSync]. */
+    fun setHeadsUp(on: Boolean) = viewModelScope.launch { context.setPartnerPeriodHeadsUp(on) }
 
     fun setPartnerMode(on: Boolean) = viewModelScope.launch {
         store.setRole(if (on) PartnerRole.PARTNER else PartnerRole.TRACKER)

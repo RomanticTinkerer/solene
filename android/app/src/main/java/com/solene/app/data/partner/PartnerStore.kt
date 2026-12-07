@@ -44,6 +44,8 @@ data class PartnerSettings(
     val partnerName: String? = null,
     /** Base64 X.509 of the paired partner's key, null until paired. One partner per phone. */
     val peerPublicKey: String? = null,
+    /** True once this phone has asked for Bluetooth for partner sync, whatever the answer. */
+    val bluetoothAsked: Boolean = false,
 ) {
     val paired: Boolean get() = peerPublicKey != null
     val partnerLabel: String get() = partnerName?.takeIf { it.isNotBlank() } ?: "your partner"
@@ -66,6 +68,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
             myName = prefs[MY_NAME].orEmpty(),
             partnerName = prefs[PARTNER_NAME],
             peerPublicKey = prefs[PEER_KEY],
+            bluetoothAsked = prefs[BLUETOOTH_ASKED] ?: false,
         )
     }
 
@@ -80,6 +83,10 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setShared(field: ShareField, on: Boolean) {
         dataStore.edit { it[booleanPreferencesKey(field.key)] = on }
+    }
+
+    suspend fun markBluetoothAsked() {
+        dataStore.edit { it[BLUETOOTH_ASKED] = true }
     }
 
     suspend fun setMyName(name: String) {
@@ -169,6 +176,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
         val PARTNER_NAME = stringPreferencesKey("partner_name")
         val PEER_KEY = stringPreferencesKey("partner_peer_public_key")
         val LAST_SNAPSHOT = stringPreferencesKey("partner_last_snapshot")
+        val BLUETOOTH_ASKED = booleanPreferencesKey("partner_bluetooth_asked")
     }
 }
 
