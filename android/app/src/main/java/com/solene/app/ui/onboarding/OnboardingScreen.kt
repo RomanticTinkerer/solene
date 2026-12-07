@@ -53,9 +53,22 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.graphics.shapes.Morph
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.applock.AppLockSettings
+import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.data.partner.PartnerRole
+import com.solene.app.ui.components.SoleneButtonSmall
+import com.solene.app.ui.lock.AppLockDialog
+import com.solene.app.ui.lock.AppLockDialogs
+import com.solene.app.ui.lock.BiometricStatus
+import com.solene.app.ui.lock.biometricLabel
+import com.solene.app.ui.lock.biometricStatus
+import com.solene.app.ui.lock.confirmBiometric
+import com.solene.app.ui.lock.openBiometricEnrollSettings
+import com.solene.app.ui.settings.SettingsSwitch
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -65,8 +78,8 @@ import java.time.format.DateTimeFormatter
  * First-startup onboarding, granular, no stock cycle data.
  *
  * Tracker: Welcome, Last period start, Period flow, Cycle length, Ovulation timing,
- * Permissions, Share with a partner.
- * Partner: Welcome, Permissions, Pair with your partner.
+ * Permissions, Privacy, Share with a partner.
+ * Partner: Welcome, Permissions, Privacy, Pair with your partner.
  *
  * Styled in Material 3 Expressive: expressive motion and shapes are scoped to
  * this flow, so the rest of the app keeps its current theme.
@@ -79,6 +92,12 @@ fun OnboardingScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val appLockStore = remember { AppLockStore(context) }
+    val appLockSettings by appLockStore.settings.collectAsStateWithLifecycle(initialValue = null)
+    var pinSetDuringOnboarding by rememberSaveable { mutableStateOf(false) }
+    var bioStatus by remember { mutableStateOf(biometricStatus(context)) }
+    val bioLabel = remember { biometricLabel(context) }
     val partnerHeadsUp by context.partnerPeriodHeadsUp.collectAsStateWithLifecycle(initialValue = false)
     val remindersOn = uiState.anyReminderEnabled || partnerHeadsUp
     var notificationPermissionGranted by remember {
@@ -98,6 +117,11 @@ fun OnboardingScreen(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         !notificationPermissionGranted &&
         !notificationPromptDismissed
+
+    LifecycleResumeEffect(Unit) {
+        bioStatus = biometricStatus(context)
+        onPauseOrDispose {}
+    }
 
     LaunchedEffect(uiState.isCompleted) {
         if (uiState.isCompleted) onComplete(uiState.openPartnerAfterCompletion)
@@ -120,6 +144,7 @@ fun OnboardingScreen(
                 page = uiState.currentPage,
                 total = uiState.totalPages,
                 isOptional = currentStep == OnboardingStep.OVULATION_TIMING ||
+                    currentStep == OnboardingStep.PRIVACY ||
                     currentStep == OnboardingStep.SHARE_WITH_PARTNER,
             )
 
@@ -173,6 +198,7 @@ fun OnboardingScreen(
                         onLutealChange = { viewModel.setTypicalLutealLength(it) },
                     )
                     OnboardingStep.PERMISSIONS -> PermissionsPage(
+                        biometricLabel = bioLabel,
                         showNotificationPrompt = showNotificationPrompt,
                         onAllowNotifications = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -180,6 +206,17 @@ fun OnboardingScreen(
                             }
                         },
                         onDismissNotificationPrompt = { notificationPromptDismissed = true },
+                    )
+                    OnboardingStep.PRIVACY -> PrivacyPage(
+                        blockScreenshots = uiState.blockScreenshots,
+                        onBlockScreenshotsChange = viewModel::setBlockScreenshots,
+                        appLockStore = appLockStore,
+                        appLockSettings = appLockSettings,
+                        biometricStatus = bioStatus,
+                        biometricLabel = bioLabel,
+                        pinSetDuringOnboarding = pinSetDuringOnboarding,
+                        onPinCreated = { pinSetDuringOnboarding = true },
+                        onPinCleared = { pinSetDuringOnboarding = false },
                     )
                     OnboardingStep.SHARE_WITH_PARTNER -> ShareWithPartnerPage(
                         shareNow = uiState.shareWithPartnerNow,
@@ -197,7 +234,13 @@ fun OnboardingScreen(
                 isLast = uiState.currentPage == uiState.totalPages - 1,
                 onBack = { viewModel.previousPage() },
                 onNext = { viewModel.nextPage() },
-                onSkip = { viewModel.skipCurrentStep() },
+                onSkip = {
+                    if (currentStep == OnboardingStep.PRIVACY && pinSetDuringOnboarding) {
+                        pinSetDuringOnboarding = false
+                        scope.launch { appLockStore.disable() }
+                    }
+                    viewModel.skipCurrentStep()
+                },
                 onDone = { viewModel.completeOnboarding() },
             )
         }
@@ -236,6 +279,7 @@ private fun StepProgress(page: Int, total: Int, isOptional: Boolean) {
             MaterialShapes.Cookie6Sided,
             MaterialShapes.Clover4Leaf,
             MaterialShapes.Puffy,
+            MaterialShapes.Pentagon,
             MaterialShapes.Flower,
         )
     }
@@ -362,9 +406,14 @@ private fun BottomActions(
     val padding = ButtonDefaults.contentPaddingFor(height)
     val textStyle = ButtonDefaults.textStyleFor(height)
     val iconSize = ButtonDefaults.iconSizeFor(height)
-    val showSkip = step == OnboardingStep.OVULATION_TIMING ||
-        step == OnboardingStep.SHARE_WITH_PARTNER ||
-        step == OnboardingStep.PAIR_WITH_PARTNER
+    val skipLabel = when (step) {
+        OnboardingStep.PRIVACY -> "Not now"
+        OnboardingStep.OVULATION_TIMING,
+        OnboardingStep.SHARE_WITH_PARTNER,
+        OnboardingStep.PAIR_WITH_PARTNER,
+        -> "Skip"
+        else -> null
+    }
 
     // Flows the main button onto its own line at big font sizes instead of squeezing its label.
     FlowRow(
@@ -385,13 +434,13 @@ private fun BottomActions(
             }
         }
         Spacer(modifier = Modifier.weight(1f))
-        if (showSkip) {
+        if (skipLabel != null) {
             TextButton(
                 onClick = onSkip,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.heightIn(min = height),
                 contentPadding = padding,
-            ) { Text("Skip", style = textStyle, textAlign = TextAlign.Center) }
+            ) { Text(skipLabel, style = textStyle, textAlign = TextAlign.Center) }
         }
         Button(
             onClick = if (isLast) onDone else onNext,
@@ -1018,20 +1067,23 @@ private val PERMISSION_EXPLANATIONS = listOf(
         summary = "Only to scan your partner's code. We only ask when you tap Scan.",
         icon = Icons.Outlined.PhotoCamera,
     ),
-    PermissionExplanation(
-        title = "Fingerprint or face unlock",
-        summary = "Only if you turn on App lock in Settings.",
-        icon = Icons.Outlined.Fingerprint,
-    ),
 )
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PermissionsPage(
+    biometricLabel: String,
     showNotificationPrompt: Boolean,
     onAllowNotifications: () -> Unit,
     onDismissNotificationPrompt: () -> Unit,
 ) {
+    val explanations = remember(biometricLabel) {
+        PERMISSION_EXPLANATIONS + PermissionExplanation(
+            title = "${biometricLabel.replaceFirstChar(Char::uppercase)} unlock",
+            summary = "Only if you turn on App lock.",
+            icon = Icons.Outlined.Fingerprint,
+        )
+    }
     val badgeShapes = remember {
         listOf(
             MaterialShapes.Cookie9Sided,
@@ -1093,9 +1145,9 @@ private fun PermissionsPage(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            PERMISSION_EXPLANATIONS.forEachIndexed { index, item ->
+            explanations.forEachIndexed { index, item ->
                 GroupRow(
-                    shape = groupShape(index, PERMISSION_EXPLANATIONS.size),
+                    shape = groupShape(index, explanations.size),
                     icon = item.icon,
                     title = item.title,
                     subtitle = item.summary,
@@ -1106,6 +1158,144 @@ private fun PermissionsPage(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PrivacyPage(
+    blockScreenshots: Boolean,
+    onBlockScreenshotsChange: (Boolean) -> Unit,
+    appLockStore: AppLockStore,
+    appLockSettings: AppLockSettings?,
+    biometricStatus: BiometricStatus,
+    biometricLabel: String,
+    pinSetDuringOnboarding: Boolean,
+    onPinCreated: () -> Unit,
+    onPinCleared: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var dialog by remember { mutableStateOf<AppLockDialog?>(null) }
+    var biometricError by remember { mutableStateOf<String?>(null) }
+    val appLockEnabled = appLockSettings?.enabled == true
+    val showBiometricRow = appLockEnabled && biometricStatus != BiometricStatus.UNAVAILABLE
+    val rowCount = if (showBiometricRow) 3 else 2
+
+    PageColumn {
+        PageHeader(
+            icon = Icons.Outlined.Lock,
+            shape = MaterialShapes.Pentagon.toShape(),
+            title = "Keep Solene private",
+            subtitle = "Choose how Solene hides your screen and locks the app. You can change these anytime in Settings.",
+            container = MaterialTheme.colorScheme.primaryContainer,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            GroupRow(
+                shape = groupShape(0, rowCount),
+                icon = Icons.Outlined.VisibilityOff,
+                title = "Block screenshots, screen recording and screen sharing",
+                subtitle = "Other apps and people watching your screen see a blank window, and Recents shows no preview.",
+                badgeShape = MaterialShapes.Ghostish.toShape(),
+                trailing = {
+                    SettingsSwitch(
+                        checked = blockScreenshots,
+                        onCheckedChange = onBlockScreenshotsChange,
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .semantics {
+                                contentDescription = "Block screenshots, screen recording and screen sharing"
+                            },
+                    )
+                },
+            )
+            GroupRow(
+                shape = groupShape(1, rowCount),
+                icon = Icons.Outlined.Lock,
+                title = "Lock Solene with a PIN",
+                subtitle = if (appLockEnabled) {
+                    "PIN set. Solene locks after 30 seconds in the background."
+                } else {
+                    "Optional. Ask for a PIN when you open Solene."
+                },
+                badgeShape = MaterialShapes.Cookie6Sided.toShape(),
+                trailing = {
+                    SettingsSwitch(
+                        checked = appLockEnabled,
+                        enabled = appLockSettings != null,
+                        onCheckedChange = { on ->
+                            biometricError = null
+                            if (on) {
+                                dialog = AppLockDialog.SET_PIN
+                            } else if (pinSetDuringOnboarding) {
+                                onPinCleared()
+                                scope.launch { appLockStore.disable() }
+                            } else {
+                                dialog = AppLockDialog.TURN_OFF
+                            }
+                        },
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .semantics { contentDescription = "Lock Solene with a PIN" },
+                    )
+                },
+            )
+            if (showBiometricRow) {
+                when (biometricStatus) {
+                    BiometricStatus.READY -> GroupRow(
+                        shape = groupShape(2, rowCount),
+                        icon = Icons.Outlined.Fingerprint,
+                        title = "Unlock with $biometricLabel",
+                        subtitle = biometricError ?: "Unlock without typing your PIN. Your PIN stays as a backup.",
+                        badgeShape = MaterialShapes.Clover4Leaf.toShape(),
+                        trailing = {
+                            SettingsSwitch(
+                                checked = appLockSettings?.biometric == true,
+                                onCheckedChange = { on ->
+                                    biometricError = null
+                                    if (on) {
+                                        confirmBiometric(
+                                            context = context,
+                                            label = biometricLabel,
+                                            onSuccess = { scope.launch { appLockStore.setBiometric(true) } },
+                                            onError = { biometricError = it },
+                                        )
+                                    } else {
+                                        scope.launch { appLockStore.setBiometric(false) }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .padding(start = 12.dp)
+                                    .semantics { contentDescription = "Unlock with $biometricLabel" },
+                            )
+                        },
+                    )
+                    BiometricStatus.NONE_ENROLLED -> GroupRow(
+                        shape = groupShape(2, rowCount),
+                        icon = Icons.Outlined.Fingerprint,
+                        title = "Unlock with $biometricLabel",
+                        subtitle = "Add a $biometricLabel in your phone's settings first.",
+                        badgeShape = MaterialShapes.Clover4Leaf.toShape(),
+                    ) {
+                        SoleneButtonSmall(onClick = { openBiometricEnrollSettings(context) }) {
+                            Text("Open settings")
+                        }
+                    }
+                    BiometricStatus.UNAVAILABLE -> Unit
+                }
+            }
+        }
+    }
+
+    AppLockDialogs(
+        dialog = dialog,
+        store = appLockStore,
+        biometricStatus = biometricStatus,
+        biometricLabel = biometricLabel,
+        onDialogChange = { dialog = it },
+        onPinCreated = onPinCreated,
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

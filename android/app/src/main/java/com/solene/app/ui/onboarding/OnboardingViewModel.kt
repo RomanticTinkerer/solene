@@ -32,6 +32,7 @@ enum class OnboardingStep {
     CYCLE_INFO,
     OVULATION_TIMING,
     PERMISSIONS,
+    PRIVACY,
     SHARE_WITH_PARTNER,
     PAIR_WITH_PARTNER,
 }
@@ -40,6 +41,7 @@ fun stepsForRole(role: PartnerRole?): List<OnboardingStep> = when (role) {
     PartnerRole.PARTNER -> listOf(
         OnboardingStep.WELCOME,
         OnboardingStep.PERMISSIONS,
+        OnboardingStep.PRIVACY,
         OnboardingStep.PAIR_WITH_PARTNER,
     )
     else -> listOf(
@@ -49,6 +51,7 @@ fun stepsForRole(role: PartnerRole?): List<OnboardingStep> = when (role) {
         OnboardingStep.CYCLE_INFO,
         OnboardingStep.OVULATION_TIMING,
         OnboardingStep.PERMISSIONS,
+        OnboardingStep.PRIVACY,
         OnboardingStep.SHARE_WITH_PARTNER,
     )
 }
@@ -69,6 +72,8 @@ data class OnboardingUiState(
     // Optional ovulation and luteal timing.
     val typicalOvulationDay: Int? = null,
     val typicalLutealLength: Int? = null,
+    // Privacy step: block screenshots, screen recording and screen sharing by default.
+    val blockScreenshots: Boolean = true,
     // Tracker optional step: false leaves sharing off ("Maybe later" default).
     val shareWithPartnerNow: Boolean = false,
     // True when any reminder is already turned on (e.g. re-running onboarding from settings).
@@ -130,7 +135,12 @@ class OnboardingViewModel @Inject constructor(
                 profile.periodReminderEnabled ||
                 profile.pillReminderEnabled ||
                 profile.wellbeingCheckEnabled
-            _uiState.update { it.copy(anyReminderEnabled = remindersOn) }
+            _uiState.update {
+                it.copy(
+                    anyReminderEnabled = remindersOn,
+                    blockScreenshots = !profile.allowScreenshots && profile.hideAppContent,
+                )
+            }
         }
     }
 
@@ -203,6 +213,10 @@ class OnboardingViewModel @Inject constructor(
         _uiState.update { it.copy(typicalLutealLength = days, validationMessage = null) }
     }
 
+    fun setBlockScreenshots(block: Boolean) {
+        _uiState.update { it.copy(blockScreenshots = block, validationMessage = null) }
+    }
+
     fun setShareWithPartnerNow(shareNow: Boolean) {
         _uiState.update { it.copy(shareWithPartnerNow = shareNow, validationMessage = null) }
     }
@@ -230,6 +244,15 @@ class OnboardingViewModel @Inject constructor(
                     )
                 }
             }
+            OnboardingStep.PRIVACY -> {
+                _uiState.update {
+                    it.copy(
+                        blockScreenshots = true,
+                        currentPage = (it.currentPage + 1).coerceAtMost(it.totalPages - 1),
+                        validationMessage = null,
+                    )
+                }
+            }
             else -> {
                 val updated = state.copy(shareWithPartnerNow = false)
                 _uiState.update { it.copy(shareWithPartnerNow = false) }
@@ -247,6 +270,8 @@ class OnboardingViewModel @Inject constructor(
         viewModelScope.launch {
             // Role first: finishing onboarding swaps to Home, which reads it.
             partnerStore.setRole(state.role ?: PartnerRole.TRACKER)
+            userPrefs.updateHideAppContent(state.blockScreenshots)
+            userPrefs.updateAllowScreenshots(!state.blockScreenshots)
             if (state.role == PartnerRole.PARTNER) {
                 userPrefs.markOnboardingCompleted()
                 _uiState.update {
@@ -335,6 +360,7 @@ internal fun validationForStep(
         else -> null
     }
     OnboardingStep.PERMISSIONS,
+    OnboardingStep.PRIVACY,
     OnboardingStep.SHARE_WITH_PARTNER,
     OnboardingStep.PAIR_WITH_PARTNER,
     -> null

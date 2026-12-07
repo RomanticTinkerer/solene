@@ -13,7 +13,7 @@ class OnboardingFlowTest {
     private val today = LocalDate.of(2026, 12, 7)
 
     @Test
-    fun trackerAndPartnerStepsIncludePermissionsAndPartnerStep() {
+    fun trackerAndPartnerStepsIncludePermissionsPrivacyAndPartnerStep() {
         assertEquals(
             listOf(
                 OnboardingStep.WELCOME,
@@ -22,6 +22,7 @@ class OnboardingFlowTest {
                 OnboardingStep.CYCLE_INFO,
                 OnboardingStep.OVULATION_TIMING,
                 OnboardingStep.PERMISSIONS,
+                OnboardingStep.PRIVACY,
                 OnboardingStep.SHARE_WITH_PARTNER,
             ),
             stepsForRole(PartnerRole.TRACKER),
@@ -30,10 +31,18 @@ class OnboardingFlowTest {
             listOf(
                 OnboardingStep.WELCOME,
                 OnboardingStep.PERMISSIONS,
+                OnboardingStep.PRIVACY,
                 OnboardingStep.PAIR_WITH_PARTNER,
             ),
             stepsForRole(PartnerRole.PARTNER),
         )
+    }
+
+    @Test
+    fun privacyStepBlocksScreenshotsByDefaultAndNeedsNoValidation() {
+        val state = OnboardingUiState(today = today, role = PartnerRole.TRACKER)
+        assertTrue(state.blockScreenshots)
+        assertNull(validationForStep(OnboardingStep.PRIVACY, state, today))
     }
 
     @Test
