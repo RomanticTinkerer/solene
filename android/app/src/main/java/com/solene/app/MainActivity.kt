@@ -96,6 +96,8 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             logTodayRequested = intent.requestsLogToday()
             intent.partnerCode()?.let { PartnerInbox.pending = it }
+        } else {
+            logTodayRequested = savedInstanceState.getBoolean(STATE_LOG_TODAY_REQUESTED, false)
         }
 
         setContent {
@@ -161,6 +163,11 @@ class MainActivity : FragmentActivity() {
         partnerSync.stop()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_LOG_TODAY_REQUESTED, logTodayRequested)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -168,6 +175,8 @@ class MainActivity : FragmentActivity() {
         intent.partnerCode()?.let { PartnerInbox.pending = it }
     }
 }
+
+private const val STATE_LOG_TODAY_REQUESTED = "log_today_requested"
 
 // The same scrims enableEdgeToEdge uses by default, for 3-button navigation on older Android.
 private val LightNavScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
