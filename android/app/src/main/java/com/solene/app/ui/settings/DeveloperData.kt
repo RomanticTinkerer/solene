@@ -21,7 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -177,15 +177,16 @@ internal fun EditCycleHistoryDialog(
     onSave: (LocalDate, List<Int>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var date by remember { mutableStateOf(lastPeriod ?: today) }
-    var lengthsText by remember { mutableStateOf(priorLengths.joinToString(", ")) }
-    var pickingDate by remember { mutableStateOf(false) }
+    var dateIso by rememberSaveable { mutableStateOf((lastPeriod ?: today).toString()) }
+    val date = LocalDate.parse(dateIso)
+    var lengthsText by rememberSaveable { mutableStateOf(priorLengths.joinToString(", ")) }
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
     val error = cycleHistoryError(date, lengthsText, today)
 
     if (pickingDate) {
         SoleneDatePickerDialog(
             initialDate = date,
-            onDateSelected = { date = it; pickingDate = false },
+            onDateSelected = { dateIso = it.toString(); pickingDate = false },
             onDismiss = { pickingDate = false },
         )
     }

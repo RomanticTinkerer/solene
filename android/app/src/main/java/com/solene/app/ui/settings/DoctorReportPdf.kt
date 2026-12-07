@@ -150,7 +150,7 @@ class DoctorReportViewModel @Inject constructor(
 fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
     val context = LocalContext.current
     var months by rememberSaveable { mutableIntStateOf(3) }
-    var choosingRange by remember { mutableStateOf(false) }
+    var choosingRange by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) viewModel.save(uri, months)
     }

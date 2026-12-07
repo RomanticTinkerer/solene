@@ -96,8 +96,8 @@ fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    var showMyCode by remember { mutableStateOf(false) }
-    var confirmUnpair by remember { mutableStateOf(false) }
+    var showMyCode by rememberSaveable { mutableStateOf(false) }
+    var confirmUnpair by rememberSaveable { mutableStateOf(false) }
 
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.let(viewModel::handleCode)

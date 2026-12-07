@@ -43,6 +43,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +79,7 @@ fun ContractionTimerScreen(
         onDispose { view.keepScreenOn = false }
     }
 
-    var showRuleDialog by remember { mutableStateOf(false) }
+    var showRuleDialog by rememberSaveable { mutableStateOf(false) }
 
     if (showRuleDialog) {
         AlertRuleDialog(
@@ -630,9 +631,9 @@ private fun AlertRuleDialog(
     onSave: (Int, Int, Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var intervalText by remember { mutableStateOf(initialRule?.maxIntervalMinutes?.toString().orEmpty()) }
-    var durationText by remember { mutableStateOf(initialRule?.minDurationSeconds?.toString().orEmpty()) }
-    var sustainedText by remember { mutableStateOf(initialRule?.sustainedMinutes?.toString().orEmpty()) }
+    var intervalText by rememberSaveable { mutableStateOf(initialRule?.maxIntervalMinutes?.toString().orEmpty()) }
+    var durationText by rememberSaveable { mutableStateOf(initialRule?.minDurationSeconds?.toString().orEmpty()) }
+    var sustainedText by rememberSaveable { mutableStateOf(initialRule?.sustainedMinutes?.toString().orEmpty()) }
 
     val interval = intervalText.toIntOrNull()?.takeIf { it > 0 }
     val duration = durationText.toIntOrNull()?.takeIf { it > 0 }

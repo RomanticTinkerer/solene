@@ -25,7 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -76,7 +76,7 @@ internal fun PillReminderRows(
     )
 
     val current = uiState.pillActiveDays to uiState.pillBreakDays
-    var custom by remember { mutableStateOf(pillPacks.none { it.second == current }) }
+    var custom by rememberSaveable { mutableStateOf(pillPacks.none { it.second == current }) }
     SettingsRow(
         icon = Icons.Outlined.Medication,
         title = "Pack type",
@@ -111,7 +111,7 @@ internal fun PillReminderRows(
         },
     )
 
-    var showStartPicker by remember { mutableStateOf(false) }
+    var showStartPicker by rememberSaveable { mutableStateOf(false) }
     val start = uiState.pillPackStart ?: uiState.today
     SettingsRow(
         icon = Icons.Outlined.Event,
@@ -151,7 +151,7 @@ private fun PackChip(label: String, selected: Boolean, onClick: () -> Unit) {
 /** Keeps the typed text locally so the field can be empty while editing; saves only valid numbers. */
 @Composable
 private fun DaysField(label: String, value: Int, modifier: Modifier, onValue: (Int) -> Unit) {
-    var text by remember { mutableStateOf(value.toString()) }
+    var text by rememberSaveable { mutableStateOf(value.toString()) }
     OutlinedTextField(
         value = text,
         onValueChange = { input ->

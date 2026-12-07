@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -136,7 +137,7 @@ private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette)
         Triple("Secondary", custom.secondary) { custom.copy(secondary = it) },
         Triple("Tertiary", custom.tertiary) { custom.copy(tertiary = it) },
     )
-    var editing by remember { mutableStateOf<Int?>(null) }
+    var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     // Flows onto a second line when a whole name won't fit, so big fonts never cut a label.
     FlowRow(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
         colors.forEachIndexed { index, (name, argb) ->
@@ -188,10 +189,10 @@ fun Color.toHex(): String = "%06X".format(toArgb() and 0xFFFFFF)
 @Composable
 internal fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> Unit, onPick: (Color) -> Unit) {
     val start = remember { FloatArray(3).also { AndroidColor.colorToHSV(initial.toArgb(), it) } }
-    var hue by remember { mutableFloatStateOf(start[0]) }
-    var sat by remember { mutableFloatStateOf(start[1]) }
-    var value by remember { mutableFloatStateOf(start[2]) }
-    var hex by remember { mutableStateOf(initial.toHex()) }
+    var hue by rememberSaveable { mutableFloatStateOf(start[0]) }
+    var sat by rememberSaveable { mutableFloatStateOf(start[1]) }
+    var value by rememberSaveable { mutableFloatStateOf(start[2]) }
+    var hex by rememberSaveable { mutableStateOf(initial.toHex()) }
     val color = Color.hsv(hue, sat, value)
 
     fun setHsv(h: Float = hue, s: Float = sat, v: Float = value, keepHex: Boolean = false) {

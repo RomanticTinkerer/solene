@@ -95,8 +95,8 @@ fun DayLogScreen(
     viewModel: DayLogViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var confirmClear by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var activeArticleId by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val articleRepository = remember(context) { ArticleRepository(context) }

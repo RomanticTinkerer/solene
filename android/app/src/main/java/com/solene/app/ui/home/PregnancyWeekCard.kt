@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -40,7 +41,7 @@ fun PregnancyWeekCard(
 ) {
     val context = LocalContext.current
     val guide = remember(context) { runCatching { PregnancyWeeks.load(context) }.getOrNull() } ?: return
-    var displayedWeek by remember(currentWeek) {
+    var displayedWeek by rememberSaveable(currentWeek) {
         mutableIntStateOf(currentWeek.coerceIn(PregnancyWeekGuide.MIN_WEEK, PregnancyWeekGuide.MAX_WEEK))
     }
     val entry = guide.entryForWeek(displayedWeek)
