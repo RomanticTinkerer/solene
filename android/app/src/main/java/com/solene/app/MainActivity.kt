@@ -38,12 +38,17 @@ import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.soleneDataStore
+import com.solene.app.data.partner.PartnerCrypto
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
 import com.solene.app.navigation.SoleneNavGraph
 import com.solene.app.navigation.SoleneRoutes
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneBottomNav
 import com.solene.app.ui.components.SoleneTopBar
+import com.solene.app.ui.components.bottomNavItems
+import com.solene.app.ui.partner.PartnerInbox
 import com.solene.app.ui.lock.AppLockScreen
 import com.solene.app.ui.theme.SoleneTheme
 import com.solene.app.ui.theme.isDark
@@ -71,6 +76,9 @@ class MainActivity : FragmentActivity() {
     @Inject
     lateinit var clock: Clock
 
+    @Inject
+    lateinit var partnerStore: PartnerStore
+
     /** Set when a reminder asks to open today's log; cleared once handled. */
     private var logTodayRequested by mutableStateOf(false)
 
@@ -80,7 +88,10 @@ class MainActivity : FragmentActivity() {
 
         val userPrefsRepo = UserPreferencesRepository(applicationContext.soleneDataStore)
         val appLockStore = AppLockStore(applicationContext)
-        if (savedInstanceState == null) logTodayRequested = intent.requestsLogToday()
+        if (savedInstanceState == null) {
+            logTodayRequested = intent.requestsLogToday()
+            intent.partnerCode()?.let { PartnerInbox.pending = it }
+        }
 
         setContent {
             val hideAppContent by remember {
@@ -121,6 +132,7 @@ class MainActivity : FragmentActivity() {
                     CompositionLocalProvider(LocalClock provides clock) {
                         SoleneApp(
                             userPrefsRepo = userPrefsRepo,
+                            partnerStore = partnerStore,
                             clock = clock,
                             logTodayRequested = logTodayRequested,
                             onLogTodayHandled = { logTodayRequested = false },
@@ -146,6 +158,7 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.requestsLogToday()) logTodayRequested = true
+        intent.partnerCode()?.let { PartnerInbox.pending = it }
     }
 }
 
@@ -155,10 +168,15 @@ private val DarkNavScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 private fun Intent?.requestsLogToday(): Boolean = this?.action == ReminderNotifications.ACTION_LOG_TODAY
 
+/** A partner code shared in from a messenger. The text is untrusted; the Partner screen checks it. */
+private fun Intent?.partnerCode(): String? =
+    this?.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)?.let(PartnerCrypto::findCode)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SoleneApp(
     userPrefsRepo: UserPreferencesRepository,
+    partnerStore: PartnerStore,
     clock: Clock,
     logTodayRequested: Boolean,
     onLogTodayHandled: () -> Unit,
@@ -172,10 +190,13 @@ private fun SoleneApp(
         .collectAsStateWithLifecycle(initialValue = null)
     val simulatedDate by remember { userPrefsRepo.userProfile.map { it.simulatedDate } }
         .collectAsStateWithLifecycle(initialValue = null)
+    val partner by remember { partnerStore.settings }.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
 
-    // Don't render anything until we know the onboarding state
+    // Don't render anything until we know the onboarding state and the role
     if (isOnboardingCompleted == null) return
+    val partnerSettings = partner ?: return
+    val partnerMode = partnerSettings.role == PartnerRole.PARTNER
 
     val startDestination = if (isOnboardingCompleted == true) {
         SoleneRoutes.HOME
@@ -190,7 +211,8 @@ private fun SoleneApp(
         currentRoute == SoleneRoutes.ARTICLE ||
         currentRoute == SoleneRoutes.CONTRACTIONS ||
         currentRoute == SoleneRoutes.KICK_COUNTER ||
-        currentRoute == SoleneRoutes.APPEARANCE
+        currentRoute == SoleneRoutes.APPEARANCE ||
+        currentRoute == SoleneRoutes.PARTNER
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -206,6 +228,7 @@ private fun SoleneApp(
         SoleneRoutes.CONTRACTIONS -> "Contraction timer"
         SoleneRoutes.KICK_COUNTER -> "Kick counter"
         SoleneRoutes.APPEARANCE -> "Appearance"
+        SoleneRoutes.PARTNER -> "Partner"
         else -> "Solene"
     }
 
@@ -233,6 +256,12 @@ private fun SoleneApp(
             if (!isOnboarding && !isSubScreen) {
                 SoleneBottomNav(
                     currentRoute = currentRoute,
+                    // Partner mode has no logging of its own, so no calendar or stats.
+                    items = if (partnerMode) {
+                        bottomNavItems.filter { it.route != SoleneRoutes.CALENDAR && it.route != SoleneRoutes.STATS }
+                    } else {
+                        bottomNavItems
+                    },
                     onNavigate = { route ->
                         navController.navigate(route) {
                             popUpTo(SoleneRoutes.HOME) {
@@ -256,6 +285,7 @@ private fun SoleneApp(
             SoleneNavGraph(
                 navController = navController,
                 startDestination = startDestination,
+                partner = partnerSettings,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -263,10 +293,15 @@ private fun SoleneApp(
         // Must sit after the NavHost in this slot so its graph is set before navigating.
         LaunchedEffect(logTodayRequested) {
             if (!logTodayRequested) return@LaunchedEffect
-            if (isOnboardingCompleted == true) {
+            if (isOnboardingCompleted == true && !partnerMode) {
                 navController.navigate(SoleneRoutes.log(LocalDate.now(clock))) { launchSingleTop = true }
             }
             onLogTodayHandled()
+        }
+        LaunchedEffect(PartnerInbox.pending, isOnboardingCompleted) {
+            if (PartnerInbox.pending != null && isOnboardingCompleted == true) {
+                navController.navigate(SoleneRoutes.PARTNER) { launchSingleTop = true }
+            }
         }
     }
 }

@@ -8,12 +8,16 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerSettings
 import com.solene.app.ui.calendar.CalendarScreen
 import com.solene.app.ui.home.HomeScreen
 import com.solene.app.ui.library.ArticleScreen
 import com.solene.app.ui.library.LibraryScreen
 import com.solene.app.ui.log.DayLogScreen
 import com.solene.app.ui.onboarding.OnboardingScreen
+import com.solene.app.ui.partner.PartnerHomeScreen
+import com.solene.app.ui.partner.PartnerScreen
 import com.solene.app.ui.pregnancy.ContractionTimerScreen
 import com.solene.app.ui.pregnancy.KickCounterScreen
 import com.solene.app.ui.settings.AppearanceScreen
@@ -40,6 +44,7 @@ object SoleneRoutes {
     const val CONTRACTIONS = "contractions"
     const val KICK_COUNTER = "kick_counter"
     const val APPEARANCE = "appearance"
+    const val PARTNER = "partner"
 
     fun log(date: LocalDate) = "log/$date"
     fun article(id: String) = "article/${Uri.encode(id)}"
@@ -49,8 +54,10 @@ object SoleneRoutes {
 fun SoleneNavGraph(
     navController: NavHostController,
     startDestination: String,
+    partner: PartnerSettings,
     modifier: Modifier = Modifier,
 ) {
+    val openPartner = { navController.navigate(SoleneRoutes.PARTNER) { launchSingleTop = true } }
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -67,11 +74,17 @@ fun SoleneNavGraph(
         }
 
         composable(SoleneRoutes.HOME) {
-            HomeScreen(
-                onLogDay = { navController.navigate(SoleneRoutes.log(it)) },
-                onOpenKickCounter = { navController.navigate(SoleneRoutes.KICK_COUNTER) },
-                onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
-            )
+            if (partner.role == PartnerRole.PARTNER) {
+                PartnerHomeScreen(onOpenPartner = openPartner)
+            } else {
+                HomeScreen(
+                    onLogDay = { navController.navigate(SoleneRoutes.log(it)) },
+                    onOpenKickCounter = { navController.navigate(SoleneRoutes.KICK_COUNTER) },
+                    onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
+                    sharedWith = partner.partnerLabel.takeIf { partner.paired },
+                    onOpenPartner = openPartner,
+                )
+            }
         }
 
         composable(SoleneRoutes.CALENDAR) {
@@ -96,6 +109,7 @@ fun SoleneNavGraph(
         composable(SoleneRoutes.YOU) {
             YouScreen(
                 onOpenLibrary = { navController.navigate(SoleneRoutes.LIBRARY) },
+                onOpenPartner = openPartner,
             )
         }
 
@@ -121,7 +135,14 @@ fun SoleneNavGraph(
         }
 
         composable(SoleneRoutes.SETTINGS) {
-            SettingsScreen(onOpenAppearance = { navController.navigate(SoleneRoutes.APPEARANCE) })
+            SettingsScreen(
+                onOpenAppearance = { navController.navigate(SoleneRoutes.APPEARANCE) },
+                onOpenPartner = openPartner,
+            )
+        }
+
+        composable(SoleneRoutes.PARTNER) {
+            PartnerScreen()
         }
 
         composable(SoleneRoutes.APPEARANCE) {

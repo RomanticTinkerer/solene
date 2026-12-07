@@ -72,13 +72,14 @@ fun SoleneBottomNav(
     currentRoute: String?,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    items: List<BottomNavItem> = bottomNavItems,
 ) {
     val colors = MaterialTheme.colorScheme
     NavigationBar(
         modifier = modifier,
         containerColor = colors.surfaceContainer,
     ) {
-        bottomNavItems.forEach { item ->
+        items.forEach { item ->
             val selected = currentRoute == item.route
             val scale by animateFloatAsState(
                 targetValue = if (selected) 1.15f else 1f,

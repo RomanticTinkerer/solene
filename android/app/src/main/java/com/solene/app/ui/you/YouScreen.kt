@@ -60,6 +60,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun YouScreen(
     onOpenLibrary: () -> Unit = {},
+    onOpenPartner: () -> Unit = {},
     viewModel: YouViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -385,7 +386,7 @@ fun YouScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Partner Links card (placeholder)
+            // Partner Links card
             SectionCard(
                 title = "Partner links",
                 icon = Icons.Outlined.Link,
@@ -395,39 +396,16 @@ fun YouScreen(
                 badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        YouShapeIcon(
-                            icon = Icons.Outlined.PeopleAlt,
-                            shape = MaterialShapes.Flower.toShape(),
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            size = 56.dp,
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "Share your cycle with a partner",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            shape = RoundedCornerShape(percent = 50),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                        ) {
-                            Text(
-                                text = "Coming soon",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                            )
-                        }
-                    }
+                Text(
+                    text = "Pair with your partner's phone and pick what they see. Updates are encrypted for their phone only.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                SoleneButtonMedium(onClick = onOpenPartner, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.PeopleAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Partner sharing")
                 }
             }
 

@@ -40,6 +40,8 @@ import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.WellbeingPhase
 import java.util.Locale
+import com.solene.app.ui.partner.PartnerModeRow
+import com.solene.app.ui.partner.PartnerViewModel
 import com.solene.app.ui.components.SegmentedLabel
 import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
@@ -69,9 +71,12 @@ import java.time.format.FormatStyle
 @Composable
 fun SettingsScreen(
     onOpenAppearance: () -> Unit = {},
+    onOpenPartner: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
+    partnerViewModel: PartnerViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val partner by partnerViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // Re-read on resume: the user may change this in system settings and come back.
@@ -808,6 +813,21 @@ fun SettingsScreen(
                 subtitle = "Choose what you track",
                 badgeShape = MaterialShapes.Cookie7Sided,
                 onClick = { showDayLogSections = true },
+            )
+        }
+
+        SettingsSection(title = "Partner", tone = Tone.Secondary) {
+            PartnerModeRow(partner.settings.role) { partnerViewModel.setPartnerMode(it) }
+            SettingsRow(
+                icon = Icons.Outlined.PeopleAlt,
+                title = "Partner sharing",
+                subtitle = if (partner.settings.paired) {
+                    "Paired with ${partner.settings.partnerLabel}"
+                } else {
+                    "Pair with your partner's phone"
+                },
+                badgeShape = MaterialShapes.Puffy,
+                onClick = onOpenPartner,
             )
         }
 

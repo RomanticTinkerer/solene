@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Medication
+import androidx.compose.material.icons.outlined.PeopleAlt
 import androidx.compose.material.icons.outlined.PregnantWoman
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -56,6 +57,9 @@ fun HomeScreen(
     onLogDay: (LocalDate) -> Unit,
     onOpenKickCounter: () -> Unit = {},
     onOpenContractions: () -> Unit = {},
+    /** The partner's name while paired, for the "Shared with" row. */
+    sharedWith: String? = null,
+    onOpenPartner: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -104,6 +108,16 @@ fun HomeScreen(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.primary,
         )
+
+        if (sharedWith != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            AssistChip(
+                onClick = onOpenPartner,
+                label = { Text("Shared with $sharedWith") },
+                leadingIcon = { Icon(Icons.Outlined.PeopleAlt, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                shape = RoundedCornerShape(percent = 50),
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
