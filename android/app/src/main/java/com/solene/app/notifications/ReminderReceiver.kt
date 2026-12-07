@@ -7,6 +7,7 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.widget.CycleWidgetProvider
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -61,6 +62,9 @@ class ReminderReceiver : BroadcastReceiver() {
                         val scheduler = entryPoint.reminderScheduler()
                         intent.action?.let { scheduler.onAlarm(it) }
                         scheduler.reschedule()
+                        // A clock or zone change moves "today" without touching the data the widget watches,
+                        // and its midnight alarm was set in the old zone.
+                        CycleWidgetProvider.requestUpdate(context)
                     }
                 }
             } finally {
