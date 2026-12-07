@@ -50,6 +50,7 @@ import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneSplitButton
 import com.solene.app.ui.lock.AppLockSettingsRows
 import com.solene.app.ui.log.DayLogSection
+import com.solene.app.ui.settings.dev.PartnerDiagnosticsRow
 import com.solene.app.ui.settings.dev.PartnerPreviewRow
 import com.solene.app.ui.settings.dev.PhaseJumpRow
 import java.time.Instant
@@ -985,6 +986,7 @@ fun SettingsScreen(
                 )
                 PartnerPreviewRow()
                 PhaseJumpRow(enabled = !partnerMode)
+                PartnerDiagnosticsRow()
                 NotificationTester(
                     partnerMode = partnerMode,
                     discreetDefault = uiState.discreetNotifications,
