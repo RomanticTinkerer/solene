@@ -166,7 +166,7 @@ fun ContractionTimerScreen(
             val total = uiState.currentSessionEntries.size
             itemsIndexed(
                 items = uiState.currentSessionEntries,
-                key = { _, item -> item.entry.startEpochMs },
+                key = { index, item -> "${total - index}:${item.entry.startEpochMs}" },
             ) { index, summary ->
                 ContractionRowCard(
                     number = total - index,
