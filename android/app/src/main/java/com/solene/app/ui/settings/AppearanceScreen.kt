@@ -419,12 +419,13 @@ internal fun Swatch(color: Color, name: String, selected: Boolean, icon: ImageVe
     Box(
         modifier = Modifier
             .size(52.dp)
+            .clip(CircleShape)
+            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
+            .semantics { contentDescription = name }
             .then(if (selected) Modifier.border(3.dp, c.primary, CircleShape) else Modifier)
             .padding(6.dp)
             .clip(CircleShape)
-            .background(color)
-            .selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .semantics { contentDescription = name },
+            .background(color),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {

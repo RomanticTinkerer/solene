@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -55,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -182,6 +185,14 @@ fun DayLogScreen(
                 }
                 if (uiState.showBleedingExclude && uiState.bleeding != null) {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = uiState.bleedingExcluded,
+                                role = Role.Switch,
+                                onValueChange = viewModel::setBleedingExcluded,
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -191,7 +202,7 @@ fun DayLogScreen(
                         }
                         Switch(
                             checked = uiState.bleedingExcluded,
-                            onCheckedChange = viewModel::setBleedingExcluded,
+                            onCheckedChange = null,
                         )
                     }
                 }
@@ -235,6 +246,14 @@ fun DayLogScreen(
                     }
                 }
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = uiState.temperatureExcluded,
+                            role = Role.Switch,
+                            onValueChange = viewModel::setTemperatureExcluded,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -244,7 +263,7 @@ fun DayLogScreen(
                     }
                     Switch(
                         checked = uiState.temperatureExcluded,
-                        onCheckedChange = viewModel::setTemperatureExcluded,
+                        onCheckedChange = null,
                     )
                 }
             }
