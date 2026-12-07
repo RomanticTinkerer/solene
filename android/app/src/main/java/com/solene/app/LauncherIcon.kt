@@ -18,8 +18,10 @@ object LauncherIcon {
     }
 
     private fun setState(context: Context, alias: String, state: Int) {
+        val component = ComponentName(context, alias)
+        if (context.packageManager.getComponentEnabledSetting(component) == state) return
         context.packageManager.setComponentEnabledSetting(
-            ComponentName(context, alias),
+            component,
             state,
             PackageManager.DONT_KILL_APP,
         )
