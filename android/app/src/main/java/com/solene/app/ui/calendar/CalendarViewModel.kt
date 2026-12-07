@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
@@ -43,11 +46,19 @@ class CalendarViewModel @Inject constructor(
         LocalDate.now(clock).let { CalendarUiState(currentMonth = YearMonth.from(it), today = it) },
     )
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
+    private val refreshTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     init {
         viewModelScope.launch {
-            cycleRepository.updates.collect { loadCalendarData() }
+            merge(cycleRepository.updates, refreshTrigger).collect {
+                cycleRepository.updates.first()
+                loadCalendarData()
+            }
         }
+    }
+
+    fun refresh() {
+        refreshTrigger.tryEmit(Unit)
     }
 
     private fun loadCalendarData() {
