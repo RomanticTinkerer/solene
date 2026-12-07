@@ -8,7 +8,7 @@ Solene is a period and fertility tracker for Android, and everything stays on yo
 
 ## Privacy
 
-- **It only goes online to sync with your partner.** Solene asks for internet permission only so partner sync can work on your local network. It only ever talks to the one phone you paired with, and everything it sends is encrypted. It still has no accounts, servers, analytics or ads.
+- **It stays on your phone.** Solene asks for internet permission only so partner sync can work over your local Wi-Fi, and it never connects to anything outside that network. It only ever talks to the one phone you paired with, and everything it sends is encrypted. It still has no accounts, servers, analytics or ads.
 - **Backups stay off.** Cloud backup and phone-to-phone transfer are both turned off. So your cycle data only leaves the phone if you export it yourself or turn on partner sharing.
 - **Health Connect is optional.** If you allow it, Solene reads vitals like resting heart rate, temperature, weight, steps and sleep. It only writes anything back if you turn on the switch that copies the periods you log as menstruation data.
 - **You can take your data with you.** Settings can export everything as CSV or JSON.
