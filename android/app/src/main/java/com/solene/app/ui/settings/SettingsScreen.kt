@@ -10,7 +10,7 @@ import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -520,6 +521,7 @@ fun SettingsScreen(
                                 viewModel.setDailyReminder(false)
                             }
                         },
+                        modifier = Modifier.semantics { contentDescription = "Daily reminder" },
                     )
                 },
             )
@@ -542,6 +544,7 @@ fun SettingsScreen(
                                 viewModel.setPeriodReminder(false)
                             }
                         },
+                        modifier = Modifier.semantics { contentDescription = "Period reminder" },
                     )
                 },
             )
@@ -577,6 +580,7 @@ fun SettingsScreen(
                                 viewModel.setWellbeingCheckEnabled(false)
                             }
                         },
+                        modifier = Modifier.semantics { contentDescription = "Evening well-being check" },
                     )
                 },
                 below = if (uiState.wellbeingCheckEnabled) {
@@ -672,6 +676,7 @@ fun SettingsScreen(
                         onCheckedChange = { checked ->
                             viewModel.setHealthConnectWritePeriods(checked) { writePeriodsLauncher.launch(it) }
                         },
+                        modifier = Modifier.semantics { contentDescription = "Write periods to Health Connect" },
                     )
                 },
             )
@@ -1272,7 +1277,11 @@ private fun EndPregnancyDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
-                        .clickable { hideAfterEnd = !hideAfterEnd },
+                        .toggleable(
+                            value = hideAfterEnd,
+                            role = Role.Switch,
+                            onValueChange = { hideAfterEnd = it },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -1283,7 +1292,7 @@ private fun EndPregnancyDialog(
                     )
                     SettingsSwitch(
                         checked = hideAfterEnd,
-                        onCheckedChange = { hideAfterEnd = it },
+                        onCheckedChange = null,
                     )
                 }
             }
