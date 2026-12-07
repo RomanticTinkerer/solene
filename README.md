@@ -1,95 +1,88 @@
 # Solene
 
-Solene is a period and fertility tracker for Android, and everything stays on your phone. It started as a fork of [drip](https://gitlab.com/bloodyhealth/drip). Then it got rebuilt as a native Kotlin app with Material 3 Expressive, plus cycle prediction that runs right on the device.
+Solene is a period and fertility tracker for Android that keeps everything on your phone. It started as a fork of [drip](https://gitlab.com/bloodyhealth/drip) and was rebuilt as a native Kotlin app with Material 3 Expressive and on-device cycle prediction.
 
-> **Still a work in progress.** You can grab a signed APK from [Releases](https://github.com/RomanticTinkerer/solene/releases) or build it yourself (see below).
+> Still a work in progress. You can grab a signed APK from [Releases](https://github.com/RomanticTinkerer/solene/releases) or build it yourself (see below).
 >
 > Solene isn't a medical device, and it isn't birth control. Predictions are estimates. The fertility status just applies the symptothermal rules to what you log, so always double-check it yourself.
 
 ## Privacy
 
-- **It stays on your phone.** Solene asks for internet permission only so partner sync can work over your local Wi-Fi, and it never connects to anything outside that network. It only ever talks to the one phone you paired with, and everything it sends is encrypted. It still has no accounts, servers, analytics or ads.
-- **Backups stay off.** Cloud backup and phone-to-phone transfer are both turned off. So your cycle data only leaves the phone if you export it yourself or turn on partner sharing.
-- **Health Connect is optional.** If you allow it, Solene reads vitals like resting heart rate, temperature, weight, steps and sleep. It only writes anything back if you turn on the switch that copies the periods you log as menstruation data.
-- **You can take your data with you.** Settings can export everything as CSV or JSON.
+Solene keeps your data on your phone. It asks for the internet permission only so partner sync can work over your local Wi-Fi, and it never connects to anything outside that network. It only talks to the one paired phone, everything it sends is encrypted, and there are no accounts, servers, analytics or ads.
+
+Cloud backup and phone-to-phone transfer are both turned off, so your cycle data only leaves your phone if you export it yourself or turn on partner sharing. You can export everything as CSV or JSON from Settings.
+
+Health Connect is optional. If you allow it, Solene reads vitals like resting heart rate, temperature, weight, steps and sleep. It only writes data back if you turn on the switch that copies the periods you log as menstruation data.
 
 ## Features
 
 ### Getting started
 
-- **Onboarding:** five short steps in Material 3 Expressive. You enter your last period start, how heavy each day of it was, your cycle length (or a few past cycle lengths) and, if you know it, your usual ovulation timing.
-- **Personal profile:** your name and a photo, shown on the You tab.
-- **Track or support:** on first launch you pick "I track my cycle" or "I'm supporting my partner". Solene never asks for gender. The partner view is described below.
+On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Solene never asks for gender). Setup takes five short steps in Material 3 Expressive: your last period start, how heavy each day was, your cycle length or a few past cycle lengths, and your usual ovulation timing if you know it. You can also add your name and a photo for the You tab.
 
 ### Logging
 
-- **Day log:** bleeding, basal temperature, cervical mucus, cervix, mood, pain, desire and a note. You can also log symptoms, medication, sex, ovulation and pregnancy tests, exercise and your own tags. Tap the (i) next to any section to read what it means.
-- **Pregnancy symptoms:** while pregnancy mode is on, the day log adds heartburn, poor sleep and fetal movement.
-- **Leaving odd days out:** took your temperature while sick or after a bad night? You can exclude it from the fertility rules, and it still stays in your log. With Developer options on, a bleeding day can also be left out of cycle detection, for example a one-off bleed that isn't a period.
-- **Health Library:** drip's articles about bleeding, temperature, mucus and more, grouped by topic with a search box. It opens from the You tab and works offline. Each article shows its review status: who reviewed it and when, or a note that it hasn't been reviewed yet.
+- The Day log covers bleeding, basal temperature, cervical mucus, cervix, mood, pain, desire and a note, plus symptoms, medication, sex, ovulation and pregnancy tests, exercise and your own tags. Tap the (i) next to any section to read what it means.
+- While pregnancy mode is on, the Day log adds heartburn, poor sleep and fetal movement.
+- If you took your temperature while sick or after a bad night, you can exclude it from the fertility rules while keeping it in your log. With Developer options on, you can also exclude a bleeding day from cycle detection, such as a one-off bleed that isn't a period.
+- The Health Library has drip's articles on bleeding, temperature, mucus and more, grouped by topic with a search box. It opens from the You tab, works offline, and shows who reviewed each article and when (or notes if it hasn't been reviewed yet).
 
 ### Cycles and fertility
 
-- **Fertility status:** a Kotlin port of drip's symptothermal (Sensiplan) rules. It finds the temperature shift, the mucus or cervix shift, and the infertile days at the start and end of your cycle. In Settings you pick temperature + mucus, temperature + cervix, or turn it off and just track periods.
-- **Calendar:** shows logged and predicted bleeding. When the fertility rules are on, each day also gets a colored underline for its rule phase, with a legend below.
-- **Period and ovulation prediction:** an on-device XGBoost model while your history is short, then your recent median. Ovulation uses measured shifts, your past measured days, or cycle length minus 14 (more below).
-- **Stats:** cycle lengths, variation and period lengths. They come from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
-- **Patterns and changes:** a symptom patterns card and a cycle change notice on Stats, so you can see what repeats and when your cycle shifts.
-- **Cards that fit your situation:** Home shows a personal PMS window, and a tracking goal in Settings switches the emphasis between tracking your cycle, trying to conceive and perimenopause. It also adds a pregnancy week card or an after-birth card when they apply.
-- **Prediction accuracy:** a Stats card that checks past estimates against the periods that really came, so you see how far off they usually were. With enough history it also picks the model or your recent median, whichever has been closer for you.
+- **Fertility status:** A Kotlin port of drip's symptothermal (Sensiplan) rules. It finds the temperature shift, the mucus or cervix shift, and the infertile days at the start and end of your cycle. In Settings, you can pick temperature + mucus, temperature + cervix, or turn it off to just track periods.
+- **Calendar:** Shows logged and predicted bleeding. When fertility rules are on, each day gets a colored underline for its rule phase, with a legend below.
+- **Period and ovulation prediction:** Uses an on-device XGBoost model while your history is short, then switches to your recent median. For ovulation, it uses measured shifts, your past measured days, or cycle length minus 14.
+- **Stats:** Tracks cycle lengths, variation and period lengths from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
+- **Patterns and changes:** Stats includes a symptom patterns card and a cycle change notice, so you can see what repeats and when your cycle shifts.
+- **Tracking goals and Home cards:** Home shows a personal PMS window, and a tracking goal in Settings shifts the focus between tracking your cycle, trying to conceive and perimenopause. It also shows a pregnancy week card or an after-birth card when they apply.
+- **Prediction accuracy:** A Stats card checks past estimates against the periods that really came, so you can see how far off they usually were. Once you have enough history, it picks whichever has been closer for you, the model or your recent median.
 
 ### Health Connect (optional)
 
-- **Vitals:** the You tab shows your latest readings, like resting heart rate, temperature, weight, steps and sleep.
-- **Temperature prefill:** if a basal temperature for that day is in Health Connect, the Day log fills it in for you to check and save.
-- **Cycle trends:** a chart of resting heart rate or temperature by cycle day, compared with your own baseline.
-- **Period import:** a one-time import of past periods from Health Connect. You see a summary and confirm before anything is saved.
-- **Write-back:** an optional switch copies the bleeding days you log back to Health Connect as menstruation data, so your other health apps see the same periods.
+- The You tab shows your latest readings, including resting heart rate, temperature, weight, steps and sleep.
+- If Health Connect has a basal temperature for a day, the Day log fills it in for you to check and save.
+- Cycle trends charts your resting heart rate or temperature by cycle day against your own baseline.
+- A one-time period import pulls past periods from Health Connect and lets you review a summary before anything is saved.
+- An optional write-back switch copies the bleeding days you log to Health Connect as menstruation data, so your other health apps see the same periods.
 
 ### Reminders and check-ins
 
-- **Reminders:** a daily logging reminder and a "period expected soon" reminder. Both start switched off.
-- **Pill reminder:** a daily nudge for your pack, with a Taken button. You set the active days, the break days and the pack start.
-- **Evening well-being check:** optional. If you're under your daily step or active calorie goal in the evening, you get a gentle nudge, with Cramps, Tired and Low motivation buttons that log how you feel in one tap. It skips days where you already logged pain or tiredness, and the goals can ease or lift with your cycle phase.
-- **Home check-in card:** the same evening check also shows up on Home, where you can log a symptom or dismiss it for the day.
+- There's a daily logging reminder and a "period expected soon" reminder. Both start turned off.
+- The pill reminder sends a daily alert for your pack with a Taken button. You set the active days, break days and pack start.
+- An optional evening well-being check sends a reminder if you're under your daily step or active calorie goal, with Cramps, Tired and Low motivation buttons to log how you feel in one tap. It skips days when you already logged pain or tiredness, and the goals adjust up or down with your cycle phase.
+- That same evening check also appears as a card on Home, where you can log a symptom or dismiss it for the day.
 
 ### Pregnancy
 
-- **Pregnancy mode:** for now it lives in Developer options. Turn it on and Solene estimates a due date (40 weeks from your last period), which you can change. It pauses cycle predictions and period reminders, shows a pregnancy card on Home and adds week labels to the calendar.
-- **Week by week:** a short guide for the current week, bundled with the app.
-- **Contraction timer and kick counter:** both open from the Home card and keep your sessions on the phone.
-- **After a pregnancy ends:** you say how it ended, and Home shows an after-birth card for 12 weeks or a gentler loss card for 6.
+Pregnancy mode lives in Developer options for now. Turning it on estimates a due date (40 weeks from your last period, which you can change) and pauses cycle predictions and period reminders. It also shows a pregnancy card on Home and adds week labels to the calendar.
+
+The app bundles a short week-by-week guide for your current week. A contraction timer and kick counter both open from the Home card and keep your sessions on the phone. After a pregnancy ends, you pick how it ended, and Home shows an after-birth card for 12 weeks or a gentler loss card for 6.
 
 ### Partner sharing
 
-- **Two roles:** the person who tracks picks "I track my cycle", and their partner picks "I'm supporting my partner". It works for any couple, and gender is never asked.
-- **What the partner sees:** a read-only view of what the tracker chooses to share, like cycle day, phase, next period, symptoms and pregnancy week, plus tips on how to help.
-- **Pairing:** like Syncthing, the two phones pair once by swapping codes and checking a 6-digit safety number.
-- **Updates:** after pairing, updates move end-to-end encrypted, one to one. They go over local Wi-Fi or Bluetooth when the phones are near each other, or as an encrypted code you scan or send over any messenger when you're apart. Sync runs while Solene is open, on app open, after you save a day log, and from Sync now.
-- **Who is in charge:** only the tracker's phone can set up, change or stop sharing.
+The person tracking picks "I track my cycle", and their partner picks "I'm supporting my partner". It works for any couple, and gender is never asked. The partner gets a read-only view of whatever the tracker chooses to share, such as cycle day, phase, next period, symptoms and pregnancy week, along with tips on how to help. Only the tracker's phone can set up, change or stop sharing.
+
+Like Syncthing, the two phones pair once by swapping codes and checking a 6-digit safety number. After that, updates are end-to-end encrypted and sent directly between the two phones. They travel over local Wi-Fi or Bluetooth when you're nearby, or as an encrypted code you scan or send through any messenger when you're apart. Sync runs while Solene is open, on app open, after you save a day log, and when you tap Sync now.
 
 ### Appearance
 
-- **Colour packs:** five Material 3 styles, Tonal Spot, Expressive, Vibrant, Monochrome and Fruit Salad. Pick a seed colour and the whole app recolours.
-- **Named themes:** hand-made palettes like Dracula, Nord, Catppuccin, Gruvbox, Rosé Pine, Solarized and Tokyo Night.
-- **Your own look:** a custom palette editor, light and dark mode, pure black for OLED screens, and a shape colour for the expressive shapes.
-- **Motion:** progress waves and the home cycle ring move as your cycle advances, and they hold still when animations are off.
+You can pick from five Material 3 styles (Tonal Spot, Expressive, Vibrant, Monochrome and Fruit Salad) and choose a seed colour to recolour the whole app. There are also hand-made themes like Dracula, Nord, Catppuccin, Gruvbox, Rosé Pine, Solarized and Tokyo Night, plus a custom palette editor, light and dark mode, pure black for OLED screens and a shape colour option for the expressive shapes. Progress waves and the home cycle ring move as your cycle advances, and stay still when animations are off.
 
 ### Settings and tools
 
-- **Export:** save all your data as CSV or JSON.
-- **Import and restore:** bring days in from a drip or Clue export, or restore a Solene JSON backup.
-- **Doctor's report:** a PDF summary for appointments, with your recent cycles and symptoms.
-- **App lock:** protect Solene with a PIN or fingerprint.
-- **Privacy switches:** discreet notifications, hide app content, allow screenshots, and a plain app icon.
-- **Home screen widget:** cycle day and next period at a glance, or neutral text when discreet notifications are on.
-- **Developer options:** tap Version 7 times to unlock them. You can send test notifications, pretend today is a different date, look at the numbers behind the current prediction, edit your onboarding cycle history, load demo cycles, reset onboarding and wipe data.
+- **Export:** Save all your data as CSV or JSON.
+- **Import and restore:** Bring days in from a drip or Clue export, or restore a Solene JSON backup.
+- **Doctor's report:** Generates a PDF summary for appointments with your recent cycles and symptoms.
+- **App lock:** Protect Solene with a PIN or fingerprint.
+- **Privacy switches:** Discreet notifications, hide app content, allow screenshots and a plain app icon.
+- **Home screen widget:** Shows your cycle day and next period, or neutral text when discreet notifications are on.
+- **Developer options:** Tap Version 7 times to unlock them. You can send test notifications, pretend today is a different date, look at the numbers behind the current prediction, edit your onboarding cycle history, load demo cycles, reset onboarding and wipe data.
 
 ## How prediction works
 
 Solene ships with one on-device XGBoost model for cycle length, stored as JSON inside the app. It was trained on a public natural family planning dataset (`FedCycleData071012.csv`, 148 participants, 1,490 cycles), using only what was known before each cycle started. Testing used 5-fold cross-validation grouped by person, so nobody appears in both training and testing.
 
-On held-out cycles, the model and the recent median come out about even overall (MAE 2.20 vs 2.21 days, RMSE 3.18 vs 3.24 days). The model's real win is early on, when you have only one or two logged cycles:
+On held-out cycles, the model and the recent median come out about even overall (MAE 2.20 vs 2.21 days, RMSE 3.18 vs 3.24 days). The model helps most early on, when you only have one or two logged cycles:
 
 | Completed cycles | Next period from | Model (MAE / RMSE) | Recent median (MAE / RMSE) |
 |---|---|---|---|
@@ -125,8 +118,8 @@ You can check a downloaded APK with `apksigner verify --print-certs solene-*.apk
 
 ## Tests
 
-- **Android unit tests** (`./gradlew :app:testDebugUnitTest`) cover prediction, cycle history, reminders, temperature input and the fertility rules. The fertility rules have to match drip's original JavaScript on 226 reference cases in `test/fixtures/sympto-reference.json`.
-- **JavaScript tests** (`npm install`, then `npx mocha --recursive --require @babel/register test`) are drip's tests, plus a check that the exported models give the same predictions as the reference fixture.
+- Android unit tests (`./gradlew :app:testDebugUnitTest`) cover prediction, cycle history, reminders, temperature input and the fertility rules. The fertility rules have to match drip's original JavaScript on 226 reference cases in `test/fixtures/sympto-reference.json`.
+- JavaScript tests (`npm install`, then `npx mocha --recursive --require @babel/register test`) are drip's tests, plus a check that the exported models give the same predictions as the reference fixture.
 
 To regenerate the fertility reference cases, run `node scripts/make-sympto-fixture.js` (it needs `npm install` first).
 
