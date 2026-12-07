@@ -51,6 +51,7 @@ import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
@@ -96,20 +97,23 @@ fun YouScreen(
     if (uiState.showDatePicker) {
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = uiState.birthDate?.let {
-                it.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                it.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
             }
         )
         DatePickerDialog(
             onDismissRequest = { viewModel.toggleDatePicker() },
             confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val date = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneId.systemDefault())
-                            .toLocalDate()
-                        viewModel.updateBirthDate(date)
-                    }
-                }) { Text("OK") }
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val date = Instant.ofEpochMilli(millis)
+                                .atZone(ZoneOffset.UTC)
+                                .toLocalDate()
+                            viewModel.updateBirthDate(date)
+                        }
+                    },
+                    enabled = datePickerState.selectedDateMillis != null,
+                ) { Text("OK") }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.toggleDatePicker() }) { Text("Cancel") }

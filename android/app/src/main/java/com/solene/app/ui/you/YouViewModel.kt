@@ -301,6 +301,13 @@ class YouViewModel @Inject constructor(
     }
 
     fun updateBirthDate(date: LocalDate) {
+        if (date.isAfter(LocalDate.now(clock))) {
+            _uiState.value = _uiState.value.copy(
+                showDatePicker = false,
+                snackbarMessage = "Birth date cannot be in the future",
+            )
+            return
+        }
         _uiState.value = _uiState.value.copy(birthDate = date, showDatePicker = false)
         savePersonalInfo()
     }
