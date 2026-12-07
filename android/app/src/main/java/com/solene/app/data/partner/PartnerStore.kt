@@ -111,12 +111,19 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
         return true
     }
 
-    /** Forgets the partner's key, so nothing more can be read or made for them. */
+    /**
+     * Forgets the partner's key, so nothing more can be read or made for them. This phone's own
+     * key pair goes too, so pairing again starts fresh, even if the Keystore lost its wrap key.
+     */
     suspend fun unpair() {
-        dataStore.edit {
-            it.remove(PEER_KEY)
-            it.remove(PARTNER_NAME)
-            it.remove(LAST_SNAPSHOT)
+        identityLock.withLock {
+            dataStore.edit {
+                it.remove(PEER_KEY)
+                it.remove(PARTNER_NAME)
+                it.remove(LAST_SNAPSHOT)
+                it.remove(MY_PUBLIC)
+                it.remove(MY_PRIVATE_WRAPPED)
+            }
         }
     }
 
