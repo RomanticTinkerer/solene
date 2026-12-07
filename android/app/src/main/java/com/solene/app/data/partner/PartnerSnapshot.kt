@@ -67,7 +67,7 @@ enum class ShareField(val key: String, val default: Boolean, val label: String) 
 }
 
 object PartnerSnapshotBuilder {
-    /** Pure: null without a cycle day. Only fields in [shared] make it in. */
+    /** Pure: null without a cycle day or a shared pregnancy week. Only fields in [shared] make it in. */
     fun build(
         now: OffsetDateTime,
         cycleDay: Int?,
@@ -77,12 +77,14 @@ object PartnerSnapshotBuilder {
         pregnancyWeek: Int?,
         shared: Set<ShareField>,
     ): PartnerSnapshot? {
-        if (cycleDay == null || cycleDay < 1) return null
         fun <T> ShareField.take(value: T?): T? = value?.takeIf { this in shared }
+        val week = ShareField.PREGNANCY.take(pregnancyWeek)
+        // Pregnancy pauses the cycle day, so the shared week stands in for it.
+        val day = cycleDay?.takeIf { it >= 1 } ?: week?.let { it * 7 + 1 } ?: return null
         val bleeding = today?.bleeding?.takeIf { !today.bleedingExcluded && it != BleedingIntensity.SPOTTING } != null
         return PartnerSnapshot(
             at = now.withNano(0).toString(),
-            day = cycleDay,
+            day = day,
             phase = ShareField.PHASE.take(fertility?.takeIf { it.fertilityTracked }?.phase?.takeIf { it in 1..3 }),
             period = ShareField.NEXT_PERIOD.take(fertility?.predictedNextPeriod?.toString()),
             fertile = ShareField.FERTILE_WINDOW.take(fertileWindow?.let { listOf(it.start.toString(), it.endInclusive.toString()) }),
@@ -90,7 +92,7 @@ object PartnerSnapshotBuilder {
                 today?.let { (it.pain + it.symptoms).map { s -> s.displayLabel() } }?.takeIf { it.isNotEmpty() },
             ),
             bleeding = ShareField.ON_PERIOD.take(bleeding),
-            week = ShareField.PREGNANCY.take(pregnancyWeek),
+            week = week,
         )
     }
 
