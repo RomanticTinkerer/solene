@@ -1,0 +1,122 @@
+package com.solene.app.ui.partner
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.partner.Opened
+import com.solene.app.data.partner.PartnerCrypto
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerSettings
+import com.solene.app.data.partner.PartnerSnapshot
+import com.solene.app.data.partner.PartnerSnapshotBuilder
+import com.solene.app.data.partner.PartnerStore
+import com.solene.app.data.partner.ShareField
+import com.solene.app.domain.repository.CycleRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.OffsetDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import javax.inject.Inject
+
+/** A code shared into Solene from another app, waiting for the Partner screen to read it. */
+object PartnerInbox {
+    var pending by mutableStateOf<String?>(null)
+}
+
+data class PartnerUiState(
+    val settings: PartnerSettings = PartnerSettings(),
+    val myCode: String? = null,
+    val safetyNumber: String? = null,
+    val latest: PartnerSnapshot? = null,
+    /** False until there's a cycle day to share. */
+    val canShare: Boolean = false,
+    val loaded: Boolean = false,
+)
+
+@HiltViewModel
+class PartnerViewModel @Inject constructor(
+    private val store: PartnerStore,
+    private val cycleRepository: CycleRepository,
+    private val userPrefs: UserPreferencesRepository,
+    private val clock: Clock,
+) : ViewModel() {
+
+    val uiState: StateFlow<PartnerUiState> =
+        combine(store.settings, store.latestSnapshot, cycleRepository.updates) { settings, latest, _ ->
+            PartnerUiState(
+                settings = settings,
+                myCode = store.myPairingCode(),
+                safetyNumber = store.safetyNumber(),
+                latest = latest,
+                canShare = cycleRepository.getCurrentCycleDayNumber() != null,
+                loaded = true,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PartnerUiState())
+
+    /** One-off feedback after scanning, pasting or sharing. */
+    var message by mutableStateOf<String?>(null)
+
+    /** The sealed update to show full screen, null when closed. */
+    var shareCode by mutableStateOf<String?>(null)
+
+    fun setPartnerMode(on: Boolean) = viewModelScope.launch {
+        store.setRole(if (on) PartnerRole.PARTNER else PartnerRole.TRACKER)
+        // Someone who started in partner mode has no cycle yet, so ask the cycle questions.
+        if (!on && userPrefs.userProfile.first().lastPeriodDate == null) userPrefs.resetOnboarding()
+    }
+
+    fun setShared(field: ShareField, on: Boolean) = viewModelScope.launch { store.setShared(field, on) }
+
+    fun setMyName(name: String) = viewModelScope.launch { store.setMyName(name) }
+
+    fun unpair() = viewModelScope.launch {
+        store.unpair()
+        message = "Unpaired. Anything already shared stays on their phone until they remove it."
+    }
+
+    fun shareUpdate() = viewModelScope.launch {
+        cycleRepository.updates.first()
+        val snapshot = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), uiState.value.settings.shared)
+        if (snapshot == null) {
+            message = "Log a period first, so there's a cycle day to share."
+            return@launch
+        }
+        shareCode = runCatching { store.seal(snapshot) }.getOrNull()
+        if (shareCode == null) message = "Pair with your partner first."
+    }
+
+    /** Takes any text holding a pairing code or an update, from the scanner, the clipboard or a picture. */
+    fun handleCode(text: String?) = viewModelScope.launch {
+        message = runCatching { read(text) }.getOrElse {
+            "This phone couldn't read its own keys. Unpair and pair again to fix it."
+        }
+    }
+
+    private suspend fun read(text: String?): String {
+        val code = text?.let(PartnerCrypto::findCode) ?: return "That isn't a Solene code."
+        if (code.startsWith(PartnerCrypto.PAIRING_PREFIX)) {
+            val pairing = PartnerCrypto.parsePairingCode(code) ?: return "That pairing code looks cut off. Ask for it again."
+            if (!store.pair(pairing)) return "That's this phone's own code. Scan your partner's instead."
+            val name = pairing.name.ifBlank { "your partner" }
+            return "Paired with $name. Make sure they add your code too, then check you both see the same number."
+        }
+        return when (val opened = store.receive(code)) {
+            is Opened.Ok -> {
+                val date = opened.snapshot.atTime().format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+                "Updated. This is how things were on $date."
+            }
+            Opened.Error.WRONG_KEY -> if (store.settings.first().paired) Opened.Error.WRONG_KEY.message else "Pair with your partner before adding their updates."
+            is Opened.Error -> opened.message
+        }
+    }
+}

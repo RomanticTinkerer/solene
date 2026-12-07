@@ -105,6 +105,10 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.4")
     implementation("androidx.health.connect:connect-client:1.1.0-alpha10")
 
+    // QR codes for partner sharing: core draws and decodes, embedded wraps the camera. No Play Services.
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
     // Serialization
     implementation(libs.kotlinx.serialization.json)
 
