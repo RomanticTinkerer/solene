@@ -6,6 +6,7 @@ import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.cleanDisplayName
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthConnectRepository
@@ -387,7 +388,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             cycleRepository.updates.first()
             val days = cycleRepository.getLoggedDays()
-            val pregnancies = userPrefs.userProfile.first().pregnancyRecords
+            val profile = userPrefs.userProfile.first()
+            val pregnancies = profile.pregnancyRecords
             val contractions = userPrefs.contractionSessions.first()
             val kicks = userPrefs.kickSessions.first()
             val data = when (_uiState.value.exportFormat) {
@@ -399,6 +401,7 @@ class SettingsViewModel @Inject constructor(
                     appVersion = _uiState.value.appVersion,
                     contractionSessions = contractions,
                     kickSessions = kicks,
+                    displayName = profile.displayName,
                 )
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
@@ -660,6 +663,7 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(pendingRestore = null)
         viewModelScope.launch {
             userPrefs.restorePregnancyData(backup.pregnancies, backup.contractionSessions, backup.kickSessions)
+            backup.displayName?.let { userPrefs.updateDisplayName(it) }
             val saved = cycleRepository.restoreCycleDays(backup.days)
             _uiState.value = _uiState.value.copy(toastMessage = "Restored ${restoreSummary(saved, backup.pregnancies.size)}")
         }
@@ -820,11 +824,14 @@ internal fun buildJsonExport(
     appVersion: String,
     contractionSessions: List<ContractionSession> = emptyList(),
     kickSessions: List<KickSession> = emptyList(),
+    displayName: String? = null,
 ): String {
     val export = buildJsonObject {
         put("export_date", exportDate.toString())
         put("app", "Solene")
         put("version", appVersion)
+        // The profile photo stays out of backups on purpose.
+        displayName?.let { put("display_name", it) }
         putJsonArray("cycle_days") {
             days.forEach { day ->
                 addJsonObject {
@@ -926,6 +933,7 @@ sealed interface BackupParseResult {
         val pregnancies: List<PregnancyRecord> = emptyList(),
         val contractionSessions: List<ContractionSession> = emptyList(),
         val kickSessions: List<KickSession> = emptyList(),
+        val displayName: String? = null,
     ) : BackupParseResult
     data class Error(val message: String) : BackupParseResult
 }
@@ -945,6 +953,7 @@ private data class JsonBackupRoot(
     val pregnancies: List<PregnancyRecord> = emptyList(),
     @SerialName("contraction_sessions") val contractionSessions: List<ContractionSession> = emptyList(),
     @SerialName("kick_sessions") val kickSessions: List<KickSession> = emptyList(),
+    @SerialName("display_name") val displayName: String? = null,
 )
 
 @Serializable
@@ -1030,7 +1039,9 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
     if (validDays.isEmpty() && root.pregnancies.isEmpty()) {
         return BackupParseResult.Error("No logged days found in this backup")
     }
-    return BackupParseResult.Success(validDays, root.pregnancies, root.contractionSessions, root.kickSessions)
+    return BackupParseResult.Success(
+        validDays, root.pregnancies, root.contractionSessions, root.kickSessions, cleanDisplayName(root.displayName),
+    )
 }
 
 private fun JsonElement?.toMoodStrings(): List<String> = when (this) {
