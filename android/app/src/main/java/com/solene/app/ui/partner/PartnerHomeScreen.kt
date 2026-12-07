@@ -146,6 +146,7 @@ private fun tipsFor(snapshot: PartnerSnapshot, today: LocalDate): List<PartnerTi
         daysUntilPeriod = snapshot.period?.let { runCatching { ChronoUnit.DAYS.between(today, LocalDate.parse(it)).toInt() }.getOrNull() },
         symptoms = snapshot.symptoms?.takeIf { sameDay }.orEmpty().toSet(),
         pregnancyWeek = snapshot.week?.let { (it + daysAgo / 7).toInt() },
+        today = today,
     )
 }
 
