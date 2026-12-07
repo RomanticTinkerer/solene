@@ -53,6 +53,7 @@ import com.solene.app.ui.log.DayLogSection
 import com.solene.app.ui.settings.dev.PartnerDiagnosticsRow
 import com.solene.app.ui.settings.dev.PartnerPreviewRow
 import com.solene.app.ui.settings.dev.PhaseJumpRow
+import com.solene.app.ui.settings.dev.PregnancyPreviewRow
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.LocalDate
@@ -987,6 +988,7 @@ fun SettingsScreen(
                 PartnerPreviewRow()
                 PhaseJumpRow(enabled = !partnerMode)
                 PartnerDiagnosticsRow()
+                PregnancyPreviewRow(enabled = !partnerMode)
                 NotificationTester(
                     partnerMode = partnerMode,
                     discreetDefault = uiState.discreetNotifications,
