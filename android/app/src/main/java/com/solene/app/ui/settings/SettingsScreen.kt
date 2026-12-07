@@ -50,6 +50,7 @@ import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneSplitButton
 import com.solene.app.ui.lock.AppLockSettingsRows
 import com.solene.app.ui.log.DayLogSection
+import com.solene.app.ui.settings.dev.PartnerPreviewRow
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.LocalDate
@@ -992,6 +993,7 @@ fun SettingsScreen(
                     onEndPregnancy = { viewModel.openEndPregnancyDialog() },
                     enabled = !partnerMode,
                 )
+                PartnerPreviewRow()
                 SettingsRow(
                     icon = Icons.Outlined.NotificationsActive,
                     title = "Test notifications",
