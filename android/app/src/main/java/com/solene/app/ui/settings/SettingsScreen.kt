@@ -452,8 +452,10 @@ fun SettingsScreen(
                             "to a server, cloud service or third party.\n\n" +
                             "• Everything you log is saved in the app's own storage\n" +
                             "• There are no analytics or tracking SDKs\n" +
-                            "• The app has no internet permission, so it can't send anything anywhere\n" +
-                            "• Your data only leaves the app when you export it yourself",
+                            "• The internet permission is only for partner sync over your local Wi-Fi. " +
+                            "It never connects to anything outside that network\n" +
+                            "• Your data only leaves the app when you export it or share it with a partner you paired, " +
+                            "and partner updates are encrypted",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
