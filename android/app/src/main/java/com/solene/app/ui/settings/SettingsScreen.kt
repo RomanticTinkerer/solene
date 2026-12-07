@@ -40,6 +40,7 @@ import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.WellbeingPhase
 import java.util.Locale
+import com.solene.app.data.partner.PartnerRole
 import com.solene.app.ui.partner.PartnerModeRow
 import com.solene.app.ui.partner.PartnerViewModel
 import com.solene.app.ui.components.SegmentedLabel
@@ -505,9 +506,11 @@ fun SettingsScreen(
             )
         }
 
+        // Partner mode has no cycle of its own, so its reminders and tracking options stay hidden.
+        val partnerMode = partner.settings.role == PartnerRole.PARTNER
         val reminderTimeText = uiState.reminderTime
             .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        SettingsSection(title = "Notifications", tone = Tone.Secondary) {
+        if (!partnerMode) SettingsSection(title = "Notifications", tone = Tone.Secondary) {
             SettingsRow(
                 icon = Icons.Outlined.Notifications,
                 title = "Daily reminder",
@@ -757,7 +760,7 @@ fun SettingsScreen(
             AppLockSettingsRows()
         }
 
-        SettingsSection(title = "Cycle and tracking", tone = Tone.Cycle) {
+        if (!partnerMode) SettingsSection(title = "Cycle and tracking", tone = Tone.Cycle) {
             SettingsRow(
                 icon = Icons.Outlined.Science,
                 title = "Fertility signs",
@@ -858,7 +861,7 @@ fun SettingsScreen(
                     null
                 },
             )
-            DoctorReportRow()
+            if (!partnerMode) DoctorReportRow()
             SettingsRow(
                 icon = Icons.Outlined.FileUpload,
                 title = "Restore from backup",
@@ -866,7 +869,7 @@ fun SettingsScreen(
                 badgeShape = MaterialShapes.Cookie9Sided,
                 onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
             )
-            SettingsRow(
+            if (!partnerMode) SettingsRow(
                 icon = Icons.Outlined.MoveToInbox,
                 title = "Import from another app",
                 subtitle = "Add days from a drip or Clue export",
@@ -908,7 +911,7 @@ fun SettingsScreen(
             )
         }
 
-        if (uiState.activePregnancy != null && !uiState.developerOptionsEnabled) {
+        if (uiState.activePregnancy != null && !uiState.developerOptionsEnabled && !partnerMode) {
             SettingsSection(title = "Pregnancy", tone = Tone.Cycle) {
                 PregnancySettingsItem(
                     ageText = uiState.activePregnancyAgeText,
