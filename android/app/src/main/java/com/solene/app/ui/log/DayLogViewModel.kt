@@ -241,7 +241,9 @@ class DayLogViewModel @Inject constructor(
     }
 
     fun save() {
-        val day = _uiState.value.toCycleDay().getOrElse {
+        val current = _uiState.value
+        if (current.isDone || current.isLoading) return
+        val day = current.toCycleDay().getOrElse {
             update { copy(temperatureError = TEMPERATURE_ERROR) }
             return
         }
@@ -250,6 +252,7 @@ class DayLogViewModel @Inject constructor(
     }
 
     fun clear() {
+        if (_uiState.value.isDone || _uiState.value.isLoading) return
         cycleRepository.saveCycleDay(CycleDay(date = date))
         update { copy(isDone = true) }
     }
