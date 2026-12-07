@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -48,6 +51,8 @@ val Context.soleneDataStore: DataStore<Preferences> by preferencesDataStore(name
 
 data class UserProfile(
     val onboardingCompleted: Boolean = false,
+    /** Optional name shown on the You tab instead of "Your profile". */
+    val displayName: String? = null,
     val lastPeriodDate: LocalDate? = null,
     val averageCycleLength: Int = 0,
     val averagePeriodLength: Int = 0,
@@ -156,6 +161,7 @@ object PreferenceKeys {
     val AVG_CYCLE_LENGTH = intPreferencesKey("avg_cycle_length")
     val AVG_PERIOD_LENGTH = intPreferencesKey("avg_period_length")
     val BIRTH_DATE = stringPreferencesKey("birth_date")
+    val DISPLAY_NAME = stringPreferencesKey("display_name")
     val HEIGHT_CM = intPreferencesKey("height_cm")
     val WEIGHT_KG = floatPreferencesKey("weight_kg")
     val NFP_METHOD = stringPreferencesKey("nfp_method")
@@ -210,6 +216,19 @@ object PreferenceKeys {
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+const val DISPLAY_NAME_MAX = 40
+
+/** Cuts [text] to [DISPLAY_NAME_MAX] chars without splitting an emoji's surrogate pair. */
+fun capDisplayName(text: String): String {
+    if (text.length <= DISPLAY_NAME_MAX) return text
+    val end = if (text[DISPLAY_NAME_MAX - 1].isHighSurrogate()) DISPLAY_NAME_MAX - 1 else DISPLAY_NAME_MAX
+    return text.substring(0, end)
+}
+
+/** Trims, folds runs of whitespace into one space and caps the length. Blank means no name. */
+fun cleanDisplayName(raw: String?): String? =
+    raw?.let { capDisplayName(it.trim().replace(Regex("\\s+"), " ")).trim() }?.takeIf { it.isNotEmpty() }
 private val json = Json { ignoreUnknownKeys = true }
 
 @Serializable
@@ -305,10 +324,13 @@ private fun CycleDay.toStored() = StoredCycleDay(
  */
 class UserPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
+    /** The profile photo, deleted by [wipeAllData]. Null in tests. */
+    private val profilePhoto: File? = null,
 ) {
     val userProfile: Flow<UserProfile> = dataStore.data.map { prefs ->
         UserProfile(
             onboardingCompleted = prefs[PreferenceKeys.ONBOARDING_COMPLETED] ?: false,
+            displayName = prefs[PreferenceKeys.DISPLAY_NAME],
             lastPeriodDate = prefs[PreferenceKeys.LAST_PERIOD_DATE]?.let {
                 LocalDate.parse(it, dateFormatter)
             },
@@ -458,6 +480,10 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun updateDisplayName(name: String?) {
+        dataStore.edit { it.setOrRemove(PreferenceKeys.DISPLAY_NAME, cleanDisplayName(name)) }
+    }
+
     suspend fun updateCyclePreferences(
         avgCycleLength: Int,
         avgPeriodLength: Int,
@@ -598,9 +624,10 @@ class UserPreferencesRepository(
         dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = false }
     }
 
-    /** Developer options: deletes everything in this store, app lock included. */
+    /** Developer options: deletes everything in this store, app lock included, and the profile photo. */
     suspend fun wipeAllData() {
         dataStore.edit { it.clear() }
+        profilePhoto?.let { withContext(Dispatchers.IO) { it.delete() } }
     }
 
     suspend fun updateHideAppContent(enabled: Boolean) {

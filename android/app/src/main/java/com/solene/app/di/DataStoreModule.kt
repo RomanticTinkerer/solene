@@ -2,6 +2,7 @@ package com.solene.app.di
 
 import android.content.Context
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.profilePhotoFile
 import com.solene.app.data.datastore.soleneDataStore
 import dagger.Module
 import dagger.Provides
@@ -22,6 +23,6 @@ object DataStoreModule {
     fun provideUserPreferencesRepository(
         @ApplicationContext context: Context,
     ): UserPreferencesRepository {
-        return UserPreferencesRepository(context.soleneDataStore)
+        return UserPreferencesRepository(context.soleneDataStore, profilePhotoFile(context))
     }
 }
