@@ -287,7 +287,7 @@ private fun ValidationBanner(message: String?) {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BottomActions(
     page: Int,
@@ -302,12 +302,14 @@ private fun BottomActions(
     val textStyle = ButtonDefaults.textStyleFor(height)
     val iconSize = ButtonDefaults.iconSizeFor(height)
 
-    Row(
+    // Flows the main button onto its own line at big font sizes instead of squeezing its label.
+    FlowRow(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (page > 0) {
             OutlinedIconButton(
