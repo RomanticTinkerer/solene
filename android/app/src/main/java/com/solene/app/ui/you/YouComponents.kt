@@ -54,6 +54,7 @@ internal fun YouShapeIcon(
 internal fun Modifier.springyClickable(
     shape: Shape,
     onClick: () -> Unit,
+    onClickLabel: String? = null,
 ): Modifier = composed {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -74,6 +75,7 @@ internal fun Modifier.springyClickable(
         .clickable(
             interactionSource = interaction,
             indication = ripple(),
+            onClickLabel = onClickLabel,
             onClick = onClick,
         )
 }

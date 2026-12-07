@@ -1,8 +1,16 @@
 package com.solene.app.ui.you
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.cleanDisplayName
+import com.solene.app.data.datastore.profilePhotoFile
+import com.solene.app.data.datastore.saveProfilePhoto
 import com.solene.app.data.healthconnect.CycleTrend
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthConnectRepository
@@ -16,11 +24,14 @@ import com.solene.app.data.healthconnect.planMenstruationImport
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -28,6 +39,8 @@ import java.util.Locale
 import javax.inject.Inject
 
 data class YouUiState(
+    val displayName: String? = null,
+    val profilePhoto: ImageBitmap? = null,
     val heightCm: String = "",
     val weightKg: String = "",
     val birthDate: LocalDate? = null,
@@ -56,7 +69,10 @@ class YouViewModel @Inject constructor(
     private val healthConnect: HealthConnectRepository,
     private val cycleRepository: CycleRepository,
     private val clock: Clock,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
+
+    private val photoFile = profilePhotoFile(context)
 
     private val _uiState = MutableStateFlow(YouUiState())
     val uiState: StateFlow<YouUiState> = _uiState.asStateFlow()
@@ -68,6 +84,7 @@ class YouViewModel @Inject constructor(
             // don't wipe out fields the user is still editing.
             val profile = userPrefs.userProfile.first()
             _uiState.value = _uiState.value.copy(
+                displayName = profile.displayName,
                 heightCm = profile.heightCm?.toString() ?: "",
                 weightKg = profile.weightKg?.let { String.format(Locale.ROOT, "%.1f", it) } ?: "",
                 birthDate = profile.birthDate,
@@ -76,7 +93,35 @@ class YouViewModel @Inject constructor(
                 isLoading = false,
             )
         }
+        viewModelScope.launch {
+            val photo = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(photoFile.path)?.asImageBitmap() }
+            _uiState.value = _uiState.value.copy(profilePhoto = photo)
+        }
         checkHealthConnect()
+    }
+
+    fun saveDisplayName(name: String) {
+        val clean = cleanDisplayName(name)
+        _uiState.value = _uiState.value.copy(displayName = clean)
+        viewModelScope.launch { userPrefs.updateDisplayName(clean) }
+    }
+
+    fun setProfilePhoto(uri: Uri) {
+        viewModelScope.launch {
+            val photo = withContext(Dispatchers.IO) {
+                runCatching { saveProfilePhoto(context.contentResolver, uri, photoFile) }.getOrNull()
+            }
+            _uiState.value = if (photo != null) {
+                _uiState.value.copy(profilePhoto = photo.asImageBitmap())
+            } else {
+                _uiState.value.copy(snackbarMessage = "Couldn't open that photo")
+            }
+        }
+    }
+
+    fun removeProfilePhoto() {
+        _uiState.value = _uiState.value.copy(profilePhoto = null)
+        viewModelScope.launch(Dispatchers.IO) { photoFile.delete() }
     }
 
     private fun checkHealthConnect() {

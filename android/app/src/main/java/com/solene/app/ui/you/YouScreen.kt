@@ -1,14 +1,19 @@
 package com.solene.app.ui.you
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,21 +22,32 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.datastore.DISPLAY_NAME_MAX
+import com.solene.app.data.datastore.capDisplayName
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthVitals
 import com.solene.app.data.healthconnect.formatMenstruationImportSummary
+import com.solene.app.ui.components.SoleneButtonLarge
+import com.solene.app.ui.components.SoleneButtonMedium
+import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.Instant
 import java.time.ZoneId
@@ -54,6 +70,12 @@ fun YouScreen(
     ) { granted ->
         viewModel.onPermissionsResult(granted)
     }
+
+    // The system photo picker needs no storage permission.
+    val photoPicker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        uri?.let(viewModel::setProfilePhoto)
+    }
+    var editingProfile by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(uiState.snackbarMessage) {
         uiState.snackbarMessage?.let {
@@ -95,6 +117,20 @@ fun YouScreen(
         }
     }
 
+    if (editingProfile) {
+        ProfileEditorSheet(
+            name = uiState.displayName,
+            photo = uiState.profilePhoto,
+            onPickPhoto = { photoPicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) },
+            onRemovePhoto = viewModel::removeProfilePhoto,
+            onSave = {
+                viewModel.saveDisplayName(it)
+                editingProfile = false
+            },
+            onDismiss = { editingProfile = false },
+        )
+    }
+
     uiState.menstruationImportPreview?.let { preview ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissMenstruationImport() },
@@ -132,6 +168,9 @@ fun YouScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ProfileHeader(
+                name = uiState.displayName,
+                photo = uiState.profilePhoto,
+                onEdit = { editingProfile = true },
                 averageCycleLength = uiState.averageCycleLength,
                 averagePeriodLength = uiState.averagePeriodLength,
             )
@@ -405,6 +444,9 @@ fun YouScreen(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileHeader(
+    name: String?,
+    photo: ImageBitmap?,
+    onEdit: () -> Unit,
     averageCycleLength: String,
     averagePeriodLength: String,
 ) {
@@ -412,28 +454,36 @@ private fun ProfileHeader(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(100.dp)
-                .clip(MaterialShapes.Cookie9Sided.toShape())
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
+                .springyClickable(shape = RoundedCornerShape(28.dp), onClick = onEdit, onClickLabel = "Edit profile")
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Person,
-                contentDescription = "Profile",
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            Box {
+                ProfileAvatar(photo = photo, size = 100.dp)
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(32.dp),
+                ) {
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.padding(7.dp))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Names are capped at 40 chars and wrap, so a long one never clips.
+            Text(
+                text = name ?: "Your profile",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
             )
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Text(
-            text = "Your profile",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-        )
 
         val cycleSummary = averageCycleLength.takeIf { it.isNotBlank() }?.let { "${it}d cycle" }
         val periodSummary = averagePeriodLength.takeIf { it.isNotBlank() }?.let { "${it}d period" }
@@ -467,6 +517,125 @@ private fun ProfileHeader(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProfileAvatar(photo: ImageBitmap?, size: Dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(MaterialShapes.Cookie9Sided.toShape())
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (photo != null) {
+            Image(
+                bitmap = photo,
+                contentDescription = "Profile photo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.Person,
+                contentDescription = null,
+                modifier = Modifier.size(size * 0.48f),
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+/** Photo changes apply right away. The name is saved with Save, so closing the sheet drops an unsaved edit. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun ProfileEditorSheet(
+    name: String?,
+    photo: ImageBitmap?,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf(name.orEmpty()) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "Your profile",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            ProfileAvatar(photo = photo, size = 120.dp)
+            Spacer(modifier = Modifier.height(16.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SoleneButtonMedium(onClick = onPickPhoto) {
+                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (photo == null) "Choose photo" else "Change photo")
+                }
+                if (photo != null) {
+                    SoleneButtonSmall(onClick = onRemovePhoto) {
+                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Remove photo")
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = capDisplayName(it) },
+                label = { Text("Your name") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                trailingIcon = if (draft.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { draft = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Clear name")
+                        }
+                    }
+                } else {
+                    null
+                },
+                supportingText = {
+                    Text(
+                        text = "${draft.length} / $DISPLAY_NAME_MAX",
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.End,
+                    )
+                },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { onSave(draft) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            SoleneButtonLarge(
+                onClick = { onSave(draft) },
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Text("Save")
             }
         }
     }
