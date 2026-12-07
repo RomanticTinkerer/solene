@@ -1,0 +1,433 @@
+package com.solene.app.data.partner.transport
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import androidx.annotation.RequiresApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.Closeable
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.resume
+
+/**
+ * Local Wi-Fi transport for partner sync using Android NsdManager (mDNS) and plain TCP.
+ *
+ * The payload is already sealed by the caller, so sockets do not add TLS.
+ * Outbound connections are restricted to local-network addresses resolved via NSD.
+ */
+class WifiPartnerTransport(context: Context) {
+    private val appContext = context.applicationContext
+
+    /**
+     * Returns runtime permissions still needed by this transport.
+     *
+     * NsdManager uses normal install-time permissions only (NEARBY_WIFI_DEVICES is not required on
+     * API 33+), so no runtime prompt is needed.
+     */
+    fun missingPermissions(): List<String> = emptyList()
+
+    /**
+     * Discovers [peerId] over mDNS, sends [payload] once over TCP, and waits for a 1-byte ack.
+     * Returns false on timeout or any network/NSD failure without throwing.
+     */
+    suspend fun push(peerId: String, payload: ByteArray, timeoutMs: Long = 15_000): Boolean {
+        if (peerId.isBlank() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
+        val nsdManager = appContext.getSystemService(NsdManager::class.java) ?: return false
+
+        return withContext(Dispatchers.IO) {
+            val deadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L
+            withTimeoutOrNull(timeoutMs) {
+                try {
+                    val peer = resolveWithMulticastLock(nsdManager, serviceNameFor(peerId))
+                        ?: return@withTimeoutOrNull false
+
+                    for (address in peer.addresses) {
+                        val remainingMs = (deadlineNanos - System.nanoTime()) / 1_000_000L
+                        if (remainingMs <= 0L) return@withTimeoutOrNull false
+                        val socketTimeoutMs = remainingMs.coerceAtMost(CONNECTION_TIMEOUT_MS.toLong()).toInt()
+                        if (sendPayload(address, peer.port, payload, socketTimeoutMs)) {
+                            return@withTimeoutOrNull true
+                        }
+                    }
+                    false
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+            } ?: false
+        }
+    }
+
+    /**
+     * Advertises [myId] over mDNS on an ephemeral TCP port and delivers valid payloads to [onReceive].
+     * Closes the server socket and unregisters NSD when the returned [Closeable] is closed.
+     */
+    fun listen(myId: String, onReceive: suspend (ByteArray) -> Unit): Closeable {
+        require(myId.isNotBlank()) { "myId must not be blank" }
+
+        val serverSocket = try {
+            ServerSocket(0)
+        } catch (_: IOException) {
+            return Closeable {}
+        }
+
+        val nsdManager = appContext.getSystemService(NsdManager::class.java)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val connectionPermits = Semaphore(MAX_CONCURRENT_CONNECTIONS)
+        val closed = AtomicBoolean(false)
+        val regLock = Any()
+        var regState = RegState.PENDING
+
+        val registrationListener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                val shouldUnregister = synchronized(regLock) {
+                    if (closed.get()) {
+                        regState = RegState.DONE
+                        true
+                    } else {
+                        regState = RegState.REGISTERED
+                        false
+                    }
+                }
+                if (shouldUnregister) {
+                    runCatching { nsdManager?.unregisterService(this) }
+                }
+            }
+
+            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                synchronized(regLock) { regState = RegState.DONE }
+            }
+
+            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+                synchronized(regLock) { regState = RegState.DONE }
+            }
+
+            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                synchronized(regLock) { regState = RegState.DONE }
+            }
+        }
+
+        if (nsdManager != null) {
+            val info = NsdServiceInfo().apply {
+                serviceName = serviceNameFor(myId)
+                serviceType = SERVICE_TYPE
+                port = serverSocket.localPort
+            }
+            runCatching {
+                nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, registrationListener)
+            }.onFailure {
+                synchronized(regLock) { regState = RegState.DONE }
+            }
+        } else {
+            regState = RegState.DONE
+        }
+
+        scope.launch {
+            while (isActive && !serverSocket.isClosed) {
+                val client = try {
+                    serverSocket.accept()
+                } catch (_: IOException) {
+                    break
+                }
+
+                val remote = client.inetAddress
+                if (remote == null || !isAllowedLocalAddress(remote) || !connectionPermits.tryAcquire()) {
+                    runCatching { client.close() }
+                    continue
+                }
+
+                launch {
+                    try {
+                        client.soTimeout = CONNECTION_TIMEOUT_MS
+                        val payload = readFrame(client.getInputStream()) ?: return@launch
+                        onReceive(payload)
+                        writeAck(client.getOutputStream())
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        // Drop malformed, slow, or unaccepted payloads without stopping the listener.
+                    } finally {
+                        connectionPermits.release()
+                        runCatching { client.close() }
+                    }
+                }
+            }
+        }
+
+        return Closeable {
+            if (!closed.compareAndSet(false, true)) return@Closeable
+            val unregisterNow = synchronized(regLock) {
+                if (regState == RegState.REGISTERED) {
+                    regState = RegState.DONE
+                    true
+                } else {
+                    false
+                }
+            }
+            if (unregisterNow) {
+                runCatching { nsdManager?.unregisterService(registrationListener) }
+            }
+            runCatching { serverSocket.close() }
+            scope.cancel()
+        }
+    }
+
+    private suspend fun resolveWithMulticastLock(
+        nsdManager: NsdManager,
+        targetServiceName: String
+    ): ResolvedPeer? {
+        val lock = appContext.getSystemService(WifiManager::class.java)
+            ?.createMulticastLock("solene-partner-nsd")
+            ?.apply { setReferenceCounted(false) }
+
+        runCatching { lock?.acquire() }
+        return try {
+            val found = discoverService(nsdManager, targetServiceName) ?: return null
+            resolveServiceInfo(nsdManager, found)
+        } finally {
+            runCatching {
+                if (lock?.isHeld == true) lock.release()
+            }
+        }
+    }
+
+    private suspend fun discoverService(
+        nsdManager: NsdManager,
+        targetServiceName: String
+    ): NsdServiceInfo? {
+        val stateLock = Any()
+        var discoveryStarted = false
+        var stopRequested = false
+        var listenerRef: NsdManager.DiscoveryListener? = null
+
+        fun stopDiscovery() {
+            val canStopNow = synchronized(stateLock) {
+                stopRequested = true
+                discoveryStarted
+            }
+            if (canStopNow) {
+                listenerRef?.let { runCatching { nsdManager.stopServiceDiscovery(it) } }
+            }
+        }
+
+        return try {
+            suspendCancellableCoroutine { cont ->
+                val listener = object : NsdManager.DiscoveryListener {
+                    override fun onDiscoveryStarted(serviceType: String) {
+                        val stopNow = synchronized(stateLock) {
+                            discoveryStarted = true
+                            stopRequested
+                        }
+                        if (stopNow) {
+                            runCatching { nsdManager.stopServiceDiscovery(this) }
+                        }
+                    }
+
+                    override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                        if (!serviceInfo.serviceName.equals(targetServiceName, ignoreCase = true)) return
+                        if (cont.isActive) cont.resume(serviceInfo)
+                    }
+
+                    override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                        if (cont.isActive) cont.resume(null)
+                    }
+
+                    override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                    override fun onDiscoveryStopped(serviceType: String) = Unit
+                    override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+                }
+                listenerRef = listener
+
+                try {
+                    nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+                } catch (_: Exception) {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        } finally {
+            stopDiscovery()
+        }
+    }
+
+    private suspend fun resolveServiceInfo(
+        nsdManager: NsdManager,
+        serviceInfo: NsdServiceInfo
+    ): ResolvedPeer? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        resolveWithCallback(nsdManager, serviceInfo)
+    } else {
+        resolveLegacy(nsdManager, serviceInfo)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private suspend fun resolveWithCallback(
+        nsdManager: NsdManager,
+        serviceInfo: NsdServiceInfo
+    ): ResolvedPeer? {
+        var callback: NsdManager.ServiceInfoCallback? = null
+        return try {
+            suspendCancellableCoroutine { cont ->
+                val cb = object : NsdManager.ServiceInfoCallback {
+                    override fun onServiceUpdated(updated: NsdServiceInfo) {
+                        val addresses = selectAllowedAddresses(updated.hostAddresses)
+                        if (updated.port in 1..65535 && addresses.isNotEmpty() && cont.isActive) {
+                            cont.resume(ResolvedPeer(addresses, updated.port))
+                        }
+                    }
+
+                    override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
+                        if (cont.isActive) cont.resume(null)
+                    }
+
+                    override fun onServiceLost() = Unit
+                    override fun onServiceInfoCallbackUnregistered() = Unit
+                }
+                callback = cb
+                try {
+                    nsdManager.registerServiceInfoCallback(serviceInfo, Executor { it.run() }, cb)
+                } catch (_: Exception) {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+        } finally {
+            callback?.let { runCatching { nsdManager.unregisterServiceInfoCallback(it) } }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun resolveLegacy(
+        nsdManager: NsdManager,
+        serviceInfo: NsdServiceInfo
+    ): ResolvedPeer? = legacyResolveMutex.withLock {
+        // NsdManager.resolveService rejects overlapping calls on API < 34 with FAILURE_ALREADY_ACTIVE.
+        suspendCancellableCoroutine { cont ->
+            val listener = object : NsdManager.ResolveListener {
+                override fun onServiceResolved(resolved: NsdServiceInfo) {
+                    val addresses = selectAllowedAddresses(listOfNotNull(resolved.host))
+                    val peer = if (resolved.port in 1..65535 && addresses.isNotEmpty()) {
+                        ResolvedPeer(addresses, resolved.port)
+                    } else {
+                        null
+                    }
+                    if (cont.isActive) cont.resume(peer)
+                }
+
+                override fun onResolveFailed(failed: NsdServiceInfo, errorCode: Int) {
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+            try {
+                nsdManager.resolveService(serviceInfo, listener)
+            } catch (_: Exception) {
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+    }
+
+    private fun sendPayload(
+        address: InetAddress,
+        port: Int,
+        payload: ByteArray,
+        timeoutMs: Int
+    ): Boolean {
+        if (!isAllowedLocalAddress(address) || port !in 1..65535 || timeoutMs <= 0) return false
+        return try {
+            Socket().use { socket ->
+                socket.soTimeout = timeoutMs
+                socket.connect(InetSocketAddress(address, port), timeoutMs)
+                writeFrameAndReadAck(socket.getInputStream(), socket.getOutputStream(), payload)
+            }
+        } catch (_: IOException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
+    private enum class RegState { PENDING, REGISTERED, DONE }
+
+    private class ResolvedPeer(val addresses: List<InetAddress>, val port: Int)
+
+    companion object {
+        internal const val SERVICE_TYPE = "_solene._tcp"
+        internal const val MAX_PAYLOAD_BYTES = 8 * 1024
+        private const val CONNECTION_TIMEOUT_MS = 5_000
+        private const val MAX_CONCURRENT_CONNECTIONS = 8
+        internal const val ACK_BYTE = 0x06
+
+        private val legacyResolveMutex = Mutex()
+    }
+}
+
+/** Builds the mDNS service name from a 12-char lowercase prefix of [deviceId]. */
+internal fun serviceNameFor(deviceId: String): String =
+    "solene-" + deviceId.lowercase().take(12)
+
+/** Restricts Wi-Fi transport sockets to site-local, link-local, or loopback addresses. */
+internal fun isAllowedLocalAddress(address: InetAddress): Boolean =
+    address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress
+
+/** Filters [addresses] to allowed local addresses and prefers IPv4 first. */
+internal fun selectAllowedAddresses(addresses: List<InetAddress>): List<InetAddress> =
+    addresses
+        .filter(::isAllowedLocalAddress)
+        .sortedBy { if (it is Inet4Address) 0 else 1 }
+
+/** Reads a 4-byte length-prefixed frame up to [maxBytes]; returns null if oversized or negative. */
+internal fun readFrame(
+    input: InputStream,
+    maxBytes: Int = WifiPartnerTransport.MAX_PAYLOAD_BYTES
+): ByteArray? {
+    val dataIn = DataInputStream(BufferedInputStream(input))
+    val length = dataIn.readInt()
+    if (length < 0 || length > maxBytes) return null
+    val payload = ByteArray(length)
+    dataIn.readFully(payload)
+    return payload
+}
+
+/** Writes the 1-byte delivery acknowledgement. */
+internal fun writeAck(output: OutputStream) {
+    output.write(WifiPartnerTransport.ACK_BYTE)
+    output.flush()
+}
+
+/** Writes a 4-byte length-prefixed [payload] and returns true only if the receiver sends [ACK_BYTE]. */
+internal fun writeFrameAndReadAck(
+    input: InputStream,
+    output: OutputStream,
+    payload: ByteArray
+): Boolean {
+    val dataOut = DataOutputStream(BufferedOutputStream(output))
+    dataOut.writeInt(payload.size)
+    dataOut.write(payload)
+    dataOut.flush()
+    return input.read() == WifiPartnerTransport.ACK_BYTE
+}
