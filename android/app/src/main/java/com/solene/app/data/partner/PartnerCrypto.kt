@@ -1,5 +1,6 @@
 package com.solene.app.data.partner
 
+import java.security.AlgorithmParameters
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -9,8 +10,12 @@ import java.security.PublicKey
 import java.security.SecureRandom
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
+import java.security.spec.ECFieldFp
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.X509EncodedKeySpec
+import java.time.Duration
+import java.time.Instant
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
@@ -38,12 +43,14 @@ class PairingCode(val publicKey: ByteArray, val name: String)
  * Bluetooth) all move the same strings: [seal] makes one and [open] reads it.
  *
  * Snapshot code: `SLNE2.<base64url of iv || ciphertext || tag>`, AES-256-GCM with a key
- * from ECDH on P-256 hashed with SHA-256. Pairing code: `SLNP1.<base64url X.509 public key>.<base64url name>`.
+ * from ECDH on P-256 hashed with SHA-256. The prefix is bound in as associated data. Pairing code: `SLNP1.<base64url X.509 public key>.<base64url name>`.
  */
 object PartnerCrypto {
     const val SNAPSHOT_PREFIX = "SLNE2."
     const val PAIRING_PREFIX = "SLNP1."
     private const val MAX_NAME = 40
+    /** Longest code either parser looks at. Real ones are well under 1 KB. */
+    private const val MAX_CODE = 8 * 1024
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
     private val b64 = Base64.getUrlEncoder().withoutPadding()
@@ -60,11 +67,27 @@ object PartnerCrypto {
 
     fun privateKey(pkcs8: ByteArray): PrivateKey = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(pkcs8))
 
-    /** Null unless [x509] is a P-256 public key. */
+    private val P256: ECParameterSpec by lazy {
+        AlgorithmParameters.getInstance("EC").apply { init(ECGenParameterSpec("secp256r1")) }
+            .getParameterSpec(ECParameterSpec::class.java)
+    }
+
+    /** Null unless [x509] is a point on P-256 itself, so a key on some other curve can't sneak into ECDH. */
     fun publicKey(x509: ByteArray): PublicKey? = runCatching {
-        (KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(x509)) as ECPublicKey)
-            .takeIf { it.params.curve.field.fieldSize == 256 }
+        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(x509)) as ECPublicKey
+        val curve = key.params.curve
+        val p = (curve.field as ECFieldFp).p
+        val (x, y) = key.w.affineX to key.w.affineY
+        key.takeIf {
+            curve == P256.curve && key.params.generator == P256.generator && key.params.order == P256.order &&
+                x.signum() >= 0 && x < p && y.signum() >= 0 && y < p &&
+                y.multiply(y).mod(p) == x.pow(3).add(curve.a.multiply(x)).add(curve.b).mod(p)
+        }
     }.getOrNull()
+
+    /** A public, stable ID for the phone holding [publicKey]. Used only to find the peer, never as a secret. */
+    fun deviceId(publicKey: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(publicKey).joinToString("") { "%02x".format(it) }.take(32)
 
     /** Both phones get the same key: ECDH, then SHA-256 over a label and the shared secret. */
     fun sharedKey(mine: PrivateKey, theirs: PublicKey): SecretKey {
@@ -79,17 +102,22 @@ object PartnerCrypto {
 
     fun seal(snapshot: PartnerSnapshot, key: SecretKey): String {
         val iv = ByteArray(IV_BYTES).also(random::nextBytes)
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv)) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
+            updateAAD(SNAPSHOT_PREFIX.toByteArray())
+        }
         val sealed = cipher.doFinal(PartnerSnapshot.toJson(snapshot).toByteArray())
         return SNAPSHOT_PREFIX + b64.encodeToString(iv + sealed)
     }
 
     /**
      * Decrypts [raw] and checks it. Anything whose `at` isn't later than [latest]'s is refused,
-     * so an old code replayed can't roll the partner's view back.
+     * so an old code replayed can't roll the partner's view back. A stored snapshot dated more
+     * than a day past [now] came from a wrong clock, so it doesn't block newer ones forever.
      */
-    fun open(raw: String, key: SecretKey, latest: PartnerSnapshot?): Opened {
+    fun open(raw: String, key: SecretKey, latest: PartnerSnapshot?, now: Instant = Instant.now()): Opened {
         val code = raw.trim()
+        if (code.length > MAX_CODE) return Opened.Error.NOT_SOLENE
         val version = Regex("^SLNE(\\d{1,3})\\.").find(code)?.groupValues?.get(1)?.toInt()
         if (version != null && version > 2) return Opened.Error.NEWER_VERSION
         if (version != 2) return Opened.Error.NOT_SOLENE
@@ -98,12 +126,14 @@ object PartnerCrypto {
         val plain = runCatching {
             Cipher.getInstance("AES/GCM/NoPadding").apply {
                 init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+                updateAAD(SNAPSHOT_PREFIX.toByteArray())
             }.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
         }.getOrNull() ?: return Opened.Error.WRONG_KEY
         val snapshot = PartnerSnapshot.fromJson(String(plain)) ?: return Opened.Error.NOT_SOLENE
         if (snapshot.v > PartnerSnapshot.VERSION) return Opened.Error.NEWER_VERSION
         if (snapshot.v != PartnerSnapshot.VERSION) return Opened.Error.NOT_SOLENE
         val previous = latest?.let { runCatching { it.atTime().toInstant() }.getOrNull() }
+            ?.takeIf { it.isBefore(now.plus(Duration.ofDays(1))) }
         if (previous != null && !snapshot.atTime().toInstant().isAfter(previous)) return Opened.Error.NOT_NEWER
         return Opened.Ok(snapshot)
     }
@@ -113,11 +143,13 @@ object PartnerCrypto {
 
     /** Null unless [raw] is a pairing code with a valid P-256 key. */
     fun parsePairingCode(raw: String): PairingCode? {
-        val parts = raw.trim().removePrefix(PAIRING_PREFIX).takeIf { raw.trim().startsWith(PAIRING_PREFIX) }
-            ?.split(".")?.takeIf { it.size == 2 } ?: return null
+        val code = raw.trim().takeIf { it.length <= MAX_CODE && it.startsWith(PAIRING_PREFIX) } ?: return null
+        val parts = code.removePrefix(PAIRING_PREFIX).split(".").takeIf { it.size == 2 } ?: return null
         val key = runCatching { unb64.decode(parts[0]) }.getOrNull()?.takeIf { publicKey(it) != null } ?: return null
         val name = runCatching { String(unb64.decode(parts[1])) }.getOrNull() ?: return null
-        return PairingCode(key, name.filter { !it.isISOControl() }.trim().take(MAX_NAME))
+        // Control and direction-override characters could make a name look like something else.
+        val clean = name.filter { !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }
+        return PairingCode(key, clean.trim().take(MAX_NAME))
     }
 
     /**

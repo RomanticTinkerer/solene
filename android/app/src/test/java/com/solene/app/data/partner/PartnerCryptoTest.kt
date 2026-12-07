@@ -61,6 +61,21 @@ class PartnerCryptoTest {
     }
 
     @Test
+    fun futureDatedSnapshotDoesNotBlockUpdatesAndHugeCodesAreRefused() {
+        val sealed = PartnerCrypto.seal(snapshot(), trackerKey)
+        val wrongClock = snapshot().copy(at = "2030-01-01T00:00+05:30")
+        assertTrue(PartnerCrypto.open(sealed, partnerKey, wrongClock, now.toInstant()) is Opened.Ok)
+        assertEquals(Opened.Error.NOT_SOLENE, PartnerCrypto.open("SLNE2." + "A".repeat(20_000), partnerKey, latest = null))
+    }
+
+    @Test
+    fun deviceIdIsStableHex() {
+        val id = PartnerCrypto.deviceId(tracker.public.encoded)
+        assertTrue(id.matches(Regex("[0-9a-f]{32}")))
+        assertEquals(id, PartnerCrypto.deviceId(tracker.public.encoded))
+    }
+
+    @Test
     fun unsharedFieldsAreAbsentAndNotesNeverGo() {
         val json = PartnerSnapshot.toJson(snapshot(shared = emptySet()))
         assertEquals("""{"v":1,"at":"2026-10-09T18:00+05:30","day":12}""", json)
@@ -79,6 +94,8 @@ class PartnerCryptoTest {
         assertEquals("Sam", parsed!!.name)
         assertTrue(parsed.publicKey.contentEquals(tracker.public.encoded))
         assertNull(PartnerCrypto.parsePairingCode("SLNP1.bm9wZQ.U2Ft"))
+        val spoof = PartnerCrypto.pairingCode(tracker.public.encoded, "Sam\u202Emoc.evil")
+        assertEquals("Sammoc.evil", PartnerCrypto.parsePairingCode(spoof)!!.name)
         val number = PartnerCrypto.safetyNumber(tracker.public.encoded, partner.public.encoded)
         assertEquals(number, PartnerCrypto.safetyNumber(partner.public.encoded, tracker.public.encoded))
         assertTrue(number.matches(Regex("\\d{3} \\d{3}")))
