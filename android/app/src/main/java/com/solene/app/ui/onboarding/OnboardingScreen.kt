@@ -1,5 +1,10 @@
 package com.solene.app.ui.onboarding
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -24,6 +29,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +39,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,9 +50,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.graphics.shapes.Morph
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.data.partner.PartnerRole
 import java.time.Instant
 import java.time.LocalDate
@@ -53,13 +62,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * First-startup onboarding — granular, no stock cycle data.
+ * First-startup onboarding, granular, no stock cycle data.
  *
- * 0 Welcome
- * 1 Last period start date (required, no default offset)
- * 2 Day-by-day bleeding intensity for that period
- * 3 Cycle length + optional prior lengths (user-entered only)
- * 4 Optional ovulation day and luteal length
+ * Tracker: Welcome, Last period start, Period flow, Cycle length, Ovulation timing,
+ * Permissions, Share with a partner.
+ * Partner: Welcome, Permissions, Pair with your partner.
  *
  * Styled in Material 3 Expressive: expressive motion and shapes are scoped to
  * this flow, so the rest of the app keeps its current theme.
@@ -67,13 +74,33 @@ import java.time.format.DateTimeFormatter
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnboardingScreen(
-    onComplete: () -> Unit,
+    onComplete: (openPartnerAfter: Boolean) -> Unit,
     viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val partnerHeadsUp by context.partnerPeriodHeadsUp.collectAsStateWithLifecycle(initialValue = false)
+    val remindersOn = uiState.anyReminderEnabled || partnerHeadsUp
+    var notificationPermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var notificationPromptDismissed by rememberSaveable { mutableStateOf(false) }
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationPermissionGranted = granted || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+    }
+    val showNotificationPrompt = remindersOn &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        !notificationPermissionGranted &&
+        !notificationPromptDismissed
 
     LaunchedEffect(uiState.isCompleted) {
-        if (uiState.isCompleted) onComplete()
+        if (uiState.isCompleted) onComplete(uiState.openPartnerAfterCompletion)
     }
 
     MaterialExpressiveTheme(
@@ -88,7 +115,13 @@ fun OnboardingScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            StepProgress(page = uiState.currentPage, total = uiState.totalPages)
+            val currentStep = uiState.currentStep
+            StepProgress(
+                page = uiState.currentPage,
+                total = uiState.totalPages,
+                isOptional = currentStep == OnboardingStep.OVULATION_TIMING ||
+                    currentStep == OnboardingStep.SHARE_WITH_PARTNER,
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -111,31 +144,48 @@ fun OnboardingScreen(
                     .fillMaxWidth(),
                 label = "onboarding_pages",
             ) { page ->
-                when (page) {
-                    0 -> WelcomePage(role = uiState.role, onRoleChange = viewModel::setRole)
-                    1 -> PeriodDatePage(
+                when (uiState.steps.getOrElse(page) { OnboardingStep.WELCOME }) {
+                    OnboardingStep.WELCOME -> WelcomePage(
+                        role = uiState.role,
+                        onRoleChange = viewModel::setRole,
+                    )
+                    OnboardingStep.PERIOD_DATE -> PeriodDatePage(
                         selectedDate = uiState.lastPeriodDate,
                         today = uiState.today,
                         showDatePicker = uiState.showDatePicker,
                         onToggleDatePicker = { viewModel.toggleDatePicker() },
                         onDateSelected = { viewModel.setLastPeriodDate(it) },
                     )
-                    2 -> PeriodIntensityPage(
+                    OnboardingStep.PERIOD_INTENSITY -> PeriodIntensityPage(
                         scores = uiState.periodDayScores,
                         onScoreChange = { day, score -> viewModel.setPeriodDayScore(day, score) },
                     )
-                    3 -> CycleInfoPage(
+                    OnboardingStep.CYCLE_INFO -> CycleInfoPage(
                         cycleLength = uiState.averageCycleLength,
                         priorCycleLengthsText = uiState.priorCycleLengthsText,
                         onCycleLengthChange = { viewModel.setCycleLength(it) },
                         onPriorLengthsChange = { viewModel.setPriorCycleLengthsText(it) },
                     )
-                    4 -> OvulationTimingPage(
+                    OnboardingStep.OVULATION_TIMING -> OvulationTimingPage(
                         ovulationDay = uiState.typicalOvulationDay,
                         lutealLength = uiState.typicalLutealLength,
                         onOvulationChange = { viewModel.setTypicalOvulationDay(it) },
                         onLutealChange = { viewModel.setTypicalLutealLength(it) },
                     )
+                    OnboardingStep.PERMISSIONS -> PermissionsPage(
+                        showNotificationPrompt = showNotificationPrompt,
+                        onAllowNotifications = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
+                        onDismissNotificationPrompt = { notificationPromptDismissed = true },
+                    )
+                    OnboardingStep.SHARE_WITH_PARTNER -> ShareWithPartnerPage(
+                        shareNow = uiState.shareWithPartnerNow,
+                        onShareNowChange = viewModel::setShareWithPartnerNow,
+                    )
+                    OnboardingStep.PAIR_WITH_PARTNER -> PartnerPairPage()
                 }
             }
 
@@ -143,10 +193,11 @@ fun OnboardingScreen(
 
             BottomActions(
                 page = uiState.currentPage,
+                step = currentStep,
                 isLast = uiState.currentPage == uiState.totalPages - 1,
                 onBack = { viewModel.previousPage() },
                 onNext = { viewModel.nextPage() },
-                onSkip = { viewModel.skipAndComplete() },
+                onSkip = { viewModel.skipCurrentStep() },
                 onDone = { viewModel.completeOnboarding() },
             )
         }
@@ -176,7 +227,7 @@ private fun groupShape(index: Int, count: Int): Shape {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StepProgress(page: Int, total: Int) {
+private fun StepProgress(page: Int, total: Int, isOptional: Boolean) {
     val activeShapes = remember {
         listOf(
             MaterialShapes.Cookie9Sided,
@@ -184,20 +235,25 @@ private fun StepProgress(page: Int, total: Int) {
             MaterialShapes.Sunny,
             MaterialShapes.Cookie6Sided,
             MaterialShapes.Clover4Leaf,
+            MaterialShapes.Puffy,
+            MaterialShapes.Flower,
         )
     }
     val dotSpring = spring<Float>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
     val sizeSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
                 text = "Step ${page + 1} of $total",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
-            if (page == total - 1) {
+            if (isOptional) {
                 Text(
                     text = "Optional",
                     style = MaterialTheme.typography.labelMedium,
@@ -295,6 +351,7 @@ private fun ValidationBanner(message: String?) {
 @Composable
 private fun BottomActions(
     page: Int,
+    step: OnboardingStep,
     isLast: Boolean,
     onBack: () -> Unit,
     onNext: () -> Unit,
@@ -305,6 +362,9 @@ private fun BottomActions(
     val padding = ButtonDefaults.contentPaddingFor(height)
     val textStyle = ButtonDefaults.textStyleFor(height)
     val iconSize = ButtonDefaults.iconSizeFor(height)
+    val showSkip = step == OnboardingStep.OVULATION_TIMING ||
+        step == OnboardingStep.SHARE_WITH_PARTNER ||
+        step == OnboardingStep.PAIR_WITH_PARTNER
 
     // Flows the main button onto its own line at big font sizes instead of squeezing its label.
     FlowRow(
@@ -325,13 +385,13 @@ private fun BottomActions(
             }
         }
         Spacer(modifier = Modifier.weight(1f))
-        if (isLast && page > 0) {
+        if (showSkip) {
             TextButton(
                 onClick = onSkip,
                 shapes = ButtonDefaults.shapes(),
                 modifier = Modifier.heightIn(min = height),
                 contentPadding = padding,
-            ) { Text("Skip", style = textStyle) }
+            ) { Text("Skip", style = textStyle, textAlign = TextAlign.Center) }
         }
         Button(
             onClick = if (isLast) onDone else onNext,
@@ -341,15 +401,21 @@ private fun BottomActions(
         ) {
             Text(
                 text = when {
+                    step == OnboardingStep.PAIR_WITH_PARTNER -> "Open pairing"
                     isLast -> "Done"
                     page == 0 -> "Get started"
                     else -> "Next"
                 },
                 style = textStyle,
+                textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.width(ButtonDefaults.iconSpacingFor(height)))
             Icon(
-                imageVector = if (isLast) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
+                imageVector = if (isLast && step != OnboardingStep.PAIR_WITH_PARTNER) {
+                    Icons.Filled.Check
+                } else {
+                    Icons.AutoMirrored.Filled.ArrowForward
+                },
                 contentDescription = null,
                 modifier = Modifier.size(iconSize),
             )
@@ -444,7 +510,7 @@ private fun GroupRow(
     badgeContainer: Color = MaterialTheme.colorScheme.primaryContainer,
     badgeTint: Color = MaterialTheme.colorScheme.onPrimaryContainer,
     trailing: @Composable () -> Unit = {},
-    content: @Composable ColumnScope.() -> Unit,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Surface(
         shape = shape,
@@ -477,8 +543,10 @@ private fun GroupRow(
                 }
                 trailing()
             }
-            Spacer(modifier = Modifier.height(12.dp))
-            content()
+            if (content != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                content()
+            }
         }
     }
 }
@@ -537,7 +605,7 @@ private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit)
                 modifier = Modifier.selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                RoleOption(
+                SelectableOptionCard(
                     shape = groupShape(0, 2),
                     icon = Icons.Outlined.WaterDrop,
                     title = "I track my cycle",
@@ -545,7 +613,7 @@ private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit)
                     selected = role == PartnerRole.TRACKER,
                     onClick = { onRoleChange(PartnerRole.TRACKER) },
                 )
-                RoleOption(
+                SelectableOptionCard(
                     shape = groupShape(1, 2),
                     icon = Icons.Outlined.VolunteerActivism,
                     title = "I'm supporting my partner",
@@ -564,9 +632,9 @@ private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit)
     }
 }
 
-/** One of the two first-launch choices, filled in when picked. */
+/** Single-choice card for onboarding options, filled in when picked. */
 @Composable
-private fun RoleOption(
+private fun SelectableOptionCard(
     shape: Shape,
     icon: ImageVector,
     title: String,
@@ -915,5 +983,197 @@ private fun OvulationTimingPage(
                 )
             }
         }
+    }
+}
+
+private data class PermissionExplanation(
+    val title: String,
+    val summary: String,
+    val icon: ImageVector,
+)
+
+private val PERMISSION_EXPLANATIONS = listOf(
+    PermissionExplanation(
+        title = "Notifications",
+        summary = "So we can remind you about your period, pill, or temperature, and keep alarms after a phone restart. Only asked if you turn reminders on.",
+        icon = Icons.Outlined.Notifications,
+    ),
+    PermissionExplanation(
+        title = "Health Connect",
+        summary = "Only if you want to bring in sleep, steps, heart rate, temperature, or cycle data from your watch or other apps. Asked only when you connect it.",
+        icon = Icons.Outlined.FavoriteBorder,
+    ),
+    PermissionExplanation(
+        title = "Bluetooth",
+        summary = "Only for partner sharing, to send updates to the one phone you paired. We only ask if you turn sharing on. On Android 11 and older, Android groups Bluetooth scanning under location.",
+        icon = Icons.Outlined.Bluetooth,
+    ),
+    PermissionExplanation(
+        title = "Local network and Wi-Fi",
+        summary = "Only for partner sharing over your home Wi-Fi. Android grants this when you install the app, but Solene never connects to anything unless you pair a phone, and even then it only talks to that phone on your local network.",
+        icon = Icons.Outlined.Wifi,
+    ),
+    PermissionExplanation(
+        title = "Camera",
+        summary = "Only to scan your partner's code. We only ask when you tap Scan.",
+        icon = Icons.Outlined.PhotoCamera,
+    ),
+    PermissionExplanation(
+        title = "Fingerprint or face unlock",
+        summary = "Only if you turn on App lock in Settings.",
+        icon = Icons.Outlined.Fingerprint,
+    ),
+)
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PermissionsPage(
+    showNotificationPrompt: Boolean,
+    onAllowNotifications: () -> Unit,
+    onDismissNotificationPrompt: () -> Unit,
+) {
+    val badgeShapes = remember {
+        listOf(
+            MaterialShapes.Cookie9Sided,
+            MaterialShapes.Heart,
+            MaterialShapes.Cookie6Sided,
+            MaterialShapes.Cookie4Sided,
+            MaterialShapes.Sunny,
+            MaterialShapes.Clover4Leaf,
+        )
+    }
+
+    PageColumn {
+        PageHeader(
+            icon = Icons.Outlined.VerifiedUser,
+            shape = MaterialShapes.Puffy.toShape(),
+            title = "Permissions",
+            subtitle = "Solene keeps your data on this phone. Here is every permission the app declares and when we ask.",
+            container = MaterialTheme.colorScheme.secondaryContainer,
+            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+
+        AnimatedVisibility(
+            visible = showNotificationPrompt,
+            enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            exit = shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()) +
+                fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("Allow notifications?", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Your reminders are turned on. Allow notifications so they can show up.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Button(onClick = onAllowNotifications) {
+                            Text("Allow notifications", textAlign = TextAlign.Center)
+                        }
+                        TextButton(onClick = onDismissNotificationPrompt) {
+                            Text("Not now", textAlign = TextAlign.Center)
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            PERMISSION_EXPLANATIONS.forEachIndexed { index, item ->
+                GroupRow(
+                    shape = groupShape(index, PERMISSION_EXPLANATIONS.size),
+                    icon = item.icon,
+                    title = item.title,
+                    subtitle = item.summary,
+                    badgeShape = badgeShapes[index % badgeShapes.size].toShape(),
+                    badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
+                    badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ShareWithPartnerPage(
+    shareNow: Boolean,
+    onShareNowChange: (Boolean) -> Unit,
+) {
+    PageColumn {
+        PageHeader(
+            icon = Icons.Outlined.PeopleAlt,
+            shape = MaterialShapes.Flower.toShape(),
+            title = "Share with a partner?",
+            subtitle = "Send encrypted updates to one paired phone over local Wi-Fi, Bluetooth, or a code.",
+            container = MaterialTheme.colorScheme.tertiaryContainer,
+            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+        )
+
+        Column(
+            modifier = Modifier.selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            SelectableOptionCard(
+                shape = groupShape(0, 2),
+                icon = Icons.Outlined.Schedule,
+                title = "Maybe later",
+                subtitle = "Leave sharing off for now",
+                selected = !shareNow,
+                onClick = { onShareNowChange(false) },
+            )
+            SelectableOptionCard(
+                shape = groupShape(1, 2),
+                icon = Icons.Outlined.PeopleAlt,
+                title = "Set it up now",
+                subtitle = "Open Partner sharing after setup finishes",
+                selected = shareNow,
+                onClick = { onShareNowChange(true) },
+            )
+        }
+
+        Text(
+            text = "You can turn this on anytime from the You tab or Settings.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PartnerPairPage() {
+    PageColumn {
+        PageHeader(
+            icon = Icons.Outlined.QrCodeScanner,
+            shape = MaterialShapes.Flower.toShape(),
+            title = "Pair with your partner",
+            subtitle = "Pair once before you can see what they share with you.",
+            container = MaterialTheme.colorScheme.primaryContainer,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+
+        GroupRow(
+            shape = HeroShape,
+            icon = Icons.Outlined.QrCode2,
+            title = "How to pair",
+            subtitle = "Ask them to open Solene, go to Partner sharing and show you their code.",
+            badgeShape = MaterialShapes.Cookie9Sided.toShape(),
+        )
     }
 }

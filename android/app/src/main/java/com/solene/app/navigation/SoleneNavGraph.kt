@@ -65,10 +65,11 @@ fun SoleneNavGraph(
     ) {
         composable(SoleneRoutes.ONBOARDING) {
             OnboardingScreen(
-                onComplete = {
+                onComplete = { openPartnerAfter ->
                     navController.navigate(SoleneRoutes.HOME) {
                         popUpTo(SoleneRoutes.ONBOARDING) { inclusive = true }
                     }
+                    if (openPartnerAfter) openPartner()
                 },
             )
         }
