@@ -1,12 +1,15 @@
 package com.solene.app.data.partner
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PartnerTipsTest {
 
-    private fun titles(tips: List<PartnerTip>) = tips.map { it.title }
+    // The practical tips, without the daily treat and fact at the end.
+    private fun titles(tips: List<PartnerTip>) = tips.dropLast(2).map { it.title }
 
     @Test
     fun periodWithCramps() {
@@ -46,5 +49,51 @@ class PartnerTipsTest {
             listOf("Fertile window", "Just ask"),
             titles(partnerTips(false, 14, 2, 14, emptySet(), null)),
         )
+    }
+
+    private val day = LocalDate.of(2026, 12, 7)
+
+    // One input per stage: period early and later, after the period, fertile, before, late, each trimester, nothing known.
+    private val stages: List<(LocalDate) -> List<PartnerTip>> = listOf(
+        { partnerTips(true, 1, 1, null, emptySet(), null, it) },
+        { partnerTips(true, 4, 1, null, emptySet(), null, it) },
+        { partnerTips(false, 8, 1, 20, emptySet(), null, it) },
+        { partnerTips(false, 14, 2, 14, emptySet(), null, it) },
+        { partnerTips(false, 25, 3, 3, emptySet(), null, it) },
+        { partnerTips(false, 32, null, -3, emptySet(), null, it) },
+        { partnerTips(false, null, null, null, emptySet(), 8, it) },
+        { partnerTips(false, null, null, null, emptySet(), 20, it) },
+        { partnerTips(false, null, null, null, emptySet(), 32, it) },
+        { partnerTips(false, null, null, null, emptySet(), null, it) },
+    )
+
+    @Test
+    fun treatAndFactComeLastAndLabelled() {
+        stages.forEach { stage ->
+            val tips = stage(day)
+            assertEquals(listOf("Treat idea", "Did you know?"), tips.takeLast(2).map { it.title })
+            assertTrue(tips.takeLast(2).all { it.body.isNotBlank() })
+        }
+    }
+
+    @Test
+    fun sameAllDayNewTheNext() {
+        stages.forEach { stage ->
+            assertEquals(stage(day), stage(day))
+            assertNotEquals(stage(day).last(), stage(day.plusDays(1)).last())
+            assertNotEquals(stage(day)[stage(day).size - 2], stage(day.plusDays(1))[stage(day).size - 2])
+        }
+    }
+
+    @Test
+    fun everyStageHasItsOwnPool() {
+        val pools = stages.map { stage ->
+            val days = (0L until 30L).map { stage(day.plusDays(it)) }
+            val treats = days.map { it[it.size - 2].body }.toSet()
+            val facts = days.map { it.last().body }.toSet()
+            assertTrue(treats.size >= 6 && facts.size >= 6)
+            treats + facts
+        }
+        assertEquals(stages.size, pools.toSet().size)
     }
 }
