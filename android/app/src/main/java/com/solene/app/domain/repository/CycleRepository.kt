@@ -88,10 +88,10 @@ interface CycleRepository {
     fun saveCycleDay(day: CycleDay)
 
     /**
-     * Merges a quick-logged [mood] and/or [addPain] into today's [CycleDay]
+     * Merges a quick-logged [mood] and/or [addPain] into the [CycleDay] for [date], today when null,
      * under the repository write lock without overwriting other fields.
      */
-    suspend fun mergeTodaySymptom(mood: Mood? = null, addPain: PainType? = null)
+    suspend fun mergeTodaySymptom(mood: Mood? = null, addPain: PainType? = null, date: LocalDate? = null)
 
     /**
      * Save [days] whose dates have no logged data yet in a single write.

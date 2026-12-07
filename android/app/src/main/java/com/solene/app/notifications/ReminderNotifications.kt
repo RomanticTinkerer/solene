@@ -84,7 +84,7 @@ class ReminderNotifications @Inject constructor(
         )
     }
 
-    fun showWellbeingReminder(copy: WellbeingNotificationCopy, discreet: Boolean = true) {
+    fun showWellbeingReminder(copy: WellbeingNotificationCopy, discreet: Boolean = true, date: LocalDate = LocalDate.now()) {
         val selected = selectNotificationCopy(ReminderNotificationSpec.Wellbeing(copy), discreet)
         val open = Intent(context, MainActivity::class.java)
             .setAction(ACTION_LOG_TODAY)
@@ -94,9 +94,9 @@ class ReminderNotifications @Inject constructor(
             .setContentText(selected.text)
         if (selected.includeWellbeingActions) {
             notification
-                .addAction(0, "Cramps", quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS))
-                .addAction(0, "Tired", quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED))
-                .addAction(0, "Low motivation", quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED))
+                .addAction(0, "Cramps", quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS, date))
+                .addAction(0, "Tired", quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED, date))
+                .addAction(0, "Low motivation", quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED, date))
         }
         post(
             id = ID_WELLBEING,
@@ -147,11 +147,11 @@ class ReminderNotifications @Inject constructor(
         )
     }
 
-    private fun quickLogAction(requestCode: Int, action: String): PendingIntent =
+    private fun quickLogAction(requestCode: Int, action: String, date: LocalDate): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             requestCode,
-            Intent(context, ReminderReceiver::class.java).setAction(action),
+            Intent(context, ReminderReceiver::class.java).setAction(action).putExtra(EXTRA_DATE, date.toString()),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 

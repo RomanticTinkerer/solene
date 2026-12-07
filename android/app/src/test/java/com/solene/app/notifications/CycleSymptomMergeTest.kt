@@ -135,6 +135,13 @@ class CycleSymptomMergeTest {
             assertEquals("Early check", saved?.note)
             assertEquals(listOf(PainType.CRAMPS), saved?.pain)
             assertEquals(listOf(Mood.UNMOTIVATED), saved?.moods)
+
+            // A tap after midnight on last evening's notification still logs last evening.
+            val yesterday = simulatedToday.minusDays(1)
+            repo.mergeTodaySymptom(mood = Mood.TIRED, date = yesterday)
+            val days = prefs.loggedCycleDays.first().orEmpty()
+            assertEquals(listOf(Mood.TIRED), days.find { it.date == yesterday }?.moods)
+            assertEquals(listOf(Mood.UNMOTIVATED), days.find { it.date == simulatedToday }?.moods)
         } finally {
             dataStoreScope.cancel()
         }

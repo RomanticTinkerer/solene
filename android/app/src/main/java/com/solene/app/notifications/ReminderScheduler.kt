@@ -169,7 +169,7 @@ class ReminderScheduler @Inject constructor(
                     stepsToday = activity.steps,
                     calorieGoal = effectiveGoal(profile.activeCalorieGoal, phase, profile.wellbeingMultipliers),
                     caloriesToday = activity.activeKcal,
-                )?.let { notifications.showWellbeingReminder(it, discreet = profile.discreetNotifications) }
+                )?.let { notifications.showWellbeingReminder(it, profile.discreetNotifications, LocalDate.now(clock)) }
             }
             ACTION_PILL -> {
                 val today = LocalDate.now(clock)

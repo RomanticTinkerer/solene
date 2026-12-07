@@ -331,15 +331,15 @@ class UserCycleRepository @Inject constructor(
         }
     }
 
-    override suspend fun mergeTodaySymptom(mood: Mood?, addPain: PainType?) {
+    override suspend fun mergeTodaySymptom(mood: Mood?, addPain: PainType?, date: LocalDate?) {
         if (mood == null && addPain == null) return
         snapshot.filterNotNull().first()
         writeLock.withLock {
             val (profile, days) = readPersisted()
             clock.simulatedDate = profile.simulatedDate
-            val today = LocalDate.now(clock)
-            val existing = days.find { it.date == today }
-            val merged = mergeCycleDaySymptom(existing, today, mood = mood, addPain = addPain)
+            val day = date ?: LocalDate.now(clock)
+            val existing = days.find { it.date == day }
+            val merged = mergeCycleDaySymptom(existing, day, mood = mood, addPain = addPain)
             persistCycleDay(profile, days, merged)
         }
     }
