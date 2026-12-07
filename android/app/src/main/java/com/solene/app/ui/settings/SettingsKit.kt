@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -118,6 +119,7 @@ val LocalTone = staticCompositionLocalOf { Tone.Primary }
 
 private val GroupShape = RoundedCornerShape(28.dp)
 private val RowShape = RoundedCornerShape(6.dp)
+private const val DisabledAlpha = 0.38f
 
 /**
  * A titled group of rows. Rows sit 2dp apart with small corners, and the group is clipped
@@ -155,6 +157,7 @@ fun IconBadge(
     tone: Tone = LocalTone.current,
     size: Dp = 44.dp,
     badgeShape: RoundedPolygon? = null,
+    modifier: Modifier = Modifier,
 ) {
     // Error badges keep their warning colour whatever the shape colour is.
     val (container, content) = tone.badgeColors().let { (fill, onFill) ->
@@ -162,7 +165,7 @@ fun IconBadge(
     }
     val shape = (badgeShape ?: tone.shape).toShape()
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
             .clip(shape)
             .background(container),
@@ -175,6 +178,7 @@ fun IconBadge(
 /**
  * One settings row: tonal shape badge, title, optional subtitle, trailing control and
  * optional content under it. With [onClick] the row is tappable and springs on press.
+ * When [enabled] is false, the row is dimmed, clicks are blocked and screen readers announce it as disabled.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -184,6 +188,7 @@ fun SettingsRow(
     subtitle: String? = null,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
     tone: Tone = LocalTone.current,
     badgeShape: RoundedPolygon? = null,
     titleColor: Color = Color.Unspecified,
@@ -191,16 +196,21 @@ fun SettingsRow(
     below: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val contentAlpha = if (enabled) 1f else DisabledAlpha
     Column(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (onClick != null) Modifier.springyPress(interaction, pressedScale = 0.97f) else Modifier,
+                if (onClick != null && enabled) Modifier.springyPress(interaction, pressedScale = 0.97f) else Modifier,
             )
             .clip(RowShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .then(
-                if (onClick != null) Modifier.clickable(interaction, ripple(), onClick = onClick) else Modifier,
+                when {
+                    onClick != null -> Modifier.clickable(interaction, ripple(), enabled = enabled, onClick = onClick)
+                    !enabled -> Modifier.semantics(mergeDescendants = true) { disabled() }
+                    else -> Modifier
+                },
             )
             .animateContentSize(expressiveSpring()),
     ) {
@@ -210,9 +220,18 @@ fun SettingsRow(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBadge(icon, tone, badgeShape = badgeShape)
+            IconBadge(
+                icon,
+                tone,
+                badgeShape = badgeShape,
+                modifier = Modifier.graphicsLayer { alpha = contentAlpha },
+            )
             Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
+            Column(
+                Modifier
+                    .weight(1f)
+                    .graphicsLayer { alpha = contentAlpha },
+            ) {
                 Text(
                     title,
                     style = MaterialTheme.typography.bodyLarge,
