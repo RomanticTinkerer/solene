@@ -55,7 +55,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.BleedingIntensity
@@ -363,8 +362,7 @@ internal fun ExpressivePillChip(
         } else {
             null
         },
-        // Two lines fit any built-in label at big font sizes; only a very long custom tag gets cut.
-        label = { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        label = { Text(label) },
         modifier = Modifier
             .animateContentSize(animationSpec = ExpressiveSectionSpring)
             .graphicsLayer {
