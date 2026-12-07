@@ -29,7 +29,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -77,21 +80,52 @@ class YouViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(YouUiState())
     val uiState: StateFlow<YouUiState> = _uiState.asStateFlow()
     private var pendingMenstruationImport = false
+    private var personalInfoDirty = false
+    private var cyclePrefsDirty = false
 
     init {
         viewModelScope.launch {
-            // Only the first emission fills the form, so later DataStore writes
-            // don't wipe out fields the user is still editing.
-            val profile = userPrefs.userProfile.first()
-            _uiState.value = _uiState.value.copy(
-                displayName = profile.displayName,
-                heightCm = profile.heightCm?.toString() ?: "",
-                weightKg = profile.weightKg?.let { String.format(Locale.ROOT, "%.1f", it) } ?: "",
-                birthDate = profile.birthDate,
-                averageCycleLength = profile.averageCycleLength.takeIf { it > 0 }?.toString().orEmpty(),
-                averagePeriodLength = profile.averagePeriodLength.takeIf { it > 0 }?.toString().orEmpty(),
-                isLoading = false,
-            )
+            // Keep editable form fields intact while dirty so DataStore writes don't wipe unsaved input.
+            userPrefs.userProfile.collect { profile ->
+                _uiState.update { state ->
+                    state.copy(
+                        displayName = profile.displayName,
+                        heightCm = if (personalInfoDirty) state.heightCm else profile.heightCm?.toString() ?: "",
+                        weightKg = if (personalInfoDirty) {
+                            state.weightKg
+                        } else {
+                            profile.weightKg?.let { String.format(Locale.ROOT, "%.1f", it) } ?: ""
+                        },
+                        birthDate = if (personalInfoDirty) state.birthDate else profile.birthDate,
+                        averageCycleLength = if (cyclePrefsDirty) {
+                            state.averageCycleLength
+                        } else {
+                            profile.averageCycleLength.takeIf { it > 0 }?.toString().orEmpty()
+                        },
+                        averagePeriodLength = if (cyclePrefsDirty) {
+                            state.averagePeriodLength
+                        } else {
+                            profile.averagePeriodLength.takeIf { it > 0 }?.toString().orEmpty()
+                        },
+                        isLoading = false,
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            cycleRepository.updates.drop(1).collectLatest {
+                if (_uiState.value.healthPermissionsGranted) {
+                    val (restingHr, temperature) = runCatching { loadCycleTrends() }.getOrDefault(null to null)
+                    val weightTrend = runCatching { loadWeightTrend() }.getOrNull()
+                    _uiState.update {
+                        it.copy(
+                            restingHeartRateTrend = restingHr,
+                            temperatureTrend = temperature,
+                            weightTrend = weightTrend,
+                        )
+                    }
+                }
+            }
         }
         viewModelScope.launch {
             val photo = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(photoFile.path)?.asImageBitmap() }
@@ -293,10 +327,12 @@ class YouViewModel @Inject constructor(
     fun getBasalTemperaturePermission() = setOf(HealthConnectRepository.BASAL_TEMPERATURE_PERMISSION)
 
     fun updateHeight(value: String) {
+        personalInfoDirty = true
         _uiState.value = _uiState.value.copy(heightCm = value)
     }
 
     fun updateWeight(value: String) {
+        personalInfoDirty = true
         _uiState.value = _uiState.value.copy(weightKg = value)
     }
 
@@ -313,10 +349,12 @@ class YouViewModel @Inject constructor(
     }
 
     fun updateCycleLength(value: String) {
+        cyclePrefsDirty = true
         _uiState.value = _uiState.value.copy(averageCycleLength = value)
     }
 
     fun updatePeriodLength(value: String) {
+        cyclePrefsDirty = true
         _uiState.value = _uiState.value.copy(averagePeriodLength = value)
     }
 
@@ -331,6 +369,7 @@ class YouViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(snackbarMessage = "Birth date cannot be in the future")
                 return@launch
             }
+            personalInfoDirty = false
             userPrefs.updatePersonalInfo(
                 heightCm = state.heightCm.trim().toIntOrNull(),
                 weightKg = state.weightKg.trim().replace(',', '.').toFloatOrNull(),
@@ -357,6 +396,7 @@ class YouViewModel @Inject constructor(
                 )
                 return@launch
             }
+            cyclePrefsDirty = false
             userPrefs.updateCyclePreferences(cycleLen, periodLen)
             _uiState.value = _uiState.value.copy(snackbarMessage = "Saved")
         }
