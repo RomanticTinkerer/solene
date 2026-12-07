@@ -9,6 +9,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
@@ -23,28 +25,69 @@ enum class BleedingScore(val score: Int, val label: String) {
     HEAVY(4, "Heavy"),
 }
 
+enum class OnboardingStep {
+    WELCOME,
+    PERIOD_DATE,
+    PERIOD_INTENSITY,
+    CYCLE_INFO,
+    OVULATION_TIMING,
+    PERMISSIONS,
+    SHARE_WITH_PARTNER,
+    PAIR_WITH_PARTNER,
+}
+
+fun stepsForRole(role: PartnerRole?): List<OnboardingStep> = when (role) {
+    PartnerRole.PARTNER -> listOf(
+        OnboardingStep.WELCOME,
+        OnboardingStep.PERMISSIONS,
+        OnboardingStep.PAIR_WITH_PARTNER,
+    )
+    else -> listOf(
+        OnboardingStep.WELCOME,
+        OnboardingStep.PERIOD_DATE,
+        OnboardingStep.PERIOD_INTENSITY,
+        OnboardingStep.CYCLE_INFO,
+        OnboardingStep.OVULATION_TIMING,
+        OnboardingStep.PERMISSIONS,
+        OnboardingStep.SHARE_WITH_PARTNER,
+    )
+}
+
 data class OnboardingUiState(
     val currentPage: Int = 0,
     // Page 0: who the phone is for. Null until picked.
     val role: PartnerRole? = null,
     val today: LocalDate,
-    // Page 1: last period start — null until the user picks a date (no stock offset).
+    // Last period start, null until the user picks a date (no stock offset).
     val lastPeriodDate: LocalDate? = null,
     val showDatePicker: Boolean = false,
-    // Page 2: granular daily bleeding for that period.
+    // Granular daily bleeding for that period.
     val periodDayScores: List<Int> = List(7) { 0 },
-    // Page 3: cycle length — null until chosen; no silent 28-day default.
+    // Cycle length, null until chosen; no silent 28-day default.
     val averageCycleLength: Int? = null,
     val priorCycleLengthsText: String = "",
-    // Page 4: optional ovulation and luteal timing.
+    // Optional ovulation and luteal timing.
     val typicalOvulationDay: Int? = null,
     val typicalLutealLength: Int? = null,
+    // Tracker optional step: false leaves sharing off ("Maybe later" default).
+    val shareWithPartnerNow: Boolean = false,
+    // True when any reminder is already turned on (e.g. re-running onboarding from settings).
+    val anyReminderEnabled: Boolean = false,
     val isCompleted: Boolean = false,
+    val openPartnerAfterCompletion: Boolean = false,
     val validationMessage: String? = null,
 ) {
-    /** Partner mode skips every cycle question. */
+    val steps: List<OnboardingStep>
+        get() = stepsForRole(role)
+
     val totalPages: Int
-        get() = if (role == PartnerRole.PARTNER) 1 else 5
+        get() = steps.size
+
+    val currentStep: OnboardingStep
+        get() = steps.getOrElse(currentPage) { OnboardingStep.WELCOME }
+
+    val shouldOpenPartnerOnDone: Boolean
+        get() = if (role == PartnerRole.PARTNER) true else shareWithPartnerNow
 
     val averagePeriodLength: Int
         get() = periodDayScores.indexOfLast { it > 0 }.let { last ->
@@ -80,108 +123,139 @@ class OnboardingViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(OnboardingUiState(today = LocalDate.now(clock)))
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            val profile = userPrefs.userProfile.first()
+            val remindersOn = profile.reminderEnabled ||
+                profile.periodReminderEnabled ||
+                profile.pillReminderEnabled ||
+                profile.wellbeingCheckEnabled
+            _uiState.update { it.copy(anyReminderEnabled = remindersOn) }
+        }
+    }
+
     fun nextPage() {
         val state = _uiState.value
-        val message = validationForPage(state.currentPage, state)
+        val message = validationForStep(state.currentStep, state, LocalDate.now(clock))
         if (message != null) {
-            _uiState.value = state.copy(validationMessage = message)
+            _uiState.update { it.copy(validationMessage = message) }
             return
         }
         if (state.currentPage < state.totalPages - 1) {
-            _uiState.value = state.copy(
-                currentPage = state.currentPage + 1,
-                validationMessage = null,
-            )
+            _uiState.update {
+                it.copy(
+                    currentPage = it.currentPage + 1,
+                    validationMessage = null,
+                )
+            }
         }
     }
 
     fun previousPage() {
-        val current = _uiState.value.currentPage
-        if (current > 0) {
-            _uiState.value = _uiState.value.copy(
-                currentPage = current - 1,
-                validationMessage = null,
-            )
+        _uiState.update {
+            if (it.currentPage > 0) it.copy(currentPage = it.currentPage - 1, validationMessage = null) else it
         }
     }
 
     fun setRole(role: PartnerRole) {
-        _uiState.value = _uiState.value.copy(role = role, validationMessage = null)
+        _uiState.update { it.copy(role = role, validationMessage = null) }
     }
 
     fun setLastPeriodDate(date: LocalDate) {
-        _uiState.value = _uiState.value.copy(
-            lastPeriodDate = date,
-            showDatePicker = false,
-            validationMessage = null,
-        )
-    }
-
-    fun toggleDatePicker() {
-        _uiState.value = _uiState.value.copy(showDatePicker = !_uiState.value.showDatePicker)
-    }
-
-    fun setPeriodDayScore(dayIndex: Int, score: Int) {
-        val updated = _uiState.value.periodDayScores.toMutableList()
-        if (dayIndex in updated.indices) {
-            updated[dayIndex] = score.coerceIn(0, 4)
-            _uiState.value = _uiState.value.copy(
-                periodDayScores = updated,
+        _uiState.update {
+            it.copy(
+                lastPeriodDate = date,
+                showDatePicker = false,
                 validationMessage = null,
             )
         }
     }
 
+    fun toggleDatePicker() {
+        _uiState.update { it.copy(showDatePicker = !it.showDatePicker) }
+    }
+
+    fun setPeriodDayScore(dayIndex: Int, score: Int) {
+        _uiState.update { state ->
+            val updated = state.periodDayScores.toMutableList()
+            if (dayIndex in updated.indices) {
+                updated[dayIndex] = score.coerceIn(0, 4)
+                state.copy(periodDayScores = updated, validationMessage = null)
+            } else {
+                state
+            }
+        }
+    }
+
     fun setCycleLength(length: Int?) {
-        _uiState.value = _uiState.value.copy(
-            averageCycleLength = length,
-            validationMessage = null,
-        )
+        _uiState.update { it.copy(averageCycleLength = length, validationMessage = null) }
     }
 
     fun setPriorCycleLengthsText(value: String) {
-        _uiState.value = _uiState.value.copy(priorCycleLengthsText = value)
+        _uiState.update { it.copy(priorCycleLengthsText = value) }
     }
 
     fun setTypicalOvulationDay(day: Int?) {
-        _uiState.value = _uiState.value.copy(typicalOvulationDay = day, validationMessage = null)
+        _uiState.update { it.copy(typicalOvulationDay = day, validationMessage = null) }
     }
 
     fun setTypicalLutealLength(days: Int?) {
-        _uiState.value = _uiState.value.copy(typicalLutealLength = days, validationMessage = null)
+        _uiState.update { it.copy(typicalLutealLength = days, validationMessage = null) }
+    }
+
+    fun setShareWithPartnerNow(shareNow: Boolean) {
+        _uiState.update { it.copy(shareWithPartnerNow = shareNow, validationMessage = null) }
     }
 
     fun completeOnboarding() {
         val state = _uiState.value
-        val message = validationForCompletion(state)
+        val message = validationForCompletion(state, LocalDate.now(clock))
         if (message != null) {
-            _uiState.value = state.copy(validationMessage = message)
+            _uiState.update { it.copy(validationMessage = message) }
             return
         }
-        persist(state)
+        persist(state, openPartnerAfter = state.shouldOpenPartnerOnDone)
     }
 
-    fun skipAndComplete() {
-        val state = _uiState.value.copy(
-            typicalOvulationDay = null,
-            typicalLutealLength = null,
-        )
-        _uiState.value = state
-        val message = validationForCompletion(state)
-        if (message != null) {
-            _uiState.value = state.copy(validationMessage = message)
-            return
+    fun skipCurrentStep() {
+        val state = _uiState.value
+        when (state.currentStep) {
+            OnboardingStep.OVULATION_TIMING -> {
+                _uiState.update {
+                    it.copy(
+                        typicalOvulationDay = null,
+                        typicalLutealLength = null,
+                        currentPage = (it.currentPage + 1).coerceAtMost(it.totalPages - 1),
+                        validationMessage = null,
+                    )
+                }
+            }
+            else -> {
+                val updated = state.copy(shareWithPartnerNow = false)
+                _uiState.update { it.copy(shareWithPartnerNow = false) }
+                val message = validationForCompletion(updated, LocalDate.now(clock))
+                if (message != null) {
+                    _uiState.update { it.copy(validationMessage = message) }
+                    return
+                }
+                persist(updated, openPartnerAfter = false)
+            }
         }
-        persist(state)
     }
 
-    private fun persist(state: OnboardingUiState) {
+    private fun persist(state: OnboardingUiState, openPartnerAfter: Boolean) {
         viewModelScope.launch {
             // Role first: finishing onboarding swaps to Home, which reads it.
             partnerStore.setRole(state.role ?: PartnerRole.TRACKER)
             if (state.role == PartnerRole.PARTNER) {
                 userPrefs.markOnboardingCompleted()
-                _uiState.value = state.copy(isCompleted = true, validationMessage = null)
+                _uiState.update {
+                    it.copy(
+                        isCompleted = true,
+                        openPartnerAfterCompletion = openPartnerAfter,
+                        validationMessage = null,
+                    )
+                }
                 return@launch
             }
             val periodLength = state.averagePeriodLength
@@ -219,46 +293,55 @@ class OnboardingViewModel @Inject constructor(
                 typicalOvulationDay = state.typicalOvulationDay,
                 typicalLutealLength = state.typicalLutealLength,
             )
-            _uiState.value = state.copy(isCompleted = true, validationMessage = null)
+            _uiState.update {
+                it.copy(
+                    isCompleted = true,
+                    openPartnerAfterCompletion = openPartnerAfter,
+                    validationMessage = null,
+                )
+            }
         }
-    }
-
-    private fun validationForPage(page: Int, state: OnboardingUiState): String? = when (page) {
-        0 -> if (state.role == null) "Pick who's using Solene to get started" else null
-        1 -> when {
-            state.lastPeriodDate == null -> "Pick the real start date of your last period"
-            state.lastPeriodDate.isAfter(LocalDate.now(clock)) -> "Your period can't start in the future"
-            else -> null
-        }
-        2 -> if (state.periodDayScores.none { it > 0 }) {
-            "Mark the flow for at least one day of your last period"
-        } else null
-        3 -> when {
-            state.averageCycleLength == null && state.priorCycleLengths.isEmpty() ->
-                "Enter your usual cycle length or at least one prior cycle length"
-            state.averageCycleLength != null && state.averageCycleLength !in CYCLE_LENGTH_RANGE ->
-                "Cycle length must be between 18 and 60 days"
-            state.hasInvalidPriorCycleLengths ->
-                "Prior cycle lengths must be whole numbers between 18 and 60"
-            else -> null
-        }
-        4 -> when {
-            state.typicalOvulationDay != null && state.typicalOvulationDay !in OVULATION_DAY_RANGE ->
-                "Typical ovulation day must be between cycle day 8 and 40"
-            state.typicalLutealLength != null && state.typicalLutealLength !in LUTEAL_LENGTH_RANGE ->
-                "Typical luteal length must be between 8 and 20 days"
-            else -> null
-        }
-        else -> null
-    }
-
-    private fun validationForCompletion(state: OnboardingUiState): String? {
-        for (page in 0 until state.totalPages) {
-            validationForPage(page, state)?.let { return it }
-        }
-        return null
     }
 }
+
+internal fun validationForStep(
+    step: OnboardingStep,
+    state: OnboardingUiState,
+    today: LocalDate,
+): String? = when (step) {
+    OnboardingStep.WELCOME -> if (state.role == null) "Pick who's using Solene to get started" else null
+    OnboardingStep.PERIOD_DATE -> when {
+        state.lastPeriodDate == null -> "Pick the real start date of your last period"
+        state.lastPeriodDate.isAfter(today) -> "Your period can't start in the future"
+        else -> null
+    }
+    OnboardingStep.PERIOD_INTENSITY -> if (state.periodDayScores.none { it > 0 }) {
+        "Mark the flow for at least one day of your last period"
+    } else null
+    OnboardingStep.CYCLE_INFO -> when {
+        state.averageCycleLength == null && state.priorCycleLengths.isEmpty() ->
+            "Enter your usual cycle length or at least one prior cycle length"
+        state.averageCycleLength != null && state.averageCycleLength !in CYCLE_LENGTH_RANGE ->
+            "Cycle length must be between 18 and 60 days"
+        state.hasInvalidPriorCycleLengths ->
+            "Prior cycle lengths must be whole numbers between 18 and 60"
+        else -> null
+    }
+    OnboardingStep.OVULATION_TIMING -> when {
+        state.typicalOvulationDay != null && state.typicalOvulationDay !in OVULATION_DAY_RANGE ->
+            "Typical ovulation day must be between cycle day 8 and 40"
+        state.typicalLutealLength != null && state.typicalLutealLength !in LUTEAL_LENGTH_RANGE ->
+            "Typical luteal length must be between 8 and 20 days"
+        else -> null
+    }
+    OnboardingStep.PERMISSIONS,
+    OnboardingStep.SHARE_WITH_PARTNER,
+    OnboardingStep.PAIR_WITH_PARTNER,
+    -> null
+}
+
+internal fun validationForCompletion(state: OnboardingUiState, today: LocalDate): String? =
+    state.steps.firstNotNullOfOrNull { step -> validationForStep(step, state, today) }
 
 private fun List<Int>.averageOrNull(): Double? =
     if (isEmpty()) null else average()
