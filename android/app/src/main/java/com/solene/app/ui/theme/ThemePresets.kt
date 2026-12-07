@@ -151,8 +151,13 @@ private fun nudge(color: Color, toward: Color, ratio: Double, on: List<Color>): 
 fun Palette.colorScheme(): ColorScheme {
     val far = if (dark) Color.White else Color.Black
     val bg = background
-    val text = nudge(this.text, far, 4.5, listOf(bg, surface, surfaceHigh))
-    val muted = nudge(this.muted, far, 4.5, listOf(bg, surface, surfaceHigh))
+    val surfaces = listOf(bg, surface, surfaceHigh)
+    val text = nudge(this.text, far, 4.5, surfaces)
+    val muted = nudge(this.muted, far, 4.5, surfaces)
+    val primary = nudge(this.primary, far, 4.5, surfaces)
+    val secondary = nudge(this.secondary, far, 4.5, surfaces)
+    val tertiary = nudge(this.tertiary, far, 4.5, surfaces)
+    val error = nudge(this.error, far, 4.5, surfaces)
     val mix = if (dark) 0.3f else 0.2f
 
     fun on(color: Color) = readableOn(color, bg, text)

@@ -261,7 +261,7 @@ private fun ActiveSessionCard(
                     fontFeatureSettings = "tnum",
                 ),
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.semantics {
                     contentDescription = "${session.count} $noun"
                 },

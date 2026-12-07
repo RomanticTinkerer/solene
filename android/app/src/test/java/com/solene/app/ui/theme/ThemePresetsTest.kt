@@ -64,6 +64,10 @@ class ThemePresetsTest {
                 Triple("tertiaryContainer", contrast(s.onTertiaryContainer, s.tertiaryContainer), 4.5),
                 Triple("surfaceContainerHigh", contrast(s.onSurface, s.surfaceContainerHigh), 4.5),
                 Triple("surfaceVariant", contrast(s.onSurfaceVariant, s.surfaceVariant), 3.0),
+                Triple("primaryOnSurfaceHigh", contrast(s.primary, s.surfaceContainerHigh), 4.5),
+                Triple("secondaryOnSurfaceHigh", contrast(s.secondary, s.surfaceContainerHigh), 4.5),
+                Triple("tertiaryOnSurfaceHigh", contrast(s.tertiary, s.surfaceContainerHigh), 4.5),
+                Triple("errorOnSurfaceHigh", contrast(s.error, s.surfaceContainerHigh), 4.5),
             )
             return pairs.filter { it.second < it.third }.map { "${it.first}: ${"%.2f".format(it.second)}" }
         }

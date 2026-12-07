@@ -305,7 +305,7 @@ private fun HeroTimerCard(
                     fontFeatureSettings = "tnum",
                 ),
                 fontWeight = FontWeight.Bold,
-                color = if (isActive) MaterialTheme.colorScheme.primary else contentColor,
+                color = contentColor,
                 modifier = Modifier.semantics {
                     contentDescription = if (isActive) {
                         "Elapsed time ${ContractionStats.formatDurationWords(elapsedMs)}"
