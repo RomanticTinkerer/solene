@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -165,6 +166,11 @@ class WifiPartnerTransport(context: Context) {
                 }
 
                 launch {
+                    // soTimeout only bounds each read, so a byte-at-a-time sender is cut off here.
+                    val deadline = launch {
+                        delay(CONNECTION_TIMEOUT_MS.toLong())
+                        runCatching { client.close() }
+                    }
                     try {
                         client.soTimeout = CONNECTION_TIMEOUT_MS
                         val payload = readFrame(client.getInputStream()) ?: return@launch
@@ -175,6 +181,7 @@ class WifiPartnerTransport(context: Context) {
                     } catch (_: Throwable) {
                         // Drop malformed, slow, or unaccepted payloads without stopping the listener.
                     } finally {
+                        deadline.cancel()
                         connectionPermits.release()
                         runCatching { client.close() }
                     }

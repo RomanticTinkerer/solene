@@ -340,6 +340,7 @@ class BluetoothPartnerTransport(context: Context) {
                 when (step) {
                     FrameBuffer.Step.Invalid -> {
                         sessions.remove(addr)?.cancelTimeout()
+                        runCatching { gattServer?.cancelConnection(device) }
                         if (responseNeeded) {
                             runCatching {
                                 gattServer?.sendResponse(
