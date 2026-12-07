@@ -61,6 +61,7 @@ import java.time.format.DateTimeFormatter
 fun YouScreen(
     onOpenLibrary: () -> Unit = {},
     onOpenPartner: () -> Unit = {},
+    partnerMode: Boolean = false,
     viewModel: YouViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -172,8 +173,8 @@ fun YouScreen(
                 name = uiState.displayName,
                 photo = uiState.profilePhoto,
                 onEdit = { editingProfile = true },
-                averageCycleLength = uiState.averageCycleLength,
-                averagePeriodLength = uiState.averagePeriodLength,
+                averageCycleLength = if (partnerMode) "" else uiState.averageCycleLength,
+                averagePeriodLength = if (partnerMode) "" else uiState.averagePeriodLength,
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -186,6 +187,7 @@ fun YouScreen(
                 isLoading = uiState.isLoadingHealth,
                 isImportingPeriods = uiState.isImportingPeriods,
                 error = uiState.healthError,
+                showCycleActions = !partnerMode,
                 onRequestPermissions = {
                     permissionLauncher.launch(viewModel.getRequiredPermissions())
                 },
@@ -200,7 +202,7 @@ fun YouScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (uiState.restingHeartRateTrend != null || uiState.temperatureTrend != null) {
+            if (!partnerMode && (uiState.restingHeartRateTrend != null || uiState.temperatureTrend != null)) {
                 CycleTrendsCard(
                     restingHeartRate = uiState.restingHeartRateTrend,
                     temperature = uiState.temperatureTrend,
@@ -209,7 +211,7 @@ fun YouScreen(
             }
 
             uiState.weightTrend?.let { weightTrend ->
-                WeightCard(trend = weightTrend)
+                WeightCard(trend = weightTrend, showPregnancy = !partnerMode)
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
@@ -331,56 +333,58 @@ fun YouScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Cycle Preferences card
-            SectionCard(
-                title = "Cycle preferences",
-                icon = Icons.Outlined.Loop,
-                badgeShape = MaterialShapes.Clover8Leaf.toShape(),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            ) {
-                OutlinedTextField(
-                    value = uiState.averageCycleLength,
-                    onValueChange = { viewModel.updateCycleLength(it) },
-                    label = { Text("Average cycle length (days)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = fieldShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Typically 21 to 45 days") },
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedTextField(
-                    value = uiState.averagePeriodLength,
-                    onValueChange = { viewModel.updatePeriodLength(it) },
-                    label = { Text("Average period length (days)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = fieldShape,
-                    modifier = Modifier.fillMaxWidth(),
-                    supportingText = { Text("Typically 2 to 10 days") },
-                )
-
+            if (!partnerMode) {
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Button(
-                    onClick = { viewModel.saveCyclePreferences() },
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.tertiary,
-                        contentColor = MaterialTheme.colorScheme.onTertiary,
-                    ),
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .heightIn(min = 48.dp),
+                // Cycle Preferences card
+                SectionCard(
+                    title = "Cycle preferences",
+                    icon = Icons.Outlined.Loop,
+                    badgeShape = MaterialShapes.Clover8Leaf.toShape(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                    badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ) {
-                    Text("Save")
+                    OutlinedTextField(
+                        value = uiState.averageCycleLength,
+                        onValueChange = { viewModel.updateCycleLength(it) },
+                        label = { Text("Average cycle length (days)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = fieldShape,
+                        modifier = Modifier.fillMaxWidth(),
+                        supportingText = { Text("Typically 21 to 45 days") },
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = uiState.averagePeriodLength,
+                        onValueChange = { viewModel.updatePeriodLength(it) },
+                        label = { Text("Average period length (days)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = fieldShape,
+                        modifier = Modifier.fillMaxWidth(),
+                        supportingText = { Text("Typically 2 to 10 days") },
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Button(
+                        onClick = { viewModel.saveCyclePreferences() },
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.tertiary,
+                            contentColor = MaterialTheme.colorScheme.onTertiary,
+                        ),
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Text("Save")
+                    }
                 }
             }
 
@@ -397,7 +401,11 @@ fun YouScreen(
                 badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Text(
-                    text = "Pair with your partner's phone and pick what they see. Updates are encrypted for their phone only.",
+                    text = if (partnerMode) {
+                        "Pair with your partner's phone to receive encrypted updates."
+                    } else {
+                        "Pair with your partner's phone and pick what they see. Updates are encrypted for their phone only."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -631,6 +639,7 @@ private fun HealthVitalsCard(
     isLoading: Boolean,
     isImportingPeriods: Boolean,
     error: String?,
+    showCycleActions: Boolean,
     onRequestPermissions: () -> Unit,
     onRequestBasalTempPermission: () -> Unit,
     onImportPeriods: () -> Unit,
@@ -717,7 +726,7 @@ private fun HealthVitalsCard(
                 }
                 else -> {
                     HealthVitalsGrid(vitals = vitals, onRefresh = onRefresh)
-                    if (!basalTempPermissionGranted) {
+                    if (showCycleActions && !basalTempPermissionGranted) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -740,7 +749,7 @@ private fun HealthVitalsCard(
                     }
                 }
             }
-            if (availability == HealthConnectAvailability.AVAILABLE && !isLoading) {
+            if (showCycleActions && availability == HealthConnectAvailability.AVAILABLE && !isLoading) {
                 Spacer(modifier = Modifier.height(8.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(modifier = Modifier.height(4.dp))

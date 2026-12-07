@@ -26,7 +26,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WeightCard(trend: WeightTrend) {
+internal fun WeightCard(trend: WeightTrend, showPregnancy: Boolean = true) {
     val locale = Locale.getDefault()
     val unit = weightUnitForLocale(locale)
     val dateFormat = DateTimeFormatter.ofPattern("MMM d", locale)
@@ -62,12 +62,14 @@ internal fun WeightCard(trend: WeightTrend) {
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
                 )
             }
-            trend.changeSincePregnancyStartKg?.let { delta ->
-                Text(
-                    text = "Since your pregnancy started: ${formatWeightDelta(delta, unit, locale)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
-                )
+            if (showPregnancy) {
+                trend.changeSincePregnancyStartKg?.let { delta ->
+                    Text(
+                        text = "Since your pregnancy started: ${formatWeightDelta(delta, unit, locale)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                    )
+                }
             }
         }
         if (nonNullWeeks.size >= 2) {

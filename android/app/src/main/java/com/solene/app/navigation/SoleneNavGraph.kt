@@ -111,6 +111,7 @@ fun SoleneNavGraph(
             YouScreen(
                 onOpenLibrary = { navController.navigate(SoleneRoutes.LIBRARY) },
                 onOpenPartner = openPartner,
+                partnerMode = partner.role == PartnerRole.PARTNER,
             )
         }
 
