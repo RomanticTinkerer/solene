@@ -9,7 +9,7 @@ import java.time.format.DateTimeFormatter
 private val ttcDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
 
 /** Days before ovulation an egg can still be reached: sperm live up to 5 days. */
-private const val FERTILE_DAYS_BEFORE_OVULATION = 5L
+internal const val FERTILE_DAYS_BEFORE_OVULATION = 5L
 
 /** The 2 days before ovulation and the day itself give the best chance. */
 private const val MOST_FERTILE_DAYS_BEFORE_OVULATION = 2L
@@ -64,8 +64,7 @@ fun tryingToConceiveLines(
 ): List<String> {
     val status = repository.getFertilityStatus()
     val cycleStart = repository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) }
-    val ovulation = repository.getPredictionInternals()?.prediction?.predictedOvulationDay
-        ?.let { day -> cycleStart?.plusDays(day - 1L) }
+    val ovulation = predictedOvulation(repository, today)
     val positiveTest = cycleStart != null && repository.getLoggedDays().any {
         !it.date.isBefore(cycleStart) && it.pregnancyTest == TestResult.POSITIVE
     }
@@ -80,6 +79,12 @@ fun tryingToConceiveLines(
         positiveTest = positiveTest,
         signsSay = status.status,
     )
+}
+
+/** The day the prediction expects ovulation in the current cycle, or null without a prediction. */
+fun predictedOvulation(repository: CycleRepository, today: LocalDate): LocalDate? {
+    val cycleStart = repository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) } ?: return null
+    return repository.getPredictionInternals()?.prediction?.predictedOvulationDay?.let { cycleStart.plusDays(it - 1L) }
 }
 
 private fun LocalDate.short(): String = format(ttcDateFormatter)
