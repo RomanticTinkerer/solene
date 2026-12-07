@@ -619,6 +619,11 @@ class UserPreferencesRepository(
         }
     }
 
+    /** Partner mode finishes onboarding without any cycle data. */
+    suspend fun markOnboardingCompleted() {
+        dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = true }
+    }
+
     /** Developer options: sends the user back through onboarding. Nothing is deleted until it finishes. */
     suspend fun resetOnboarding() {
         dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = false }

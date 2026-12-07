@@ -3,6 +3,8 @@ package com.solene.app.ui.onboarding
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +25,8 @@ enum class BleedingScore(val score: Int, val label: String) {
 
 data class OnboardingUiState(
     val currentPage: Int = 0,
-    val totalPages: Int = 5,
+    // Page 0: who the phone is for. Null until picked.
+    val role: PartnerRole? = null,
     val today: LocalDate,
     // Page 1: last period start — null until the user picks a date (no stock offset).
     val lastPeriodDate: LocalDate? = null,
@@ -39,6 +42,10 @@ data class OnboardingUiState(
     val isCompleted: Boolean = false,
     val validationMessage: String? = null,
 ) {
+    /** Partner mode skips every cycle question. */
+    val totalPages: Int
+        get() = if (role == PartnerRole.PARTNER) 1 else 5
+
     val averagePeriodLength: Int
         get() = periodDayScores.indexOfLast { it > 0 }.let { last ->
             if (last >= 0) last + 1 else 0
@@ -66,6 +73,7 @@ private val LUTEAL_LENGTH_RANGE = 8..20
 @HiltViewModel
 class OnboardingViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
+    private val partnerStore: PartnerStore,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -95,6 +103,10 @@ class OnboardingViewModel @Inject constructor(
                 validationMessage = null,
             )
         }
+    }
+
+    fun setRole(role: PartnerRole) {
+        _uiState.value = _uiState.value.copy(role = role, validationMessage = null)
     }
 
     fun setLastPeriodDate(date: LocalDate) {
@@ -165,6 +177,13 @@ class OnboardingViewModel @Inject constructor(
 
     private fun persist(state: OnboardingUiState) {
         viewModelScope.launch {
+            // Role first: finishing onboarding swaps to Home, which reads it.
+            partnerStore.setRole(state.role ?: PartnerRole.TRACKER)
+            if (state.role == PartnerRole.PARTNER) {
+                userPrefs.markOnboardingCompleted()
+                _uiState.value = state.copy(isCompleted = true, validationMessage = null)
+                return@launch
+            }
             val periodLength = state.averagePeriodLength
             val cycleLength = state.averageCycleLength
                 ?: state.priorCycleLengths.averageOrNull()?.roundToInt()
@@ -205,6 +224,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private fun validationForPage(page: Int, state: OnboardingUiState): String? = when (page) {
+        0 -> if (state.role == null) "Pick who's using Solene to get started" else null
         1 -> when {
             state.lastPeriodDate == null -> "Pick the real start date of your last period"
             state.lastPeriodDate.isAfter(LocalDate.now(clock)) -> "Your period can't start in the future"
@@ -233,7 +253,7 @@ class OnboardingViewModel @Inject constructor(
     }
 
     private fun validationForCompletion(state: OnboardingUiState): String? {
-        for (page in 1 until state.totalPages) {
+        for (page in 0 until state.totalPages) {
             validationForPage(page, state)?.let { return it }
         }
         return null

@@ -12,6 +12,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.partner.PartnerRole
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -108,7 +112,7 @@ fun OnboardingScreen(
                 label = "onboarding_pages",
             ) { page ->
                 when (page) {
-                    0 -> WelcomePage()
+                    0 -> WelcomePage(role = uiState.role, onRoleChange = viewModel::setRole)
                     1 -> PeriodDatePage(
                         selectedDate = uiState.lastPeriodDate,
                         today = uiState.today,
@@ -321,7 +325,7 @@ private fun BottomActions(
             }
         }
         Spacer(modifier = Modifier.weight(1f))
-        if (isLast) {
+        if (isLast && page > 0) {
             TextButton(
                 onClick = onSkip,
                 shapes = ButtonDefaults.shapes(),
@@ -483,7 +487,7 @@ private fun GroupRow(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun WelcomePage() {
+private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit) {
     val pop = remember { Animatable(0.6f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) { pop.animateTo(1f, spec) }
@@ -526,6 +530,79 @@ private fun WelcomePage() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            Column(
+                modifier = Modifier.selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                RoleOption(
+                    shape = groupShape(0, 2),
+                    icon = Icons.Outlined.WaterDrop,
+                    title = "I track my cycle",
+                    subtitle = "Log your periods and see your predictions",
+                    selected = role == PartnerRole.TRACKER,
+                    onClick = { onRoleChange(PartnerRole.TRACKER) },
+                )
+                RoleOption(
+                    shape = groupShape(1, 2),
+                    icon = Icons.Outlined.VolunteerActivism,
+                    title = "I'm supporting my partner",
+                    subtitle = "See what your partner shares with you from their Solene",
+                    selected = role == PartnerRole.PARTNER,
+                    onClick = { onRoleChange(PartnerRole.PARTNER) },
+                )
+            }
+            Text(
+                text = "You can change this later in Settings.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
+}
+
+/** One of the two first-launch choices, filled in when picked. */
+@Composable
+private fun RoleOption(
+    shape: Shape,
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = shape,
+        color = if (selected) colors.primaryContainer else colors.surfaceContainerHigh,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ShapeBadge(
+                icon = icon,
+                shape = RoundedCornerShape(14.dp),
+                size = 44,
+                container = if (selected) colors.primary else colors.primaryContainer,
+                tint = if (selected) colors.onPrimary else colors.onPrimaryContainer,
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = LocalContentColor.current.copy(alpha = 0.8f))
+            }
+            if (selected) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(Icons.Filled.Check, contentDescription = null)
+            }
         }
     }
 }
