@@ -638,6 +638,8 @@ class UserPreferencesRepository(
             withContext(Dispatchers.IO) {
                 it.delete()
                 File(it.path + ".tmp").delete()
+                // The pregnancy preview's undo copy sits in the same files dir.
+                File(it.parentFile, "pregnancy-preview-snapshot.json").delete()
             }
         }
     }
