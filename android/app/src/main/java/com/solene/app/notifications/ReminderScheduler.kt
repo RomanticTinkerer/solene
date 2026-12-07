@@ -7,6 +7,8 @@ import android.content.Intent
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
+import com.solene.app.data.datastore.partnerHeadsUpTarget
+import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -89,12 +91,24 @@ class ReminderScheduler @Inject constructor(
                 null
             },
         )
+        schedulePartnerHeadsUp(context.partnerHeadsUpTarget.first().nextPeriod, context.partnerPeriodHeadsUp.first())
+    }
+
+    /** The partner's heads-up. Uses the real time, not the simulated date, and doesn't need tracker onboarding. */
+    fun schedulePartnerHeadsUp(nextPeriod: LocalDate?, enabled: Boolean) {
+        setAlarm(ACTION_PARTNER_HEADS_UP, REQUEST_PARTNER_HEADS_UP, partnerHeadsUpAt(ZonedDateTime.now(), nextPeriod, enabled))
     }
 
     /** Posts the reminder for a fired alarm unless it was turned off or is no longer needed. */
     suspend fun onAlarm(action: String) {
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
+        if (action == ACTION_PARTNER_HEADS_UP) {
+            if (context.partnerPeriodHeadsUp.first()) {
+                notifications.showPartnerHeadsUp(context.partnerHeadsUpTarget.first().name, profile.discreetNotifications)
+            }
+            return
+        }
         if (!ReminderSchedule.remindersActive(profile)) return
         when (action) {
             ACTION_DAILY -> {
@@ -171,7 +185,9 @@ class ReminderScheduler @Inject constructor(
         const val ACTION_PERIOD = "com.solene.app.action.PERIOD_REMINDER"
         const val ACTION_WELLBEING = "com.solene.app.action.WELLBEING_CHECK"
         const val ACTION_PILL = "com.solene.app.action.PILL_REMINDER"
+        const val ACTION_PARTNER_HEADS_UP = "com.solene.app.action.PARTNER_HEADS_UP"
         private const val REQUEST_PILL = 4
+        private const val REQUEST_PARTNER_HEADS_UP = 5
         private const val REQUEST_DAILY = 1
         private const val REQUEST_PERIOD = 2
         private const val REQUEST_WELLBEING = 3

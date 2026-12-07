@@ -49,6 +49,10 @@ class ReminderNotifications @Inject constructor(
                     .setName("Pill reminder")
                     .setDescription("A daily reminder on the active days of your pack")
                     .build(),
+                NotificationChannelCompat.Builder(CHANNEL_PARTNER, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName("Partner heads-up")
+                    .setDescription("A heads-up a few days before your partner's predicted period")
+                    .build(),
             ),
         )
     }
@@ -130,6 +134,19 @@ class ReminderNotifications @Inject constructor(
         manager.cancel(ID_PILL)
     }
 
+    fun showPartnerHeadsUp(partnerName: String?, discreet: Boolean = true) {
+        val copy = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp(partnerName), discreet)
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        post(
+            id = ID_PARTNER,
+            notification = builder(CHANNEL_PARTNER, open)
+                .setContentTitle(copy.title)
+                .setContentText(copy.text)
+                .build(),
+        )
+    }
+
     private fun quickLogAction(requestCode: Int, action: String): PendingIntent =
         PendingIntent.getBroadcast(
             context,
@@ -179,6 +196,8 @@ class ReminderNotifications @Inject constructor(
         const val EXTRA_DATE = "com.solene.app.extra.DATE"
         private const val CHANNEL_PILL = "pill"
         private const val ID_PILL = 4
+        private const val CHANNEL_PARTNER = "partner_heads_up"
+        private const val ID_PARTNER = 5
         private const val REQUEST_PILL_TAKEN = 104
         private const val CHANNEL_DAILY = "daily_log"
         private const val CHANNEL_PERIOD = "period"
@@ -197,6 +216,7 @@ internal sealed interface ReminderNotificationSpec {
     data class Period(val nextPeriod: LocalDate, val today: LocalDate) : ReminderNotificationSpec
     data class Wellbeing(val copy: WellbeingNotificationCopy) : ReminderNotificationSpec
     data class Pill(val day: PillPackDay) : ReminderNotificationSpec
+    data class PartnerHeadsUp(val partnerName: String?) : ReminderNotificationSpec
 }
 
 internal data class NotificationCopy(
@@ -245,5 +265,11 @@ internal fun selectNotificationCopy(
         NotificationCopy(title = "Solene", text = "Time to check in")
     } else {
         NotificationCopy(title = "Time for your pill", text = "Pill ${spec.day.number} of ${spec.day.activeDays}")
+    }
+    is ReminderNotificationSpec.PartnerHeadsUp -> if (discreet) {
+        NotificationCopy(title = "Solene", text = "You have a reminder")
+    } else {
+        val name = spec.partnerName?.trim()?.takeIf { it.isNotEmpty() } ?: "Your partner"
+        NotificationCopy(title = "Heads up", text = "$name's period is likely to start in about 3 days.")
     }
 }
