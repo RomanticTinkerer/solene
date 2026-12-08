@@ -419,7 +419,9 @@ class SettingsViewModel @Inject constructor(
             val alertRule = userPrefs.contractionAlertRule.first()
             val partnerHeadsUp = appContext.partnerPeriodHeadsUp.first()
             val role = partnerStore.settings.first().role
-            val data = when (_uiState.value.exportFormat) {
+            // Read from storage: after a process death the screen state may not be loaded yet.
+            val format = ExportFormat.entries.find { it.label == profile.exportFormat } ?: ExportFormat.CSV
+            val data = when (format) {
                 ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
                 ExportFormat.JSON -> buildJsonExport(
                     days = days,
