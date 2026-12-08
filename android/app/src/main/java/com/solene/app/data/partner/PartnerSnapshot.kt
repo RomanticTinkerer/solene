@@ -101,7 +101,6 @@ object PartnerSnapshotBuilder {
         val date = now.toLocalDate()
         val fertility = repository.getFertilityStatus()
         val window = predictedOvulation(repository, date)
-            ?.takeIf { !fertility.pausedForBirthControl }
             ?.let { it.minusDays(FERTILE_DAYS_BEFORE_OVULATION)..it }
         val week = PregnancyDates.parseDate(repository.getActivePregnancy()?.dueDate)
             ?.let { PregnancyDates.gestationalAge(it, date)?.weeks }

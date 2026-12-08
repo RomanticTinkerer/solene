@@ -3,6 +3,7 @@ package com.solene.app.ui.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.data.insights.PerimenopauseSummary
@@ -167,7 +168,12 @@ class HomeViewModel @Inject constructor(
             awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
             pmsWindowText = pmsWindowText,
             tryingToConceiveLines = if (profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null) {
-                tryingToConceiveLines(cycleRepository, today, profile.hormonalBirthControl)
+                tryingToConceiveLines(
+                    cycleRepository,
+                    today,
+                    profile.hormonalBirthControl,
+                    signsOff = FertilitySigns.fromSetting(profile.nfpMethod) == FertilitySigns.OFF,
+                )
             } else {
                 null
             },

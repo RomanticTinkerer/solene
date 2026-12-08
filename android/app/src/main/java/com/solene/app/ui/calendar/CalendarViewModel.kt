@@ -2,6 +2,7 @@ package com.solene.app.ui.calendar
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.insights.predictedOvulation
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -65,14 +66,7 @@ class CalendarViewModel @Inject constructor(
         val today = LocalDate.now(clock)
         val old = _uiState.value
         val month = if (today == old.today) old.currentMonth else YearMonth.from(today)
-        val fertilityStatus = cycleRepository.getFertilityStatus()
-        val cycleStart = cycleRepository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) }
-        val ovulationDay = if (fertilityStatus.fertilityTracked && cycleStart != null) {
-            cycleRepository.getPredictionInternals()?.prediction?.predictedOvulationDay
-                ?.let { day -> cycleStart.plusDays(day - 1L) }
-        } else {
-            null
-        }
+        val ovulationDay = predictedOvulation(cycleRepository, today)
         val fertileDays = if (ovulationDay != null) {
             (1L..5L).map { ovulationDay.minusDays(it) }.toSet()
         } else {

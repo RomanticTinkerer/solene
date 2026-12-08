@@ -33,9 +33,11 @@ fun tryingToConceiveLines(
     onHormonalBirthControl: Boolean,
     positiveTest: Boolean,
     signsSay: FertilityLevel = FertilityLevel.UNKNOWN,
+    signsOff: Boolean = false,
 ): List<String> = buildList {
     when {
         onHormonalBirthControl -> add("Turn off hormonal birth control in Settings to see fertile days.")
+        signsOff -> add("Turn on fertility signs in Settings to see fertile days.")
         windowStart == null || windowEnd == null || ovulation == null ->
             add("Log your last period to see your fertile days.")
         else -> {
@@ -61,6 +63,7 @@ fun tryingToConceiveLines(
     repository: CycleRepository,
     today: LocalDate,
     onHormonalBirthControl: Boolean,
+    signsOff: Boolean,
 ): List<String> {
     val status = repository.getFertilityStatus()
     val cycleStart = repository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) }
@@ -78,11 +81,16 @@ fun tryingToConceiveLines(
         onHormonalBirthControl = onHormonalBirthControl,
         positiveTest = positiveTest,
         signsSay = status.status,
+        signsOff = signsOff,
     )
 }
 
-/** The day the prediction expects ovulation in the current cycle, or null without a prediction. */
+/**
+ * The day the prediction expects ovulation in the current cycle, or null without a prediction
+ * or while fertility estimates are hidden (signs off or hormonal birth control).
+ */
 fun predictedOvulation(repository: CycleRepository, today: LocalDate): LocalDate? {
+    if (!repository.getFertilityStatus().fertilityTracked) return null
     val cycleStart = repository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) } ?: return null
     return repository.getPredictionInternals()?.prediction?.predictedOvulationDay?.let { cycleStart.plusDays(it - 1L) }
 }

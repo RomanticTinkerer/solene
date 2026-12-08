@@ -80,6 +80,27 @@ class TryingToConceiveTest {
     }
 
     @Test
+    fun signsOffReplacesWindow() {
+        assertEquals(
+            listOf(
+                "Turn on fertility signs in Settings to see fertile days.",
+                "Earliest reliable pregnancy test: Dec 20",
+            ),
+            tryingToConceiveLines(
+                today = LocalDate.of(2026, 11, 28),
+                windowStart = null,
+                windowEnd = null,
+                ovulation = null,
+                nextPeriod = nextPeriod,
+                isLate = false,
+                onHormonalBirthControl = false,
+                positiveTest = false,
+                signsOff = true,
+            ),
+        )
+    }
+
+    @Test
     fun noPredictionAsksForPeriod() {
         assertEquals(listOf("Log your last period to see your fertile days."), lines(ovulation = null, nextPeriod = null))
     }
