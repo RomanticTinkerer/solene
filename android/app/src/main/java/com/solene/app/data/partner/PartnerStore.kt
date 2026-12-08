@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.solene.app.data.datastore.PARTNER_HEADS_UP_DATE
+import com.solene.app.data.datastore.PARTNER_HEADS_UP_NAME
 import com.solene.app.data.datastore.soleneDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -136,6 +138,8 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
                 it.remove(LAST_SNAPSHOT)
                 it.remove(MY_PUBLIC)
                 it.remove(MY_PRIVATE_WRAPPED)
+                it.remove(PARTNER_HEADS_UP_NAME)
+                it.remove(PARTNER_HEADS_UP_DATE)
                 clearPreviewBackup(it)
             }
         }
@@ -154,6 +158,8 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
                 prefs.remove(PEER_KEY)
                 prefs.remove(LAST_SNAPSHOT)
                 prefs.remove(BLUETOOTH_ASKED)
+                prefs.remove(PARTNER_HEADS_UP_NAME)
+                prefs.remove(PARTNER_HEADS_UP_DATE)
                 ShareField.entries.forEach { prefs.remove(booleanPreferencesKey(it.key)) }
                 clearPreviewBackup(prefs)
             }

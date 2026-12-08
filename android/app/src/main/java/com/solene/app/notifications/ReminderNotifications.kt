@@ -147,6 +147,17 @@ class ReminderNotifications @Inject constructor(
         )
     }
 
+    fun cancelPartnerHeadsUp() {
+        manager.cancel(ID_PARTNER)
+    }
+
+    fun cancelTrackerReminders() {
+        manager.cancel(ID_DAILY)
+        manager.cancel(ID_PERIOD)
+        manager.cancel(ID_WELLBEING)
+        manager.cancel(ID_PILL)
+    }
+
     private fun quickLogAction(requestCode: Int, action: String, date: LocalDate): PendingIntent =
         PendingIntent.getBroadcast(
             context,

@@ -149,13 +149,20 @@ class PartnerSync @Inject constructor(
      * whether the update came over the air, from a QR code or from pasted text.
      */
     private suspend fun keepHeadsUpScheduled() {
-        combine(store.latestSnapshot, store.settings, context.partnerPeriodHeadsUp) { snapshot, settings, on ->
+        combine(
+            store.latestSnapshot,
+            store.settings,
+            context.partnerPeriodHeadsUp,
+            store.previewActive,
+        ) { snapshot, settings, on, preview ->
+            if (preview) return@combine null
             Triple(
                 settings.partnerName,
                 snapshot?.period?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-                on && settings.role == PartnerRole.PARTNER,
+                on && settings.role == PartnerRole.PARTNER && settings.paired,
             )
-        }.distinctUntilChanged().collect { (name, period, on) ->
+        }.distinctUntilChanged().collect { target ->
+            val (name, period, on) = target ?: return@collect
             runCatching { schedulePartnerPeriodHeadsUp(context, name, period, on) }
         }
     }

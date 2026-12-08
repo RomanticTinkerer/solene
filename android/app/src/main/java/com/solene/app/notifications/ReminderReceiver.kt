@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.repository.CycleRepository
@@ -14,6 +16,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -30,6 +33,7 @@ class ReminderReceiver : BroadcastReceiver() {
         fun cycleRepository(): CycleRepository
         fun reminderNotifications(): ReminderNotifications
         fun userPreferences(): UserPreferencesRepository
+        fun partnerStore(): PartnerStore
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -41,21 +45,22 @@ class ReminderReceiver : BroadcastReceiver() {
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         CoroutineScope(Dispatchers.Default).launch {
             try {
+                val isPartner = entryPoint.partnerStore().settings.first().role == PartnerRole.PARTNER
                 when (intent.action) {
                     ReminderNotifications.ACTION_QUICK_LOG_CRAMPS -> {
-                        entryPoint.cycleRepository().mergeTodaySymptom(addPain = PainType.CRAMPS, date = date)
+                        if (!isPartner) entryPoint.cycleRepository().mergeTodaySymptom(addPain = PainType.CRAMPS, date = date)
                         entryPoint.reminderNotifications().cancelWellbeingReminder()
                     }
                     ReminderNotifications.ACTION_QUICK_LOG_TIRED -> {
-                        entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.TIRED, date = date)
+                        if (!isPartner) entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.TIRED, date = date)
                         entryPoint.reminderNotifications().cancelWellbeingReminder()
                     }
                     ReminderNotifications.ACTION_QUICK_LOG_UNMOTIVATED -> {
-                        entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.UNMOTIVATED, date = date)
+                        if (!isPartner) entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.UNMOTIVATED, date = date)
                         entryPoint.reminderNotifications().cancelWellbeingReminder()
                     }
                     ReminderNotifications.ACTION_PILL_TAKEN -> {
-                        date?.let { entryPoint.userPreferences().markPillTaken(it) }
+                        if (!isPartner) date?.let { entryPoint.userPreferences().markPillTaken(it) }
                         entryPoint.reminderNotifications().cancelPillReminder()
                     }
                     else -> {

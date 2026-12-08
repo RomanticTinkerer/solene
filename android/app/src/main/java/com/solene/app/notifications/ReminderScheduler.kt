@@ -11,6 +11,7 @@ import com.solene.app.data.datastore.partnerHeadsUpDiscreet
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.datastore.partnerHeadsUpTarget
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
+import com.solene.app.data.partner.PartnerRole
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -46,21 +47,27 @@ class ReminderScheduler @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
 
-    /** Reschedules whenever settings or logged data change, for as long as the process lives. */
+    /** Reschedules whenever settings, partner state or logged data change, for as long as the process lives. */
     fun start() {
         notifications.createChannels()
         scope.launch {
-            // A role change leaves the cycle data alone, so it has to trigger a reschedule itself.
-            combine(cycleRepository.updates, partnerStore.settings.map { it.role }.distinctUntilChanged()) { _, _ -> }
-                .collectLatest { reschedule() }
+            combine(
+                cycleRepository.updates,
+                partnerStore.settings.map { it.role to it.paired }.distinctUntilChanged(),
+                partnerStore.previewActive.distinctUntilChanged(),
+            ) { _, _, _ -> }.collectLatest { reschedule() }
         }
     }
 
     suspend fun reschedule(now: ZonedDateTime = ZonedDateTime.now(clock)) {
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
+        val partner = partnerStore.settings.first()
+        val isPartner = partner.role == PartnerRole.PARTNER
+        val preview = partnerStore.previewActive.first()
         val time = ReminderTime.parse(profile.reminderTime)
-        val active = ReminderSchedule.remindersActive(profile, partnerStore.settings.first().role)
+        val active = ReminderSchedule.remindersActive(profile, partner.role)
+        if (isPartner) notifications.cancelTrackerReminders()
 
         setAlarm(
             ACTION_DAILY,
@@ -99,7 +106,9 @@ class ReminderScheduler @Inject constructor(
                 null
             },
         )
-        schedulePartnerHeadsUp(context.partnerHeadsUpTarget.first().nextPeriod, context.partnerPeriodHeadsUp.first())
+        val partnerHeadsUpActive = isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()
+        if (!partnerHeadsUpActive) notifications.cancelPartnerHeadsUp()
+        schedulePartnerHeadsUp(context.partnerHeadsUpTarget.first().nextPeriod, partnerHeadsUpActive)
     }
 
     /** The partner's heads-up. Uses the real time, not the simulated date, and doesn't need tracker onboarding. */
@@ -126,12 +135,15 @@ class ReminderScheduler @Inject constructor(
     suspend fun onAlarm(action: String) {
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
+        val partner = partnerStore.settings.first()
+        val isPartner = partner.role == PartnerRole.PARTNER
+        val preview = partnerStore.previewActive.first()
         if (action == ACTION_TEST_DAILY) {
             notifications.showDailyReminder(discreet = profile.discreetNotifications)
             return
         }
         if (action == ACTION_PARTNER_HEADS_UP) {
-            if (context.partnerPeriodHeadsUp.first()) {
+            if (isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()) {
                 notifications.showPartnerHeadsUp(
                     context.partnerHeadsUpTarget.first().name,
                     discreet = context.partnerHeadsUpDiscreet.first(),
@@ -139,7 +151,7 @@ class ReminderScheduler @Inject constructor(
             }
             return
         }
-        if (!ReminderSchedule.remindersActive(profile, partnerStore.settings.first().role)) return
+        if (!ReminderSchedule.remindersActive(profile, partner.role)) return
         when (action) {
             ACTION_DAILY -> {
                 val alreadyLogged = cycleRepository.getTodayCycleDay()?.hasData() == true

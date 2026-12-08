@@ -10,8 +10,8 @@ import java.time.LocalDate
 
 internal val PARTNER_PERIOD_HEADS_UP = booleanPreferencesKey("partner_period_heads_up")
 internal val PARTNER_HEADS_UP_DISCREET = booleanPreferencesKey("partner_heads_up_discreet")
-private val PARTNER_HEADS_UP_NAME = stringPreferencesKey("partner_heads_up_name")
-private val PARTNER_HEADS_UP_DATE = stringPreferencesKey("partner_heads_up_date")
+internal val PARTNER_HEADS_UP_NAME = stringPreferencesKey("partner_heads_up_name")
+internal val PARTNER_HEADS_UP_DATE = stringPreferencesKey("partner_heads_up_date")
 
 /** The partner's opt-in for the "period in about 3 days" heads-up. Off until they turn it on. */
 val Context.partnerPeriodHeadsUp: Flow<Boolean>
