@@ -57,6 +57,20 @@ object BellyDots {
     private const val BLEND = 0.1f
     private const val SIDE_EXPANSION = 0.07f
 
+    // Bust: one soft, slightly flattened ellipsoid per side, fuller below its centre, fused into the
+    // chest the same way as the bump. It doesn't change with the week.
+    private const val BUST_X = 0.13f
+    private const val BUST_Y = 0.25f
+    private const val BUST_Z = 0f
+    private const val BUST_RX = 0.125f
+    private const val BUST_RY_UP = 0.20f
+    private const val BUST_RY_DOWN = 0.12f
+    private const val BUST_RZ = 0.23f
+    private const val BUST_BLEND = 0.1f
+
+    // Angle of the column through the bust, used with the centre line to space the rows.
+    private const val BUST_COLUMN = 1.17f
+
     // Silhouette from lower abdomen (0, top of pubic area) to just above the bust (1):
     // t, half width, front depth, back depth.
     private val profile = arrayOf(
@@ -110,14 +124,22 @@ object BellyDots {
         val maxY = MAX_Y * heightScale
         val hit = FloatArray(2)
 
-        // Front torso point at this angle and height, pushed out to the dome where the dome is in front.
-        // The smooth max fuses the two without a crease, and outside the dome's footprint nothing moves.
+        fun breast(z: Float, x: Float, y: Float, side: Float): Float {
+            val dx = (x - side * BUST_X * widthScale) / (BUST_RX * widthScale)
+            val rel = y - BUST_Y * heightScale
+            val dy = rel / ((if (rel >= 0f) BUST_RY_UP else BUST_RY_DOWN) * heightScale)
+            val q = 1f - dx * dx - dy * dy
+            return if (q > 0f) smoothMax(z, (BUST_Z + BUST_RZ * sqrt(q)) * bodyScale, BUST_BLEND * bodyScale) else z
+        }
+
+        // Front torso point at this angle and height, pushed out to the bust and bump domes where they're
+        // in front. The smooth max fuses them without a crease, and outside a dome's footprint nothing moves.
         fun surface(angle: Float, y: Float) {
             val t = ((y / heightScale - MIN_Y) / (MAX_Y - MIN_Y)).coerceIn(0f, 1f)
             val (halfWidth, frontDepth, _) = silhouette(t)
             val s = sin(angle)
             var x = halfWidth * widthScale * cos(angle)
-            var z = frontDepth * bodyScale * s + bust(x / widthScale, t, s) * bodyScale
+            var z = breast(breast(frontDepth * bodyScale * s, x, y, 1f), x, y, -1f)
             val dy = (y - cy) / (if (y >= cy) ryUp else ryDown)
             val above = max(dy, 0f)
             val dx = x / (rx * (1f - DOME_TOP_TAPER * above * above))
@@ -130,14 +152,21 @@ object BellyDots {
 
         fun profileY(j: Int) = (MIN_Y + (MAX_Y - MIN_Y) * j / PROFILE_SAMPLES) * heightScale
 
-        // Front rows are re-spaced by arc length down the centre line, so the dome's slopes don't open gaps.
+        fun profileZ(y: Float): Float {
+            surface(HALF_PI, y)
+            val centre = hit[1]
+            surface(BUST_COLUMN, y)
+            return max(centre, hit[1])
+        }
+
+        // Front rows are re-spaced by arc length down the front (centre line or bust, whichever is
+        // further out), so the domes' slopes don't open gaps.
         val profileLength = FloatArray(PROFILE_SAMPLES + 1)
-        surface(HALF_PI, profileY(0))
-        var previousZ = hit[1]
+        var previousZ = profileZ(profileY(0))
         for (j in 1..PROFILE_SAMPLES) {
-            surface(HALF_PI, profileY(j))
-            profileLength[j] = profileLength[j - 1] + hypot(profileY(j) - profileY(j - 1), hit[1] - previousZ)
-            previousZ = hit[1]
+            val z = profileZ(profileY(j))
+            profileLength[j] = profileLength[j - 1] + hypot(profileY(j) - profileY(j - 1), z - previousZ)
+            previousZ = z
         }
 
         val arcX = FloatArray(ARC_SAMPLES + 1)
@@ -235,18 +264,6 @@ object BellyDots {
             catmullRom(profile[i0][2], a[2], b[2], profile[i3][2], u),
             catmullRom(profile[i0][3], a[3], b[3], profile[i3][3], u),
         )
-    }
-
-    private fun bust(x: Float, t: Float, s: Float): Float {
-        val verticalSpread = if (t >= 0.765f) 0.120f else 0.080f
-        val dt = (t - 0.765f) / verticalSpread
-        val left = (x + 0.140f) / 0.098f
-        val right = (x - 0.140f) / 0.098f
-        val front = (s / 0.32f).coerceIn(0f, 1f)
-        val frontFade = front * front * (3f - 2f * front)
-        val raw = exp(-dt * dt) * (exp(-left * left) + exp(-right * right))
-        val softDome = raw / (1f + 0.18f * raw)
-        return 0.145f * softDome * frontFade
     }
 
     private fun catmullRom(p0: Float, p1: Float, p2: Float, p3: Float, u: Float): Float {

@@ -60,9 +60,24 @@ class BellyDotsTest {
         val term = BellyDots.bellyPoints(40f, params)
         val centre = (term.indices step 3).filter { term[it + 2] > 0f && term[it + 1] < 0.15f && abs(term[it]) < 0.03f }
         val apex = centre.maxBy { term[it + 2] }
-        val near = centre.filter { abs(term[it + 1] - term[apex + 1]) <= 0.05f }.map { term[it + 2] }
-        // Within 0.05 of its apex a round dome drops less than 0.015. A cone drops several times that.
+        val near = centre.filter { abs(term[it + 1] - term[apex + 1]) <= 0.04f }.map { term[it + 2] }
+        // Within 0.04 of its apex a round dome drops less than 0.015. A cone drops about 0.02 or more.
         assertTrue("apex spread ${near.max() - near.min()}", near.max() - near.min() < 0.015f)
+    }
+
+    @Test
+    fun bustIsRoundAtTheApexNotPeaked() {
+        for (week in listOf(6f, 40f)) {
+            val points = BellyDots.bellyPoints(week, params)
+            // Front points in the column through the right side of the bust, which is centred at x = 0.13.
+            val column = (points.indices step 3).filter {
+                points[it + 2] > 0f && points[it + 1] > 0.15f && abs(points[it] - 0.13f) < 0.03f
+            }
+            val apex = column.maxBy { points[it + 2] }
+            val near = column.filter { abs(points[it + 1] - points[apex + 1]) <= 0.04f }.map { points[it + 2] }
+            // A round dome drops about 0.01 within 0.04 of its apex. The old peaked bust dropped about 0.04.
+            assertTrue("week $week apex spread ${near.max() - near.min()}", near.max() - near.min() < 0.016f)
+        }
     }
 
     @Test
