@@ -54,7 +54,9 @@ On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Sol
 
 ### Pregnancy
 
-Pregnancy mode lives in Developer options for now. Turning it on estimates a due date (40 weeks from your last period, which you can change) and pauses cycle predictions, period reminders and the evening check. The pill reminder keeps going until you turn it off. It also shows a pregnancy card on Home and adds week labels to the calendar.
+Tap "I'm pregnant" under the Log today button on Home, or in the Pregnancy section of Settings. A short setup walks you through it one question at a time: when your last period started (or your due date, if you know it), what changes, the tools you get and, if you've paired a partner, whether to share your pregnancy week. Nothing changes until you tap Start at the end.
+
+Pregnancy mode estimates a due date (40 weeks from your last period, which you can change later in Settings) and pauses cycle predictions, period reminders, the pill reminder and the evening check. Home becomes your pregnancy home and the calendar shows week labels. Nothing is deleted, and you can end pregnancy mode from Home or Settings.
 
 The app bundles a short week-by-week guide for your current week. A contraction timer and kick counter both open from the Home card and keep your sessions on the phone. After a pregnancy ends, you pick how it ended, and Home shows an after-birth card for 12 weeks or a gentler loss card for 6.
 
