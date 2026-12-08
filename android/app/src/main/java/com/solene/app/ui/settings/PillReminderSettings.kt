@@ -49,7 +49,11 @@ internal fun PillReminderRows(
     SettingsRow(
         icon = Icons.Outlined.Medication,
         title = "Pill reminder",
-        subtitle = uiState.pillStatus?.takeIf { uiState.pillReminderEnabled } ?: "A daily reminder on the active days of your pack",
+        subtitle = when {
+            uiState.activePregnancy != null -> "Paused during pregnancy"
+            uiState.pillReminderEnabled && uiState.pillStatus != null -> uiState.pillStatus
+            else -> "A daily reminder on the active days of your pack"
+        },
         badgeShape = MaterialShapes.Pill,
         trailing = {
             SettingsSwitch(

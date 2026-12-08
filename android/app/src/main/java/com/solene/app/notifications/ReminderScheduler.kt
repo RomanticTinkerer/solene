@@ -93,7 +93,7 @@ class ReminderScheduler @Inject constructor(
         setAlarm(
             ACTION_PILL,
             REQUEST_PILL,
-            if (active && profile.pillReminderEnabled && profile.pillPackStart != null) {
+            if (active && !periodPaused && profile.pillReminderEnabled && profile.pillPackStart != null) {
                 ReminderSchedule.nextDaily(now, pillTime)
             } else {
                 null
@@ -187,7 +187,7 @@ class ReminderScheduler @Inject constructor(
                 val today = LocalDate.now(clock)
                 val start = profile.pillPackStart ?: return
                 val day = pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, today) ?: return
-                if (profile.pillReminderEnabled && day.isActive && today.toString() !in profile.pillTakenDates) {
+                if (profile.pillReminderEnabled && profile.activePregnancy == null && day.isActive && today.toString() !in profile.pillTakenDates) {
                     notifications.showPillReminder(day, today, discreet = profile.discreetNotifications)
                 }
             }
