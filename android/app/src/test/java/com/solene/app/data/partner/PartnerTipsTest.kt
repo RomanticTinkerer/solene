@@ -27,6 +27,9 @@ class PartnerTipsTest {
         assertEquals(listOf("Their period is close", "Stock up"), titles(tips))
         assertTrue(tips[0].body.startsWith("It's due in about 3 days."))
         assertTrue(partnerTips(false, 27, 3, 1, emptySet(), null)[0].body.startsWith("It's due tomorrow."))
+        val dueToday = partnerTips(false, 28, 3, 0, emptySet(), null)
+        assertEquals(listOf("Their period is close", "Stock up"), titles(dueToday))
+        assertTrue(dueToday[0].body.startsWith("It's due today."))
     }
 
     @Test

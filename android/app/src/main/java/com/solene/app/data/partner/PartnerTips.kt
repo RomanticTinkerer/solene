@@ -21,7 +21,7 @@ fun partnerTips(
 ): List<PartnerTip> {
     val pregnant = pregnancyWeek != null
     val shared = symptoms.mapTo(HashSet()) { it.lowercase() }
-    val periodSoon = !onPeriod && daysUntilPeriod != null && daysUntilPeriod in 1..5
+    val periodSoon = !onPeriod && daysUntilPeriod != null && daysUntilPeriod in 0..5
     val tips = buildList {
         when {
             pregnancyWeek != null -> add(trimesterTip(pregnancyWeek))
@@ -75,8 +75,11 @@ private fun trimesterTip(week: Int) = when (PregnancyDates.trimester(week)) {
 
 private fun periodSoonTip(days: Int) = PartnerTip(
     "Their period is close",
-    (if (days == 1) "It's due tomorrow. " else "It's due in about $days days. ") +
-        "Some people feel more tired, achy or on edge before it starts, so go easy and keep plans light.",
+    when (days) {
+        0 -> "It's due today. "
+        1 -> "It's due tomorrow. "
+        else -> "It's due in about $days days. "
+    } + "Some people feel more tired, achy or on edge before it starts, so go easy and keep plans light.",
 )
 
 private val COMFORT = PartnerTip(
