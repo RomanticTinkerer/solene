@@ -1,6 +1,7 @@
 package com.solene.app.di
 
 import android.content.Context
+import androidx.core.app.NotificationManagerCompat
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.profilePhotoFile
 import com.solene.app.data.datastore.soleneDataStore
@@ -28,7 +29,11 @@ object DataStoreModule {
         return UserPreferencesRepository(
             dataStore = context.soleneDataStore,
             profilePhoto = profilePhotoFile(context),
-            onWipe = partnerStore::wipe,
+            onWipe = {
+                partnerStore.wipe()
+                // A reminder left in the shade shows old details, and its buttons would log into the empty app.
+                NotificationManagerCompat.from(context).cancelAll()
+            },
         )
     }
 }
