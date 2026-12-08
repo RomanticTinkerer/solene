@@ -1,6 +1,5 @@
 package com.solene.app.ui.settings.dev
 
-import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -30,15 +29,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.datastore.preferences.core.edit
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.solene.app.data.datastore.PreferenceKeys
+import com.solene.app.data.datastore.PregnancyPreviewResult
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
-import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.data.pregnancy.GESTATION_DAY_MAX
 import com.solene.app.data.pregnancy.PregnancyWeekGuide
 import com.solene.app.data.pregnancy.Postpartum
@@ -49,20 +46,12 @@ import com.solene.app.ui.settings.PregnancyOutcomePicker
 import com.solene.app.ui.settings.SettingsRow
 import com.solene.app.ui.settings.pregnancyOutcomeChoices
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import java.util.UUID
@@ -108,19 +97,19 @@ internal data class PregnancyPreviewUiState(
 
 @HiltViewModel
 internal class PregnancyPreviewViewModel @Inject constructor(
-    @ApplicationContext context: Context,
     private val userPrefs: UserPreferencesRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
-    private val appContext = context.applicationContext
-    // Saved before the first change so End preview can put the pregnancy back after a process death.
-    private val snapshotFile = File(appContext.filesDir, "pregnancy-preview-snapshot.json")
-    private val json = Json { ignoreUnknownKeys = true }
-    private val gate = Mutex()
+    private val error = MutableStateFlow<String?>(null)
 
-    private val _uiState = MutableStateFlow(PregnancyPreviewUiState(previewOn = snapshotFile.exists()))
-    val uiState: StateFlow<PregnancyPreviewUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<PregnancyPreviewUiState> = combine(userPrefs.pregnancyPreviewOn, error) { on, message ->
+        PregnancyPreviewUiState(previewOn = on, error = message)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        PregnancyPreviewUiState(previewOn = userPrefs.pregnancyPreviewOn.value),
+    )
 
     fun showWeek(week: Int, day: Int) = change { records, today ->
         recordsForWeek(records, today, week, day, newId = UUID.randomUUID().toString())
@@ -136,70 +125,22 @@ internal class PregnancyPreviewViewModel @Inject constructor(
 
     fun endPreview() {
         viewModelScope.launch {
-            gate.withLock {
-                val raw = withContext(Dispatchers.IO) {
-                    snapshotFile.takeIf { it.isFile }?.readText()
-                }
-                if (raw == null) {
-                    _uiState.update { it.copy(previewOn = false, error = null) }
-                    return@withLock
-                }
-                val saved = runCatching { json.decodeFromString<List<PregnancyRecord>>(raw) }.getOrNull()
-                if (saved == null) {
-                    _uiState.update {
-                        it.copy(error = "Couldn't read the saved pregnancy. It is still in the preview file.")
-                    }
-                    return@withLock
-                }
-                writeRecords(raw)
-                withContext(Dispatchers.IO) { snapshotFile.delete() }
-                _uiState.update { it.copy(previewOn = snapshotFile.exists(), error = null) }
+            error.value = if (userPrefs.endPregnancyPreview()) {
+                null
+            } else {
+                "Couldn't read the saved pregnancy. It is still in the preview file."
             }
         }
     }
 
     private fun change(transform: (List<PregnancyRecord>, LocalDate) -> List<PregnancyRecord>) {
         viewModelScope.launch {
-            gate.withLock {
-                val today = LocalDate.now(clock)
-                val current = userPrefs.userProfile.first().pregnancyRecords
-                val copied = runCatching { writeSnapshotOnce(current) }.isSuccess && snapshotFile.isFile
-                if (!copied) {
-                    _uiState.update {
-                        it.copy(error = "Couldn't keep a copy of your pregnancy, so nothing was changed.")
-                    }
-                    return@withLock
-                }
-                val wrote = runCatching { writeRecords(json.encodeToString(transform(current, today))) }.isSuccess
-                _uiState.update {
-                    it.copy(
-                        previewOn = snapshotFile.exists(),
-                        error = if (wrote) {
-                            null
-                        } else {
-                            "The preview didn't save. End preview puts your pregnancy back."
-                        },
-                    )
-                }
+            val today = LocalDate.now(clock)
+            error.value = when (userPrefs.showPregnancyPreview { transform(it, today) }) {
+                PregnancyPreviewResult.SHOWN -> null
+                PregnancyPreviewResult.NOT_COPIED -> "Couldn't keep a copy of your pregnancy, so nothing was changed."
+                PregnancyPreviewResult.NOT_SAVED -> "The preview didn't save. End preview puts your pregnancy back."
             }
-        }
-    }
-
-    private suspend fun writeSnapshotOnce(records: List<PregnancyRecord>) {
-        if (snapshotFile.exists()) return
-        withContext(Dispatchers.IO) {
-            val tmp = File(snapshotFile.parentFile, "${snapshotFile.name}.tmp")
-            tmp.writeText(json.encodeToString(records))
-            if (!tmp.renameTo(snapshotFile)) {
-                tmp.delete()
-                error("Couldn't keep a copy of your pregnancy")
-            }
-        }
-    }
-
-    private suspend fun writeRecords(raw: String) {
-        appContext.soleneDataStore.edit { prefs ->
-            prefs[PreferenceKeys.PREGNANCY_RECORDS] = raw
         }
     }
 }

@@ -3,6 +3,7 @@ package com.solene.app.di
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.pregnancyPreviewSnapshotFile
 import com.solene.app.data.datastore.profilePhotoFile
 import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.data.partner.PartnerStore
@@ -34,6 +35,7 @@ object DataStoreModule {
                 // A reminder left in the shade shows old details, and its buttons would log into the empty app.
                 NotificationManagerCompat.from(context).cancelAll()
             },
+            pregnancyPreviewSnapshot = pregnancyPreviewSnapshotFile(context),
         )
     }
 }

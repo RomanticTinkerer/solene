@@ -30,7 +30,13 @@ import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.ui.theme.ThemePreset
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -334,6 +340,10 @@ private fun CycleDay.toStored() = StoredCycleDay(
     pregnancySymptoms = pregnancySymptoms.map { it.name },
 )
 
+fun pregnancyPreviewSnapshotFile(context: Context) = File(context.filesDir, "pregnancy-preview-snapshot.json")
+
+enum class PregnancyPreviewResult { SHOWN, NOT_COPIED, NOT_SAVED }
+
 /**
  * Repository for reading and writing user preferences via DataStore.
  */
@@ -342,7 +352,15 @@ class UserPreferencesRepository(
     /** The profile photo, deleted by [wipeAllData]. Null in tests. */
     private val profilePhoto: File? = null,
     private val onWipe: (suspend () -> Unit)? = null,
+    /** Where the developer pregnancy preview keeps the real records. Null in tests. */
+    private val pregnancyPreviewSnapshot: File? = null,
 ) {
+    private val previewGate = Mutex()
+    private val _pregnancyPreviewOn = MutableStateFlow(pregnancyPreviewSnapshot?.exists() == true)
+
+    /** True while the developer pregnancy preview has swapped out the real pregnancy records. */
+    val pregnancyPreviewOn: StateFlow<Boolean> = _pregnancyPreviewOn.asStateFlow()
+
     val userProfile: Flow<UserProfile> = dataStore.data.map { prefs ->
         UserProfile(
             onboardingCompleted = prefs[PreferenceKeys.ONBOARDING_COMPLETED] ?: false,
@@ -607,6 +625,8 @@ class UserPreferencesRepository(
             // Turning them off must not leave the app stuck on a fake date.
             if (!enabled) prefs.remove(PreferenceKeys.SIMULATED_DATE)
         }
+        // Or on a fake pregnancy, with no way left to end it.
+        if (!enabled) endPregnancyPreview()
     }
 
     /**
@@ -636,7 +656,69 @@ class UserPreferencesRepository(
 
     /** Developer options: sends the user back through onboarding. Nothing is deleted until it finishes. */
     suspend fun resetOnboarding() {
+        // Onboarding again should start from the real pregnancy, not a preview.
+        endPregnancyPreview()
         dataStore.edit { it[PreferenceKeys.ONBOARDING_COMPLETED] = false }
+    }
+
+    /**
+     * Developer options: swaps in preview pregnancy records from [transform]. The real records are
+     * copied to a file once, before the first change, so [endPregnancyPreview] can put them back
+     * even after a process death.
+     */
+    suspend fun showPregnancyPreview(
+        transform: (List<PregnancyRecord>) -> List<PregnancyRecord>,
+    ): PregnancyPreviewResult = previewGate.withLock {
+        val file = pregnancyPreviewSnapshot ?: return@withLock PregnancyPreviewResult.NOT_COPIED
+        val current = userProfile.first().pregnancyRecords
+        val copied = runCatching {
+            withContext(Dispatchers.IO) {
+                if (!file.exists()) {
+                    val tmp = File(file.parentFile, "${file.name}.tmp")
+                    tmp.writeText(json.encodeToString(current))
+                    if (!tmp.renameTo(file)) {
+                        tmp.delete()
+                        error("Couldn't keep a copy of the pregnancy records")
+                    }
+                }
+            }
+        }.isSuccess && file.isFile
+        _pregnancyPreviewOn.value = file.exists()
+        if (!copied) return@withLock PregnancyPreviewResult.NOT_COPIED
+        val wrote = runCatching {
+            val raw = json.encodeToString(transform(current))
+            dataStore.edit { it[PreferenceKeys.PREGNANCY_RECORDS] = raw }
+        }.isSuccess
+        if (wrote) PregnancyPreviewResult.SHOWN else PregnancyPreviewResult.NOT_SAVED
+    }
+
+    /**
+     * Puts the real pregnancy records back and ends the preview. Returns false when the saved copy
+     * can't be read or written back; it stays on disk then, so nothing is lost.
+     */
+    suspend fun endPregnancyPreview(): Boolean = previewGate.withLock {
+        val file = pregnancyPreviewSnapshot ?: return@withLock true
+        val ended = runCatching {
+            val raw = withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.readText() }
+            if (raw != null) {
+                json.decodeFromString<List<PregnancyRecord>>(raw)
+                dataStore.edit { it[PreferenceKeys.PREGNANCY_RECORDS] = raw }
+                withContext(Dispatchers.IO) { file.delete() }
+            }
+        }.isSuccess
+        _pregnancyPreviewOn.value = file.exists()
+        ended
+    }
+
+    /** The pregnancy records a backup should keep: the saved real ones while a preview is on. */
+    suspend fun realPregnancyRecords(): List<PregnancyRecord> = previewGate.withLock {
+        val saved = pregnancyPreviewSnapshot?.let { file ->
+            runCatching {
+                withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.readText() }
+                    ?.let { json.decodeFromString<List<PregnancyRecord>>(it) }
+            }.getOrNull()
+        }
+        saved ?: userProfile.first().pregnancyRecords
     }
 
     /** Deletes everything in this store, app lock and partner keys included, and the profile photo. */
@@ -646,9 +728,11 @@ class UserPreferencesRepository(
             withContext(Dispatchers.IO) {
                 it.delete()
                 File(it.path + ".tmp").delete()
-                // The pregnancy preview's undo copy sits in the same files dir.
-                File(it.parentFile, "pregnancy-preview-snapshot.json").delete()
             }
+        }
+        pregnancyPreviewSnapshot?.let {
+            withContext(Dispatchers.IO) { it.delete() }
+            _pregnancyPreviewOn.value = false
         }
         dataStore.edit { it.clear() }
         onWipe?.invoke()
