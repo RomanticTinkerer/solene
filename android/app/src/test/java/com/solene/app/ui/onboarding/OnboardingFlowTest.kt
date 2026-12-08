@@ -39,9 +39,9 @@ class OnboardingFlowTest {
     }
 
     @Test
-    fun privacyStepBlocksScreenshotsByDefaultAndNeedsNoValidation() {
+    fun privacyStepAllowsScreenshotsByDefaultAndNeedsNoValidation() {
         val state = OnboardingUiState(today = today, role = PartnerRole.TRACKER)
-        assertTrue(state.blockScreenshots)
+        assertFalse(state.blockScreenshots)
         assertNull(validationForStep(OnboardingStep.PRIVACY, state, today))
     }
 
