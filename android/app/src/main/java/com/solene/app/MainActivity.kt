@@ -2,6 +2,7 @@ package com.solene.app
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
@@ -115,6 +116,12 @@ class MainActivity : FragmentActivity() {
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
+            }
+
+            // Hiding the Recents preview doesn't block screenshots, so app lock can hide it on Android 13+.
+            val hideRecents = hideAppContent || appLock?.enabled == true
+            LaunchedEffect(hideRecents) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!hideRecents)
             }
 
             val locked = appLock?.enabled == true && !AppLockSession.unlocked
