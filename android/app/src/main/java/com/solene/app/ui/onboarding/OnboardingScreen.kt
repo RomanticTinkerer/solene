@@ -99,7 +99,7 @@ fun OnboardingScreen(
     var bioStatus by remember { mutableStateOf(biometricStatus(context)) }
     val bioLabel = remember { biometricLabel(context) }
     val partnerHeadsUp by context.partnerPeriodHeadsUp.collectAsStateWithLifecycle(initialValue = false)
-    val remindersOn = uiState.anyReminderEnabled || partnerHeadsUp
+    val remindersOn = if (uiState.role == PartnerRole.PARTNER) partnerHeadsUp else uiState.anyReminderEnabled
     var notificationPermissionGranted by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -145,7 +145,8 @@ fun OnboardingScreen(
                 total = uiState.totalPages,
                 isOptional = currentStep == OnboardingStep.OVULATION_TIMING ||
                     currentStep == OnboardingStep.PRIVACY ||
-                    currentStep == OnboardingStep.SHARE_WITH_PARTNER,
+                    currentStep == OnboardingStep.SHARE_WITH_PARTNER ||
+                    currentStep == OnboardingStep.PAIR_WITH_PARTNER,
             )
 
             Spacer(modifier = Modifier.height(24.dp))
