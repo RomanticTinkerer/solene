@@ -217,7 +217,8 @@ fun SettingsScreen(
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         viewModel.exportTo { data ->
-            val out = context.contentResolver.openOutputStream(uri) ?: error("No output stream")
+            // "wt" truncates. Plain "w" can leave the tail of a longer old file behind, which breaks the backup.
+            val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
             out.bufferedWriter().use { it.write(data) }
         }
     }

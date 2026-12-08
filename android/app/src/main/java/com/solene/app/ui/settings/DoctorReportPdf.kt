@@ -135,7 +135,7 @@ class DoctorReportViewModel @Inject constructor(
             )
             val saved = runCatching {
                 withContext(Dispatchers.IO) {
-                    val out = context.contentResolver.openOutputStream(uri) ?: error("No output stream")
+                    val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
                     out.use { writeDoctorReportPdf(lines, it) }
                 }
             }.isSuccess
