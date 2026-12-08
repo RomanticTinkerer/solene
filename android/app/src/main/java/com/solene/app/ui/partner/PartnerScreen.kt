@@ -339,7 +339,7 @@ fun PartnerScreen(
         SettingsSection(title = "Add a code", tone = Tone.Secondary) {
             SettingsRow(
                 icon = Icons.Outlined.QrCodeScanner,
-                title = if (settings.paired) "Add an update" else "Add your partner's code",
+                title = if (settings.paired && settings.role == PartnerRole.PARTNER) "Add an update" else "Add your partner's code",
                 subtitle = "Scan it, paste it from a message, or pick a screenshot of it",
                 badgeShape = MaterialShapes.Sunny,
                 below = {

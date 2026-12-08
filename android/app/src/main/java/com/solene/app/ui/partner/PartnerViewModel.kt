@@ -178,12 +178,16 @@ class PartnerViewModel @Inject constructor(
             val name = pairing.name.ifBlank { "your partner" }
             return "Paired with $name. Make sure they add your code too, then check you both see the same number."
         }
+        val settings = store.settings.first()
+        if (settings.role != PartnerRole.PARTNER) {
+            return "This phone is set to track a cycle, not receive updates. Turn on Partner mode if this is your partner's phone."
+        }
         return when (val opened = store.receive(code)) {
             is Opened.Ok -> {
                 val date = opened.snapshot.atTime().format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
                 "Updated. This is how things were on $date."
             }
-            Opened.Error.WRONG_KEY -> if (store.settings.first().paired) Opened.Error.WRONG_KEY.message else "Pair with your partner before adding their updates."
+            Opened.Error.WRONG_KEY -> if (settings.paired) Opened.Error.WRONG_KEY.message else "Pair with your partner before adding their updates."
             is Opened.Error -> opened.message
         }
     }
