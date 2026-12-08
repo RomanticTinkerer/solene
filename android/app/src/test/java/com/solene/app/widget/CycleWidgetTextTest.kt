@@ -1,9 +1,11 @@
 package com.solene.app.widget
 
+import com.solene.app.data.partner.PartnerSnapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.time.Duration
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -109,5 +111,29 @@ class CycleWidgetTextTest {
         assertEquals(Duration.ofHours(25).plusMinutes(1), Duration.between(at("2026-11-01T00:00", "America/New_York"), fall))
         // Havana skips midnight itself on 2026-03-08, so the day starts at 01:00.
         assertEquals(at("2026-03-08T01:01", "America/Havana"), nextWidgetRefresh(at("2026-03-07T23:59:59", "America/Havana")))
+    }
+
+    @Test
+    fun partnerWidgetRespectsDiscreetAndMovesSnapshotForward() {
+        val snapshot = PartnerSnapshot(at = "2026-12-01T10:00:00Z", day = 10, period = "2026-12-06")
+        val today = LocalDate.of(2026, 12, 3)
+
+        assertEquals(
+            CycleWidgetText("Solene", "Tap to open"),
+            buildPartnerWidgetText("Sam", snapshot, today, discreet = true),
+        )
+        assertEquals(
+            CycleWidgetText("Solene", "Tap to open"),
+            buildPartnerWidgetText("Sam", snapshot = null, today, discreet = false),
+        )
+        assertEquals(
+            CycleWidgetText("Sam · Day 12", "Period in 3 days"),
+            buildPartnerWidgetText("Sam", snapshot, today, discreet = false),
+        )
+        val pregnant = PartnerSnapshot(at = "2026-12-01T10:00:00Z", day = 141, week = 20)
+        assertEquals(
+            CycleWidgetText("Your partner · Week 21", "Pregnancy"),
+            buildPartnerWidgetText(null, pregnant, LocalDate.of(2026, 12, 8), discreet = false),
+        )
     }
 }

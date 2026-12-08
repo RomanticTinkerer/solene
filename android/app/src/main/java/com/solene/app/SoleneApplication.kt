@@ -10,9 +10,9 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -45,9 +45,13 @@ class SoleneApplication : Application() {
             userPrefs.userProfile.map { it.plainAppIcon }.distinctUntilChanged()
                 .collect { LauncherIcon.apply(this@SoleneApplication, it) }
         }
-        // Keep home screen widgets up to date when day logs, discreet mode or partner mode change.
+        // Keep home screen widgets up to date when day logs, discreet mode or partner state change.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            merge(cycleRepository.updates, partnerStore.settings.map { it.role }.distinctUntilChanged().map { }).collect {
+            combine(
+                cycleRepository.updates,
+                partnerStore.settings.map { it.role to it.partnerName }.distinctUntilChanged(),
+                partnerStore.latestSnapshot.distinctUntilChanged(),
+            ) { _, _, _ -> }.collect {
                 // A widget failure must not stop later updates.
                 runCatching { CycleWidgetProvider.requestUpdate(this@SoleneApplication) }
             }

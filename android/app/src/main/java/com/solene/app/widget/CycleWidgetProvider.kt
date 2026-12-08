@@ -12,6 +12,7 @@ import com.solene.app.MainActivity
 import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.EntryPoint
@@ -23,7 +24,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 data class CycleWidgetText(
     val title: String,
@@ -66,6 +70,39 @@ fun buildCycleWidgetText(
     )
 }
 
+/** Pure text builder for the home screen widget in partner mode. Neutral when [discreet] is true. */
+fun buildPartnerWidgetText(
+    partnerName: String?,
+    snapshot: PartnerSnapshot?,
+    today: LocalDate,
+    discreet: Boolean,
+): CycleWidgetText {
+    if (discreet || snapshot == null) {
+        return CycleWidgetText(title = "Solene", subtitle = "Tap to open")
+    }
+    val label = partnerName?.trim()?.takeIf { it.isNotEmpty() } ?: "Your partner"
+    val daysAgo = ChronoUnit.DAYS.between(snapshot.atTime().toLocalDate(), today).coerceAtLeast(0)
+    snapshot.week?.let { week ->
+        return CycleWidgetText(
+            title = "$label · Week ${week + daysAgo / 7}",
+            subtitle = "Pregnancy",
+        )
+    }
+    val daysUntilPeriod = snapshot.period
+        ?.let { runCatching { ChronoUnit.DAYS.between(today, LocalDate.parse(it)).toInt() }.getOrNull() }
+    val subtitle = when {
+        daysUntilPeriod == null -> "Tap to open"
+        daysUntilPeriod > 1 -> "Period in $daysUntilPeriod days"
+        daysUntilPeriod == 1 -> "Period tomorrow"
+        daysUntilPeriod == 0 -> "Period expected today"
+        else -> "Period may be late"
+    }
+    return CycleWidgetText(
+        title = "$label · Day ${snapshot.day + daysAgo}",
+        subtitle = subtitle,
+    )
+}
+
 /** One minute after the next local midnight, so the cycle day has rolled over. */
 fun nextWidgetRefresh(now: ZonedDateTime): ZonedDateTime =
     now.toLocalDate().plusDays(1).atStartOfDay(now.zone).plusMinutes(1)
@@ -82,6 +119,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
         fun cycleRepository(): CycleRepository
         fun userPreferencesRepository(): UserPreferencesRepository
         fun partnerStore(): PartnerStore
+        fun clock(): Clock
     }
 
     override fun onUpdate(
@@ -132,17 +170,26 @@ class CycleWidgetProvider : AppWidgetProvider() {
         )
         val repo = entryPoint.cycleRepository()
         val prefs = entryPoint.userPreferencesRepository()
+        val partnerStore = entryPoint.partnerStore()
         // Wait until the repository has loaded its snapshot from DataStore.
         repo.updates.first()
-        // Partner mode has no cycle of its own, so the widget stays neutral there too.
-        val discreet = prefs.userProfile.first().discreetNotifications ||
-            entryPoint.partnerStore().settings.first().role == PartnerRole.PARTNER
-        val text = buildCycleWidgetText(
-            cycleDay = repo.getCurrentCycleDayNumber(),
-            daysUntilPeriod = repo.getFertilityStatus().daysUntilNextPeriod,
-            discreet = discreet,
-            pregnant = repo.getActivePregnancy() != null,
-        )
+        val discreet = prefs.userProfile.first().discreetNotifications
+        val partner = partnerStore.settings.first()
+        val text = if (partner.role == PartnerRole.PARTNER) {
+            buildPartnerWidgetText(
+                partnerName = partner.partnerName,
+                snapshot = partnerStore.latestSnapshot.first(),
+                today = LocalDate.now(entryPoint.clock()),
+                discreet = discreet,
+            )
+        } else {
+            buildCycleWidgetText(
+                cycleDay = repo.getCurrentCycleDayNumber(),
+                daysUntilPeriod = repo.getFertilityStatus().daysUntilNextPeriod,
+                discreet = discreet,
+                pregnant = repo.getActivePregnancy() != null,
+            )
+        }
         appWidgetManager.updateAppWidget(appWidgetIds, buildRemoteViews(context, text))
     }
 
