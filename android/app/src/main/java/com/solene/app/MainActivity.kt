@@ -188,6 +188,7 @@ private val TRACKER_ONLY_ROUTES = setOf(
     SoleneRoutes.LOG,
     SoleneRoutes.CONTRACTIONS,
     SoleneRoutes.KICK_COUNTER,
+    SoleneRoutes.BELLY,
 )
 
 private fun Intent?.requestsLogToday(): Boolean = this?.action == ReminderNotifications.ACTION_LOG_TODAY
@@ -235,6 +236,7 @@ private fun SoleneApp(
         currentRoute == SoleneRoutes.ARTICLE ||
         currentRoute == SoleneRoutes.CONTRACTIONS ||
         currentRoute == SoleneRoutes.KICK_COUNTER ||
+        currentRoute == SoleneRoutes.BELLY ||
         currentRoute == SoleneRoutes.APPEARANCE ||
         currentRoute == SoleneRoutes.PARTNER
 
@@ -251,6 +253,7 @@ private fun SoleneApp(
         SoleneRoutes.ARTICLE -> "Article"
         SoleneRoutes.CONTRACTIONS -> "Contraction timer"
         SoleneRoutes.KICK_COUNTER -> "Kick counter"
+        SoleneRoutes.BELLY -> "Your bump"
         SoleneRoutes.APPEARANCE -> "Appearance"
         SoleneRoutes.PARTNER -> "Partner"
         else -> "Solene"

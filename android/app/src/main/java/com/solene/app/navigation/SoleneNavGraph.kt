@@ -18,6 +18,7 @@ import com.solene.app.ui.log.DayLogScreen
 import com.solene.app.ui.onboarding.OnboardingScreen
 import com.solene.app.ui.partner.PartnerHomeScreen
 import com.solene.app.ui.partner.PartnerScreen
+import com.solene.app.ui.pregnancy.BellyScreen
 import com.solene.app.ui.pregnancy.ContractionTimerScreen
 import com.solene.app.ui.pregnancy.KickCounterScreen
 import com.solene.app.ui.settings.AppearanceScreen
@@ -43,6 +44,7 @@ object SoleneRoutes {
     const val ARTICLE = "article/{$ARTICLE_ID_ARG}"
     const val CONTRACTIONS = "contractions"
     const val KICK_COUNTER = "kick_counter"
+    const val BELLY = "belly"
     const val APPEARANCE = "appearance"
     const val PARTNER = "partner"
 
@@ -134,6 +136,10 @@ fun SoleneNavGraph(
 
         composable(SoleneRoutes.KICK_COUNTER) {
             KickCounterScreen()
+        }
+
+        composable(SoleneRoutes.BELLY) {
+            BellyScreen()
         }
 
         composable(SoleneRoutes.SETTINGS) {
