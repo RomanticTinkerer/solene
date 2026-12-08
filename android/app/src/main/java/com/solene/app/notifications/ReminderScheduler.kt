@@ -160,7 +160,8 @@ class ReminderScheduler @Inject constructor(
                 }
             }
             ACTION_WELLBEING -> {
-                if (profile.activePregnancy != null) return
+                // Dismissing the Home card covers the notification too, even when the alarm lands after it.
+                if (profile.activePregnancy != null || profile.wellbeingDismissedDate == LocalDate.now(clock)) return
                 val todayDay = cycleRepository.getTodayCycleDay()
                 val activity = if (
                     profile.wellbeingCheckEnabled &&
