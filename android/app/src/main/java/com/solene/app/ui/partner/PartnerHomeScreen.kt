@@ -23,12 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.partner.PartnerTip
 import com.solene.app.data.partner.partnerTips
 import com.solene.app.ui.components.ExpressiveCard
-import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneButtonLarge
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.LocalDate
@@ -39,6 +39,10 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose {}
+    }
     if (!state.loaded) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { SoleneWavyLoader() }
         return
@@ -51,7 +55,7 @@ fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = h
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         val latest = state.latest
-        val today = LocalDate.now(LocalClock.current)
+        val today = state.today
         if (latest == null) {
             EmptyPartnerCard(paired = state.settings.paired, name = state.settings.partnerLabel, onOpenPartner = onOpenPartner)
         } else {

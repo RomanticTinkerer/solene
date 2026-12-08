@@ -24,13 +24,16 @@ import com.solene.app.data.partner.ShareField
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -53,6 +56,7 @@ data class PartnerUiState(
     val headsUp: Boolean = false,
     /** Partner side: keep the heads-up wording neutral after unlock. */
     val headsUpDiscreet: Boolean = false,
+    val today: LocalDate = LocalDate.now(),
     val loaded: Boolean = false,
 )
 
@@ -66,11 +70,13 @@ class PartnerViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
+    private val resumeTick = MutableStateFlow(0)
+
     val uiState: StateFlow<PartnerUiState> =
         combine(
             store.settings,
             store.latestSnapshot,
-            cycleRepository.updates,
+            combine(cycleRepository.updates, resumeTick) { _, _ -> },
             combine(context.partnerPeriodHeadsUp, context.partnerHeadsUpDiscreet, ::Pair),
             userPrefs.isOnboardingCompleted,
         ) { settings, latest, _, (headsUp, headsUpDiscreet), onboarded ->
@@ -83,9 +89,14 @@ class PartnerViewModel @Inject constructor(
                 isPregnant = cycleRepository.getActivePregnancy() != null,
                 headsUp = headsUp,
                 headsUpDiscreet = headsUpDiscreet,
+                today = LocalDate.now(clock),
                 loaded = true,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PartnerUiState())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PartnerUiState(today = LocalDate.now(clock)))
+
+    fun refresh() {
+        resumeTick.update { it + 1 }
+    }
 
     /** One-off feedback after scanning, pasting or sharing. */
     var message by mutableStateOf<String?>(null)
