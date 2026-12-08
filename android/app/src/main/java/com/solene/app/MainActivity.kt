@@ -40,7 +40,6 @@ import androidx.navigation.compose.rememberNavController
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.datastore.UserPreferencesRepository
-import com.solene.app.data.datastore.soleneDataStore
 import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
@@ -84,6 +83,9 @@ class MainActivity : FragmentActivity() {
     lateinit var partnerStore: PartnerStore
 
     @Inject
+    lateinit var userPrefsRepo: UserPreferencesRepository
+
+    @Inject
     lateinit var partnerSync: PartnerSync
 
     /** Set when a reminder asks to open today's log; cleared once handled. */
@@ -96,7 +98,6 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val userPrefsRepo = UserPreferencesRepository(applicationContext.soleneDataStore)
         val appLockStore = AppLockStore(applicationContext)
         if (savedInstanceState == null) {
             logTodayRequested = intent.requestsLogToday()
@@ -240,6 +241,7 @@ private fun SoleneApp(
     val simulatedDate by remember { userPrefsRepo.userProfile.map { it.simulatedDate } }
         .collectAsStateWithLifecycle(initialValue = null)
     val partner by remember { partnerStore.settings }.collectAsStateWithLifecycle(initialValue = null)
+    val pregnancyPreviewOn by userPrefsRepo.pregnancyPreviewOn.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     // Don't render anything until we know the onboarding state and the role
@@ -330,9 +332,17 @@ private fun SoleneApp(
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
             simulatedDate?.takeIf { !isOnboarding }?.let { date ->
-                SimulatedDateBanner(
-                    date = date,
-                    onReset = { scope.launch { userPrefsRepo.updateSimulatedDate(null) } },
+                DevBanner(
+                    text = "Simulated date: ${date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
+                    action = "Reset",
+                    onAction = { scope.launch { userPrefsRepo.updateSimulatedDate(null) } },
+                )
+            }
+            if (pregnancyPreviewOn && !isOnboarding) {
+                DevBanner(
+                    text = "Pregnancy preview",
+                    action = "End preview",
+                    onAction = { scope.launch { userPrefsRepo.endPregnancyPreview() } },
                 )
             }
             SoleneNavGraph(
@@ -376,7 +386,7 @@ private fun SoleneApp(
 }
 
 @Composable
-private fun SimulatedDateBanner(date: LocalDate, onReset: () -> Unit) {
+private fun DevBanner(text: String, action: String, onAction: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
         Row(
             modifier = Modifier
@@ -385,12 +395,12 @@ private fun SimulatedDateBanner(date: LocalDate, onReset: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Simulated date: ${date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
+                text = text,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onReset) { Text("Reset") }
+            TextButton(onClick = onAction) { Text(action) }
         }
     }
 }
