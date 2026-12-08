@@ -1049,7 +1049,7 @@ private val PERMISSION_EXPLANATIONS = listOf(
     ),
     PermissionExplanation(
         title = "Health Connect",
-        summary = "Only if you want to bring in sleep, steps, heart rate, temperature, or cycle data from your watch or other apps. Asked only when you connect it.",
+        summary = "Only if you want to bring in sleep, steps, heart rate, temperature, or cycle data from your watch or other apps, or copy your periods there. Asked only when you turn it on.",
         icon = Icons.Outlined.FavoriteBorder,
     ),
     PermissionExplanation(

@@ -450,8 +450,9 @@ fun SettingsScreen(
                             "• There are no analytics or tracking SDKs\n" +
                             "• The internet permission is only for partner sync over your local Wi-Fi. " +
                             "It never connects to anything outside that network\n" +
-                            "• Your data only leaves the app when you export it or share it with a partner you paired, " +
-                            "and partner updates are encrypted",
+                            "• Your data only leaves the app when you export it, share it with a partner you paired, " +
+                            "or turn on writing periods to Health Connect\n" +
+                            "• Partner updates are encrypted",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -875,7 +876,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.FileUpload,
                 title = "Restore from backup",
-                subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Import day logs from a Solene JSON file",
+                subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Bring back days and settings from a Solene JSON file",
                 badgeShape = MaterialShapes.Cookie9Sided,
                 enabled = !partnerMode,
                 onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },

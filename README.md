@@ -18,7 +18,7 @@ Health Connect is optional. If you allow it, Solene reads vitals like resting he
 
 ### Getting started
 
-On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Solene never asks for gender). Setup takes five short steps in Material 3 Expressive: your last period start, how heavy each day was, your cycle length or a few past cycle lengths, and your usual ovulation timing if you know it. You can also add your name and a photo for the You tab.
+On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Solene never asks for gender). Setup then asks for your last period start, how heavy each day was, your cycle length or a few past cycle lengths, and your usual ovulation timing if you know it. It ends with a look at permissions, screen privacy and partner sharing. You can add your name and a photo later on the You tab.
 
 ### Logging
 
@@ -54,13 +54,13 @@ On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Sol
 
 ### Pregnancy
 
-Pregnancy mode lives in Developer options for now. Turning it on estimates a due date (40 weeks from your last period, which you can change) and pauses cycle predictions and period reminders. It also shows a pregnancy card on Home and adds week labels to the calendar.
+Pregnancy mode lives in Developer options for now. Turning it on estimates a due date (40 weeks from your last period, which you can change) and pauses cycle predictions, period reminders and the evening check. The pill reminder keeps going until you turn it off. It also shows a pregnancy card on Home and adds week labels to the calendar.
 
 The app bundles a short week-by-week guide for your current week. A contraction timer and kick counter both open from the Home card and keep your sessions on the phone. After a pregnancy ends, you pick how it ended, and Home shows an after-birth card for 12 weeks or a gentler loss card for 6.
 
 ### Partner sharing
 
-The person tracking picks "I track my cycle", and their partner picks "I'm supporting my partner". It works for any couple, and gender is never asked. The partner gets a read-only view of whatever the tracker chooses to share, such as cycle day, phase, next period, symptoms and pregnancy week, along with tips on how to help. Only the tracker's phone can set up, change or stop sharing.
+The person tracking picks "I track my cycle", and their partner picks "I'm supporting my partner". It works for any couple, and gender is never asked. The partner gets a read-only view of whatever the tracker chooses to share, such as cycle day, phase, next period, symptoms and pregnancy week, along with tips on how to help. Only the tracker picks what's shared, and either phone can unpair.
 
 Like Syncthing, the two phones pair once by swapping codes and checking a 6-digit safety number. After that, updates are end-to-end encrypted and sent directly between the two phones. They travel over local Wi-Fi or Bluetooth when you're nearby, or as an encrypted code you scan or send through any messenger when you're apart. Sync runs while Solene is open, on app open, after you save a day log, and when you tap Sync now.
 
