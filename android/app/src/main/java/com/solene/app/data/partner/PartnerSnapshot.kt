@@ -63,7 +63,7 @@ enum class ShareField(val key: String, val default: Boolean, val label: String) 
     ON_PERIOD("partner_share_on_period", true, "Whether you're on your period"),
     FERTILE_WINDOW("partner_share_fertile_window", false, "Fertile window"),
     SYMPTOMS("partner_share_symptoms", false, "Today's symptoms"),
-    PREGNANCY("partner_share_pregnancy", true, "Pregnancy week"),
+    PREGNANCY("partner_share_pregnancy", false, "Pregnancy week"),
 }
 
 object PartnerSnapshotBuilder {

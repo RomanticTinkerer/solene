@@ -91,6 +91,8 @@ class PartnerCryptoTest {
         val pregnant = PartnerSnapshotBuilder.build(now, null, null, null, null, 20, setOf(ShareField.PREGNANCY))
         assertEquals(20, pregnant?.week)
         assertNull(PartnerSnapshotBuilder.build(now, null, null, null, null, 20, emptySet()))
+        assertTrue(ShareField.ON_PERIOD in PartnerSettings().shared)
+        assertFalse(ShareField.PREGNANCY in PartnerSettings().shared)
     }
 
     @Test
