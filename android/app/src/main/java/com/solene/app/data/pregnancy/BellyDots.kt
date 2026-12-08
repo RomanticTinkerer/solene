@@ -127,16 +127,17 @@ object BellyDots {
     }
 
     /**
-     * Packed outward normal (x, z) for every dot in [points], from its neighbours on the same ring.
-     * There's no tilt, so the y part never matters for which way a dot faces.
+     * Packed outward normal (x, z) for every dot in [points], from the dots a few steps either side on the
+     * same ring, so the domes' blends don't make it jitter. There's no tilt, so the y part never matters
+     * for which way a dot faces.
      */
     fun shellNormals(points: FloatArray): FloatArray {
         val count = points.size / 3
         val out = FloatArray(count * 2)
         for (i in 0 until count) {
             val p = i % POINTS_PER_RING
-            val a = if (p > 0) i - 1 else i
-            val b = if (p < POINTS_PER_RING - 1) i + 1 else i
+            val a = i - minOf(p, NORMAL_SPAN)
+            val b = i + minOf(POINTS_PER_RING - 1 - p, NORMAL_SPAN)
             val tx = points[b * 3] - points[a * 3]
             val tz = points[b * 3 + 2] - points[a * 3 + 2]
             val length = hypot(tx, tz).takeIf { it > 0f } ?: 1f
