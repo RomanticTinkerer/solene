@@ -350,7 +350,7 @@ private fun SoleneApp(
         }
         LaunchedEffect(PartnerInbox.pending, isOnboardingCompleted) {
             if (PartnerInbox.pending != null && isOnboardingCompleted == true) {
-                navController.navigate(SoleneRoutes.PARTNER) { launchSingleTop = true }
+                navController.navigate(SoleneRoutes.partner()) { launchSingleTop = true }
             }
         }
     }

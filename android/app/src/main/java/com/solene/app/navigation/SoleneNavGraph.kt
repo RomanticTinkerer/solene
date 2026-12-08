@@ -46,10 +46,12 @@ object SoleneRoutes {
     const val KICK_COUNTER = "kick_counter"
     const val BELLY = "belly"
     const val APPEARANCE = "appearance"
-    const val PARTNER = "partner"
+    const val PARTNER_FOCUS_ARG = "focusPairing"
+    const val PARTNER = "partner?$PARTNER_FOCUS_ARG={$PARTNER_FOCUS_ARG}"
 
     fun log(date: LocalDate) = "log/$date"
     fun article(id: String) = "article/${Uri.encode(id)}"
+    fun partner(focusPairing: Boolean = false) = "partner?$PARTNER_FOCUS_ARG=$focusPairing"
 }
 
 @Composable
@@ -59,7 +61,9 @@ fun SoleneNavGraph(
     partner: PartnerSettings,
     modifier: Modifier = Modifier,
 ) {
-    val openPartner = { navController.navigate(SoleneRoutes.PARTNER) { launchSingleTop = true } }
+    val openPartner: (Boolean) -> Unit = { focusPairing ->
+        navController.navigate(SoleneRoutes.partner(focusPairing)) { launchSingleTop = true }
+    }
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -71,14 +75,14 @@ fun SoleneNavGraph(
                     navController.navigate(SoleneRoutes.HOME) {
                         popUpTo(SoleneRoutes.ONBOARDING) { inclusive = true }
                     }
-                    if (openPartnerAfter) openPartner()
+                    if (openPartnerAfter) openPartner(true)
                 },
             )
         }
 
         composable(SoleneRoutes.HOME) {
             if (partner.role == PartnerRole.PARTNER) {
-                PartnerHomeScreen(onOpenPartner = openPartner)
+                PartnerHomeScreen(onOpenPartner = { openPartner(false) })
             } else {
                 HomeScreen(
                     onLogDay = { navController.navigate(SoleneRoutes.log(it)) },
@@ -86,7 +90,7 @@ fun SoleneNavGraph(
                     onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
                     onOpenBelly = { navController.navigate(SoleneRoutes.BELLY) },
                     sharedWith = partner.partnerLabel.takeIf { partner.paired },
-                    onOpenPartner = openPartner,
+                    onOpenPartner = { openPartner(false) },
                 )
             }
         }
@@ -113,7 +117,7 @@ fun SoleneNavGraph(
         composable(SoleneRoutes.YOU) {
             YouScreen(
                 onOpenLibrary = { navController.navigate(SoleneRoutes.LIBRARY) },
-                onOpenPartner = openPartner,
+                onOpenPartner = { openPartner(false) },
                 partnerMode = partner.role == PartnerRole.PARTNER,
             )
         }
@@ -146,12 +150,22 @@ fun SoleneNavGraph(
         composable(SoleneRoutes.SETTINGS) {
             SettingsScreen(
                 onOpenAppearance = { navController.navigate(SoleneRoutes.APPEARANCE) },
-                onOpenPartner = openPartner,
+                onOpenPartner = { openPartner(false) },
             )
         }
 
-        composable(SoleneRoutes.PARTNER) {
-            PartnerScreen()
+        composable(
+            route = SoleneRoutes.PARTNER,
+            arguments = listOf(
+                navArgument(SoleneRoutes.PARTNER_FOCUS_ARG) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+            ),
+        ) { backStackEntry ->
+            PartnerScreen(
+                focusPairing = backStackEntry.arguments?.getBoolean(SoleneRoutes.PARTNER_FOCUS_ARG) == true,
+            )
         }
 
         composable(SoleneRoutes.APPEARANCE) {

@@ -126,8 +126,13 @@ private const val DisabledAlpha = 0.38f
  * to 28dp corners, so the first and last rows get the big corners whatever rows show.
  */
 @Composable
-fun SettingsSection(title: String, tone: Tone, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+fun SettingsSection(
+    title: String,
+    tone: Tone,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,

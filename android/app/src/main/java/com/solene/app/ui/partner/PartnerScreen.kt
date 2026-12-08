@@ -41,12 +41,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +72,7 @@ import com.solene.app.ui.settings.Tone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /** The "Partner mode" switch, shared by Settings and the Partner screen. */
 @Composable
@@ -91,12 +95,18 @@ fun PartnerModeRow(role: PartnerRole, onChange: (Boolean) -> Unit) {
 /** Pairing, what's shared, and adding codes. Both roles use it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
+fun PartnerScreen(
+    focusPairing: Boolean = false,
+    viewModel: PartnerViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings = state.settings
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+    var pairingSectionTop by remember { mutableIntStateOf(-1) }
+    var didFocusPairing by rememberSaveable { mutableStateOf(false) }
     var showMyCode by rememberSaveable { mutableStateOf(false) }
     var confirmUnpair by rememberSaveable { mutableStateOf(false) }
 
@@ -218,10 +228,17 @@ fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
 
     if (!state.loaded) return
 
+    LaunchedEffect(focusPairing, state.loaded, pairingSectionTop) {
+        if (focusPairing && !didFocusPairing && pairingSectionTop >= 0) {
+            didFocusPairing = true
+            scrollState.scrollTo(pairingSectionTop)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
@@ -229,7 +246,11 @@ fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
             PartnerModeRow(settings.role) { viewModel.setPartnerMode(it) }
         }
 
-        SettingsSection(title = "Pairing", tone = Tone.Primary) {
+        SettingsSection(
+            title = "Pairing",
+            tone = Tone.Primary,
+            modifier = Modifier.onGloballyPositioned { pairingSectionTop = it.positionInParent().y.roundToInt() },
+        ) {
             var name by rememberSaveable { mutableStateOf(settings.myName) }
             SettingsRow(
                 icon = Icons.Outlined.Badge,
