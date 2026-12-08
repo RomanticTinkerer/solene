@@ -1,20 +1,19 @@
 package com.solene.app.ui.pregnancy
 
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -24,16 +23,22 @@ import androidx.compose.ui.semantics.semantics
 import com.solene.app.data.pregnancy.BellyDots
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.ui.components.animationsEnabled
+import kotlin.math.PI
+import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val DEFAULT_YAW = 0.7f // about 40 degrees, so the belly shows in profile
-private const val SWAY = 0.12f
+private const val MAX_YAW = 1.45f // about 83 degrees each side, so the back never shows
+private const val SWAY_PERIOD_SECONDS = 16f
+private const val TWO_PI = (2.0 * PI).toFloat()
+private const val SWAY_SPEED = TWO_PI / SWAY_PERIOD_SECONDS
+private const val DRAG_SENSITIVITY = 0.01f
 private const val CAMERA_DISTANCE = 3f
-private const val VIEW_EXTENT = 1.3f
+private const val VIEW_EXTENT = 1.38f
 
-/** A dot-matrix torso at [week]. Drag sideways to turn it. */
+/** A dot-matrix bump at [week]. Drag sideways to turn it. */
 @Composable
 fun BellyDotMatrix(
     week: Int,
@@ -47,29 +52,51 @@ fun BellyDotMatrix(
     val count = points.size / 3
     val order = remember(count) { LongArray(count) }
     val screen = remember(count) { FloatArray(count * 3) }
-    var dragYaw by remember { mutableFloatStateOf(0f) }
-    val sway = if (animationsEnabled()) {
-        rememberInfiniteTransition(label = "bellySway").animateFloat(
-            initialValue = -SWAY,
-            targetValue = SWAY,
-            animationSpec = infiniteRepeatable(tween(6000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "bellySwayAngle",
-        )
-    } else {
-        null
+    val animate = animationsEnabled()
+    var yaw by remember { mutableFloatStateOf(DEFAULT_YAW) }
+    var phase by remember { mutableFloatStateOf(asin((DEFAULT_YAW / MAX_YAW).coerceIn(-1f, 1f))) }
+    var dragging by remember { mutableStateOf(false) }
+    var movingForward by remember { mutableStateOf(true) }
+
+    LaunchedEffect(animate, dragging) {
+        if (!animate || dragging) return@LaunchedEffect
+        var lastNanos = 0L
+        while (true) {
+            withFrameNanos { now ->
+                if (dragging) return@withFrameNanos
+                if (lastNanos != 0L) {
+                    val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                    phase = (phase + dt * SWAY_SPEED) % TWO_PI
+                    yaw = MAX_YAW * sin(phase)
+                }
+                lastNanos = now
+            }
+        }
     }
 
     Canvas(
         modifier
             .semantics { contentDescription = "Illustration of a pregnant torso at week ${target.roundToInt()}" }
             .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, dragAmount ->
+                val finishDrag = {
+                    val base = asin((yaw / MAX_YAW).coerceIn(-1f, 1f))
+                    phase = if (movingForward) base else PI.toFloat() - base
+                    dragging = false
+                }
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        movingForward = cos(phase) >= 0f
+                        dragging = true
+                    },
+                    onDragEnd = finishDrag,
+                    onDragCancel = finishDrag,
+                ) { change, dragAmount ->
                     change.consume()
-                    dragYaw += dragAmount * 0.01f
+                    if (dragAmount != 0f) movingForward = dragAmount > 0f
+                    yaw = (yaw + dragAmount * DRAG_SENSITIVITY).coerceIn(-MAX_YAW, MAX_YAW)
                 }
             },
     ) {
-        val yaw = DEFAULT_YAW + dragYaw + (sway?.value ?: 0f)
         val c = cos(yaw)
         val s = sin(yaw)
         val scale = size.minDimension / VIEW_EXTENT
@@ -95,7 +122,7 @@ fun BellyDotMatrix(
                 color = color,
                 radius = baseRadius * (0.55f + 0.9f * near),
                 center = Offset(screen[i * 3], screen[i * 3 + 1]),
-                alpha = 0.18f + 0.82f * near,
+                alpha = (0.18f + 0.82f * near) * BellyDots.edgeAlpha(i),
             )
         }
     }

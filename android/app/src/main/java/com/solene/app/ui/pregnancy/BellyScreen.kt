@@ -76,7 +76,7 @@ fun BellyScreen(
                     params = state.params,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(0.9f),
+                        .aspectRatio(1f),
                 )
                 Text(
                     text = "A visual guide only. Every pregnancy shows differently.",
