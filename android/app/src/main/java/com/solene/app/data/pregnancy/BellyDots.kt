@@ -4,9 +4,10 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.floor
-import kotlin.math.sign
+import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Scales torso and belly width. A visual choice only, never a measurement. */
 enum class BodyFrame(val label: String, val widthScale: Float) {
@@ -26,25 +27,35 @@ data class BodyParams(
  * x is left/right, y is up, z points forward out of the belly. The figure spans 1 unit vertically.
  */
 object BellyDots {
+    private const val HALF_PI = (PI / 2).toFloat()
     const val MIN_WEEK = 6
     const val MAX_WEEK = 40
     const val MIN_Y = -0.5f
     const val MAX_Y = 0.5f
 
-    private const val RINGS = 50
-    private const val POINTS_PER_RING = 52
+    private const val RINGS = 56
+    private const val POINTS_PER_RING = 60
     private const val EDGE_FADE_RINGS = 5
+    private const val ARC_SAMPLES = 96
+    private const val PROFILE_SAMPLES = 160
+    private const val ROW_BLEND = 0.8f
 
-    // Teardrop bump: fullest slightly below the navel, gentle upper slope, tucked back in before the bottom edge.
-    private const val ABDOMEN_Y = -0.18f
-    private const val ABDOMEN_Z = 0.18f
-    private const val ABDOMEN_WIDTH = 0.29f
-    private const val ABDOMEN_HEIGHT_UP = 0.29f
-    private const val ABDOMEN_HEIGHT_DOWN = 0.165f
-    private const val ABDOMEN_DEPTH = 0.22f
-    private const val MAX_FORWARD = 0.355f
-    private const val SAG = 0.055f
-    private const val SIDE_EXPANSION = 0.36f
+    // The bump is an egg-shaped ellipsoid sitting partly inside the lower abdomen: taller above its
+    // centre than below, narrowing toward the top. Radii are (week 6, week 40) and grow with growth().
+    private const val DOME_Y = -0.17f
+    private const val DOME_SAG = 0.04f
+    private const val DOME_Z = -0.04f
+    private const val DOME_RX_START = 0.17f
+    private const val DOME_RX_END = 0.29f
+    private const val DOME_RY_UP_START = 0.20f
+    private const val DOME_RY_UP_END = 0.40f
+    private const val DOME_RY_DOWN_START = 0.14f
+    private const val DOME_RY_DOWN_END = 0.255f
+    private const val DOME_RZ_START = 0.15f
+    private const val DOME_RZ_END = 0.49f
+    private const val DOME_TOP_TAPER = 0.35f
+    private const val BLEND = 0.1f
+    private const val SIDE_EXPANSION = 0.07f
 
     // Silhouette from lower abdomen (0, top of pubic area) to just above the bust (1):
     // t, half width, front depth, back depth.
@@ -61,7 +72,7 @@ object BellyDots {
 
     fun weekT(week: Float): Float = ((week - MIN_WEEK) / (MAX_WEEK - MIN_WEEK)).coerceIn(0f, 1f)
 
-    fun growth(week: Float): Float = 1f / (1f + exp(-8f * (weekT(week) - 0.55f)))
+    fun growth(week: Float): Float = 1f / (1f + exp(-6.5f * (weekT(week) - 0.5f)))
 
     fun heightScale(heightCm: Int?): Float = ((heightCm ?: 165) / 165f).coerceIn(0.9f, 1.1f)
 
@@ -88,53 +99,127 @@ object BellyDots {
         val bodyScale = bmiVisualScale(params.heightCm, params.weightKg)
         val widthScale = bodyScale * params.frame.widthScale
         val g = growth(week)
-        val aw = ABDOMEN_WIDTH * params.frame.widthScale * bodyScale
+        val cy = (DOME_Y - DOME_SAG * g * g) * heightScale
+        val rx = lerp(DOME_RX_START, DOME_RX_END, g) * widthScale
+        val ryUp = lerp(DOME_RY_UP_START, DOME_RY_UP_END, g) * heightScale
+        val ryDown = lerp(DOME_RY_DOWN_START, DOME_RY_DOWN_END, g) * heightScale
+        val rz = lerp(DOME_RZ_START, DOME_RZ_END, g) * bodyScale
+        val cz = DOME_Z * bodyScale
+        val blend = BLEND * bodyScale
+        val minY = MIN_Y * heightScale
+        val maxY = MAX_Y * heightScale
+        val hit = FloatArray(2)
+
+        // Front torso point at this angle and height, pushed out to the dome where the dome is in front.
+        // The smooth max fuses the two without a crease, and outside the dome's footprint nothing moves.
+        fun surface(angle: Float, y: Float) {
+            val t = ((y / heightScale - MIN_Y) / (MAX_Y - MIN_Y)).coerceIn(0f, 1f)
+            val (halfWidth, frontDepth, _) = silhouette(t)
+            val s = sin(angle)
+            var x = halfWidth * widthScale * cos(angle)
+            var z = frontDepth * bodyScale * s + bust(x / widthScale, t, s) * bodyScale
+            val dy = (y - cy) / (if (y >= cy) ryUp else ryDown)
+            val above = max(dy, 0f)
+            val dx = x / (rx * (1f - DOME_TOP_TAPER * above * above))
+            val q = 1f - dx * dx - dy * dy
+            if (q > 0f) z = smoothMax(z, cz + rz * sqrt(q), blend)
+            x *= 1f + g * SIDE_EXPANSION * exp(-dy * dy) * smoothstep(s / 0.3f)
+            hit[0] = x
+            hit[1] = z
+        }
+
+        fun profileY(j: Int) = (MIN_Y + (MAX_Y - MIN_Y) * j / PROFILE_SAMPLES) * heightScale
+
+        // Front rows are re-spaced by arc length down the centre line, so the dome's slopes don't open gaps.
+        val profileLength = FloatArray(PROFILE_SAMPLES + 1)
+        surface(HALF_PI, profileY(0))
+        var previousZ = hit[1]
+        for (j in 1..PROFILE_SAMPLES) {
+            surface(HALF_PI, profileY(j))
+            profileLength[j] = profileLength[j - 1] + hypot(profileY(j) - profileY(j - 1), hit[1] - previousZ)
+            previousZ = hit[1]
+        }
+
+        val arcX = FloatArray(ARC_SAMPLES + 1)
+        val arcY = FloatArray(ARC_SAMPLES + 1)
+        val arcZ = FloatArray(ARC_SAMPLES + 1)
+        val arcLength = FloatArray(ARC_SAMPLES + 1)
         val out = FloatArray(RINGS * POINTS_PER_RING * 3)
         var i = 0
+        var row = 0
         for (ring in 0 until RINGS) {
             val t = ring / (RINGS - 1f)
-            val (halfWidth, frontDepth, backDepth) = silhouette(t)
-            val y0 = (MIN_Y + t * (MAX_Y - MIN_Y)) * heightScale
-            // Taper deformation to zero at the bottom cut so the bump finishes inside the figure.
-            val bottom = (t / 0.13f).coerceIn(0f, 1f)
-            val bottomFade = bottom * bottom * (3f - 2f * bottom)
+            val (halfWidth, _, backDepth) = silhouette(t)
+            val y = (MIN_Y + t * (MAX_Y - MIN_Y)) * heightScale
+            val rowTarget = t * profileLength[PROFILE_SAMPLES]
+            row = segment(profileLength, rowTarget, row)
+            val rowY = lerp(profileY(row), profileY(row + 1), fraction(profileLength, row, rowTarget))
+
+            // Dense pass over the front half, then the dots are spaced evenly along it. The row height
+            // fades back to the ring's own height at the sides, so the front meets the untouched back.
+            for (j in 0..ARC_SAMPLES) {
+                val angle = PI.toFloat() * j / ARC_SAMPLES
+                val frontY = y + (rowY - y) * smoothstep(sin(angle) / ROW_BLEND)
+                surface(angle, frontY)
+                arcX[j] = hit[0]
+                arcY[j] = frontY
+                arcZ[j] = hit[1]
+                if (j > 0) {
+                    val dx = arcX[j] - arcX[j - 1]
+                    val dy = arcY[j] - arcY[j - 1]
+                    val dz = arcZ[j] - arcZ[j - 1]
+                    arcLength[j] = arcLength[j - 1] + sqrt(dx * dx + dy * dy + dz * dz)
+                }
+            }
+
             // Every other ring is shifted half a step so the dots sit in a staggered grid.
             val offset = if (ring % 2 == 0) 0f else 0.5f
+            var arc = 0
             for (p in 0 until POINTS_PER_RING) {
                 val angle = 2f * PI.toFloat() * (p + offset) / POINTS_PER_RING
-                val c = cos(angle)
                 val s = sin(angle)
-                val x0 = halfWidth * widthScale * c
-                var z0 = (if (s > 0f) frontDepth else backDepth) * bodyScale * s
-                if (s > 0f) z0 += bust(x0 / widthScale, t, s) * bodyScale
-
-                var x = x0
-                var y = y0
-                var z = z0
-                if (z0 > 0f) {
-                    val relY = y0 - ABDOMEN_Y * heightScale
-                    val heightSpread = (if (relY >= 0f) ABDOMEN_HEIGHT_UP else ABDOMEN_HEIGHT_DOWN) * heightScale
-                    val dy = relY / heightSpread
-                    // Narrower across the upper slope and fuller below, for a rounded teardrop shape.
-                    val widthTaper = (1f - 0.20f * dy.coerceAtLeast(0f)).coerceAtLeast(0.6f)
-                    val dx = x0 / (aw * widthTaper)
-                    val dz = (z0 - ABDOMEN_Z * bodyScale) / (ABDOMEN_DEPTH * bodyScale)
-                    // Fades in over the first few cm in front, so the sides round smoothly and the back never moves.
-                    val front = (z0 / 0.055f).coerceAtMost(1f)
-                    val mask = exp(-dx * dx - dy * dy - dz * dz) *
-                        front * front * (3f - 2f * front) * bottomFade
-                    z += g * MAX_FORWARD * bodyScale * mask
-                    y -= g * g * SAG * heightScale * mask
-                    x += sign(x0) * g * SIDE_EXPANSION * mask * abs(x0)
-                    z += noise(x0 * 2f, y0 * 2f, z0 * 2f) * g * 0.008f * mask
+                if (s > 0f) {
+                    val target = angle / PI.toFloat() * arcLength[ARC_SAMPLES]
+                    arc = segment(arcLength, target, arc)
+                    val u = fraction(arcLength, arc, target)
+                    out[i++] = lerp(arcX[arc], arcX[arc + 1], u)
+                    out[i++] = lerp(arcY[arc], arcY[arc + 1], u).coerceIn(minY, maxY)
+                    out[i++] = lerp(arcZ[arc], arcZ[arc + 1], u)
+                } else {
+                    // The back never moves.
+                    out[i++] = halfWidth * widthScale * cos(angle)
+                    out[i++] = y
+                    out[i++] = backDepth * bodyScale * s
                 }
-                out[i++] = x
-                out[i++] = y
-                out[i++] = z
             }
         }
         return out
     }
+
+    /** Index of the table segment holding [target], searching forward from [from]. */
+    private fun segment(cumulative: FloatArray, target: Float, from: Int): Int {
+        var j = from
+        while (j < cumulative.size - 2 && cumulative[j + 1] < target) j++
+        return j
+    }
+
+    private fun fraction(cumulative: FloatArray, j: Int, target: Float): Float {
+        val length = cumulative[j + 1] - cumulative[j]
+        return if (length > 0f) ((target - cumulative[j]) / length).coerceIn(0f, 1f) else 0f
+    }
+
+    /** Polynomial smooth max: equal to max(a, b) once they differ by more than [k]. */
+    private fun smoothMax(a: Float, b: Float, k: Float): Float {
+        val h = max(k - abs(a - b), 0f) / k
+        return max(a, b) + h * h * k * 0.25f
+    }
+
+    private fun smoothstep(v: Float): Float {
+        val c = v.coerceIn(0f, 1f)
+        return c * c * (3f - 2f * c)
+    }
+
+    private fun lerp(a: Float, b: Float, u: Float): Float = a + (b - a) * u
 
     private fun silhouette(t: Float): Triple<Float, Float, Float> {
         val upper = profile.indexOfFirst { it[0] >= t }.coerceAtLeast(1)
@@ -162,12 +247,6 @@ object BellyDots {
         val raw = exp(-dt * dt) * (exp(-left * left) + exp(-right * right))
         val softDome = raw / (1f + 0.18f * raw)
         return 0.145f * softDome * frontFade
-    }
-
-    /** Stable hash noise in -1..1. */
-    private fun noise(x: Float, y: Float, z: Float): Float {
-        val v = sin(x * 12.9898f + y * 78.233f + z * 37.719f) * 43758.547f
-        return (v - floor(v)) * 2f - 1f
     }
 
     private fun catmullRom(p0: Float, p1: Float, p2: Float, p3: Float, u: Float): Float {

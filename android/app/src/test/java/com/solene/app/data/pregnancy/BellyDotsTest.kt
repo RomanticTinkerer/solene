@@ -3,6 +3,7 @@ package com.solene.app.data.pregnancy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class BellyDotsTest {
 
@@ -52,6 +53,16 @@ class BellyDotsTest {
             val y = term[i + 1]
             assertTrue("y=$y outside $minY..$maxY", y in minY..maxY)
         }
+    }
+
+    @Test
+    fun termBumpIsRoundAtTheApexNotPeaked() {
+        val term = BellyDots.bellyPoints(40f, params)
+        val centre = (term.indices step 3).filter { term[it + 2] > 0f && term[it + 1] < 0.15f && abs(term[it]) < 0.03f }
+        val apex = centre.maxBy { term[it + 2] }
+        val near = centre.filter { abs(term[it + 1] - term[apex + 1]) <= 0.05f }.map { term[it + 2] }
+        // Within 0.05 of its apex a round dome drops less than 0.015. A cone drops several times that.
+        assertTrue("apex spread ${near.max() - near.min()}", near.max() - near.min() < 0.015f)
     }
 
     @Test
