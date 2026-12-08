@@ -6,6 +6,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -175,10 +177,7 @@ fun SoleneButtonXLarge(
 
 // ─── Wavy Progress Hero ──────────────────────────────────────────────
 
-/**
- * Large hero ring with cycle day info overlay. A plain track with a sine wave
- * drawn on top for the progress, moving along the arc one wavelength per second.
- */
+/** Large hero [WavyProgressRing] with the cycle day in the middle. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CycleProgressRing(
@@ -191,38 +190,12 @@ fun CycleProgressRing(
     textColor: Color = MaterialTheme.colorScheme.primary,
     labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
-    Box(
-        contentAlignment = Alignment.Center,
+    WavyProgressRing(
+        progress = progress,
         modifier = modifier.size(200.dp),
+        color = color,
+        trackColor = trackColor,
     ) {
-        val clamped = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
-        val shown by animateFloatAsState(clamped, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ringProgress")
-        val phase = if (animationsEnabled()) {
-            rememberInfiniteTransition(label = "ringWave").animateFloat(
-                initialValue = 0f,
-                targetValue = (2 * PI).toFloat(),
-                animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
-                label = "ringWavePhase",
-            )
-        } else {
-            null
-        }
-        Canvas(Modifier.fillMaxSize().progressSemantics(clamped)) {
-            val strokeWidth = RING_STROKE.toPx()
-            val amplitude = RING_AMPLITUDE.toPx()
-            val radius = size.minDimension / 2 - strokeWidth / 2 - amplitude
-            drawCircle(trackColor, radius, style = Stroke(strokeWidth))
-            val points = wavyArcPoints(center, radius, amplitude, shown, phase?.value ?: 0f, RING_WAVES, 360f / RING_WAVES)
-            if (points.size >= 2) {
-                val path = Path().apply {
-                    moveTo(points[0].x, points[0].y)
-                    for (i in 1 until points.size) lineTo(points[i].x, points[i].y)
-                    if (shown >= 1f) close()
-                }
-                drawPath(path, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
-        }
-
         // Center content: the square that fits inside the ring, so big font sizes shrink instead of spilling.
         Column(
             modifier = Modifier.fillMaxSize(0.62f),
@@ -248,6 +221,58 @@ fun CycleProgressRing(
                 color = labelColor,
             )
         }
+    }
+}
+
+/**
+ * A plain circular track with a sine wave drawn on top for [progress], moving along the
+ * arc one wavelength per second and holding still when animations are off. [content]
+ * sits centred inside. [stateDescription] replaces the percentage screen readers announce.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun WavyProgressRing(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    stateDescription: String? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier) {
+        val clamped = if (progress.isNaN()) 0f else progress.coerceIn(0f, 1f)
+        val shown by animateFloatAsState(clamped, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "ringProgress")
+        val phase = if (animationsEnabled()) {
+            rememberInfiniteTransition(label = "ringWave").animateFloat(
+                initialValue = 0f,
+                targetValue = (2 * PI).toFloat(),
+                animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+                label = "ringWavePhase",
+            )
+        } else {
+            null
+        }
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .progressSemantics(clamped)
+                .then(if (stateDescription != null) Modifier.semantics { this.stateDescription = stateDescription } else Modifier),
+        ) {
+            val strokeWidth = RING_STROKE.toPx()
+            val amplitude = RING_AMPLITUDE.toPx()
+            val radius = size.minDimension / 2 - strokeWidth / 2 - amplitude
+            drawCircle(trackColor, radius, style = Stroke(strokeWidth))
+            val points = wavyArcPoints(center, radius, amplitude, shown, phase?.value ?: 0f, RING_WAVES, 360f / RING_WAVES)
+            if (points.size >= 2) {
+                val path = Path().apply {
+                    moveTo(points[0].x, points[0].y)
+                    for (i in 1 until points.size) lineTo(points[i].x, points[i].y)
+                    if (shown >= 1f) close()
+                }
+                drawPath(path, color, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        content()
     }
 }
 
