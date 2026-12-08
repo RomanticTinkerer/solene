@@ -8,7 +8,14 @@ class BellyDotsTest {
 
     private val params = BodyParams()
 
-    private fun maxZ(points: FloatArray) = (2 until points.size step 3).maxOf { points[it] }
+    // Belly region sits below the bust so we measure belly growth rather than bust depth.
+    private fun maxBellyZ(points: FloatArray): Float {
+        var max = Float.NEGATIVE_INFINITY
+        for (i in points.indices step 3) {
+            if (points[i + 1] < 0.15f && points[i + 2] > max) max = points[i + 2]
+        }
+        return max
+    }
 
     @Test
     fun growthIsTinyEarlyAndNearlyFullAtTerm() {
@@ -18,7 +25,7 @@ class BellyDotsTest {
 
     @Test
     fun bellyOnlyGrowsForwardAcrossWeeks() {
-        val depths = listOf(6f, 20f, 32f, 40f).map { maxZ(BellyDots.bellyPoints(it, params)) }
+        val depths = listOf(6f, 20f, 32f, 40f).map { maxBellyZ(BellyDots.bellyPoints(it, params)) }
         depths.zipWithNext().forEach { (earlier, later) -> assertTrue("$earlier then $later", later >= earlier) }
     }
 
@@ -32,6 +39,18 @@ class BellyDotsTest {
                 assertEquals(early[i + 1], term[i + 1], 0f)
                 assertEquals(early[i + 2], term[i + 2], 0f)
             }
+        }
+    }
+
+    @Test
+    fun allPointsStayWithinCropBoundsAtTerm() {
+        val term = BellyDots.bellyPoints(40f, params)
+        val scale = BellyDots.heightScale(params.heightCm)
+        val minY = BellyDots.MIN_Y * scale
+        val maxY = BellyDots.MAX_Y * scale
+        for (i in term.indices step 3) {
+            val y = term[i + 1]
+            assertTrue("y=$y outside $minY..$maxY", y in minY..maxY)
         }
     }
 
