@@ -72,8 +72,8 @@ data class OnboardingUiState(
     // Optional ovulation and luteal timing.
     val typicalOvulationDay: Int? = null,
     val typicalLutealLength: Int? = null,
-    // Privacy step: block screenshots, screen recording and screen sharing by default.
-    val blockScreenshots: Boolean = true,
+    // Privacy step: screen blocking starts off so screenshots work, and the user can turn it on.
+    val blockScreenshots: Boolean = false,
     // Tracker optional step: false leaves sharing off ("Maybe later" default).
     val shareWithPartnerNow: Boolean = false,
     // True when any reminder is already turned on (e.g. re-running onboarding from settings).
@@ -247,7 +247,7 @@ class OnboardingViewModel @Inject constructor(
             OnboardingStep.PRIVACY -> {
                 _uiState.update {
                     it.copy(
-                        blockScreenshots = true,
+                        blockScreenshots = false,
                         currentPage = (it.currentPage + 1).coerceAtMost(it.totalPages - 1),
                         validationMessage = null,
                     )

@@ -20,7 +20,7 @@ class UserPreferencesHideAppContentTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun defaultsToTrueWhenUnsetAndUpdatesOnToggle() = runBlocking {
+    fun screenshotsAllowedByDefaultAndHideTogglesWork() = runBlocking {
         val dir = tempFolder.newFolder("hide_app_content_prefs")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
@@ -31,12 +31,14 @@ class UserPreferencesHideAppContentTest {
             val repo = UserPreferencesRepository(dataStore)
 
             val profile = repo.userProfile.first()
-            assertTrue(profile.hideAppContent)
+            assertFalse(profile.hideAppContent)
+            assertTrue(profile.allowScreenshots)
             assertTrue(profile.discreetNotifications)
             assertTrue(profile.plainAppIcon)
 
             val defaultModel = UserProfile()
-            assertTrue(defaultModel.hideAppContent)
+            assertFalse(defaultModel.hideAppContent)
+            assertTrue(defaultModel.allowScreenshots)
             assertTrue(defaultModel.discreetNotifications)
             assertTrue(defaultModel.plainAppIcon)
 

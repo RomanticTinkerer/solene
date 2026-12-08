@@ -95,8 +95,8 @@ data class UserProfile(
     val developerOptionsEnabled: Boolean = false,
     /** Developer options "today" override; null means the real date. */
     val simulatedDate: LocalDate? = null,
-    val hideAppContent: Boolean = true,
-    val allowScreenshots: Boolean = false,
+    val hideAppContent: Boolean = false,
+    val allowScreenshots: Boolean = true,
     val pregnancyRecords: List<PregnancyRecord> = emptyList(),
     val predictionPolicy: PredictionPolicy = PredictionPolicy.AUTO,
     val plainAppIcon: Boolean = true,
@@ -395,8 +395,8 @@ class UserPreferencesRepository(
             simulatedDate = prefs[PreferenceKeys.SIMULATED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
-            hideAppContent = prefs[PreferenceKeys.HIDE_APP_CONTENT] ?: true,
-            allowScreenshots = prefs[PreferenceKeys.ALLOW_SCREENSHOTS] ?: false,
+            hideAppContent = prefs[PreferenceKeys.HIDE_APP_CONTENT] ?: false,
+            allowScreenshots = prefs[PreferenceKeys.ALLOW_SCREENSHOTS] ?: true,
             pregnancyRecords = prefs.decodeJsonOrNull<List<PregnancyRecord>>(PreferenceKeys.PREGNANCY_RECORDS).orEmpty(),
             predictionPolicy = prefs[PreferenceKeys.PREDICTION_POLICY].toEnumOrNull<PredictionPolicy>()
                 ?: PredictionPolicy.AUTO,
