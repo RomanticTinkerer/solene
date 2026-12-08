@@ -1203,8 +1203,12 @@ internal suspend fun restoreBackupSettings(
                 prefs[PreferenceKeys.THEME_CONTRAST] = it.name
             }
             appearance.pureBlack?.let { prefs[PreferenceKeys.PURE_BLACK] = it }
-            appearance.seed?.let { prefs[PreferenceKeys.THEME_SEED] = it }
-            appearance.preset?.toEnumIgnoreCase<ThemePreset>()?.let { prefs[PreferenceKeys.THEME_PRESET] = it.name }
+            // The export leaves out a seed or theme that wasn't set, so missing means none.
+            // A theme this version doesn't know leaves the current one alone.
+            if (appearance.seed == null) prefs.remove(PreferenceKeys.THEME_SEED)
+            else prefs[PreferenceKeys.THEME_SEED] = appearance.seed
+            if (appearance.preset == null) prefs.remove(PreferenceKeys.THEME_PRESET)
+            else appearance.preset.toEnumIgnoreCase<ThemePreset>()?.let { prefs[PreferenceKeys.THEME_PRESET] = it.name }
             appearance.custom?.let { prefs[PreferenceKeys.CUSTOM_PALETTE] = plainPrefsJson.encodeToString(it) }
             appearance.shapeColor?.toEnumIgnoreCase<ShapeColor>()?.let {
                 prefs[PreferenceKeys.SHAPE_COLOR] = it.name
