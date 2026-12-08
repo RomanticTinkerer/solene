@@ -8,7 +8,6 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.data.datastore.partnerHeadsUpDiscreet
-import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.datastore.partnerHeadsUpTarget
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
@@ -18,7 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
@@ -48,7 +50,9 @@ class ReminderScheduler @Inject constructor(
     fun start() {
         notifications.createChannels()
         scope.launch {
-            cycleRepository.updates.collectLatest { reschedule() }
+            // A role change leaves the cycle data alone, so it has to trigger a reschedule itself.
+            combine(cycleRepository.updates, partnerStore.settings.map { it.role }.distinctUntilChanged()) { _, _ -> }
+                .collectLatest { reschedule() }
         }
     }
 
@@ -56,7 +60,7 @@ class ReminderScheduler @Inject constructor(
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
         val time = ReminderTime.parse(profile.reminderTime)
-        val active = ReminderSchedule.remindersActive(profile)
+        val active = ReminderSchedule.remindersActive(profile, partnerStore.settings.first().role)
 
         setAlarm(
             ACTION_DAILY,
@@ -135,10 +139,7 @@ class ReminderScheduler @Inject constructor(
             }
             return
         }
-        if (!ReminderSchedule.remindersActive(profile)) return
-        // Partner mode hides the reminder switches, so this phone's own reminders stay quiet.
-        // Checked here and not when scheduling, so they resume as soon as partner mode is off.
-        if (partnerStore.settings.first().role == PartnerRole.PARTNER) return
+        if (!ReminderSchedule.remindersActive(profile, partnerStore.settings.first().role)) return
         when (action) {
             ACTION_DAILY -> {
                 val alreadyLogged = cycleRepository.getTodayCycleDay()?.hasData() == true

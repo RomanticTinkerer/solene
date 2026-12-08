@@ -1,6 +1,7 @@
 package com.solene.app.notifications
 
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.partner.PartnerRole
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -11,9 +12,12 @@ import java.util.Locale
 object ReminderSchedule {
     const val PERIOD_REMINDER_DAYS_BEFORE = 3L
 
-    /** Real alarms stay off before onboarding and while a simulated date is set. */
-    fun remindersActive(profile: UserProfile): Boolean =
-        profile.onboardingCompleted && profile.simulatedDate == null
+    /**
+     * Real alarms stay off before onboarding, while a simulated date is set, and in partner
+     * mode, which hides the reminder switches and has no logging of its own.
+     */
+    fun remindersActive(profile: UserProfile, role: PartnerRole = PartnerRole.TRACKER): Boolean =
+        profile.onboardingCompleted && profile.simulatedDate == null && role != PartnerRole.PARTNER
 
     /** The next time-of-day [time] strictly after [now]. */
     fun nextDaily(now: ZonedDateTime, time: LocalTime): ZonedDateTime {

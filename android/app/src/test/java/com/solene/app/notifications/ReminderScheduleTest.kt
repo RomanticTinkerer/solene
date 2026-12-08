@@ -1,6 +1,7 @@
 package com.solene.app.notifications
 
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.partner.PartnerRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -124,5 +125,6 @@ class ReminderScheduleTest {
         assertFalse(ReminderSchedule.remindersActive(profile.copy(simulatedDate = LocalDate.of(2027, 1, 1))))
         assertTrue(ReminderSchedule.remindersActive(profile.copy(simulatedDate = null)))
         assertFalse(ReminderSchedule.remindersActive(UserProfile()))
+        assertFalse(ReminderSchedule.remindersActive(profile, PartnerRole.PARTNER))
     }
 }
