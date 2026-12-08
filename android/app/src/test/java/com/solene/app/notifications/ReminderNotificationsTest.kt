@@ -198,11 +198,13 @@ class ReminderNotificationsTest {
             val full = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = false)
             assertEquals("Time for your pill", full.title)
             assertEquals(expectedText, full.text)
+            assertEquals("Taken", full.pillActionLabel)
             assertFalse(full.includeWellbeingActions)
 
             val discreet = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = true)
             assertEquals("Solene", discreet.title)
             assertEquals("Time to check in", discreet.text)
+            assertEquals("Done", discreet.pillActionLabel)
             assertFalse(discreet.includeWellbeingActions)
             assertNoSensitiveTerms(discreet)
         }

@@ -705,7 +705,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.NotificationsOff,
                 title = "Discreet notifications",
-                subtitle = "Hide cycle details and symptom buttons in notifications.",
+                subtitle = "Hide cycle details and symptom buttons in notifications, and show neutral text on the widget.",
                 trailing = {
                     SettingsSwitch(
                         checked = uiState.discreetNotifications,

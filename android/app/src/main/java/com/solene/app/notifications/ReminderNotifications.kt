@@ -125,7 +125,7 @@ class ReminderNotifications @Inject constructor(
             notification = builder(CHANNEL_PILL, open)
                 .setContentTitle(copy.title)
                 .setContentText(copy.text)
-                .addAction(0, "Taken", taken)
+                .addAction(0, copy.pillActionLabel ?: "Done", taken)
                 .build(),
         )
     }
@@ -223,6 +223,7 @@ internal data class NotificationCopy(
     val title: String,
     val text: String,
     val includeWellbeingActions: Boolean = false,
+    val pillActionLabel: String? = null,
 )
 
 /** Selects neutral copy when [discreet] is on, or the full reminder text when off. */
@@ -262,9 +263,13 @@ internal fun selectNotificationCopy(
         )
     }
     is ReminderNotificationSpec.Pill -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "Time to check in")
+        NotificationCopy(title = "Solene", text = "Time to check in", pillActionLabel = "Done")
     } else {
-        NotificationCopy(title = "Time for your pill", text = "Pill ${spec.day.number} of ${spec.day.activeDays}")
+        NotificationCopy(
+            title = "Time for your pill",
+            text = "Pill ${spec.day.number} of ${spec.day.activeDays}",
+            pillActionLabel = "Taken",
+        )
     }
     is ReminderNotificationSpec.PartnerHeadsUp -> if (discreet) {
         NotificationCopy(title = "Solene", text = "You have a reminder")
