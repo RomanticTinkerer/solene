@@ -14,7 +14,6 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.PeopleAlt
-import androidx.compose.material.icons.outlined.PregnantWoman
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,14 +34,13 @@ import com.solene.app.ui.components.CycleProgressRing
 import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.HeroBlob
 import com.solene.app.ui.components.ReadMoreLink
-import com.solene.app.ui.components.ShapeIconBadge
 import com.solene.app.ui.theme.contrast
 import com.solene.app.ui.theme.shapeColors
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneWavyLoader
+import com.solene.app.ui.settings.EndPregnancyDialog
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * Home screen — the main dashboard of Solene.
@@ -67,6 +65,7 @@ fun HomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDueDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showEndPregnancy by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -83,6 +82,20 @@ fun HomeScreen(
                     showDueDatePicker = false
                 },
                 onDismiss = { showDueDatePicker = false },
+            )
+        }
+    }
+
+    if (showEndPregnancy && uiState.activePregnancyDueDate != null) {
+        uiState.today?.let { today ->
+            EndPregnancyDialog(
+                today = today,
+                startDate = uiState.activePregnancyStart,
+                onConfirm = { endedDate, hideAfterEnd, outcome ->
+                    viewModel.endPregnancy(endedDate, hideAfterEnd, outcome)
+                    showEndPregnancy = false
+                },
+                onDismiss = { showEndPregnancy = false },
             )
         }
     }
@@ -126,21 +139,18 @@ fun HomeScreen(
 
         val activeDueDate = uiState.activePregnancyDueDate
         if (activeDueDate != null) {
-            PregnancyHomeCard(
-                gestationalAgeText = uiState.gestationalAgeText.orEmpty(),
-                dueDate = activeDueDate,
-                onUpdateDueDate = { showDueDatePicker = true },
-                onOpenKickCounter = onOpenKickCounter,
-                onOpenContractions = onOpenContractions,
+            PregnancyHero(
+                age = uiState.gestationalAge,
+                trimester = uiState.pregnancyTrimester,
+                progress = uiState.pregnancyProgress,
+                daysUntilDue = uiState.daysUntilDue,
+                bodyParams = uiState.bodyParams,
+                onOpenBelly = onOpenBelly,
             )
-            uiState.activePregnancyWeek?.let { PregnancyWeekCard(it, uiState.bodyParams, onOpenBelly) }
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "Due dates are estimates, not medical advice.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+            Spacer(modifier = Modifier.height(28.dp))
+            PregnancyWeekCard(uiState.gestationalAge?.weeks ?: 0)
+            Spacer(modifier = Modifier.height(28.dp))
+            PregnancyTools(onOpenKickCounter, onOpenContractions, onOpenBelly)
         } else {
             // ── Hero: Wavy Circular Progress Ring ──
             if (uiState.cycleLength > 0 && uiState.cycleDayNumber > 0) {
@@ -287,96 +297,14 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-    }
-}
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
-@Composable
-private fun PregnancyHomeCard(
-    gestationalAgeText: String,
-    dueDate: LocalDate,
-    onUpdateDueDate: () -> Unit,
-    onOpenKickCounter: () -> Unit,
-    onOpenContractions: () -> Unit,
-) {
-    val dueDateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-    ElevatedCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(36.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            ShapeIconBadge(
-                icon = Icons.Outlined.PregnantWoman,
-                shape = MaterialShapes.Cookie12Sided.toShape(),
-                container = MaterialTheme.colorScheme.primary,
-                content = MaterialTheme.colorScheme.onPrimary,
-                size = 72.dp,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "Pregnancy",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-            )
+        // Due date, then the way out of pregnancy mode, sit under Log today.
+        if (activeDueDate != null) {
             Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = gestationalAgeText,
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Estimated due date: ${dueDate.format(dueDateFormatter)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            OutlinedButton(
-                onClick = onUpdateDueDate,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) {
-                Text("Update due date")
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-            // Flows onto a second line when a whole word won't fit, so big fonts never cut a label.
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilledTonalButton(
-                    onClick = onOpenKickCounter,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxRowHeight()
-                        .defaultMinSize(minHeight = 48.dp),
-                ) {
-                    Text("Kick counter", textAlign = TextAlign.Center)
-                }
-                FilledTonalButton(
-                    onClick = onOpenContractions,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxRowHeight()
-                        .defaultMinSize(minHeight = 48.dp),
-                ) {
-                    Text("Contraction timer", textAlign = TextAlign.Center)
-                }
-            }
+            PregnancyDueDate(activeDueDate, onUpdateDueDate = { showDueDatePicker = true })
+            Spacer(modifier = Modifier.height(56.dp))
+            EndPregnancySection(onEnd = { showEndPregnancy = true })
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

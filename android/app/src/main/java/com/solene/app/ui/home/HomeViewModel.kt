@@ -40,6 +40,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
 /**
@@ -57,8 +58,15 @@ data class HomeUiState(
     val todayLogged: Boolean = false,
     val eveningCheckIn: WellbeingNotificationCopy? = null,
     val activePregnancyDueDate: LocalDate? = null,
-    val gestationalAgeText: String? = null,
-    val activePregnancyWeek: Int? = null,
+    /** Start of the active pregnancy, so the end dialog can reject an end date before it. */
+    val activePregnancyStart: LocalDate? = null,
+    /** Null while today is before week 0 (a due date more than 40 weeks away). */
+    val gestationalAge: PregnancyDates.GestationalAge? = null,
+    val pregnancyTrimester: Int? = null,
+    /** Share of the 40 weeks gone, 0 to 1. */
+    val pregnancyProgress: Float = 0f,
+    /** Days until the due date; negative once it has passed. */
+    val daysUntilDue: Int? = null,
     val bodyParams: BodyParams = BodyParams(),
     val awaitingPostPregnancyPeriod: Boolean = false,
     val pmsWindowText: String? = null,
@@ -105,11 +113,9 @@ class HomeViewModel @Inject constructor(
         val cycleLength = cycleRepository.getCurrentCycleLength()
         val progress = cycleRepository.getCycleProgress()
         val fertility = cycleRepository.getFertilityStatus()
-        val activePregnancyDueDate = PregnancyDates.parseDate(cycleRepository.getActivePregnancy()?.dueDate)
+        val activePregnancy = cycleRepository.getActivePregnancy()
+        val activePregnancyDueDate = PregnancyDates.parseDate(activePregnancy?.dueDate)
         val gestationalAge = activePregnancyDueDate?.let { PregnancyDates.gestationalAge(it, today) }
-        val gestationalAgeText = activePregnancyDueDate?.let {
-            gestationalAge?.format() ?: "Before week 0"
-        }
         val todayDay = cycleRepository.getTodayCycleDay()
         val profile = userPrefs.userProfile.first()
         val checkTime = ReminderTime.parse(profile.wellbeingCheckTime, ReminderTime.WELLBEING_DEFAULT)
@@ -162,8 +168,13 @@ class HomeViewModel @Inject constructor(
             todayLogged = todayDay?.hasData() == true,
             eveningCheckIn = eveningCheckIn,
             activePregnancyDueDate = activePregnancyDueDate,
-            gestationalAgeText = gestationalAgeText,
-            activePregnancyWeek = gestationalAge?.weeks,
+            activePregnancyStart = PregnancyDates.parseDate(activePregnancy?.lastPeriodDate),
+            gestationalAge = gestationalAge,
+            pregnancyTrimester = gestationalAge?.let { PregnancyDates.trimester(it.weeks) },
+            pregnancyProgress = gestationalAge?.let {
+                ((it.weeks * 7 + it.days) / PregnancyDates.GESTATION_DAYS.toFloat()).coerceIn(0f, 1f)
+            } ?: 0f,
+            daysUntilDue = activePregnancyDueDate?.let { ChronoUnit.DAYS.between(today, it).toInt() },
             bodyParams = BodyParams(profile.heightCm, profile.weightKg, profile.bodyFrame),
             awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
             pmsWindowText = pmsWindowText,
@@ -204,5 +215,9 @@ class HomeViewModel @Inject constructor(
 
     fun updateDueDate(dueDate: LocalDate) {
         cycleRepository.updatePregnancyDueDate(dueDate)
+    }
+
+    fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String?) {
+        viewModelScope.launch { userPrefs.endPregnancy(endedDate, hideAfterEnd, outcome) }
     }
 }
