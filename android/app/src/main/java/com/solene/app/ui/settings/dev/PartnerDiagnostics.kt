@@ -237,6 +237,7 @@ private fun readRadios(context: Context): Radios {
 private fun pushResultText(result: SyncResult): String = when (result) {
     SyncResult.WIFI -> "Sent over Wi-Fi"
     SyncResult.BLUETOOTH -> "Sent over Bluetooth"
+    SyncResult.REJECTED -> "Partner rejected the update. Check the log below."
     SyncResult.UNREACHABLE -> "Couldn't reach your partner. Check the log below."
     SyncResult.NOTHING_TO_SEND -> "Nothing to send yet"
     SyncResult.NOT_PAIRED -> "Not paired"

@@ -1,6 +1,8 @@
 package com.solene.app.data.partner
 
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,5 +20,13 @@ class PartnerSyncLogTest {
 
         PartnerSyncLog.opened(Opened.Error.WRONG_KEY)
         assertEquals("Rejected update: WRONG_KEY", PartnerSyncLog.events.value.last().text)
+
+        runBlocking {
+            val outcome = PartnerSyncLog.push(PartnerTransport.WIFI, 128) { PushOutcome.REJECTED }
+            assertEquals(PushOutcome.REJECTED, outcome)
+        }
+        val wifiLast = PartnerSyncLog.transports.value.getValue(PartnerTransport.WIFI).last!!
+        assertFalse(wifiLast.ok)
+        assertTrue(wifiLast.text.contains("Rejected", ignoreCase = true))
     }
 }

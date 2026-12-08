@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.update
 
 enum class PartnerTransport(val label: String) { WIFI("Wi-Fi"), BLUETOOTH("Bluetooth") }
 
+enum class PushOutcome { SENT, REJECTED, FAILED }
+
 /** [transport] is null for events from the sync loop itself. */
 data class SyncEvent(val atMillis: Long, val transport: PartnerTransport?, val text: String)
 
@@ -45,10 +47,16 @@ object PartnerSyncLog {
     }
 
     /** Wraps one transport push so its outcome and duration land in the log. */
-    suspend fun push(transport: PartnerTransport, bytes: Int, send: suspend () -> Boolean): Boolean {
+    suspend fun push(transport: PartnerTransport, bytes: Int, send: suspend () -> PushOutcome): PushOutcome {
         val start = System.nanoTime()
         event(transport, "Pushing $bytes bytes")
-        return send().also { result(transport, it, if (it) "Sent $bytes bytes, got ack" else "Push failed", start) }
+        return send().also { outcome ->
+            when (outcome) {
+                PushOutcome.SENT -> result(transport, true, "Sent $bytes bytes, got ack", start)
+                PushOutcome.REJECTED -> result(transport, false, "Rejected by partner ($bytes bytes)", start)
+                PushOutcome.FAILED -> result(transport, false, "Push failed", start)
+            }
+        }
     }
 
     fun opened(opened: Opened) =

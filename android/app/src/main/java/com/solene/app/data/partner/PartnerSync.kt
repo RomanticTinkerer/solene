@@ -31,7 +31,7 @@ import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class SyncResult { WIFI, BLUETOOTH, UNREACHABLE, NOTHING_TO_SEND, NOT_PAIRED }
+enum class SyncResult { WIFI, BLUETOOTH, REJECTED, UNREACHABLE, NOTHING_TO_SEND, NOT_PAIRED }
 
 /**
  * Moves sealed snapshots between paired phones while Solene is in the foreground.
@@ -96,13 +96,21 @@ class PartnerSync @Inject constructor(
         val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return SyncResult.NOT_PAIRED
         val payload = runCatching { PartnerCrypto.seal(snapshot, sharedKey) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
         val window = PartnerCrypto.timeWindow(clock.instant())
-        when {
-            only != PartnerTransport.BLUETOOTH &&
-                PartnerSyncLog.push(PartnerTransport.WIFI, payload.size) { wifi.push(sharedKey, payload, timeoutMs = 8_000, window = window) } -> SyncResult.WIFI
-            only != PartnerTransport.WIFI &&
-                PartnerSyncLog.push(PartnerTransport.BLUETOOTH, payload.size) { bluetooth.push(sharedKey, payload, timeoutMs = 12_000, window = window) } -> SyncResult.BLUETOOTH
-            else -> SyncResult.UNREACHABLE
+        if (only != PartnerTransport.BLUETOOTH) {
+            when (PartnerSyncLog.push(PartnerTransport.WIFI, payload.size) { wifi.push(sharedKey, payload, timeoutMs = 8_000, window = window) }) {
+                PushOutcome.SENT -> return SyncResult.WIFI
+                PushOutcome.REJECTED -> return SyncResult.REJECTED
+                PushOutcome.FAILED -> Unit
+            }
         }
+        if (only != PartnerTransport.WIFI) {
+            when (PartnerSyncLog.push(PartnerTransport.BLUETOOTH, payload.size) { bluetooth.push(sharedKey, payload, timeoutMs = 12_000, window = window) }) {
+                PushOutcome.SENT -> return SyncResult.BLUETOOTH
+                PushOutcome.REJECTED -> return SyncResult.REJECTED
+                PushOutcome.FAILED -> Unit
+            }
+        }
+        return SyncResult.UNREACHABLE
     }
 
     /** Pushes once now, then again whenever the snapshot (ignoring its time stamp) changes. */
@@ -115,7 +123,11 @@ class PartnerSync @Inject constructor(
 
     private suspend fun listen() {
         val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return
-        val onReceive: suspend (ByteArray) -> Unit = { PartnerSyncLog.opened(store.receive(String(it, Charsets.UTF_8))) }
+        val onReceive: suspend (ByteArray) -> Boolean = {
+            val opened = store.receive(String(it, Charsets.UTF_8))
+            PartnerSyncLog.opened(opened)
+            opened is Opened.Ok
+        }
         while (currentCoroutineContext().isActive) {
             val window = PartnerCrypto.timeWindow(clock.instant())
             val open = listOfNotNull(

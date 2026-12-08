@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat
 import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerSyncLog
 import com.solene.app.data.partner.PartnerTransport
+import com.solene.app.data.partner.PushOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -140,19 +141,22 @@ class BluetoothPartnerTransport(context: Context) {
 
     /**
      * Scans for the paired peer using [sharedKey] across the current and previous hour windows,
-     * writes [payload] with a 4-byte length prefix, and returns true only after the peer
-     * acknowledges receipt. Never throws for radio or timeout errors.
+     * writes [payload] with a 4-byte length prefix, and returns [PushOutcome.SENT] only after the
+     * peer acknowledges decrypting and storing it. Never throws for radio or timeout errors.
      */
     suspend fun push(
         sharedKey: SecretKey,
         payload: ByteArray,
         timeoutMs: Long = 15_000,
         window: Long = PartnerCrypto.timeWindow(),
-    ): Boolean {
+    ): PushOutcome {
         val keyBytes = sharedKey.encoded
-        if (keyBytes == null || keyBytes.isEmpty() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
-        if (!isAvailable() || !hasPushPermissions()) return false.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Can't push: Bluetooth off or permission missing") }
-        val scanner = bluetoothManager?.adapter?.bluetoothLeScanner ?: return false
+        if (keyBytes == null || keyBytes.isEmpty() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return PushOutcome.FAILED
+        if (!isAvailable() || !hasPushPermissions()) {
+            PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Can't push: Bluetooth off or permission missing")
+            return PushOutcome.FAILED
+        }
+        val scanner = bluetoothManager?.adapter?.bluetoothLeScanner ?: return PushOutcome.FAILED
         val targetUuids = listOf(serviceUuid(sharedKey, window), serviceUuid(sharedKey, window - 1)).distinct()
 
         return withTimeoutOrNull(timeoutMs) {
@@ -162,39 +166,39 @@ class BluetoothPartnerTransport(context: Context) {
                 val device = scanForPeer(scanner, targetUuids) { activeScan = it }
                 activeScan?.let { cb -> runCatching { scanner.stopScan(cb) } }
                 activeScan = null
-                if (device == null) return@withTimeoutOrNull false
+                if (device == null) return@withTimeoutOrNull PushOutcome.FAILED
                 PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Discovered peer")
 
                 val events = Channel<GattEvent>(Channel.UNLIMITED)
-                val ack = CompletableDeferred<Boolean>()
+                val ack = CompletableDeferred<PushOutcome>()
                 val callback = clientGattCallback(events, ack)
                 gatt = device.connectGatt(appContext, false, callback, BluetoothDevice.TRANSPORT_LE)
-                    ?: return@withTimeoutOrNull false
+                    ?: return@withTimeoutOrNull PushOutcome.FAILED
 
-                if (!awaitConnected(events)) return@withTimeoutOrNull false
+                if (!awaitConnected(events)) return@withTimeoutOrNull PushOutcome.FAILED
                 PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Connected")
 
                 val mtu = if (gatt.requestMtu(MAX_MTU)) {
                     val exchanged = withTimeoutOrNull(MTU_TIMEOUT_MS) { awaitMtu(events) }
-                    if (exchanged == -1) return@withTimeoutOrNull false
+                    if (exchanged == -1) return@withTimeoutOrNull PushOutcome.FAILED
                     exchanged ?: DEFAULT_MTU
                 } else {
                     DEFAULT_MTU
                 }
 
-                if (!gatt.discoverServices()) return@withTimeoutOrNull false
-                if (!awaitFlag(events) { it as? GattEvent.Services }) return@withTimeoutOrNull false
+                if (!gatt.discoverServices()) return@withTimeoutOrNull PushOutcome.FAILED
+                if (!awaitFlag(events) { it as? GattEvent.Services }) return@withTimeoutOrNull PushOutcome.FAILED
 
-                val service = targetUuids.firstNotNullOfOrNull { gatt.getService(it) } ?: return@withTimeoutOrNull false
-                val writeChar = service.getCharacteristic(WRITE_CHAR_UUID) ?: return@withTimeoutOrNull false
-                val ackChar = service.getCharacteristic(ACK_CHAR_UUID) ?: return@withTimeoutOrNull false
-                val cccd = ackChar.getDescriptor(CCCD_UUID) ?: return@withTimeoutOrNull false
+                val service = targetUuids.firstNotNullOfOrNull { gatt.getService(it) } ?: return@withTimeoutOrNull PushOutcome.FAILED
+                val writeChar = service.getCharacteristic(WRITE_CHAR_UUID) ?: return@withTimeoutOrNull PushOutcome.FAILED
+                val ackChar = service.getCharacteristic(ACK_CHAR_UUID) ?: return@withTimeoutOrNull PushOutcome.FAILED
+                val cccd = ackChar.getDescriptor(CCCD_UUID) ?: return@withTimeoutOrNull PushOutcome.FAILED
 
-                if (!gatt.setCharacteristicNotification(ackChar, true)) return@withTimeoutOrNull false
+                if (!gatt.setCharacteristicNotification(ackChar, true)) return@withTimeoutOrNull PushOutcome.FAILED
                 if (!writeDescriptorCompat(gatt, cccd, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
-                    return@withTimeoutOrNull false
+                    return@withTimeoutOrNull PushOutcome.FAILED
                 }
-                if (!awaitFlag(events) { it as? GattEvent.Descriptor }) return@withTimeoutOrNull false
+                if (!awaitFlag(events) { it as? GattEvent.Descriptor }) return@withTimeoutOrNull PushOutcome.FAILED
 
                 val frame = framePayload(payload)
                 val chunkSize = (mtu - 3).coerceIn(20, 512)
@@ -202,9 +206,12 @@ class BluetoothPartnerTransport(context: Context) {
                 while (offset < frame.size) {
                     val end = minOf(offset + chunkSize, frame.size)
                     val chunk = frame.copyOfRange(offset, end)
-                    if (!writeCharacteristicCompat(gatt, writeChar, chunk)) return@withTimeoutOrNull false
-                    if (!awaitFlag(events) { it as? GattEvent.Write }) return@withTimeoutOrNull false
-                    if (ack.isCompleted && !ack.await()) return@withTimeoutOrNull false
+                    if (!writeCharacteristicCompat(gatt, writeChar, chunk)) return@withTimeoutOrNull PushOutcome.FAILED
+                    if (!awaitFlag(events) { it as? GattEvent.Write }) return@withTimeoutOrNull PushOutcome.FAILED
+                    if (ack.isCompleted) {
+                        val outcome = ack.await()
+                        if (outcome != PushOutcome.SENT) return@withTimeoutOrNull outcome
+                    }
                     offset = end
                 }
                 PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Sent ${payload.size} bytes in $chunkSize byte chunks, waiting for ack")
@@ -214,7 +221,7 @@ class BluetoothPartnerTransport(context: Context) {
                 throw e
             } catch (e: Exception) {
                 PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Push error: ${e.javaClass.simpleName}")
-                false
+                PushOutcome.FAILED
             } finally {
                 activeScan?.let { cb -> runCatching { scanner.stopScan(cb) } }
                 gatt?.let { g ->
@@ -222,18 +229,18 @@ class BluetoothPartnerTransport(context: Context) {
                     runCatching { g.close() }
                 }
             }
-        } ?: false.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Timed out after $timeoutMs ms") }
+        } ?: PushOutcome.FAILED.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Timed out after $timeoutMs ms") }
     }
 
     /**
      * Starts a BLE GATT server and advertises the rotating service UUID for [sharedKey] and [window]
-     * until the returned [Closeable] is closed. Returns a no-op [Closeable] when unpaired,
-     * BLE is unavailable, or required permissions are missing.
+     * until the returned [Closeable] is closed. Acks only when [onReceive] returns true; sends an
+     * error notification otherwise.
      */
     fun listen(
         sharedKey: SecretKey,
         window: Long = PartnerCrypto.timeWindow(),
-        onReceive: suspend (ByteArray) -> Unit,
+        onReceive: suspend (ByteArray) -> Boolean,
     ): Closeable {
         val keyBytes = sharedKey.encoded
         if (keyBytes == null || keyBytes.isEmpty()) return Closeable { }
@@ -395,15 +402,20 @@ class BluetoothPartnerTransport(context: Context) {
                             runCatching { gattServer?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null) }
                         }
                         serverScope.launch {
-                            val ackByte = try {
+                            val accepted = try {
                                 onReceive(step.payload)
-                                ACK_OK
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (_: Throwable) {
-                                ACK_ERR
+                                false
                             }
-                            PartnerSyncLog.result(PartnerTransport.BLUETOOTH, ackByte == ACK_OK, "Received ${step.payload.size} bytes, ack ${if (ackByte == ACK_OK) "ok" else "error"}", session.startNanos)
+                            val ackByte = if (accepted) ACK_OK else ACK_ERR
+                            PartnerSyncLog.result(
+                                PartnerTransport.BLUETOOTH,
+                                accepted,
+                                if (accepted) "Received ${step.payload.size} bytes, sent ack" else "Rejected ${step.payload.size} bytes, sent reject",
+                                session.startNanos,
+                            )
                             if (notify && !closed.get()) {
                                 notifyAckCompat(gattServer, device, ackChar, ackByte)
                             }
@@ -492,13 +504,13 @@ class BluetoothPartnerTransport(context: Context) {
 
     private fun clientGattCallback(
         events: Channel<GattEvent>,
-        ack: CompletableDeferred<Boolean>,
+        ack: CompletableDeferred<PushOutcome>,
     ) = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
                 events.trySend(GattEvent.Connected)
             } else {
-                ack.complete(false)
+                ack.complete(PushOutcome.FAILED)
                 events.trySend(GattEvent.Disconnected)
             }
         }
@@ -528,18 +540,24 @@ class BluetoothPartnerTransport(context: Context) {
             characteristic: BluetoothGattCharacteristic,
             value: ByteArray,
         ) {
-            if (characteristic.uuid == ACK_CHAR_UUID) {
-                ack.complete(value.firstOrNull() == ACK_OK)
-            }
+            completeAck(ack, characteristic.uuid, value)
         }
 
         @Deprecated("Deprecated in API 33")
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-            if (characteristic.uuid == ACK_CHAR_UUID) {
-                ack.complete(characteristic.value?.firstOrNull() == ACK_OK)
-            }
+            completeAck(ack, characteristic.uuid, characteristic.value)
         }
+    }
+
+    private fun completeAck(ack: CompletableDeferred<PushOutcome>, uuid: UUID, value: ByteArray?) {
+        if (uuid != ACK_CHAR_UUID) return
+        val outcome = when (value?.firstOrNull()) {
+            ACK_OK -> PushOutcome.SENT
+            ACK_ERR -> PushOutcome.REJECTED
+            else -> PushOutcome.FAILED
+        }
+        ack.complete(outcome)
     }
 
     private suspend fun awaitConnected(events: Channel<GattEvent>): Boolean {

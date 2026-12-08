@@ -103,6 +103,7 @@ class PartnerViewModel @Inject constructor(
             message = when (sync.push()) {
                 SyncResult.WIFI -> "Sent over Wi-Fi."
                 SyncResult.BLUETOOTH -> "Sent over Bluetooth."
+                SyncResult.REJECTED -> "$name's phone couldn't accept this update. They may already have it, or you may need to pair again."
                 SyncResult.UNREACHABLE -> "Couldn't reach $name. Make sure Solene is open on their phone, or send a code instead."
                 SyncResult.NOTHING_TO_SEND -> "Log a period first, so there's a cycle day to share."
                 SyncResult.NOT_PAIRED -> "Pair with your partner first."

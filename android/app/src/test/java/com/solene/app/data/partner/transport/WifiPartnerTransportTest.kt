@@ -1,6 +1,7 @@
 package com.solene.app.data.partner.transport
 
 import com.solene.app.data.partner.PartnerCrypto
+import com.solene.app.data.partner.PushOutcome
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -89,7 +90,8 @@ class WifiPartnerTransportTest {
     fun writeFrameAndReadAckRequiresAckByte() {
         val payload = "hello".encodeToByteArray()
         val out = ByteArrayOutputStream()
-        assertTrue(
+        assertEquals(
+            PushOutcome.SENT,
             writeFrameAndReadAck(
                 input = ByteArrayInputStream(byteArrayOf(WifiPartnerTransport.ACK_BYTE.toByte())),
                 output = out,
@@ -98,7 +100,17 @@ class WifiPartnerTransportTest {
         )
         assertArrayEquals(payload, readFrame(ByteArrayInputStream(out.toByteArray())))
 
-        assertFalse(
+        assertEquals(
+            PushOutcome.REJECTED,
+            writeFrameAndReadAck(
+                input = ByteArrayInputStream(byteArrayOf(WifiPartnerTransport.REJECT_BYTE.toByte())),
+                output = ByteArrayOutputStream(),
+                payload = payload
+            )
+        )
+
+        assertEquals(
+            PushOutcome.FAILED,
             writeFrameAndReadAck(
                 input = ByteArrayInputStream(byteArrayOf(0x00)),
                 output = ByteArrayOutputStream(),

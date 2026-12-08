@@ -9,6 +9,7 @@ import androidx.annotation.RequiresApi
 import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerSyncLog
 import com.solene.app.data.partner.PartnerTransport
+import com.solene.app.data.partner.PushOutcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,17 +61,17 @@ class WifiPartnerTransport(context: Context) {
 
     /**
      * Discovers the paired peer over mDNS across the current and previous hour windows, sends [payload]
-     * once over TCP, and waits for a 1-byte ack. Returns false on timeout or any network/NSD failure.
+     * once over TCP, and waits for a 1-byte ack or reject. Returns [PushOutcome.FAILED] on timeout or error.
      */
     suspend fun push(
         sharedKey: SecretKey,
         payload: ByteArray,
         timeoutMs: Long = 15_000,
         window: Long = PartnerCrypto.timeWindow(),
-    ): Boolean {
+    ): PushOutcome {
         val keyBytes = sharedKey.encoded
-        if (keyBytes == null || keyBytes.isEmpty() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
-        val nsdManager = appContext.getSystemService(NsdManager::class.java) ?: return false
+        if (keyBytes == null || keyBytes.isEmpty() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return PushOutcome.FAILED
+        val nsdManager = appContext.getSystemService(NsdManager::class.java) ?: return PushOutcome.FAILED
         val targetNames = listOf(serviceNameFor(sharedKey, window), serviceNameFor(sharedKey, window - 1)).distinct()
 
         return withContext(Dispatchers.IO) {
@@ -78,36 +79,37 @@ class WifiPartnerTransport(context: Context) {
             withTimeoutOrNull(timeoutMs) {
                 try {
                     val peer = resolveWithMulticastLock(nsdManager, targetNames)
-                        ?: return@withTimeoutOrNull false
+                        ?: return@withTimeoutOrNull PushOutcome.FAILED
                     PartnerSyncLog.event(PartnerTransport.WIFI, "Discovered peer on port ${peer.port}")
 
                     for (address in peer.addresses) {
                         val remainingMs = (deadlineNanos - System.nanoTime()) / 1_000_000L
-                        if (remainingMs <= 0L) return@withTimeoutOrNull false
+                        if (remainingMs <= 0L) return@withTimeoutOrNull PushOutcome.FAILED
                         val socketTimeoutMs = remainingMs.coerceAtMost(CONNECTION_TIMEOUT_MS.toLong()).toInt()
-                        if (sendPayload(address, peer.port, payload, socketTimeoutMs)) {
-                            return@withTimeoutOrNull true
+                        when (val outcome = sendPayload(address, peer.port, payload, socketTimeoutMs)) {
+                            PushOutcome.SENT, PushOutcome.REJECTED -> return@withTimeoutOrNull outcome
+                            PushOutcome.FAILED -> Unit
                         }
                     }
-                    false
+                    PushOutcome.FAILED
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     PartnerSyncLog.event(PartnerTransport.WIFI, "Push error: ${e.javaClass.simpleName}")
-                    false
+                    PushOutcome.FAILED
                 }
-            } ?: false.also { PartnerSyncLog.event(PartnerTransport.WIFI, "Timed out after $timeoutMs ms") }
+            } ?: PushOutcome.FAILED.also { PartnerSyncLog.event(PartnerTransport.WIFI, "Timed out after $timeoutMs ms") }
         }
     }
 
     /**
      * Advertises the rotating service name for [sharedKey] and [window] over mDNS on an ephemeral TCP port
-     * and delivers valid payloads to [onReceive]. Does not advertise if [sharedKey] is empty.
+     * and delivers valid payloads to [onReceive]. Acks only when [onReceive] returns true; sends a reject otherwise.
      */
     fun listen(
         sharedKey: SecretKey,
         window: Long = PartnerCrypto.timeWindow(),
-        onReceive: suspend (ByteArray) -> Unit,
+        onReceive: suspend (ByteArray) -> Boolean,
     ): Closeable {
         val keyBytes = sharedKey.encoded
         if (keyBytes == null || keyBytes.isEmpty()) return Closeable {}
@@ -195,13 +197,19 @@ class WifiPartnerTransport(context: Context) {
                         client.soTimeout = CONNECTION_TIMEOUT_MS
                         val payload = readFrame(client.getInputStream())
                             ?: return@launch PartnerSyncLog.result(PartnerTransport.WIFI, false, "Rejected oversized frame", start)
-                        onReceive(payload)
-                        writeAck(client.getOutputStream())
-                        PartnerSyncLog.result(PartnerTransport.WIFI, true, "Received ${payload.size} bytes, sent ack", start)
+                        val accepted = onReceive(payload)
+                        if (accepted) {
+                            writeAck(client.getOutputStream())
+                            PartnerSyncLog.result(PartnerTransport.WIFI, true, "Received ${payload.size} bytes, sent ack", start)
+                        } else {
+                            writeReject(client.getOutputStream())
+                            PartnerSyncLog.result(PartnerTransport.WIFI, false, "Rejected ${payload.size} bytes, sent reject", start)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Throwable) {
                         // Drop malformed, slow, or unaccepted payloads without stopping the listener.
+                        runCatching { writeReject(client.getOutputStream()) }
                         PartnerSyncLog.result(PartnerTransport.WIFI, false, "Receive failed: ${e.javaClass.simpleName}", start)
                     } finally {
                         deadline.cancel()
@@ -387,8 +395,8 @@ class WifiPartnerTransport(context: Context) {
         port: Int,
         payload: ByteArray,
         timeoutMs: Int
-    ): Boolean {
-        if (!isAllowedLocalAddress(address) || port !in 1..65535 || timeoutMs <= 0) return false
+    ): PushOutcome {
+        if (!isAllowedLocalAddress(address) || port !in 1..65535 || timeoutMs <= 0) return PushOutcome.FAILED
         return try {
             Socket().use { socket ->
                 socket.soTimeout = timeoutMs
@@ -397,9 +405,9 @@ class WifiPartnerTransport(context: Context) {
                 writeFrameAndReadAck(socket.getInputStream(), socket.getOutputStream(), payload)
             }
         } catch (_: IOException) {
-            false
+            PushOutcome.FAILED
         } catch (_: SecurityException) {
-            false
+            PushOutcome.FAILED
         }
     }
 
@@ -413,6 +421,7 @@ class WifiPartnerTransport(context: Context) {
         private const val CONNECTION_TIMEOUT_MS = 5_000
         private const val MAX_CONCURRENT_CONNECTIONS = 8
         internal const val ACK_BYTE = 0x06
+        internal const val REJECT_BYTE = 0x15
 
         private val legacyResolveMutex = Mutex()
     }
@@ -454,15 +463,25 @@ internal fun writeAck(output: OutputStream) {
     output.flush()
 }
 
-/** Writes a 4-byte length-prefixed [payload] and returns true only if the receiver sends [ACK_BYTE]. */
+/** Writes the 1-byte rejection response when an envelope cannot be accepted. */
+internal fun writeReject(output: OutputStream) {
+    output.write(WifiPartnerTransport.REJECT_BYTE)
+    output.flush()
+}
+
+/** Writes a 4-byte length-prefixed [payload] and maps the receiver's 1-byte response to [PushOutcome]. */
 internal fun writeFrameAndReadAck(
     input: InputStream,
     output: OutputStream,
     payload: ByteArray
-): Boolean {
+): PushOutcome {
     val dataOut = DataOutputStream(BufferedOutputStream(output))
     dataOut.writeInt(payload.size)
     dataOut.write(payload)
     dataOut.flush()
-    return input.read() == WifiPartnerTransport.ACK_BYTE
+    return when (input.read()) {
+        WifiPartnerTransport.ACK_BYTE -> PushOutcome.SENT
+        WifiPartnerTransport.REJECT_BYTE -> PushOutcome.REJECTED
+        else -> PushOutcome.FAILED
+    }
 }
