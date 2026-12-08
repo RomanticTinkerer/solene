@@ -586,6 +586,7 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(developerOptionsEnabled = false)
         viewModelScope.launch {
             userPrefs.updateDeveloperOptions(false)
+            partnerStore.clearPreview()
         }
     }
 
