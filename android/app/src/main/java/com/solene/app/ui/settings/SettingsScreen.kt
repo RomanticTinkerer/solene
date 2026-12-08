@@ -46,7 +46,6 @@ import com.solene.app.ui.settings.dev.NotificationTester
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.ui.partner.PartnerModeRow
 import com.solene.app.ui.partner.PartnerViewModel
-import com.solene.app.ui.components.SegmentedLabel
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneSplitButton
@@ -80,6 +79,7 @@ import java.time.format.FormatStyle
 fun SettingsScreen(
     onOpenAppearance: () -> Unit = {},
     onOpenPartner: () -> Unit = {},
+    onStartPregnancy: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     partnerViewModel: PartnerViewModel = hiltViewModel(),
 ) {
@@ -458,16 +458,6 @@ fun SettingsScreen(
                     )
                 }
             },
-        )
-    }
-
-    if (uiState.showStartPregnancyDialog) {
-        StartPregnancyDialog(
-            // The setup date goes stale once periods are logged, so the day log comes first.
-            initialLastPeriod = viewModel.currentCycleStart() ?: uiState.lastPeriodDateForStart ?: uiState.today,
-            today = uiState.today,
-            onConfirm = { lastPeriod, due -> viewModel.startPregnancy(lastPeriod, due) },
-            onDismiss = { viewModel.dismissStartPregnancyDialog() },
         )
     }
 
@@ -932,12 +922,14 @@ fun SettingsScreen(
             )
         }
 
-        if (uiState.activePregnancy != null && !uiState.developerOptionsEnabled && !partnerMode) {
+        if (!partnerMode) {
             SettingsSection(title = "Pregnancy", tone = Tone.Cycle) {
                 PregnancySettingsItem(
                     ageText = uiState.activePregnancyAgeText,
                     dueDate = uiState.activePregnancyDueDate,
-                    onToggle = { viewModel.openEndPregnancyDialog() },
+                    onToggle = { checked ->
+                        if (checked) onStartPregnancy() else viewModel.openEndPregnancyDialog()
+                    },
                     onUpdateDueDate = { viewModel.openDueDatePicker() },
                     onEndPregnancy = { viewModel.openEndPregnancyDialog() },
                 )
@@ -993,17 +985,6 @@ fun SettingsScreen(
                     badgeShape = MaterialShapes.Cookie7Sided,
                     enabled = !partnerMode,
                     onClick = { showEditCycleHistory = true },
-                )
-                PregnancySettingsItem(
-                    ageText = uiState.activePregnancyAgeText,
-                    dueDate = uiState.activePregnancyDueDate,
-                    onToggle = { checked ->
-                        if (checked) viewModel.openStartPregnancyDialog()
-                        else viewModel.openEndPregnancyDialog()
-                    },
-                    onUpdateDueDate = { viewModel.openDueDatePicker() },
-                    onEndPregnancy = { viewModel.openEndPregnancyDialog() },
-                    enabled = !partnerMode,
                 )
                 PartnerPreviewRow()
                 PhaseJumpRow(enabled = !partnerMode)
@@ -1063,30 +1044,27 @@ private fun PregnancySettingsItem(
     onToggle: (Boolean) -> Unit,
     onUpdateDueDate: () -> Unit,
     onEndPregnancy: () -> Unit,
-    enabled: Boolean = true,
 ) {
     val active = dueDate != null
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
     SettingsRow(
         icon = Icons.Outlined.ChildCare,
         title = if (active) "Pregnancy mode" else "I'm pregnant",
-        subtitle = when {
-            !enabled -> PARTNER_MODE_DISABLED
-            active -> "${ageText ?: "Active"} · Est. due ${dueDate!!.format(dateFormatter)}"
-            else -> "Pause cycle predictions and period reminders"
+        subtitle = if (active) {
+            "${ageText ?: "Active"} · Est. due ${dueDate!!.format(dateFormatter)}"
+        } else {
+            "Set up pregnancy mode. Cycle predictions and period reminders pause."
         },
         badgeShape = MaterialShapes.Heart,
-        enabled = enabled,
         onClick = { onToggle(!active) },
         trailing = {
             SettingsSwitch(
                 checked = active,
                 onCheckedChange = onToggle,
-                enabled = enabled,
                 modifier = Modifier.semantics { contentDescription = "Pregnancy mode" },
             )
         },
-        below = if (enabled && active) {
+        below = if (active) {
             {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1106,126 +1084,3 @@ private fun PregnancySettingsItem(
     )
 }
 
-private enum class PregnancyStartMode(val label: String) {
-    LAST_PERIOD("Last period"),
-    DUE_DATE("Due date"),
-}
-
-@Composable
-private fun StartPregnancyDialog(
-    initialLastPeriod: LocalDate,
-    today: LocalDate,
-    onConfirm: (lastPeriodDate: LocalDate, dueDate: LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var mode by rememberSaveable { mutableStateOf(PregnancyStartMode.LAST_PERIOD) }
-    var lastPeriodDateIso by rememberSaveable { mutableStateOf(initialLastPeriod.toString()) }
-    var dueDateIso by rememberSaveable { mutableStateOf(PregnancyDates.dueDateFromLastPeriod(initialLastPeriod).toString()) }
-    val lastPeriodDate = LocalDate.parse(lastPeriodDateIso)
-    val dueDate = LocalDate.parse(dueDateIso)
-    var showDatePicker by rememberSaveable { mutableStateOf(false) }
-    val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-
-    if (showDatePicker) {
-        val current = if (mode == PregnancyStartMode.LAST_PERIOD) lastPeriodDate else dueDate
-        SoleneDatePickerDialog(
-            initialDate = current,
-            onDateSelected = { picked ->
-                if (mode == PregnancyStartMode.LAST_PERIOD) {
-                    lastPeriodDateIso = picked.toString()
-                    dueDateIso = PregnancyDates.dueDateFromLastPeriod(picked).toString()
-                } else {
-                    dueDateIso = picked.toString()
-                    lastPeriodDateIso = PregnancyDates.lastPeriodFromDueDate(picked).toString()
-                }
-                showDatePicker = false
-            },
-            onDismiss = { showDatePicker = false },
-        )
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("I'm pregnant") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    PregnancyStartMode.entries.forEachIndexed { index, option ->
-                        SegmentedButton(
-                            selected = mode == option,
-                            onClick = { mode = option },
-                            shape = SegmentedButtonDefaults.itemShape(
-                                index = index,
-                                count = PregnancyStartMode.entries.size,
-                            ),
-                        ) {
-                            SegmentedLabel(option.label, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                }
-                OutlinedCard(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = if (mode == PregnancyStartMode.LAST_PERIOD) {
-                                    "First day of last period"
-                                } else {
-                                    "Estimated due date"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = (if (mode == PregnancyStartMode.LAST_PERIOD) lastPeriodDate else dueDate)
-                                    .format(dateFormatter),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    }
-                }
-                Text(
-                    text = if (mode == PregnancyStartMode.LAST_PERIOD) {
-                        "Estimated due date: ${dueDate.format(dateFormatter)}"
-                    } else {
-                        "Calculated last period: ${lastPeriodDate.format(dateFormatter)}"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                if (lastPeriodDate.isAfter(today)) {
-                    Text(
-                        text = "The last period can't be in the future.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                Text(
-                    text = "Due date is an estimate based on a 280-day (40-week) calculation.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(lastPeriodDate, dueDate) },
-                enabled = !lastPeriodDate.isAfter(today),
-            ) { Text("Start") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        },
-    )
-}

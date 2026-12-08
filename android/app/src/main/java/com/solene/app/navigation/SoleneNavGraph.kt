@@ -165,6 +165,7 @@ fun SoleneNavGraph(
             SettingsScreen(
                 onOpenAppearance = { navController.navigate(SoleneRoutes.APPEARANCE) },
                 onOpenPartner = { openPartner(false) },
+                onStartPregnancy = { navController.navigate(SoleneRoutes.PREGNANCY_START) },
             )
         }
 

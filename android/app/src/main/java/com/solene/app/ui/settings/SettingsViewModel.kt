@@ -140,7 +140,6 @@ data class SettingsUiState(
     val activePregnancyDueDate: LocalDate? = null,
     val lastPeriodDateForStart: LocalDate? = null,
     val priorCycleLengths: List<Int> = emptyList(),
-    val showStartPregnancyDialog: Boolean = false,
     val showDueDatePicker: Boolean = false,
     val showEndPregnancyDialog: Boolean = false,
     // Backup restore
@@ -591,10 +590,6 @@ class SettingsViewModel @Inject constructor(
 
     fun loggedDayCount(): Int = cycleRepository.getLoggedDays().size
 
-    /** Where the current cycle began going by the day log, or null when there isn't one. */
-    fun currentCycleStart(): LocalDate? =
-        cycleRepository.getCurrentCycleDayNumber()?.let { LocalDate.now(clock).minusDays(it - 1L) }
-
     /** Runs a confirmed [DevDataAction]. The confirm dialog has already said what it deletes. */
     internal fun runDevDataAction(action: DevDataAction) {
         viewModelScope.launch {
@@ -616,21 +611,6 @@ class SettingsViewModel @Inject constructor(
                     AppLockSession.attempts.reset()
                 }
             }
-        }
-    }
-
-    fun openStartPregnancyDialog() {
-        _uiState.value = _uiState.value.copy(showStartPregnancyDialog = true)
-    }
-
-    fun dismissStartPregnancyDialog() {
-        _uiState.value = _uiState.value.copy(showStartPregnancyDialog = false)
-    }
-
-    fun startPregnancy(lastPeriodDate: LocalDate, dueDate: LocalDate) {
-        _uiState.value = _uiState.value.copy(showStartPregnancyDialog = false)
-        viewModelScope.launch {
-            userPrefs.startPregnancy(lastPeriodDate, dueDate)
         }
     }
 
