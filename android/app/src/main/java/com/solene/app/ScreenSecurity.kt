@@ -6,3 +6,10 @@ package com.solene.app
  */
 internal fun blockScreenshots(hideAppContent: Boolean, appLockOn: Boolean, allowScreenshots: Boolean): Boolean =
     !allowScreenshots && (hideAppContent || appLockOn)
+
+/** Keeps Hide app content and Allow screenshots in step so toggling either switch takes effect. */
+internal fun privacyFlagsAfterHideToggle(hideAppContent: Boolean, appLockOn: Boolean): Pair<Boolean, Boolean> =
+    hideAppContent to if (hideAppContent) false else !appLockOn
+
+internal fun privacyFlagsAfterAllowToggle(allowScreenshots: Boolean, appLockOn: Boolean): Pair<Boolean, Boolean> =
+    (if (allowScreenshots) false else !appLockOn) to allowScreenshots

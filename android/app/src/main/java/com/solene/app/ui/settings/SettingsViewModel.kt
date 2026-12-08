@@ -5,6 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.materialkolor.PaletteStyle
 import com.solene.app.data.applock.AppLockSession
+import com.solene.app.data.applock.AppLockStore
+import com.solene.app.privacyFlagsAfterAllowToggle
+import com.solene.app.privacyFlagsAfterHideToggle
 import com.solene.app.data.datastore.ColorPacks
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionSession
@@ -362,16 +365,26 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setHideAppContent(enabled: Boolean) {
-        _uiState.value = _uiState.value.copy(hideAppContent = enabled)
         viewModelScope.launch {
-            userPrefs.updateHideAppContent(enabled)
+            val appLockOn = AppLockStore(appContext).settings.first().enabled
+            val (hide, allow) = privacyFlagsAfterHideToggle(enabled, appLockOn)
+            _uiState.value = _uiState.value.copy(hideAppContent = hide, allowScreenshots = allow)
+            userPrefs.editPreferences { prefs ->
+                prefs[PreferenceKeys.HIDE_APP_CONTENT] = hide
+                prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = allow
+            }
         }
     }
 
     fun setAllowScreenshots(enabled: Boolean) {
-        _uiState.value = _uiState.value.copy(allowScreenshots = enabled)
         viewModelScope.launch {
-            userPrefs.updateAllowScreenshots(enabled)
+            val appLockOn = AppLockStore(appContext).settings.first().enabled
+            val (hide, allow) = privacyFlagsAfterAllowToggle(enabled, appLockOn)
+            _uiState.value = _uiState.value.copy(hideAppContent = hide, allowScreenshots = allow)
+            userPrefs.editPreferences { prefs ->
+                prefs[PreferenceKeys.HIDE_APP_CONTENT] = hide
+                prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = allow
+            }
         }
     }
 

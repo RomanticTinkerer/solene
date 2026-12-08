@@ -1,11 +1,15 @@
 package com.solene.app.ui.onboarding
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.blockScreenshots
+import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -125,6 +129,7 @@ class OnboardingViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val partnerStore: PartnerStore,
     private val clock: Clock,
+    @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState(today = LocalDate.now(clock)))
@@ -133,6 +138,7 @@ class OnboardingViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val profile = userPrefs.userProfile.first()
+            val appLockOn = AppLockStore(appContext).settings.first().enabled
             val remindersOn = profile.reminderEnabled ||
                 profile.periodReminderEnabled ||
                 profile.pillReminderEnabled ||
@@ -140,7 +146,7 @@ class OnboardingViewModel @Inject constructor(
             _uiState.update {
                 it.copy(
                     anyReminderEnabled = remindersOn,
-                    blockScreenshots = !profile.allowScreenshots && profile.hideAppContent,
+                    blockScreenshots = blockScreenshots(profile.hideAppContent, appLockOn, profile.allowScreenshots),
                 )
             }
         }
