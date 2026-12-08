@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.materialkolor.PaletteStyle
 import com.solene.app.data.prediction.PredictionPolicy
+import com.solene.app.data.pregnancy.BodyFrame
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
 import com.solene.app.domain.model.BleedingIntensity
@@ -107,6 +108,8 @@ data class UserProfile(
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
     /** Changes the after-birth period text on Home. */
     val breastfeeding: Boolean = false,
+    /** Shape of the pregnancy dot figure. */
+    val bodyFrame: BodyFrame = BodyFrame.AVERAGE,
     val appearance: Appearance = Appearance(),
 ) {
     val activePregnancy: PregnancyRecord?
@@ -209,6 +212,7 @@ object PreferenceKeys {
     val HORMONAL_BIRTH_CONTROL = booleanPreferencesKey("hormonal_birth_control")
     val TRACKING_GOAL = stringPreferencesKey("tracking_goal")
     val BREASTFEEDING = booleanPreferencesKey("breastfeeding")
+    val BODY_FRAME = stringPreferencesKey("body_frame")
     // Appearance
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val PALETTE_STYLE = stringPreferencesKey("palette_style")
@@ -405,6 +409,7 @@ class UserPreferencesRepository(
             hormonalBirthControl = prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] ?: false,
             trackingGoal = prefs[PreferenceKeys.TRACKING_GOAL]?.let { runCatching { TrackingGoal.valueOf(it) }.getOrNull() } ?: TrackingGoal.CYCLE,
             breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,
+            bodyFrame = prefs[PreferenceKeys.BODY_FRAME].toEnumOrNull<BodyFrame>() ?: BodyFrame.AVERAGE,
             appearance = prefs.appearance(),
         )
     }
@@ -690,6 +695,12 @@ class UserPreferencesRepository(
     suspend fun updateBreastfeeding(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.BREASTFEEDING] = enabled
+        }
+    }
+
+    suspend fun updateBodyFrame(frame: BodyFrame) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.BODY_FRAME] = frame.name
         }
     }
 
