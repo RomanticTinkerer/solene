@@ -21,6 +21,7 @@ import com.solene.app.ui.partner.PartnerScreen
 import com.solene.app.ui.pregnancy.BellyScreen
 import com.solene.app.ui.pregnancy.ContractionTimerScreen
 import com.solene.app.ui.pregnancy.KickCounterScreen
+import com.solene.app.ui.pregnancy.PregnancyStartScreen
 import com.solene.app.ui.settings.AppearanceScreen
 import com.solene.app.ui.settings.SettingsScreen
 import com.solene.app.ui.stats.StatsScreen
@@ -45,6 +46,7 @@ object SoleneRoutes {
     const val CONTRACTIONS = "contractions"
     const val KICK_COUNTER = "kick_counter"
     const val BELLY = "belly"
+    const val PREGNANCY_START = "pregnancy_start"
     const val APPEARANCE = "appearance"
     const val PARTNER_FOCUS_ARG = "focusPairing"
     const val PARTNER = "partner?$PARTNER_FOCUS_ARG={$PARTNER_FOCUS_ARG}"
@@ -145,6 +147,17 @@ fun SoleneNavGraph(
 
         composable(SoleneRoutes.BELLY) {
             BellyScreen()
+        }
+
+        composable(SoleneRoutes.PREGNANCY_START) {
+            PregnancyStartScreen(
+                onDone = {
+                    navController.navigate(SoleneRoutes.HOME) {
+                        popUpTo(SoleneRoutes.HOME) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
 
         composable(SoleneRoutes.SETTINGS) {
