@@ -31,7 +31,8 @@ import kotlin.math.sin
 
 private const val DEFAULT_YAW = 0.7f // about 40 degrees, so the belly shows in profile
 private const val MAX_YAW = 1.45f // about 83 degrees each side, so the back never shows
-private const val SWAY_PERIOD_SECONDS = 16f
+private const val SWAY_PERIOD_SECONDS = 18f
+private const val RESUME_EASE_SECONDS = 0.7f
 private const val TWO_PI = (2.0 * PI).toFloat()
 private const val SWAY_SPEED = TWO_PI / SWAY_PERIOD_SECONDS
 private const val DRAG_SENSITIVITY = 0.01f
@@ -57,6 +58,7 @@ fun BellyDotMatrix(
     var phase by remember { mutableFloatStateOf(asin((DEFAULT_YAW / MAX_YAW).coerceIn(-1f, 1f))) }
     var dragging by remember { mutableStateOf(false) }
     var movingForward by remember { mutableStateOf(true) }
+    var resumeEase by remember { mutableFloatStateOf(1f) }
 
     LaunchedEffect(animate, dragging) {
         if (!animate || dragging) return@LaunchedEffect
@@ -66,7 +68,9 @@ fun BellyDotMatrix(
                 if (dragging) return@withFrameNanos
                 if (lastNanos != 0L) {
                     val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.1f)
-                    phase = (phase + dt * SWAY_SPEED) % TWO_PI
+                    resumeEase = (resumeEase + dt / RESUME_EASE_SECONDS).coerceAtMost(1f)
+                    val ease = resumeEase * resumeEase * (3f - 2f * resumeEase)
+                    phase = (phase + dt * SWAY_SPEED * ease) % TWO_PI
                     yaw = MAX_YAW * sin(phase)
                 }
                 lastNanos = now
@@ -81,6 +85,7 @@ fun BellyDotMatrix(
                 val finishDrag = {
                     val base = asin((yaw / MAX_YAW).coerceIn(-1f, 1f))
                     phase = if (movingForward) base else PI.toFloat() - base
+                    resumeEase = 0f
                     dragging = false
                 }
                 detectHorizontalDragGestures(
@@ -100,7 +105,7 @@ fun BellyDotMatrix(
         val c = cos(yaw)
         val s = sin(yaw)
         val scale = size.minDimension / VIEW_EXTENT
-        val baseRadius = size.minDimension * 0.0055f
+        val baseRadius = size.minDimension * 0.0064f
         for (i in 0 until count) {
             val x = points[i * 3]
             val y = points[i * 3 + 1]
@@ -117,13 +122,15 @@ fun BellyDotMatrix(
         order.sort()
         for (key in order) {
             val i = (key and 0xFFFFFFFFL).toInt()
-            val near = (screen[i * 3 + 2] + 0.5f).coerceIn(0f, 1f)
-            drawCircle(
-                color = color,
-                radius = baseRadius * (0.55f + 0.9f * near),
-                center = Offset(screen[i * 3], screen[i * 3 + 1]),
-                alpha = (0.18f + 0.82f * near) * BellyDots.edgeAlpha(i),
-            )
+            val depth = ((screen[i * 3 + 2] + 0.48f) / 1.05f).coerceIn(0f, 1f)
+            val near = depth * depth * (3f - 2f * depth)
+            val radius = baseRadius * (0.68f + 0.56f * near)
+            val dotAlpha = (0.26f + 0.66f * near) * BellyDots.edgeAlpha(i)
+            val pos = Offset(screen[i * 3], screen[i * 3 + 1])
+            if (dotAlpha > 0.2f) {
+                drawCircle(color = color, radius = radius * 1.45f, center = pos, alpha = dotAlpha * 0.16f)
+            }
+            drawCircle(color = color, radius = radius, center = pos, alpha = dotAlpha)
         }
     }
 }
