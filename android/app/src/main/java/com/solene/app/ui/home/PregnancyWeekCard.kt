@@ -47,11 +47,6 @@ fun PregnancyWeekCard(
     val thisWeek = currentWeek.coerceIn(PregnancyWeekGuide.MIN_WEEK, PregnancyWeekGuide.MAX_WEEK)
     var displayedWeek by rememberSaveable(currentWeek) { mutableIntStateOf(thisWeek) }
     val entry = guide.entryForWeek(displayedWeek)
-    val earlyNote = if (displayedWeek == PregnancyWeekGuide.MIN_WEEK) {
-        guide.earlyNoteForWeek(currentWeek)
-    } else {
-        null
-    }
 
     ExpressiveCard(
         modifier = modifier,
@@ -65,12 +60,6 @@ fun PregnancyWeekCard(
         },
         title = "Week ${entry.week}: ${entry.size}",
     ) {
-        earlyNote?.let { note ->
-            Text(
-                text = note,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
         WeekDetailLine(label = "Baby", text = entry.baby)
         WeekDetailLine(label = "You", text = entry.you)
         entry.tip?.let { WeekDetailLine(label = "Tip", text = it) }

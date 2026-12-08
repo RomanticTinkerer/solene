@@ -17,7 +17,6 @@ data class PregnancyWeekEntry(
 @Serializable
 data class PregnancyWeekGuide(
     val sources: List<String> = emptyList(),
-    val earlyNote: String = EARLY_NOTE_DEFAULT,
     val weeks: List<PregnancyWeekEntry>,
 ) {
     init {
@@ -31,15 +30,9 @@ data class PregnancyWeekGuide(
             ?: weeks.minBy { abs(it.week - clamped) }
     }
 
-    /** Returns the dating note for weeks before [MIN_WEEK], or null from week 4 onward. */
-    fun earlyNoteForWeek(week: Int): String? =
-        if (week < MIN_WEEK) earlyNote else null
-
     companion object {
         const val MIN_WEEK = 4
         const val MAX_WEEK = 42
-        const val EARLY_NOTE_DEFAULT =
-            "Your pregnancy is counted from the first day of your last period."
     }
 }
 

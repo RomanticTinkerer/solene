@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.pregnancy.PregnancyWeekGuide
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
@@ -150,8 +151,11 @@ fun HomeScreen(
                 onOpenBelly = onOpenBelly,
             )
             Spacer(modifier = Modifier.height(28.dp))
-            PregnancyWeekCard(uiState.gestationalAge?.weeks ?: 0)
-            Spacer(modifier = Modifier.height(28.dp))
+            val week = uiState.gestationalAge?.weeks ?: 0
+            if (week >= PregnancyWeekGuide.MIN_WEEK) {
+                PregnancyWeekCard(week)
+                Spacer(modifier = Modifier.height(28.dp))
+            }
             PregnancyTools(onOpenKickCounter, onOpenContractions, onOpenBelly)
         } else {
             // ── Hero: Wavy Circular Progress Ring ──

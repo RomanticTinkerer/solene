@@ -2,7 +2,6 @@ package com.solene.app.data.pregnancy
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -52,7 +51,7 @@ class PregnancyWeeksTest {
     }
 
     @Test
-    fun entryForWeekClampsBelow4AndAbove42AndEarlyNoteAppliesBeforeWeek4() {
+    fun entryForWeekClampsBelow4AndAbove42() {
         val guide = loadBundledGuide()
 
         assertEquals(4, guide.entryForWeek(-1).week)
@@ -62,16 +61,5 @@ class PregnancyWeeksTest {
         assertEquals("about the size of a lemon, around 8.5 cm", guide.entryForWeek(14).size)
         assertEquals(42, guide.entryForWeek(42).week)
         assertEquals(42, guide.entryForWeek(45).week)
-
-        assertEquals(
-            "Your pregnancy is counted from the first day of your last period.",
-            guide.earlyNoteForWeek(1),
-        )
-        assertEquals(
-            "Your pregnancy is counted from the first day of your last period.",
-            guide.earlyNoteForWeek(3),
-        )
-        assertNull(guide.earlyNoteForWeek(4))
-        assertNull(guide.earlyNoteForWeek(20))
     }
 }
