@@ -228,12 +228,27 @@ fun OnboardingScreen(
 
             ValidationBanner(uiState.validationMessage)
 
+            val isLast = uiState.currentPage == uiState.totalPages - 1
+            val pairing = currentStep == OnboardingStep.PAIR_WITH_PARTNER
             BottomActions(
-                page = uiState.currentPage,
-                step = currentStep,
-                isLast = uiState.currentPage == uiState.totalPages - 1,
+                showBack = uiState.currentPage > 0,
+                primaryLabel = when {
+                    pairing -> "Open pairing"
+                    isLast -> "Done"
+                    uiState.currentPage == 0 -> "Get started"
+                    else -> "Next"
+                },
+                primaryIcon = if (isLast && !pairing) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
                 onBack = { viewModel.previousPage() },
-                onNext = { viewModel.nextPage() },
+                onPrimary = { if (isLast) viewModel.completeOnboarding() else viewModel.nextPage() },
+                skipLabel = when (currentStep) {
+                    OnboardingStep.PRIVACY -> "Not now"
+                    OnboardingStep.OVULATION_TIMING,
+                    OnboardingStep.SHARE_WITH_PARTNER,
+                    OnboardingStep.PAIR_WITH_PARTNER,
+                    -> "Skip"
+                    else -> null
+                },
                 onSkip = {
                     if (currentStep == OnboardingStep.PRIVACY && pinSetDuringOnboarding) {
                         pinSetDuringOnboarding = false
@@ -241,13 +256,12 @@ fun OnboardingScreen(
                     }
                     viewModel.skipCurrentStep()
                 },
-                onDone = { viewModel.completeOnboarding() },
             )
         }
     }
 }
 
-private val OnboardingShapes = Shapes(
+internal val OnboardingShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
@@ -255,12 +269,12 @@ private val OnboardingShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-private val HeroShape = RoundedCornerShape(32.dp)
+internal val HeroShape = RoundedCornerShape(32.dp)
 private val GroupOuter = 28.dp
 private val GroupInner = 6.dp
 
 /** Big outer and small inner corners, so stacked rows read as one surface. */
-private fun groupShape(index: Int, count: Int): Shape {
+internal fun groupShape(index: Int, count: Int): Shape {
     val top = if (index == 0) GroupOuter else GroupInner
     val bottom = if (index == count - 1) GroupOuter else GroupInner
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
@@ -270,7 +284,7 @@ private fun groupShape(index: Int, count: Int): Shape {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StepProgress(page: Int, total: Int, isOptional: Boolean) {
+internal fun StepProgress(page: Int, total: Int, isOptional: Boolean) {
     val activeShapes = remember {
         listOf(
             MaterialShapes.Cookie9Sided,
@@ -358,7 +372,7 @@ private fun StepProgress(page: Int, total: Int, isOptional: Boolean) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ValidationBanner(message: String?) {
+internal fun ValidationBanner(message: String?) {
     // Keep the last text so the banner doesn't go blank while it animates out.
     var shown by remember { mutableStateOf("") }
     if (message != null) shown = message
@@ -393,27 +407,20 @@ private fun ValidationBanner(message: String?) {
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BottomActions(
-    page: Int,
-    step: OnboardingStep,
-    isLast: Boolean,
+internal fun BottomActions(
+    showBack: Boolean,
+    primaryLabel: String,
+    primaryIcon: ImageVector,
     onBack: () -> Unit,
-    onNext: () -> Unit,
-    onSkip: () -> Unit,
-    onDone: () -> Unit,
+    onPrimary: () -> Unit,
+    skipLabel: String? = null,
+    onSkip: () -> Unit = {},
+    primaryEnabled: Boolean = true,
 ) {
     val height = ButtonDefaults.MediumContainerHeight
     val padding = ButtonDefaults.contentPaddingFor(height)
     val textStyle = ButtonDefaults.textStyleFor(height)
     val iconSize = ButtonDefaults.iconSizeFor(height)
-    val skipLabel = when (step) {
-        OnboardingStep.PRIVACY -> "Not now"
-        OnboardingStep.OVULATION_TIMING,
-        OnboardingStep.SHARE_WITH_PARTNER,
-        OnboardingStep.PAIR_WITH_PARTNER,
-        -> "Skip"
-        else -> null
-    }
 
     // Flows the main button onto its own line at big font sizes instead of squeezing its label.
     FlowRow(
@@ -424,7 +431,7 @@ private fun BottomActions(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (page > 0) {
+        if (showBack) {
             OutlinedIconButton(
                 onClick = onBack,
                 shapes = IconButtonDefaults.shapes(),
@@ -443,28 +450,20 @@ private fun BottomActions(
             ) { Text(skipLabel, style = textStyle, textAlign = TextAlign.Center) }
         }
         Button(
-            onClick = if (isLast) onDone else onNext,
+            onClick = onPrimary,
+            enabled = primaryEnabled,
             shapes = ButtonDefaults.shapes(),
             modifier = Modifier.heightIn(min = height),
             contentPadding = padding,
         ) {
             Text(
-                text = when {
-                    step == OnboardingStep.PAIR_WITH_PARTNER -> "Open pairing"
-                    isLast -> "Done"
-                    page == 0 -> "Get started"
-                    else -> "Next"
-                },
+                text = primaryLabel,
                 style = textStyle,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.width(ButtonDefaults.iconSpacingFor(height)))
             Icon(
-                imageVector = if (isLast && step != OnboardingStep.PAIR_WITH_PARTNER) {
-                    Icons.Filled.Check
-                } else {
-                    Icons.AutoMirrored.Filled.ArrowForward
-                },
+                imageVector = primaryIcon,
                 contentDescription = null,
                 modifier = Modifier.size(iconSize),
             )
@@ -476,7 +475,7 @@ private fun BottomActions(
 
 /** Tonal badge clipped to one of the expressive shapes. */
 @Composable
-private fun ShapeBadge(
+internal fun ShapeBadge(
     icon: ImageVector,
     shape: Shape,
     size: Int = 64,
@@ -495,7 +494,7 @@ private fun ShapeBadge(
 }
 
 @Composable
-private fun PageHeader(
+internal fun PageHeader(
     icon: ImageVector,
     shape: Shape,
     title: String,
@@ -538,7 +537,7 @@ private fun PageHeader(
 }
 
 @Composable
-private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
+internal fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -550,7 +549,7 @@ private fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
 
 /** One row of a connected group: tonal surface, optional small badge and title. */
 @Composable
-private fun GroupRow(
+internal fun GroupRow(
     shape: Shape,
     title: String,
     subtitle: String? = null,
