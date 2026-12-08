@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -34,24 +37,33 @@ class KickCounterViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val nowEpochMs = MutableStateFlow(clock.millis())
-    private val announcement = MutableStateFlow("")
 
     private val _uiState = MutableStateFlow(KickCounterUiState(zoneId = clock.zone))
     val uiState: StateFlow<KickCounterUiState> = _uiState.asStateFlow()
 
     init {
+        val sessionEvents = userPrefs.kickSessions
+            .distinctUntilChanged()
+            .scan(KickSessionSnapshot()) { previous, current ->
+                KickSessionSnapshot(
+                    sessions = current,
+                    announcement = nextKickAnnouncement(previous.sessions, current, previous.announcement),
+                )
+            }
+            .filter { it.sessions != null }
+
         viewModelScope.launch {
             combine(
-                userPrefs.kickSessions,
+                sessionEvents,
                 nowEpochMs,
-                announcement,
-            ) { sessions, now, note ->
+            ) { snapshot, now ->
+                val sessions = snapshot.sessions.orEmpty()
                 val active = KickSessions.activeSession(sessions)
                 KickCounterUiState(
                     activeSession = active,
                     activeDurationMs = active?.let { KickSessions.sessionDurationMs(it, now) } ?: 0L,
                     history = KickSessions.completedHistory(sessions),
-                    announcement = note,
+                    announcement = snapshot.announcement,
                     zoneId = clock.zone,
                 )
             }.collect { _uiState.value = it }
@@ -70,28 +82,53 @@ class KickCounterViewModel @Inject constructor(
         nowEpochMs.value = now
         viewModelScope.launch(NonCancellable) {
             userPrefs.startKickSession(now)
-            announcement.value = "Kick counting session started"
         }
     }
 
     fun recordMovement() {
-        val nextCount = (_uiState.value.activeSession?.count ?: 0) + 1
         viewModelScope.launch(NonCancellable) {
             userPrefs.incrementKickCount()
-            val noun = if (nextCount == 1) "movement" else "movements"
-            announcement.value = "$nextCount $noun recorded"
         }
     }
 
     fun finishSession() {
         val now = clock.millis()
         nowEpochMs.value = now
-        val session = _uiState.value.activeSession ?: return
-        val duration = ContractionStats.formatDurationWords(KickSessions.sessionDurationMs(session, now))
         viewModelScope.launch(NonCancellable) {
             userPrefs.finishKickSession(now)
-            val noun = if (session.count == 1) "movement" else "movements"
-            announcement.value = "Session finished: ${session.count} $noun in $duration"
         }
+    }
+}
+
+private data class KickSessionSnapshot(
+    val sessions: List<KickSession>? = null,
+    val announcement: String = "",
+)
+
+internal fun nextKickAnnouncement(
+    previous: List<KickSession>?,
+    current: List<KickSession>,
+    lastAnnouncement: String,
+): String {
+    if (previous == null) return ""
+    val prevActive = KickSessions.activeSession(previous)
+    val nextActive = KickSessions.activeSession(current)
+    return when {
+        prevActive == null && nextActive != null -> "Kick counting session started"
+        prevActive != null && nextActive != null &&
+            nextActive.id == prevActive.id && nextActive.count > prevActive.count -> {
+            val noun = if (nextActive.count == 1) "movement" else "movements"
+            "${nextActive.count} $noun recorded"
+        }
+        prevActive != null && nextActive == null -> {
+            val finished = current.firstOrNull { it.id == prevActive.id && it.endedAtEpochMs != null }
+                ?: return lastAnnouncement
+            val duration = ContractionStats.formatDurationWords(
+                KickSessions.sessionDurationMs(finished, finished.endedAtEpochMs ?: finished.startedAtEpochMs),
+            )
+            val noun = if (finished.count == 1) "movement" else "movements"
+            "Session finished: ${finished.count} $noun in $duration"
+        }
+        else -> lastAnnouncement
     }
 }
