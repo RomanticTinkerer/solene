@@ -463,8 +463,9 @@ class UserPreferencesRepository(
                 lastPeriodDailyScores.joinToString(",")
             prefs[PreferenceKeys.PRIOR_CYCLE_LENGTHS] =
                 priorCycleLengths.joinToString(",")
-            typicalOvulationDay?.let { prefs[PreferenceKeys.TYPICAL_OVULATION_DAY] = it }
-            typicalLutealLength?.let { prefs[PreferenceKeys.TYPICAL_LUTEAL_LENGTH] = it }
+            // Skipped on a second run means no answer, not the old one.
+            prefs.setOrRemove(PreferenceKeys.TYPICAL_OVULATION_DAY, typicalOvulationDay)
+            prefs.setOrRemove(PreferenceKeys.TYPICAL_LUTEAL_LENGTH, typicalLutealLength)
         }
     }
 
