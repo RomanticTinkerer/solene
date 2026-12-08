@@ -11,6 +11,8 @@ import android.widget.RemoteViews
 import com.solene.app.MainActivity
 import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -79,6 +81,7 @@ class CycleWidgetProvider : AppWidgetProvider() {
     interface WidgetEntryPoint {
         fun cycleRepository(): CycleRepository
         fun userPreferencesRepository(): UserPreferencesRepository
+        fun partnerStore(): PartnerStore
     }
 
     override fun onUpdate(
@@ -131,7 +134,9 @@ class CycleWidgetProvider : AppWidgetProvider() {
         val prefs = entryPoint.userPreferencesRepository()
         // Wait until the repository has loaded its snapshot from DataStore.
         repo.updates.first()
-        val discreet = prefs.userProfile.first().discreetNotifications
+        // Partner mode has no cycle of its own, so the widget stays neutral there too.
+        val discreet = prefs.userProfile.first().discreetNotifications ||
+            entryPoint.partnerStore().settings.first().role == PartnerRole.PARTNER
         val text = buildCycleWidgetText(
             cycleDay = repo.getCurrentCycleDayNumber(),
             daysUntilPeriod = repo.getFertilityStatus().daysUntilNextPeriod,

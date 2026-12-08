@@ -8,6 +8,8 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.data.datastore.partnerHeadsUpDiscreet
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.datastore.partnerHeadsUpTarget
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.domain.repository.CycleRepository
@@ -37,6 +39,7 @@ class ReminderScheduler @Inject constructor(
     private val notifications: ReminderNotifications,
     private val clock: Clock,
     private val healthConnect: HealthConnectRepository,
+    private val partnerStore: PartnerStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
@@ -133,6 +136,9 @@ class ReminderScheduler @Inject constructor(
             return
         }
         if (!ReminderSchedule.remindersActive(profile)) return
+        // Partner mode hides the reminder switches, so this phone's own reminders stay quiet.
+        // Checked here and not when scheduling, so they resume as soon as partner mode is off.
+        if (partnerStore.settings.first().role == PartnerRole.PARTNER) return
         when (action) {
             ACTION_DAILY -> {
                 val alreadyLogged = cycleRepository.getTodayCycleDay()?.hasData() == true
