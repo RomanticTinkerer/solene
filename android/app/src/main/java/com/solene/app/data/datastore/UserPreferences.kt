@@ -477,14 +477,15 @@ class UserPreferencesRepository(
         ) { stored }
     }
 
+    /** Writes the whole form, so a null height or weight removes the saved one. */
     suspend fun updatePersonalInfo(
-        heightCm: Int? = null,
-        weightKg: Float? = null,
-        birthDate: LocalDate? = null,
+        heightCm: Int?,
+        weightKg: Float?,
+        birthDate: LocalDate?,
     ) {
         dataStore.edit { prefs ->
-            heightCm?.let { prefs[PreferenceKeys.HEIGHT_CM] = it }
-            weightKg?.let { prefs[PreferenceKeys.WEIGHT_KG] = it }
+            prefs.setOrRemove(PreferenceKeys.HEIGHT_CM, heightCm)
+            prefs.setOrRemove(PreferenceKeys.WEIGHT_KG, weightKg)
             birthDate?.let { prefs[PreferenceKeys.BIRTH_DATE] = it.format(dateFormatter) }
         }
     }

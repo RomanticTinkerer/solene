@@ -371,10 +371,19 @@ class YouViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(snackbarMessage = "Birth date cannot be in the future")
                 return@launch
             }
+            val heightText = state.heightCm.trim()
+            val weightText = state.weightKg.trim().replace(',', '.')
+            val height = heightText.toIntOrNull()
+            val weight = weightText.toFloatOrNull()
+            // Blank clears the value. Anything unreadable must not.
+            if ((height == null && heightText.isNotEmpty()) || (weight == null && weightText.isNotEmpty())) {
+                _uiState.value = _uiState.value.copy(snackbarMessage = "Enter height and weight as numbers")
+                return@launch
+            }
             personalInfoDirty = false
             userPrefs.updatePersonalInfo(
-                heightCm = state.heightCm.trim().toIntOrNull(),
-                weightKg = state.weightKg.trim().replace(',', '.').toFloatOrNull(),
+                heightCm = height,
+                weightKg = weight,
                 birthDate = state.birthDate,
             )
             _uiState.value = _uiState.value.copy(snackbarMessage = "Saved")
