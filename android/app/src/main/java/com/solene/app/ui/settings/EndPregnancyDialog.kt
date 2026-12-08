@@ -102,7 +102,7 @@ fun EndPregnancyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Pregnancy ended") },
+        title = { Text("End pregnancy mode") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
