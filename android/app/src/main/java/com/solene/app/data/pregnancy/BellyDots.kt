@@ -23,7 +23,8 @@ data class BodyParams(
 )
 
 /**
- * A dot cloud from just above the bust down to the lower abdomen whose belly grows with the week.
+ * A dot shell over the front of the torso, from just above the bust down to the lower abdomen, whose
+ * belly grows with the week. There's no back.
  * x is left/right, y is up, z points forward out of the belly. The figure spans 1 unit vertically.
  */
 object BellyDots {
@@ -36,7 +37,11 @@ object BellyDots {
     private const val RINGS = 56
     private const val POINTS_PER_RING = 60
     private const val EDGE_FADE_RINGS = 5
-    private const val ARC_SAMPLES = 96
+    private const val ARC_SAMPLES = 128
+
+    // Only the front shell is built. It runs from WRAP behind one side, across the front, to WRAP behind
+    // the other, so the edge looks round and the open back stays hidden up to the viewer's max turn.
+    private const val WRAP = (60.0 * PI / 180.0).toFloat()
     private const val PROFILE_SAMPLES = 160
     private const val ROW_BLEND = 0.8f
 
@@ -107,6 +112,26 @@ object BellyDots {
         return f * f * (3f - 2f * f)
     }
 
+    /**
+     * Packed outward normal (x, z) for every dot in [points], from its neighbours on the same ring.
+     * There's no tilt, so the y part never matters for which way a dot faces.
+     */
+    fun shellNormals(points: FloatArray): FloatArray {
+        val count = points.size / 3
+        val out = FloatArray(count * 2)
+        for (i in 0 until count) {
+            val p = i % POINTS_PER_RING
+            val a = if (p > 0) i - 1 else i
+            val b = if (p < POINTS_PER_RING - 1) i + 1 else i
+            val tx = points[b * 3] - points[a * 3]
+            val tz = points[b * 3 + 2] - points[a * 3 + 2]
+            val length = hypot(tx, tz).takeIf { it > 0f } ?: 1f
+            out[i * 2] = tz / length
+            out[i * 2 + 1] = -tx / length
+        }
+        return out
+    }
+
     /** Packed x, y, z for every dot. Callers should cache it per week and params. */
     fun bellyPoints(week: Float, params: BodyParams): FloatArray {
         val heightScale = heightScale(params.heightCm)
@@ -136,10 +161,11 @@ object BellyDots {
         // in front. The smooth max fuses them without a crease, and outside a dome's footprint nothing moves.
         fun surface(angle: Float, y: Float) {
             val t = ((y / heightScale - MIN_Y) / (MAX_Y - MIN_Y)).coerceIn(0f, 1f)
-            val (halfWidth, frontDepth, _) = silhouette(t)
+            val (halfWidth, frontDepth, backDepth) = silhouette(t)
             val s = sin(angle)
             var x = halfWidth * widthScale * cos(angle)
-            var z = breast(breast(frontDepth * bodyScale * s, x, y, 1f), x, y, -1f)
+            val depth = if (s > 0f) frontDepth else backDepth
+            var z = breast(breast(depth * bodyScale * s, x, y, 1f), x, y, -1f)
             val dy = (y - cy) / (if (y >= cy) ryUp else ryDown)
             val above = max(dy, 0f)
             val dx = x / (rx * (1f - DOME_TOP_TAPER * above * above))
@@ -178,16 +204,15 @@ object BellyDots {
         var row = 0
         for (ring in 0 until RINGS) {
             val t = ring / (RINGS - 1f)
-            val (halfWidth, _, backDepth) = silhouette(t)
             val y = (MIN_Y + t * (MAX_Y - MIN_Y)) * heightScale
             val rowTarget = t * profileLength[PROFILE_SAMPLES]
             row = segment(profileLength, rowTarget, row)
             val rowY = lerp(profileY(row), profileY(row + 1), fraction(profileLength, row, rowTarget))
 
-            // Dense pass over the front half, then the dots are spaced evenly along it. The row height
-            // fades back to the ring's own height at the sides, so the front meets the untouched back.
+            // Dense pass over the shell, then the dots are spaced evenly along it. The row height fades
+            // back to the ring's own height toward the sides.
             for (j in 0..ARC_SAMPLES) {
-                val angle = PI.toFloat() * j / ARC_SAMPLES
+                val angle = -WRAP + (PI.toFloat() + 2f * WRAP) * j / ARC_SAMPLES
                 val frontY = y + (rowY - y) * smoothstep(sin(angle) / ROW_BLEND)
                 surface(angle, frontY)
                 arcX[j] = hit[0]
@@ -202,24 +227,15 @@ object BellyDots {
             }
 
             // Every other ring is shifted half a step so the dots sit in a staggered grid.
-            val offset = if (ring % 2 == 0) 0f else 0.5f
+            val offset = if (ring % 2 == 0) 0.25f else 0.75f
             var arc = 0
             for (p in 0 until POINTS_PER_RING) {
-                val angle = 2f * PI.toFloat() * (p + offset) / POINTS_PER_RING
-                val s = sin(angle)
-                if (s > 0f) {
-                    val target = angle / PI.toFloat() * arcLength[ARC_SAMPLES]
-                    arc = segment(arcLength, target, arc)
-                    val u = fraction(arcLength, arc, target)
-                    out[i++] = lerp(arcX[arc], arcX[arc + 1], u)
-                    out[i++] = lerp(arcY[arc], arcY[arc + 1], u).coerceIn(minY, maxY)
-                    out[i++] = lerp(arcZ[arc], arcZ[arc + 1], u)
-                } else {
-                    // The back never moves.
-                    out[i++] = halfWidth * widthScale * cos(angle)
-                    out[i++] = y
-                    out[i++] = backDepth * bodyScale * s
-                }
+                val target = (p + offset) / POINTS_PER_RING * arcLength[ARC_SAMPLES]
+                arc = segment(arcLength, target, arc)
+                val u = fraction(arcLength, arc, target)
+                out[i++] = lerp(arcX[arc], arcX[arc + 1], u)
+                out[i++] = lerp(arcY[arc], arcY[arc + 1], u).coerceIn(minY, maxY)
+                out[i++] = lerp(arcZ[arc], arcZ[arc + 1], u)
             }
         }
         return out

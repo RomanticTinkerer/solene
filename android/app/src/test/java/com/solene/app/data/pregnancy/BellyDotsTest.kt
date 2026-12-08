@@ -31,14 +31,12 @@ class BellyDotsTest {
     }
 
     @Test
-    fun backPointsNeverMove() {
-        val early = BellyDots.bellyPoints(6f, params)
-        val term = BellyDots.bellyPoints(40f, params)
-        for (i in early.indices step 3) {
-            if (early[i + 2] <= 0f) {
-                assertEquals(early[i], term[i], 0f)
-                assertEquals(early[i + 1], term[i + 1], 0f)
-                assertEquals(early[i + 2], term[i + 2], 0f)
+    fun everyPointIsOnTheFrontShell() {
+        for (week in listOf(6f, 40f)) {
+            val points = BellyDots.bellyPoints(week, params)
+            for (i in points.indices step 3) {
+                // Behind the side plane only the wrap round the sides is allowed, never the middle of the back.
+                if (points[i + 2] < 0f) assertTrue("x=${points[i]} z=${points[i + 2]}", abs(points[i]) > 0.1f)
             }
         }
     }
