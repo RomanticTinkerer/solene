@@ -47,6 +47,10 @@ class UserPreferencesHideAppContentTest {
 
             repo.updateHideAppContent(true)
             assertTrue(repo.userProfile.first().hideAppContent)
+            assertFalse(repo.userProfile.first().allowScreenshots)
+
+            repo.updateAllowScreenshots(true)
+            assertFalse(repo.userProfile.first().hideAppContent)
 
             repo.updatePlainAppIcon(false)
             assertFalse(repo.userProfile.first().plainAppIcon)

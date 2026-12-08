@@ -400,7 +400,8 @@ class UserPreferencesRepository(
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
             hideAppContent = prefs[PreferenceKeys.HIDE_APP_CONTENT] ?: false,
-            allowScreenshots = prefs[PreferenceKeys.ALLOW_SCREENSHOTS] ?: true,
+            // Someone who turned hiding on before screenshots were allowed by default stays hidden.
+            allowScreenshots = prefs[PreferenceKeys.ALLOW_SCREENSHOTS] ?: (prefs[PreferenceKeys.HIDE_APP_CONTENT] != true),
             pregnancyRecords = prefs.decodeJsonOrNull<List<PregnancyRecord>>(PreferenceKeys.PREGNANCY_RECORDS).orEmpty(),
             predictionPolicy = prefs[PreferenceKeys.PREDICTION_POLICY].toEnumOrNull<PredictionPolicy>()
                 ?: PredictionPolicy.AUTO,
@@ -650,15 +651,18 @@ class UserPreferencesRepository(
         }
     }
 
+    /** "Allow screenshots" wins over hiding, so turning one on turns the other off. */
     suspend fun updateHideAppContent(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.HIDE_APP_CONTENT] = enabled
+            if (enabled) prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = false
         }
     }
 
     suspend fun updateAllowScreenshots(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = enabled
+            if (enabled) prefs[PreferenceKeys.HIDE_APP_CONTENT] = false
         }
     }
 
