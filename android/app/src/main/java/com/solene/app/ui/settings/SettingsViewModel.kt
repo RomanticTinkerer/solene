@@ -1165,7 +1165,10 @@ internal suspend fun restoreBackupSettings(
         settings.pillActiveDays?.takeIf { it in 1..99 }?.let { prefs[PreferenceKeys.PILL_ACTIVE_DAYS] = it }
         settings.pillBreakDays?.takeIf { it in 0..99 }?.let { prefs[PreferenceKeys.PILL_BREAK_DAYS] = it }
         settings.pillPackStart?.let { prefs[PreferenceKeys.PILL_PACK_START] = it }
-        settings.pillTakenDates?.let { prefs[PreferenceKeys.PILL_TAKEN_DATES] = it.toSet() }
+        // The pill log is history, not a setting, so doses logged since the backup stay.
+        settings.pillTakenDates?.let {
+            prefs[PreferenceKeys.PILL_TAKEN_DATES] = prefs[PreferenceKeys.PILL_TAKEN_DATES].orEmpty() + it
+        }
         settings.reminderEnabled?.let { prefs[PreferenceKeys.REMINDER_ENABLED] = it }
         settings.reminderTime?.let { prefs[PreferenceKeys.REMINDER_TIME] = it }
         settings.periodReminderEnabled?.let { prefs[PreferenceKeys.PERIOD_REMINDER_ENABLED] = it }
