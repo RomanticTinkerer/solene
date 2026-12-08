@@ -91,6 +91,7 @@ fun SoleneNavGraph(
                     onOpenKickCounter = { navController.navigate(SoleneRoutes.KICK_COUNTER) },
                     onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
                     onOpenBelly = { navController.navigate(SoleneRoutes.BELLY) },
+                    onStartPregnancy = { navController.navigate(SoleneRoutes.PREGNANCY_START) },
                     sharedWith = partner.partnerLabel.takeIf { partner.paired },
                     onOpenPartner = { openPartner(false) },
                 )

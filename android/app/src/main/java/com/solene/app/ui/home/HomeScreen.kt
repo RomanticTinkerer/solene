@@ -58,6 +58,7 @@ fun HomeScreen(
     onOpenKickCounter: () -> Unit = {},
     onOpenContractions: () -> Unit = {},
     onOpenBelly: () -> Unit = {},
+    onStartPregnancy: () -> Unit = {},
     /** The partner's name while paired, for the "Shared with" row. */
     sharedWith: String? = null,
     onOpenPartner: () -> Unit = {},
@@ -294,6 +295,19 @@ fun HomeScreen(
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
+        }
+
+        if (uiState.activePregnancyDueDate == null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(onClick = onStartPregnancy, shapes = ButtonDefaults.shapes()) {
+                Icon(
+                    imageVector = Icons.Outlined.PregnantWoman,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                Text("I'm pregnant")
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
