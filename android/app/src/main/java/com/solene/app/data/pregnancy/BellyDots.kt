@@ -34,8 +34,9 @@ object BellyDots {
     const val MIN_Y = -0.5f
     const val MAX_Y = 0.5f
 
-    private const val RINGS = 56
-    private const val POINTS_PER_RING = 60
+    const val RINGS = 56
+    const val POINTS_PER_RING = 60
+    private const val NORMAL_SPAN = 3
     private const val EDGE_FADE_RINGS = 7
     private const val EDGE_FADE_COLUMNS = 8
     private const val ARC_SAMPLES = 128
@@ -65,6 +66,11 @@ object BellyDots {
     private const val DOME_TOP_TAPER = 0.35f
     private const val BLEND = 0.1f
     private const val SIDE_EXPANSION = 0.07f
+
+    // The bump and bust ease in from just behind each side to just in front of it. Behind that, their
+    // footprints would pull the wrap round the back forward over the body and fold the shell.
+    private const val FRONT_FROM = 0.3f
+    private const val FRONT_SPAN = 0.6f
 
     // Bust: one soft, slightly flattened ellipsoid per side, fuller below its centre, fused into the
     // chest the same way as the bump. It doesn't change with the week.
@@ -173,12 +179,14 @@ object BellyDots {
             val s = sin(angle)
             var x = halfWidth * widthScale * cos(angle)
             val depth = if (s > 0f) frontDepth else backDepth
-            var z = breast(breast(depth * bodyScale * s, x, y, 1f), x, y, -1f)
+            val base = depth * bodyScale * s
+            var z = breast(breast(base, x, y, 1f), x, y, -1f)
             val dy = (y - cy) / (if (y >= cy) ryUp else ryDown)
             val above = max(dy, 0f)
             val dx = x / (rx * (1f - DOME_TOP_TAPER * above * above))
             val q = 1f - dx * dx - dy * dy
             if (q > 0f) z = smoothMax(z, cz + rz * sqrt(q), blend)
+            z = base + (z - base) * smoothstep((s + FRONT_FROM) / FRONT_SPAN)
             x *= 1f + g * SIDE_EXPANSION * exp(-dy * dy) * smoothstep(s / 0.3f)
             hit[0] = x
             hit[1] = z

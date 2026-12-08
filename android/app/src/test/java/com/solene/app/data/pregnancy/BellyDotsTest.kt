@@ -42,6 +42,28 @@ class BellyDotsTest {
     }
 
     @Test
+    fun backWrapNeverFoldsForward() {
+        val perRing = BellyDots.POINTS_PER_RING
+        for (week in listOf(6f, 20f, 40f)) {
+            val points = BellyDots.bellyPoints(week, params)
+            for (ring in 0 until BellyDots.RINGS) {
+                for (end in listOf(0, perRing - 1)) {
+                    val step = if (end == 0) 1 else -1
+                    // Each open end sits behind the side plane, and depth only rises from there to the side.
+                    var p = end
+                    assertTrue("week $week ring $ring end $end", points[(ring * perRing + p) * 3 + 2] < 0f)
+                    while (points[(ring * perRing + p) * 3 + 2] < 0f) {
+                        val z = points[(ring * perRing + p) * 3 + 2]
+                        val next = points[(ring * perRing + p + step) * 3 + 2]
+                        assertTrue("week $week ring $ring column $p: $z then $next", next >= z - 1e-4f)
+                        p += step
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun allPointsStayWithinCropBoundsAtTerm() {
         val term = BellyDots.bellyPoints(40f, params)
         val scale = BellyDots.heightScale(params.heightCm)
