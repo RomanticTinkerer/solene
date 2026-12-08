@@ -36,7 +36,7 @@ class BellyDotsTest {
             val points = BellyDots.bellyPoints(week, params)
             for (i in points.indices step 3) {
                 // Behind the side plane only the wrap round the sides is allowed, never the middle of the back.
-                if (points[i + 2] < 0f) assertTrue("x=${points[i]} z=${points[i + 2]}", abs(points[i]) > 0.1f)
+                if (points[i + 2] < 0f) assertTrue("x=${points[i]} z=${points[i + 2]}", abs(points[i]) > 0.04f)
             }
         }
     }
@@ -72,9 +72,9 @@ class BellyDotsTest {
                 points[it + 2] > 0f && points[it + 1] > 0.15f && abs(points[it] - 0.13f) < 0.03f
             }
             val apex = column.maxBy { points[it + 2] }
-            val near = column.filter { abs(points[it + 1] - points[apex + 1]) <= 0.04f }.map { points[it + 2] }
-            // A round dome drops about 0.01 within 0.04 of its apex. The old peaked bust dropped about 0.04.
-            assertTrue("week $week apex spread ${near.max() - near.min()}", near.max() - near.min() < 0.016f)
+            val near = column.filter { abs(points[it + 1] - points[apex + 1]) <= 0.035f }.map { points[it + 2] }
+            // A round dome drops about 0.01 within 0.035 of its apex. The old peaked bust dropped 0.015 or more.
+            assertTrue("week $week apex spread ${near.max() - near.min()}", near.max() - near.min() < 0.014f)
         }
     }
 

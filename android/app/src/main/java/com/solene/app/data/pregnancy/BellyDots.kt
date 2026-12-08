@@ -36,12 +36,16 @@ object BellyDots {
 
     private const val RINGS = 56
     private const val POINTS_PER_RING = 60
-    private const val EDGE_FADE_RINGS = 5
+    private const val EDGE_FADE_RINGS = 7
+    private const val EDGE_FADE_COLUMNS = 8
     private const val ARC_SAMPLES = 128
 
     // Only the front shell is built. It runs from WRAP behind one side, across the front, to WRAP behind
     // the other, so the edge looks round and the open back stays hidden up to the viewer's max turn.
-    private const val WRAP = (60.0 * PI / 180.0).toFloat()
+    private const val WRAP = (75.0 * PI / 180.0).toFloat()
+
+    // Dots behind the sides are spaced this much more sparsely, since they're mostly faded or hidden.
+    private const val BACK_SPACING = 2.5f
     private const val PROFILE_SAMPLES = 160
     private const val ROW_BLEND = 0.8f
 
@@ -103,13 +107,17 @@ object BellyDots {
         return (1f + (bmi - 22f) * 0.025f).coerceIn(0.85f, 1.2f)
     }
 
-    /** Softens the top and bottom cut rings so the cropped figure doesn't end on a hard edge. */
-    fun edgeAlpha(pointIndex: Int): Float {
+    /**
+     * 1 for most dots, easing to 0 over the top and bottom cut rings and the columns at both ends of the
+     * shell, so the figure dissolves at its edges instead of stopping. Use it for dot size and alpha.
+     */
+    fun edgeFade(pointIndex: Int): Float {
         val ring = pointIndex / POINTS_PER_RING
-        val fromEdge = minOf(ring, RINGS - 1 - ring)
-        if (fromEdge >= EDGE_FADE_RINGS) return 1f
-        val f = (fromEdge + 0.5f) / EDGE_FADE_RINGS
-        return f * f * (3f - 2f * f)
+        val column = pointIndex % POINTS_PER_RING
+        val fromRingEdge = minOf(ring, RINGS - 1 - ring)
+        val fromColumnEdge = minOf(column, POINTS_PER_RING - 1 - column)
+        return smoothstep((fromRingEdge + 0.5f) / EDGE_FADE_RINGS) *
+            smoothstep((fromColumnEdge + 0.5f) / EDGE_FADE_COLUMNS)
     }
 
     /**
@@ -209,7 +217,7 @@ object BellyDots {
             row = segment(profileLength, rowTarget, row)
             val rowY = lerp(profileY(row), profileY(row + 1), fraction(profileLength, row, rowTarget))
 
-            // Dense pass over the shell, then the dots are spaced evenly along it. The row height fades
+            // Dense pass over the shell, then the dots are spaced evenly along it, more sparsely behind the sides. The row height fades
             // back to the ring's own height toward the sides.
             for (j in 0..ARC_SAMPLES) {
                 val angle = -WRAP + (PI.toFloat() + 2f * WRAP) * j / ARC_SAMPLES
@@ -222,7 +230,9 @@ object BellyDots {
                     val dx = arcX[j] - arcX[j - 1]
                     val dy = arcY[j] - arcY[j - 1]
                     val dz = arcZ[j] - arcZ[j - 1]
-                    arcLength[j] = arcLength[j - 1] + sqrt(dx * dx + dy * dy + dz * dz)
+                    val middle = -WRAP + (PI.toFloat() + 2f * WRAP) * (j - 0.5f) / ARC_SAMPLES
+                    val behind = smoothstep(-sin(middle) / 0.5f)
+                    arcLength[j] = arcLength[j - 1] + sqrt(dx * dx + dy * dy + dz * dz) / (1f + (BACK_SPACING - 1f) * behind)
                 }
             }
 

@@ -163,11 +163,12 @@ fun BellyDotMatrix(
             val i = (key and 0xFFFFFFFFL).toInt()
             val depth = ((screen[i * 3 + 2] + 0.48f) / 1.05f).coerceIn(0f, 1f)
             val near = depth * depth * (3f - 2f * depth)
-            val radius = baseRadius * (0.68f + 0.56f * near)
+            val fade = BellyDots.edgeFade(i)
+            val radius = baseRadius * (0.68f + 0.56f * near) * fade
             val facing = -normals[i * 2] * s + normals[i * 2 + 1] * c
             val front = smoothstep((facing - FACING_FROM) / (FACING_TO - FACING_FROM))
             val hidden = smoothstep((nearest[cells[i]] - screen[i * 3 + 2] - OCCLUSION_GAP) / OCCLUSION_SOFT)
-            val dotAlpha = (0.26f + 0.66f * near) * BellyDots.edgeAlpha(i) * front * (1f - hidden)
+            val dotAlpha = (0.26f + 0.66f * near) * fade * front * (1f - hidden)
             if (dotAlpha <= 0f) continue
             val pos = Offset(screen[i * 3], screen[i * 3 + 1])
             if (dotAlpha > 0.2f) {
