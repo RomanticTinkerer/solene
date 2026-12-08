@@ -161,7 +161,7 @@ fun NotificationTester(
                                     stepsToday = null,
                                 ) ?: return@TesterChip
                                 notifications.createChannels()
-                                notifications.showWellbeingReminder(copy, discreet = discreet)
+                                notifications.showWellbeingReminder(copy, discreet = discreet, date = LocalDate.now(clock))
                                 toast("Wellbeing check sent")
                             }
                             TesterChip("Pill") {
