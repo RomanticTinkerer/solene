@@ -29,14 +29,15 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// The cloud is only the front shell, so the turn stops at about 55 degrees either way, before its open
-// back edge could come round the side.
-private const val MAX_YAW = 0.96f
+// The cloud is only the front shell, so dragging stops at about 60 degrees either way, well before its
+// open back edge could come round the side.
+private const val MAX_YAW = 1.05f
 
 // The idle sway stays on one side, between about 25 and 55 degrees, so the bump's profile always shows.
 private const val SWAY_MIN_YAW = 0.44f
-private const val SWAY_CENTER = (MAX_YAW + SWAY_MIN_YAW) / 2f
-private const val SWAY_AMPLITUDE = (MAX_YAW - SWAY_MIN_YAW) / 2f
+private const val SWAY_MAX_YAW = 0.96f
+private const val SWAY_CENTER = (SWAY_MAX_YAW + SWAY_MIN_YAW) / 2f
+private const val SWAY_AMPLITUDE = (SWAY_MAX_YAW - SWAY_MIN_YAW) / 2f
 private const val SWAY_PERIOD_SECONDS = 12f
 private const val RESUME_EASE_SECONDS = 0.7f
 private const val SETTLE_SECONDS = 1.4f
