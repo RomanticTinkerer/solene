@@ -429,7 +429,7 @@ class SettingsViewModel @Inject constructor(
             cycleRepository.updates.first()
             val days = cycleRepository.getLoggedDays()
             val profile = userPrefs.userProfile.first()
-            val pregnancies = profile.pregnancyRecords
+            val pregnancies = userPrefs.realPregnancyRecords()
             val contractions = userPrefs.contractionSessions.first()
             val kicks = userPrefs.kickSessions.first()
             val alertRule = userPrefs.contractionAlertRule.first()
@@ -692,6 +692,11 @@ class SettingsViewModel @Inject constructor(
         val backup = _uiState.value.pendingRestore ?: return
         _uiState.value = _uiState.value.copy(pendingRestore = null)
         viewModelScope.launch {
+            // Ending it later would write over the restored pregnancies.
+            if (!userPrefs.endPregnancyPreview()) {
+                _uiState.value = _uiState.value.copy(toastMessage = "End the pregnancy preview first, then restore")
+                return@launch
+            }
             backup.settings?.let { restoreBackupSettings(it, userPrefs, partnerStore) }
             userPrefs.restorePregnancyData(backup.pregnancies, backup.contractionSessions, backup.kickSessions)
             backup.displayName?.let { userPrefs.updateDisplayName(it) }
