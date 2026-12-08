@@ -26,6 +26,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelUuid
 import androidx.core.content.ContextCompat
+import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerSyncLog
 import com.solene.app.data.partner.PartnerTransport
 import kotlinx.coroutines.CancellationException
@@ -46,6 +47,7 @@ import java.nio.ByteBuffer
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.crypto.SecretKey
 import kotlin.coroutines.resume
 
 internal const val MAX_PAYLOAD_BYTES = 8 * 1024
@@ -61,8 +63,11 @@ private val WRITE_CHAR_UUID = UUID.fromString("736f6c65-6e65-4000-8000-000000000
 private val ACK_CHAR_UUID = UUID.fromString("736f6c65-6e65-4000-8000-000000000002")
 private val CCCD_UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
-internal fun serviceUuid(deviceId: String): UUID =
-    UUID.nameUUIDFromBytes("solene-partner:$deviceId".toByteArray(Charsets.UTF_8))
+internal fun serviceUuid(sharedKey: SecretKey, window: Long): UUID {
+    val digest = PartnerCrypto.hmacSha256(sharedKey, "solene-ble|$window")
+    val buf = ByteBuffer.wrap(digest, 0, 16)
+    return UUID(buf.long, buf.long)
+}
 
 internal fun framePayload(payload: ByteArray): ByteArray =
     ByteBuffer.allocate(4 + payload.size).putInt(payload.size).put(payload).array()
@@ -99,9 +104,9 @@ internal class FrameBuffer {
 /**
  * One-way partner sync transport over Bluetooth Low Energy.
  *
- * The listener advertises a 128-bit service UUID derived from its device ID and serves
- * framed writes up to 8 KB. The sender scans for that UUID, writes chunks, and waits
- * for a 1-byte ack notification.
+ * The listener advertises an hourly rotating 128-bit service UUID derived from the pairing's
+ * shared key and serves framed writes up to 8 KB. The sender scans for the current and previous
+ * hour's UUIDs, writes chunks, and waits for a 1-byte ack notification.
  */
 @SuppressLint("MissingPermission")
 class BluetoothPartnerTransport(context: Context) {
@@ -134,20 +139,27 @@ class BluetoothPartnerTransport(context: Context) {
     }
 
     /**
-     * Scans for [peerId], writes [payload] with a 4-byte length prefix, and returns true
-     * only after the peer acknowledges receipt. Never throws for radio or timeout errors.
+     * Scans for the paired peer using [sharedKey] across the current and previous hour windows,
+     * writes [payload] with a 4-byte length prefix, and returns true only after the peer
+     * acknowledges receipt. Never throws for radio or timeout errors.
      */
-    suspend fun push(peerId: String, payload: ByteArray, timeoutMs: Long = 15_000): Boolean {
-        if (peerId.isBlank() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
+    suspend fun push(
+        sharedKey: SecretKey,
+        payload: ByteArray,
+        timeoutMs: Long = 15_000,
+        window: Long = PartnerCrypto.timeWindow(),
+    ): Boolean {
+        val keyBytes = sharedKey.encoded
+        if (keyBytes == null || keyBytes.isEmpty() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
         if (!isAvailable() || !hasPushPermissions()) return false.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Can't push: Bluetooth off or permission missing") }
         val scanner = bluetoothManager?.adapter?.bluetoothLeScanner ?: return false
-        val targetUuid = serviceUuid(peerId)
+        val targetUuids = listOf(serviceUuid(sharedKey, window), serviceUuid(sharedKey, window - 1)).distinct()
 
         return withTimeoutOrNull(timeoutMs) {
             var activeScan: ScanCallback? = null
             var gatt: BluetoothGatt? = null
             try {
-                val device = scanForPeer(scanner, targetUuid) { activeScan = it }
+                val device = scanForPeer(scanner, targetUuids) { activeScan = it }
                 activeScan?.let { cb -> runCatching { scanner.stopScan(cb) } }
                 activeScan = null
                 if (device == null) return@withTimeoutOrNull false
@@ -173,7 +185,7 @@ class BluetoothPartnerTransport(context: Context) {
                 if (!gatt.discoverServices()) return@withTimeoutOrNull false
                 if (!awaitFlag(events) { it as? GattEvent.Services }) return@withTimeoutOrNull false
 
-                val service = gatt.getService(targetUuid) ?: return@withTimeoutOrNull false
+                val service = targetUuids.firstNotNullOfOrNull { gatt.getService(it) } ?: return@withTimeoutOrNull false
                 val writeChar = service.getCharacteristic(WRITE_CHAR_UUID) ?: return@withTimeoutOrNull false
                 val ackChar = service.getCharacteristic(ACK_CHAR_UUID) ?: return@withTimeoutOrNull false
                 val cccd = ackChar.getDescriptor(CCCD_UUID) ?: return@withTimeoutOrNull false
@@ -214,15 +226,22 @@ class BluetoothPartnerTransport(context: Context) {
     }
 
     /**
-     * Starts a BLE GATT server and advertises [myId] until the returned [Closeable] is closed.
-     * Returns a no-op [Closeable] when BLE or required permissions are unavailable.
+     * Starts a BLE GATT server and advertises the rotating service UUID for [sharedKey] and [window]
+     * until the returned [Closeable] is closed. Returns a no-op [Closeable] when unpaired,
+     * BLE is unavailable, or required permissions are missing.
      */
-    fun listen(myId: String, onReceive: suspend (ByteArray) -> Unit): Closeable {
-        if (myId.isBlank() || !isAvailable() || !hasListenPermissions()) return Closeable { }.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Can't listen: Bluetooth off or permission missing") }
+    fun listen(
+        sharedKey: SecretKey,
+        window: Long = PartnerCrypto.timeWindow(),
+        onReceive: suspend (ByteArray) -> Unit,
+    ): Closeable {
+        val keyBytes = sharedKey.encoded
+        if (keyBytes == null || keyBytes.isEmpty()) return Closeable { }
+        if (!isAvailable() || !hasListenPermissions()) return Closeable { }.also { PartnerSyncLog.event(PartnerTransport.BLUETOOTH, "Can't listen: Bluetooth off or permission missing") }
         val manager = bluetoothManager ?: return Closeable { }
         val advertiser = manager.adapter?.bluetoothLeAdvertiser ?: return Closeable { }
 
-        val targetUuid = serviceUuid(myId)
+        val targetUuid = serviceUuid(sharedKey, window)
         val closed = AtomicBoolean(false)
         val serverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         val sessions = ConcurrentHashMap<String, ClientSession>()
@@ -441,7 +460,7 @@ class BluetoothPartnerTransport(context: Context) {
 
     private suspend fun scanForPeer(
         scanner: BluetoothLeScanner,
-        targetUuid: UUID,
+        targetUuids: List<UUID>,
         onCallbackCreated: (ScanCallback) -> Unit,
     ): BluetoothDevice? = suspendCancellableCoroutine { cont ->
         val settled = AtomicBoolean(false)
@@ -462,10 +481,10 @@ class BluetoothPartnerTransport(context: Context) {
         onCallbackCreated(callback)
         cont.invokeOnCancellation { runCatching { scanner.stopScan(callback) } }
 
-        val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(targetUuid)).build()
+        val filters = targetUuids.map { ScanFilter.Builder().setServiceUuid(ParcelUuid(it)).build() }
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         try {
-            scanner.startScan(listOf(filter), settings, callback)
+            scanner.startScan(filters, settings, callback)
         } catch (_: Exception) {
             if (settled.compareAndSet(false, true)) cont.resume(null)
         }

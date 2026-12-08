@@ -19,6 +19,7 @@ import java.time.Instant
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
+import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
@@ -53,6 +54,7 @@ object PartnerCrypto {
     private const val MAX_CODE = 8 * 1024
     private const val IV_BYTES = 12
     private const val TAG_BITS = 128
+    private const val WINDOW_SECONDS = 3_600L
     private val b64 = Base64.getUrlEncoder().withoutPadding()
     private val unb64 = Base64.getUrlDecoder()
     private val random = SecureRandom()
@@ -85,9 +87,21 @@ object PartnerCrypto {
         }
     }.getOrNull()
 
-    /** A public, stable ID for the phone holding [publicKey]. Used only to find the peer, never as a secret. */
+    /** A public, stable ID for the phone holding [publicKey]. Used only in diagnostics, never for radio discovery. */
     fun deviceId(publicKey: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(publicKey).joinToString("") { "%02x".format(it) }.take(32)
+
+    /** Hourly rotation window index for BLE and Wi-Fi discovery. */
+    fun timeWindow(now: Instant = Instant.now()): Long = now.epochSecond / WINDOW_SECONDS
+
+    /** Keyed HMAC-SHA256 used to derive rotating discovery IDs from the pairing secret. */
+    fun hmacSha256(key: SecretKey, input: String): ByteArray {
+        val raw = requireNotNull(key.encoded?.takeIf { it.isNotEmpty() }) { "Missing shared key bytes" }
+        return Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(raw, "HmacSHA256"))
+            doFinal(input.toByteArray(Charsets.UTF_8))
+        }
+    }
 
     /** Both phones get the same key: ECDH, then SHA-256 over a label and the shared secret. */
     fun sharedKey(mine: PrivateKey, theirs: PublicKey): SecretKey {

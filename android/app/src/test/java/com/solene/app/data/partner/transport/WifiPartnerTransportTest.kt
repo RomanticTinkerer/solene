@@ -1,8 +1,10 @@
 package com.solene.app.data.partner.transport
 
+import com.solene.app.data.partner.PartnerCrypto
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,8 +15,19 @@ import java.net.InetAddress
 
 class WifiPartnerTransportTest {
     @Test
-    fun serviceNameUsesLowercase12CharPrefix() {
-        assertEquals("solene-0123456789ab", serviceNameFor("0123456789ABCDEF1234"))
+    fun serviceNameRotatesPerHourAndMatchesOnBothPhones() {
+        val a = PartnerCrypto.newKeyPair()
+        val b = PartnerCrypto.newKeyPair()
+        val c = PartnerCrypto.newKeyPair()
+        val keyAB = PartnerCrypto.sharedKey(a.private, b.public)
+        val keyBA = PartnerCrypto.sharedKey(b.private, a.public)
+        val keyAC = PartnerCrypto.sharedKey(a.private, c.public)
+
+        val name = serviceNameFor(keyAB, 490_000L)
+        assertTrue(name.matches(Regex("solene-[0-9a-f]{12}")))
+        assertEquals(name, serviceNameFor(keyBA, 490_000L))
+        assertNotEquals(name, serviceNameFor(keyAB, 490_001L))
+        assertNotEquals(name, serviceNameFor(keyAC, 490_000L))
     }
 
     @Test

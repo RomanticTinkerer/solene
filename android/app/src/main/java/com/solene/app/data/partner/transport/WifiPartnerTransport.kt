@@ -6,6 +6,7 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import androidx.annotation.RequiresApi
+import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerSyncLog
 import com.solene.app.data.partner.PartnerTransport
 import kotlinx.coroutines.CancellationException
@@ -37,6 +38,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.crypto.SecretKey
 import kotlin.coroutines.resume
 
 /**
@@ -57,18 +59,25 @@ class WifiPartnerTransport(context: Context) {
     fun missingPermissions(): List<String> = emptyList()
 
     /**
-     * Discovers [peerId] over mDNS, sends [payload] once over TCP, and waits for a 1-byte ack.
-     * Returns false on timeout or any network/NSD failure without throwing.
+     * Discovers the paired peer over mDNS across the current and previous hour windows, sends [payload]
+     * once over TCP, and waits for a 1-byte ack. Returns false on timeout or any network/NSD failure.
      */
-    suspend fun push(peerId: String, payload: ByteArray, timeoutMs: Long = 15_000): Boolean {
-        if (peerId.isBlank() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
+    suspend fun push(
+        sharedKey: SecretKey,
+        payload: ByteArray,
+        timeoutMs: Long = 15_000,
+        window: Long = PartnerCrypto.timeWindow(),
+    ): Boolean {
+        val keyBytes = sharedKey.encoded
+        if (keyBytes == null || keyBytes.isEmpty() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return false
         val nsdManager = appContext.getSystemService(NsdManager::class.java) ?: return false
+        val targetNames = listOf(serviceNameFor(sharedKey, window), serviceNameFor(sharedKey, window - 1)).distinct()
 
         return withContext(Dispatchers.IO) {
             val deadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L
             withTimeoutOrNull(timeoutMs) {
                 try {
-                    val peer = resolveWithMulticastLock(nsdManager, serviceNameFor(peerId))
+                    val peer = resolveWithMulticastLock(nsdManager, targetNames)
                         ?: return@withTimeoutOrNull false
                     PartnerSyncLog.event(PartnerTransport.WIFI, "Discovered peer on port ${peer.port}")
 
@@ -92,11 +101,16 @@ class WifiPartnerTransport(context: Context) {
     }
 
     /**
-     * Advertises [myId] over mDNS on an ephemeral TCP port and delivers valid payloads to [onReceive].
-     * Closes the server socket and unregisters NSD when the returned [Closeable] is closed.
+     * Advertises the rotating service name for [sharedKey] and [window] over mDNS on an ephemeral TCP port
+     * and delivers valid payloads to [onReceive]. Does not advertise if [sharedKey] is empty.
      */
-    fun listen(myId: String, onReceive: suspend (ByteArray) -> Unit): Closeable {
-        require(myId.isNotBlank()) { "myId must not be blank" }
+    fun listen(
+        sharedKey: SecretKey,
+        window: Long = PartnerCrypto.timeWindow(),
+        onReceive: suspend (ByteArray) -> Unit,
+    ): Closeable {
+        val keyBytes = sharedKey.encoded
+        if (keyBytes == null || keyBytes.isEmpty()) return Closeable {}
 
         val serverSocket = try {
             ServerSocket(0)
@@ -143,7 +157,7 @@ class WifiPartnerTransport(context: Context) {
 
         if (nsdManager != null) {
             val info = NsdServiceInfo().apply {
-                serviceName = serviceNameFor(myId)
+                serviceName = serviceNameFor(sharedKey, window)
                 serviceType = SERVICE_TYPE
                 port = serverSocket.localPort
             }
@@ -219,7 +233,7 @@ class WifiPartnerTransport(context: Context) {
 
     private suspend fun resolveWithMulticastLock(
         nsdManager: NsdManager,
-        targetServiceName: String
+        targetServiceNames: List<String>
     ): ResolvedPeer? {
         val lock = appContext.getSystemService(WifiManager::class.java)
             ?.createMulticastLock("solene-partner-nsd")
@@ -227,7 +241,7 @@ class WifiPartnerTransport(context: Context) {
 
         runCatching { lock?.acquire() }
         return try {
-            val found = discoverService(nsdManager, targetServiceName) ?: return null
+            val found = discoverService(nsdManager, targetServiceNames) ?: return null
             resolveServiceInfo(nsdManager, found)
         } finally {
             runCatching {
@@ -238,7 +252,7 @@ class WifiPartnerTransport(context: Context) {
 
     private suspend fun discoverService(
         nsdManager: NsdManager,
-        targetServiceName: String
+        targetServiceNames: List<String>
     ): NsdServiceInfo? {
         val stateLock = Any()
         var discoveryStarted = false
@@ -269,7 +283,7 @@ class WifiPartnerTransport(context: Context) {
                     }
 
                     override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                        if (!serviceInfo.serviceName.equals(targetServiceName, ignoreCase = true)) return
+                        if (targetServiceNames.none { it.equals(serviceInfo.serviceName, ignoreCase = true) }) return
                         if (cont.isActive) cont.resume(serviceInfo)
                     }
 
@@ -404,9 +418,12 @@ class WifiPartnerTransport(context: Context) {
     }
 }
 
-/** Builds the mDNS service name from a 12-char lowercase prefix of [deviceId]. */
-internal fun serviceNameFor(deviceId: String): String =
-    "solene-" + deviceId.lowercase().take(12)
+/** Builds the mDNS service name from HMAC-SHA256 of [sharedKey] and the hourly [window]. */
+internal fun serviceNameFor(sharedKey: SecretKey, window: Long): String {
+    val digest = PartnerCrypto.hmacSha256(sharedKey, "solene-nsd|$window")
+    val hex = digest.take(6).joinToString("") { "%02x".format(it) }
+    return "solene-$hex"
+}
 
 /** Restricts Wi-Fi transport sockets to site-local, link-local, or loopback addresses. */
 internal fun isAllowedLocalAddress(address: InetAddress): Boolean =

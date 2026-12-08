@@ -1,5 +1,6 @@
 package com.solene.app.data.partner.transport
 
+import com.solene.app.data.partner.PartnerCrypto
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -10,9 +11,17 @@ import java.nio.ByteBuffer
 class BluetoothPartnerTransportTest {
 
     @Test
-    fun `serviceUuid is deterministic per device id`() {
-        assertEquals(serviceUuid("abcd1234ef567890"), serviceUuid("abcd1234ef567890"))
-        assertNotEquals(serviceUuid("abcd1234ef567890"), serviceUuid("abcd1234ef567891"))
+    fun `serviceUuid rotates per hour and matches on both phones`() {
+        val a = PartnerCrypto.newKeyPair()
+        val b = PartnerCrypto.newKeyPair()
+        val c = PartnerCrypto.newKeyPair()
+        val keyAB = PartnerCrypto.sharedKey(a.private, b.public)
+        val keyBA = PartnerCrypto.sharedKey(b.private, a.public)
+        val keyAC = PartnerCrypto.sharedKey(a.private, c.public)
+
+        assertEquals(serviceUuid(keyAB, 490_000L), serviceUuid(keyBA, 490_000L))
+        assertNotEquals(serviceUuid(keyAB, 490_000L), serviceUuid(keyAB, 490_001L))
+        assertNotEquals(serviceUuid(keyAB, 490_000L), serviceUuid(keyAC, 490_000L))
     }
 
     @Test

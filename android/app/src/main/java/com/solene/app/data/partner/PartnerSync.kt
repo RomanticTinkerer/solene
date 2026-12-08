@@ -13,20 +13,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
-import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -92,13 +93,14 @@ class PartnerSync @Inject constructor(
         val snapshot = runCatching {
             PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared)
         }.getOrNull() ?: return SyncResult.NOTHING_TO_SEND
-        val payload = runCatching { store.seal(snapshot) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
-        val peerId = PartnerCrypto.deviceId(Base64.getDecoder().decode(peer))
+        val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return SyncResult.NOT_PAIRED
+        val payload = runCatching { PartnerCrypto.seal(snapshot, sharedKey) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
+        val window = PartnerCrypto.timeWindow(clock.instant())
         when {
             only != PartnerTransport.BLUETOOTH &&
-                PartnerSyncLog.push(PartnerTransport.WIFI, payload.size) { wifi.push(peerId, payload, timeoutMs = 8_000) } -> SyncResult.WIFI
+                PartnerSyncLog.push(PartnerTransport.WIFI, payload.size) { wifi.push(sharedKey, payload, timeoutMs = 8_000, window = window) } -> SyncResult.WIFI
             only != PartnerTransport.WIFI &&
-                PartnerSyncLog.push(PartnerTransport.BLUETOOTH, payload.size) { bluetooth.push(peerId, payload, timeoutMs = 12_000) } -> SyncResult.BLUETOOTH
+                PartnerSyncLog.push(PartnerTransport.BLUETOOTH, payload.size) { bluetooth.push(sharedKey, payload, timeoutMs = 12_000, window = window) } -> SyncResult.BLUETOOTH
             else -> SyncResult.UNREACHABLE
         }
     }
@@ -112,16 +114,21 @@ class PartnerSync @Inject constructor(
     }
 
     private suspend fun listen() {
-        val myId = runCatching { PartnerCrypto.deviceId(store.myPublicKey()) }.getOrNull() ?: return
+        val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return
         val onReceive: suspend (ByteArray) -> Unit = { PartnerSyncLog.opened(store.receive(String(it, Charsets.UTF_8))) }
-        val open = listOfNotNull(
-            runCatching { wifi.listen(myId, onReceive) }.getOrNull(),
-            runCatching { bluetooth.listen(myId, onReceive) }.getOrNull(),
-        )
-        try {
-            awaitCancellation()
-        } finally {
-            open.forEach { runCatching { it.close() } }
+        while (currentCoroutineContext().isActive) {
+            val window = PartnerCrypto.timeWindow(clock.instant())
+            val open = listOfNotNull(
+                runCatching { wifi.listen(sharedKey, window, onReceive) }.getOrNull(),
+                runCatching { bluetooth.listen(sharedKey, window, onReceive) }.getOrNull(),
+            )
+            try {
+                val nextBoundaryMs = (window + 1) * 3_600_000L
+                val waitMs = (nextBoundaryMs - clock.millis()).coerceAtLeast(1_000L)
+                delay(waitMs)
+            } finally {
+                open.forEach { runCatching { it.close() } }
+            }
         }
     }
 
