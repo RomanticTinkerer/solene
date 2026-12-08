@@ -32,6 +32,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -88,6 +89,9 @@ class MainActivity : FragmentActivity() {
     /** Set when a reminder asks to open today's log; cleared once handled. */
     private var logTodayRequested by mutableStateOf(false)
 
+    /** Held until the app lock is unlocked so shared codes can't run behind the lock screen. */
+    private var pendingPartnerCode by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -96,9 +100,10 @@ class MainActivity : FragmentActivity() {
         val appLockStore = AppLockStore(applicationContext)
         if (savedInstanceState == null) {
             logTodayRequested = intent.requestsLogToday()
-            intent.partnerCode()?.let { PartnerInbox.pending = it }
+            pendingPartnerCode = intent.partnerCode()
         } else {
             logTodayRequested = savedInstanceState.getBoolean(STATE_LOG_TODAY_REQUESTED, false)
+            pendingPartnerCode = savedInstanceState.getString(STATE_PENDING_PARTNER_CODE)
         }
 
         setContent {
@@ -142,13 +147,23 @@ class MainActivity : FragmentActivity() {
             SoleneTheme(appearance, dark) {
                 // Hidden until the lock setting has loaded, and while locked.
                 val hideContent = appLock == null || locked
+                LifecycleStartEffect(hideContent) {
+                    if (!hideContent) partnerSync.start()
+                    onStopOrDispose { partnerSync.stop() }
+                }
+                LaunchedEffect(pendingPartnerCode, hideContent) {
+                    if (!hideContent && pendingPartnerCode != null) {
+                        PartnerInbox.pending = pendingPartnerCode
+                        pendingPartnerCode = null
+                    }
+                }
                 Box(if (hideContent) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
                     CompositionLocalProvider(LocalClock provides clock) {
                         SoleneApp(
                             userPrefsRepo = userPrefsRepo,
                             partnerStore = partnerStore,
                             clock = clock,
-                            logTodayRequested = logTodayRequested,
+                            logTodayRequested = logTodayRequested && !hideContent,
                             onLogTodayHandled = { logTodayRequested = false },
                         )
                     }
@@ -161,7 +176,6 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         AppLockSession.onStart(SystemClock.elapsedRealtime())
-        partnerSync.start()
     }
 
     override fun onStop() {
@@ -173,17 +187,19 @@ class MainActivity : FragmentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_LOG_TODAY_REQUESTED, logTodayRequested)
+        outState.putString(STATE_PENDING_PARTNER_CODE, pendingPartnerCode)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.requestsLogToday()) logTodayRequested = true
-        intent.partnerCode()?.let { PartnerInbox.pending = it }
+        intent.partnerCode()?.let { pendingPartnerCode = it }
     }
 }
 
 private const val STATE_LOG_TODAY_REQUESTED = "log_today_requested"
+private const val STATE_PENDING_PARTNER_CODE = "pending_partner_code"
 
 // The same scrims enableEdgeToEdge uses by default, for 3-button navigation on older Android.
 private val LightNavScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
