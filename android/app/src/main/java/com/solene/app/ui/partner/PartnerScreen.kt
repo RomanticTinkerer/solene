@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.automirrored.outlined.Send
@@ -293,6 +294,21 @@ fun PartnerScreen(viewModel: PartnerViewModel = hiltViewModel()) {
                             checked = state.headsUp,
                             onCheckedChange = onHeadsUp,
                             modifier = Modifier.semantics { contentDescription = "Heads-up 3 days before their period" },
+                        )
+                    },
+                )
+                SettingsRow(
+                    icon = Icons.Outlined.NotificationsOff,
+                    title = "Keep this alert discreet",
+                    subtitle = "Shows generic text even after you unlock your phone",
+                    enabled = state.headsUp,
+                    onClick = { viewModel.setHeadsUpDiscreet(!state.headsUpDiscreet) },
+                    trailing = {
+                        SettingsSwitch(
+                            checked = state.headsUpDiscreet,
+                            onCheckedChange = viewModel::setHeadsUpDiscreet,
+                            enabled = state.headsUp,
+                            modifier = Modifier.semantics { contentDescription = "Keep this alert discreet" },
                         )
                     },
                 )

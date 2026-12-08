@@ -50,4 +50,11 @@ class PartnerHeadsUpTest {
         val unnamed = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp(null), discreet = false)
         assertEquals("Your partner's period is likely to start in about 3 days.", unnamed.text)
     }
+
+    @Test
+    fun discreetCopyStaysNeutral() {
+        val discreet = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp("Sam"), discreet = true)
+        assertEquals("Solene", discreet.title)
+        assertEquals("You have a reminder", discreet.text)
+    }
 }

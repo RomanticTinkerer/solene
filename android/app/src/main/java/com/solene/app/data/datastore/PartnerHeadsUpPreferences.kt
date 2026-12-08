@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
 internal val PARTNER_PERIOD_HEADS_UP = booleanPreferencesKey("partner_period_heads_up")
+internal val PARTNER_HEADS_UP_DISCREET = booleanPreferencesKey("partner_heads_up_discreet")
 private val PARTNER_HEADS_UP_NAME = stringPreferencesKey("partner_heads_up_name")
 private val PARTNER_HEADS_UP_DATE = stringPreferencesKey("partner_heads_up_date")
 
@@ -18,6 +19,14 @@ val Context.partnerPeriodHeadsUp: Flow<Boolean>
 
 suspend fun Context.setPartnerPeriodHeadsUp(enabled: Boolean) {
     soleneDataStore.edit { it[PARTNER_PERIOD_HEADS_UP] = enabled }
+}
+
+/** Whether the partner's heads-up stays neutral after unlock. Off by default; lock screen stays private either way. */
+val Context.partnerHeadsUpDiscreet: Flow<Boolean>
+    get() = soleneDataStore.data.map { it[PARTNER_HEADS_UP_DISCREET] ?: false }
+
+suspend fun Context.setPartnerHeadsUpDiscreet(discreet: Boolean) {
+    soleneDataStore.edit { it[PARTNER_HEADS_UP_DISCREET] = discreet }
 }
 
 /** The last name and predicted period given to the heads-up, kept so the alarm can be set again after a reboot. */

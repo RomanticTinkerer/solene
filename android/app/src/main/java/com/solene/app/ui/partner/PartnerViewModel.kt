@@ -7,7 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.partnerHeadsUpDiscreet
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
+import com.solene.app.data.datastore.setPartnerHeadsUpDiscreet
 import com.solene.app.data.datastore.setPartnerPeriodHeadsUp
 import com.solene.app.data.partner.Opened
 import com.solene.app.data.partner.PartnerCrypto
@@ -48,6 +50,8 @@ data class PartnerUiState(
     val canShare: Boolean = false,
     /** Partner side: the "period in 3 days" notification. */
     val headsUp: Boolean = false,
+    /** Partner side: keep the heads-up wording neutral after unlock. */
+    val headsUpDiscreet: Boolean = false,
     val loaded: Boolean = false,
 )
 
@@ -66,9 +70,9 @@ class PartnerViewModel @Inject constructor(
             store.settings,
             store.latestSnapshot,
             cycleRepository.updates,
-            context.partnerPeriodHeadsUp,
+            combine(context.partnerPeriodHeadsUp, context.partnerHeadsUpDiscreet, ::Pair),
             userPrefs.isOnboardingCompleted,
-        ) { settings, latest, _, headsUp, onboarded ->
+        ) { settings, latest, _, (headsUp, headsUpDiscreet), onboarded ->
             PartnerUiState(
                 settings = settings,
                 myCode = if (onboarded) store.myPairingCode() else null,
@@ -76,6 +80,7 @@ class PartnerViewModel @Inject constructor(
                 latest = latest,
                 canShare = cycleRepository.getCurrentCycleDayNumber() != null,
                 headsUp = headsUp,
+                headsUpDiscreet = headsUpDiscreet,
                 loaded = true,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PartnerUiState())
@@ -120,6 +125,8 @@ class PartnerViewModel @Inject constructor(
 
     /** The heads-up alarm itself follows this setting in [PartnerSync]. */
     fun setHeadsUp(on: Boolean) = viewModelScope.launch { context.setPartnerPeriodHeadsUp(on) }
+
+    fun setHeadsUpDiscreet(discreet: Boolean) = viewModelScope.launch { context.setPartnerHeadsUpDiscreet(discreet) }
 
     fun setPartnerMode(on: Boolean) = viewModelScope.launch {
         store.setRole(if (on) PartnerRole.PARTNER else PartnerRole.TRACKER)

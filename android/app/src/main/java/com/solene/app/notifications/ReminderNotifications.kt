@@ -134,7 +134,7 @@ class ReminderNotifications @Inject constructor(
         manager.cancel(ID_PILL)
     }
 
-    fun showPartnerHeadsUp(partnerName: String?, discreet: Boolean = true) {
+    fun showPartnerHeadsUp(partnerName: String?, discreet: Boolean = false) {
         val copy = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp(partnerName), discreet)
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

@@ -7,6 +7,7 @@ import android.content.Intent
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
+import com.solene.app.data.datastore.partnerHeadsUpDiscreet
 import com.solene.app.data.datastore.partnerHeadsUpTarget
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.domain.repository.CycleRepository
@@ -124,7 +125,10 @@ class ReminderScheduler @Inject constructor(
         }
         if (action == ACTION_PARTNER_HEADS_UP) {
             if (context.partnerPeriodHeadsUp.first()) {
-                notifications.showPartnerHeadsUp(context.partnerHeadsUpTarget.first().name, profile.discreetNotifications)
+                notifications.showPartnerHeadsUp(
+                    context.partnerHeadsUpTarget.first().name,
+                    discreet = context.partnerHeadsUpDiscreet.first(),
+                )
             }
             return
         }
