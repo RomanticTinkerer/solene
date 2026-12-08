@@ -815,7 +815,10 @@ class UserPreferencesRepository(
         )
     }
 
-    /** Merges backup records into the stored ones in one write. Backup wins on the same id, other records stay. */
+    /**
+     * Merges backup records into the stored ones in one write. Backup wins on the same id and other records stay,
+     * but an older backup never undoes anything that ended since it was made.
+     */
     suspend fun restorePregnancyData(
         pregnancies: List<PregnancyRecord>,
         contractionSessions: List<ContractionSession>,
@@ -828,19 +831,19 @@ class UserPreferencesRepository(
                 PreferenceKeys.PREGNANCY_RECORDS,
                 PreferenceKeys.PREGNANCY_RECORDS_CORRUPT_BACKUP,
             ) { current ->
-                mergeById(current, pregnancies) { it.id }.sortedBy { it.lastPeriodDate }
+                mergeRestoredPregnancies(current, pregnancies).sortedBy { it.lastPeriodDate }
             }?.let(errors::add)
             prefs.editJsonList<ContractionSession>(
                 PreferenceKeys.CONTRACTION_SESSIONS,
                 PreferenceKeys.CONTRACTION_SESSIONS_CORRUPT_BACKUP,
             ) { current ->
-                mergeById(current, contractionSessions) { it.id }.sortedBy { it.startedAtEpochMs }
+                mergeRestoredContractions(current, contractionSessions).sortedBy { it.startedAtEpochMs }
             }?.let(errors::add)
             prefs.editJsonList<KickSession>(
                 PreferenceKeys.KICK_SESSIONS,
                 PreferenceKeys.KICK_SESSIONS_CORRUPT_BACKUP,
             ) { current ->
-                mergeById(current, kickSessions) { it.id }.sortedBy { it.startedAtEpochMs }
+                mergeRestoredKicks(current, kickSessions).sortedBy { it.startedAtEpochMs }
             }?.let(errors::add)
         }
         errors.firstOrNull()?.let { throw IllegalStateException("Refusing to overwrite corrupt pregnancy data", it) }
@@ -980,4 +983,36 @@ private suspend inline fun <reified T> DataStore<Preferences>.editGuardedJsonLis
 internal fun <T> mergeById(current: List<T>, backup: List<T>, id: (T) -> String): List<T> {
     val backupIds = backup.mapTo(HashSet(), id)
     return current.filterNot { id(it) in backupIds } + backup
+}
+
+/** Never reopens an ended pregnancy, and never adds a second open one. */
+internal fun mergeRestoredPregnancies(current: List<PregnancyRecord>, backup: List<PregnancyRecord>): List<PregnancyRecord> {
+    val incoming = backup.filterNot { restored ->
+        restored.isActive && current.any { if (it.id == restored.id) !it.isActive else it.isActive }
+    }
+    return mergeById(current, incoming) { it.id }
+}
+
+/** Keeps contractions timed since the backup, and a stopped one stays stopped. */
+internal fun mergeRestoredContractions(
+    current: List<ContractionSession>,
+    backup: List<ContractionSession>,
+): List<ContractionSession> {
+    val stored = current.associateBy { it.id }
+    val incoming = backup.map { session ->
+        val mine = stored[session.id] ?: return@map session
+        val entries = (mine.entries + session.entries)
+            .sortedBy { it.endEpochMs != null } // finished ones last, so they win below
+            .associateBy { it.startEpochMs }
+            .values
+            .sortedBy { it.startEpochMs }
+        session.copy(entries = entries)
+    }
+    return mergeById(current, incoming) { it.id }
+}
+
+/** A finished kick session stays finished. */
+internal fun mergeRestoredKicks(current: List<KickSession>, backup: List<KickSession>): List<KickSession> {
+    val finished = current.filter { it.endedAtEpochMs != null }.mapTo(HashSet()) { it.id }
+    return mergeById(current, backup.filterNot { it.endedAtEpochMs == null && it.id in finished }) { it.id }
 }

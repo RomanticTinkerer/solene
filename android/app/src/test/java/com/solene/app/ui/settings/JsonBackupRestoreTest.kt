@@ -20,6 +20,9 @@ import com.solene.app.data.datastore.ThemeContrast
 import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.mergeById
+import com.solene.app.data.datastore.mergeRestoredPregnancies
+import com.solene.app.data.datastore.mergeRestoredKicks
+import com.solene.app.data.datastore.mergeRestoredContractions
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.prediction.PredictionPolicy
@@ -303,6 +306,23 @@ class JsonBackupRestoreTest {
         val stored = listOf(KickSession("a", 1L, count = 1), KickSession("b", 2L, count = 2))
         val backup = listOf(KickSession("b", 2L, count = 9), KickSession("c", 3L))
         assertEquals(listOf(stored[0]) + backup, mergeById(stored, backup) { it.id })
+    }
+
+    @Test
+    fun oldBackupDoesNotReopenWhatEndedSince() {
+        val ended = PregnancyRecord("p", "2026-01-01", "2026-10-08", endedDate = "2026-03-01")
+        val open = PregnancyRecord("p", "2026-01-01", "2026-10-08")
+        assertEquals(listOf(ended), mergeRestoredPregnancies(listOf(ended), listOf(open)))
+
+        val current = PregnancyRecord("now", "2026-05-01", "2027-02-05")
+        assertEquals(listOf(current), mergeRestoredPregnancies(listOf(current), listOf(open.copy(id = "other"))))
+
+        val kick = KickSession("k", 1L, endedAtEpochMs = 2L, count = 5)
+        assertEquals(listOf(kick), mergeRestoredKicks(listOf(kick), listOf(KickSession("k", 1L, count = 2))))
+
+        val stored = ContractionSession("c", 1L, listOf(ContractionEntry(1L, 5L), ContractionEntry(10L, 15L)))
+        val backup = ContractionSession("c", 1L, listOf(ContractionEntry(1L)))
+        assertEquals(listOf(stored), mergeRestoredContractions(listOf(stored), listOf(backup)))
     }
 
     @Test
