@@ -33,29 +33,30 @@ object BellyDots {
 
     private const val RINGS = 50
     private const val POINTS_PER_RING = 52
-    private const val EDGE_FADE_RINGS = 4
+    private const val EDGE_FADE_RINGS = 5
 
-    // Abdomen centre sits low on the front of the belly, with room to round back in before the bottom edge.
-    private const val ABDOMEN_Y = -0.15f
+    // Teardrop bump: fullest slightly below the navel, gentle upper slope, tucked back in before the bottom edge.
+    private const val ABDOMEN_Y = -0.18f
     private const val ABDOMEN_Z = 0.18f
-    private const val ABDOMEN_WIDTH = 0.25f
-    private const val ABDOMEN_HEIGHT = 0.22f
-    private const val ABDOMEN_DEPTH = 0.16f
-    private const val MAX_FORWARD = 0.35f
-    private const val SAG = 0.065f
-    private const val SIDE_EXPANSION = 0.32f
+    private const val ABDOMEN_WIDTH = 0.29f
+    private const val ABDOMEN_HEIGHT_UP = 0.29f
+    private const val ABDOMEN_HEIGHT_DOWN = 0.165f
+    private const val ABDOMEN_DEPTH = 0.22f
+    private const val MAX_FORWARD = 0.355f
+    private const val SAG = 0.055f
+    private const val SIDE_EXPANSION = 0.36f
 
     // Silhouette from lower abdomen (0, top of pubic area) to just above the bust (1):
     // t, half width, front depth, back depth.
     private val profile = arrayOf(
-        floatArrayOf(0.00f, 0.315f, 0.150f, 0.175f),
-        floatArrayOf(0.12f, 0.335f, 0.180f, 0.170f),
-        floatArrayOf(0.28f, 0.310f, 0.180f, 0.150f),
-        floatArrayOf(0.46f, 0.270f, 0.165f, 0.140f),
-        floatArrayOf(0.62f, 0.305f, 0.170f, 0.160f),
-        floatArrayOf(0.78f, 0.330f, 0.175f, 0.175f),
-        floatArrayOf(0.91f, 0.335f, 0.150f, 0.170f),
-        floatArrayOf(1.00f, 0.315f, 0.125f, 0.155f),
+        floatArrayOf(0.00f, 0.320f, 0.145f, 0.185f),
+        floatArrayOf(0.14f, 0.355f, 0.180f, 0.185f),
+        floatArrayOf(0.30f, 0.315f, 0.175f, 0.155f),
+        floatArrayOf(0.48f, 0.242f, 0.155f, 0.130f),
+        floatArrayOf(0.63f, 0.290f, 0.158f, 0.158f),
+        floatArrayOf(0.78f, 0.340f, 0.172f, 0.175f),
+        floatArrayOf(0.91f, 0.330f, 0.145f, 0.168f),
+        floatArrayOf(1.00f, 0.305f, 0.120f, 0.155f),
     )
 
     fun weekT(week: Float): Float = ((week - MIN_WEEK) / (MAX_WEEK - MIN_WEEK)).coerceIn(0f, 1f)
@@ -95,7 +96,7 @@ object BellyDots {
             val (halfWidth, frontDepth, backDepth) = silhouette(t)
             val y0 = (MIN_Y + t * (MAX_Y - MIN_Y)) * heightScale
             // Taper deformation to zero at the bottom cut so the bump finishes inside the figure.
-            val bottom = (t / 0.12f).coerceIn(0f, 1f)
+            val bottom = (t / 0.13f).coerceIn(0f, 1f)
             val bottomFade = bottom * bottom * (3f - 2f * bottom)
             // Every other ring is shifted half a step so the dots sit in a staggered grid.
             val offset = if (ring % 2 == 0) 0f else 0.5f
@@ -111,17 +112,21 @@ object BellyDots {
                 var y = y0
                 var z = z0
                 if (z0 > 0f) {
-                    val dy = (y0 - ABDOMEN_Y * heightScale) / (ABDOMEN_HEIGHT * heightScale)
+                    val relY = y0 - ABDOMEN_Y * heightScale
+                    val heightSpread = (if (relY >= 0f) ABDOMEN_HEIGHT_UP else ABDOMEN_HEIGHT_DOWN) * heightScale
+                    val dy = relY / heightSpread
+                    // Narrower across the upper slope and fuller below, for a rounded teardrop shape.
+                    val widthTaper = (1f - 0.20f * dy.coerceAtLeast(0f)).coerceAtLeast(0.6f)
+                    val dx = x0 / (aw * widthTaper)
                     val dz = (z0 - ABDOMEN_Z * bodyScale) / (ABDOMEN_DEPTH * bodyScale)
-                    val dx = x0 / aw
-                    // Fades in over the first few cm in front, so the sides don't tear and the back never moves.
-                    val front = (z0 / 0.06f).coerceAtMost(1f)
+                    // Fades in over the first few cm in front, so the sides round smoothly and the back never moves.
+                    val front = (z0 / 0.055f).coerceAtMost(1f)
                     val mask = exp(-dx * dx - dy * dy - dz * dz) *
                         front * front * (3f - 2f * front) * bottomFade
                     z += g * MAX_FORWARD * bodyScale * mask
                     y -= g * g * SAG * heightScale * mask
                     x += sign(x0) * g * SIDE_EXPANSION * mask * abs(x0)
-                    z += noise(x0 * 2f, y0 * 2f, z0 * 2f) * g * 0.01f * mask
+                    z += noise(x0 * 2f, y0 * 2f, z0 * 2f) * g * 0.008f * mask
                 }
                 out[i++] = x
                 out[i++] = y
@@ -133,21 +138,30 @@ object BellyDots {
 
     private fun silhouette(t: Float): Triple<Float, Float, Float> {
         val upper = profile.indexOfFirst { it[0] >= t }.coerceAtLeast(1)
-        val a = profile[upper - 1]
-        val b = profile[upper]
-        val f = ((t - a[0]) / (b[0] - a[0])).coerceIn(0f, 1f)
-        val k = f * f * (3f - 2f * f)
-        return Triple(lerp(a[1], b[1], k), lerp(a[2], b[2], k), lerp(a[3], b[3], k))
+        val i1 = upper - 1
+        val i2 = upper
+        val i0 = (i1 - 1).coerceAtLeast(0)
+        val i3 = (i2 + 1).coerceAtMost(profile.lastIndex)
+        val a = profile[i1]
+        val b = profile[i2]
+        val u = ((t - a[0]) / (b[0] - a[0])).coerceIn(0f, 1f)
+        return Triple(
+            catmullRom(profile[i0][1], a[1], b[1], profile[i3][1], u),
+            catmullRom(profile[i0][2], a[2], b[2], profile[i3][2], u),
+            catmullRom(profile[i0][3], a[3], b[3], profile[i3][3], u),
+        )
     }
 
     private fun bust(x: Float, t: Float, s: Float): Float {
-        val verticalSpread = if (t >= 0.77f) 0.11f else 0.075f
-        val dt = (t - 0.77f) / verticalSpread
-        val left = (x + 0.13f) / 0.095f
-        val right = (x - 0.13f) / 0.095f
-        val front = (s / 0.35f).coerceIn(0f, 1f)
+        val verticalSpread = if (t >= 0.765f) 0.120f else 0.080f
+        val dt = (t - 0.765f) / verticalSpread
+        val left = (x + 0.140f) / 0.098f
+        val right = (x - 0.140f) / 0.098f
+        val front = (s / 0.32f).coerceIn(0f, 1f)
         val frontFade = front * front * (3f - 2f * front)
-        return 0.10f * exp(-dt * dt) * (exp(-left * left) + exp(-right * right)) * frontFade
+        val raw = exp(-dt * dt) * (exp(-left * left) + exp(-right * right))
+        val softDome = raw / (1f + 0.18f * raw)
+        return 0.145f * softDome * frontFade
     }
 
     /** Stable hash noise in -1..1. */
@@ -156,5 +170,14 @@ object BellyDots {
         return (v - floor(v)) * 2f - 1f
     }
 
-    private fun lerp(a: Float, b: Float, f: Float) = a + (b - a) * f
+    private fun catmullRom(p0: Float, p1: Float, p2: Float, p3: Float, u: Float): Float {
+        val u2 = u * u
+        val u3 = u2 * u
+        return 0.5f * (
+            2f * p1 +
+                (-p0 + p2) * u +
+                (2f * p0 - 5f * p1 + 4f * p2 - p3) * u2 +
+                (-p0 + 3f * p1 - 3f * p2 + p3) * u3
+            )
+    }
 }
