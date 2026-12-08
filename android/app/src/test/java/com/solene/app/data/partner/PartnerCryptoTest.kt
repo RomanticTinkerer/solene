@@ -4,7 +4,9 @@ import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.FertilityStatus
+import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PregnancySymptom
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -88,8 +90,24 @@ class PartnerCryptoTest {
 
     @Test
     fun pregnancyWeekGoesOutWithoutACycleDayOnlyWhenShared() {
-        val pregnant = PartnerSnapshotBuilder.build(now, null, null, null, null, 20, setOf(ShareField.PREGNANCY))
+        val day = CycleDay(
+            LocalDate.of(2026, 10, 9),
+            bleeding = BleedingIntensity.LIGHT,
+            moods = listOf(Mood.TIRED, Mood.UNMOTIVATED),
+            pregnancySymptoms = listOf(PregnancySymptom.HEARTBURN, PregnancySymptom.POOR_SLEEP),
+        )
+        val pregnant = PartnerSnapshotBuilder.build(
+            now,
+            null,
+            null,
+            null,
+            day,
+            20,
+            setOf(ShareField.PREGNANCY, ShareField.ON_PERIOD, ShareField.SYMPTOMS),
+        )
         assertEquals(20, pregnant?.week)
+        assertNull(pregnant?.bleeding)
+        assertEquals(listOf("Tired", "Low motivation", "Heartburn", "Poor sleep"), pregnant?.symptoms)
         assertNull(PartnerSnapshotBuilder.build(now, null, null, null, null, 20, emptySet()))
         assertTrue(ShareField.ON_PERIOD in PartnerSettings().shared)
         assertFalse(ShareField.PREGNANCY in PartnerSettings().shared)

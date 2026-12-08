@@ -46,8 +46,9 @@ data class PartnerUiState(
     val myCode: String? = null,
     val safetyNumber: String? = null,
     val latest: PartnerSnapshot? = null,
-    /** False until there's a cycle day to share. */
+    /** False until there's a cycle day or shared pregnancy week to share. */
     val canShare: Boolean = false,
+    val isPregnant: Boolean = false,
     /** Partner side: the "period in 3 days" notification. */
     val headsUp: Boolean = false,
     /** Partner side: keep the heads-up wording neutral after unlock. */
@@ -78,7 +79,8 @@ class PartnerViewModel @Inject constructor(
                 myCode = if (onboarded) store.myPairingCode() else null,
                 safetyNumber = if (onboarded) store.safetyNumber() else null,
                 latest = latest,
-                canShare = cycleRepository.getCurrentCycleDayNumber() != null,
+                canShare = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared) != null,
+                isPregnant = cycleRepository.getActivePregnancy() != null,
                 headsUp = headsUp,
                 headsUpDiscreet = headsUpDiscreet,
                 loaded = true,
@@ -105,7 +107,7 @@ class PartnerViewModel @Inject constructor(
                 SyncResult.BLUETOOTH -> "Sent over Bluetooth."
                 SyncResult.REJECTED -> "$name's phone couldn't accept this update. They may already have it, or you may need to pair again."
                 SyncResult.UNREACHABLE -> "Couldn't reach $name. Make sure Solene is open on their phone, or send a code instead."
-                SyncResult.NOTHING_TO_SEND -> "Log a period first, so there's a cycle day to share."
+                SyncResult.NOTHING_TO_SEND -> nothingToShareMessage()
                 SyncResult.NOT_PAIRED -> "Pair with your partner first."
             }
             syncing = false
@@ -148,11 +150,17 @@ class PartnerViewModel @Inject constructor(
         cycleRepository.updates.first()
         val snapshot = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), uiState.value.settings.shared)
         if (snapshot == null) {
-            message = "Log a period first, so there's a cycle day to share."
+            message = nothingToShareMessage()
             return@launch
         }
         shareCode = runCatching { store.seal(snapshot) }.getOrNull()
         if (shareCode == null) message = "Pair with your partner first."
+    }
+
+    private fun nothingToShareMessage(): String = if (uiState.value.isPregnant) {
+        "Turn on Pregnancy week above to share an update during pregnancy."
+    } else {
+        "Log a period first, so there's a cycle day to share."
     }
 
     /** Takes any text holding a pairing code or an update, from the scanner, the clipboard or a picture. */

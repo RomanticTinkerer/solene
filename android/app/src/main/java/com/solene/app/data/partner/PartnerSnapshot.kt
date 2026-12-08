@@ -89,9 +89,10 @@ object PartnerSnapshotBuilder {
             period = ShareField.NEXT_PERIOD.take(fertility?.predictedNextPeriod?.toString()),
             fertile = ShareField.FERTILE_WINDOW.take(fertileWindow?.let { listOf(it.start.toString(), it.endInclusive.toString()) }),
             symptoms = ShareField.SYMPTOMS.take(
-                today?.let { (it.pain + it.symptoms).map { s -> s.displayLabel() } }?.takeIf { it.isNotEmpty() },
+                today?.let { (it.pain + it.symptoms + it.moods + it.pregnancySymptoms).map { s -> s.displayLabel() }.distinct() }
+                    ?.takeIf { it.isNotEmpty() },
             ),
-            bleeding = ShareField.ON_PERIOD.take(bleeding),
+            bleeding = if (pregnancyWeek != null) null else ShareField.ON_PERIOD.take(bleeding),
             week = week,
         )
     }

@@ -391,10 +391,10 @@ fun PartnerScreen(
                 SettingsRow(
                     icon = Icons.AutoMirrored.Outlined.Send,
                     title = "Share update",
-                    subtitle = if (state.canShare) {
-                        "Shows an encrypted code for ${settings.partnerLabel} to scan, or to send as text"
-                    } else {
-                        "Log a period first, so there's a cycle day to share"
+                    subtitle = when {
+                        state.canShare -> "Shows an encrypted code for ${settings.partnerLabel} to scan, or to send as text"
+                        state.isPregnant -> "Turn on Pregnancy week above to share an update during pregnancy"
+                        else -> "Log a period first, so there's a cycle day to share"
                     },
                     badgeShape = MaterialShapes.Burst,
                     below = {
