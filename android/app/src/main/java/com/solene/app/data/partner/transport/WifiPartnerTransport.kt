@@ -60,7 +60,7 @@ class WifiPartnerTransport(context: Context) {
     fun missingPermissions(): List<String> = emptyList()
 
     /**
-     * Discovers the paired peer over mDNS across the current and previous hour windows, sends [payload]
+     * Discovers the paired peer over mDNS across the previous, current and next hour windows (in case the clocks differ a little), sends [payload]
      * once over TCP, and waits for a 1-byte ack or reject. Returns [PushOutcome.FAILED] on timeout or error.
      */
     suspend fun push(
@@ -72,7 +72,7 @@ class WifiPartnerTransport(context: Context) {
         val keyBytes = sharedKey.encoded
         if (keyBytes == null || keyBytes.isEmpty() || payload.size > MAX_PAYLOAD_BYTES || timeoutMs <= 0L) return PushOutcome.FAILED
         val nsdManager = appContext.getSystemService(NsdManager::class.java) ?: return PushOutcome.FAILED
-        val targetNames = listOf(serviceNameFor(sharedKey, window), serviceNameFor(sharedKey, window - 1)).distinct()
+        val targetNames = listOf(window, window - 1, window + 1).map { serviceNameFor(sharedKey, it) }.distinct()
 
         return withContext(Dispatchers.IO) {
             val deadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L

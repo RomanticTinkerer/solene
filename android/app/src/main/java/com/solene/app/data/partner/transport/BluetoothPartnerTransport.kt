@@ -106,7 +106,7 @@ internal class FrameBuffer {
  * One-way partner sync transport over Bluetooth Low Energy.
  *
  * The listener advertises an hourly rotating 128-bit service UUID derived from the pairing's
- * shared key and serves framed writes up to 8 KB. The sender scans for the current and previous
+ * shared key and serves framed writes up to 8 KB. The sender scans for the previous, current and next
  * hour's UUIDs, writes chunks, and waits for a 1-byte ack notification.
  */
 @SuppressLint("MissingPermission")
@@ -140,7 +140,7 @@ class BluetoothPartnerTransport(context: Context) {
     }
 
     /**
-     * Scans for the paired peer using [sharedKey] across the current and previous hour windows,
+     * Scans for the paired peer using [sharedKey] across the previous, current and next hour windows (in case the clocks differ a little),
      * writes [payload] with a 4-byte length prefix, and returns [PushOutcome.SENT] only after the
      * peer acknowledges decrypting and storing it. Never throws for radio or timeout errors.
      */
@@ -157,7 +157,7 @@ class BluetoothPartnerTransport(context: Context) {
             return PushOutcome.FAILED
         }
         val scanner = bluetoothManager?.adapter?.bluetoothLeScanner ?: return PushOutcome.FAILED
-        val targetUuids = listOf(serviceUuid(sharedKey, window), serviceUuid(sharedKey, window - 1)).distinct()
+        val targetUuids = listOf(window, window - 1, window + 1).map { serviceUuid(sharedKey, it) }.distinct()
 
         return withTimeoutOrNull(timeoutMs) {
             var activeScan: ScanCallback? = null

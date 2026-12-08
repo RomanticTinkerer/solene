@@ -95,7 +95,7 @@ class PartnerSync @Inject constructor(
         }.getOrNull() ?: return SyncResult.NOTHING_TO_SEND
         val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return SyncResult.NOT_PAIRED
         val payload = runCatching { PartnerCrypto.seal(snapshot, sharedKey) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
-        val window = PartnerCrypto.timeWindow(clock.instant())
+        val window = PartnerCrypto.timeWindow()
         if (only != PartnerTransport.BLUETOOTH) {
             when (PartnerSyncLog.push(PartnerTransport.WIFI, payload.size) { wifi.push(sharedKey, payload, timeoutMs = 8_000, window = window) }) {
                 PushOutcome.SENT -> return SyncResult.WIFI
@@ -129,14 +129,14 @@ class PartnerSync @Inject constructor(
             opened is Opened.Ok
         }
         while (currentCoroutineContext().isActive) {
-            val window = PartnerCrypto.timeWindow(clock.instant())
+            val window = PartnerCrypto.timeWindow()
             val open = listOfNotNull(
                 runCatching { wifi.listen(sharedKey, window, onReceive) }.getOrNull(),
                 runCatching { bluetooth.listen(sharedKey, window, onReceive) }.getOrNull(),
             )
             try {
                 val nextBoundaryMs = (window + 1) * 3_600_000L
-                val waitMs = (nextBoundaryMs - clock.millis()).coerceAtLeast(1_000L)
+                val waitMs = (nextBoundaryMs - System.currentTimeMillis()).coerceAtLeast(1_000L)
                 delay(waitMs)
             } finally {
                 open.forEach { runCatching { it.close() } }
