@@ -13,6 +13,7 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PeriodProduct
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
@@ -142,5 +143,76 @@ class DayLogStateTest {
         assertEquals(CervixState(firmness = CervixFirmness.MEDIUM), partialCervix.cervix)
 
         assertTrue(base.copy(temperature = "42.1").toCycleDay().isFailure)
+    }
+
+    @Test
+    fun draftRestoresEditsWhenSavedLogMatchesBase() {
+        val edited = base.copy(
+            bleeding = BleedingIntensity.MEDIUM,
+            note = "in progress",
+            tags = setOf("Gym", "NewTag"),
+            tagDraft = "sleep",
+            pregnancySymptoms = setOf(PregnancySymptom.HEARTBURN),
+        )
+        val raw = encodeDayLogDraft(
+            DayLogDraft(
+                date = date.toString(),
+                base = base.toDraftFields(),
+                current = edited.toDraftFields(),
+            ),
+        )
+
+        val (restored, usedDraft) = base.restoreDraftIfFresh(
+            rawDraft = raw,
+            hiddenSections = setOf(DayLogSection.NOTE.name),
+            pregnancyActive = false,
+        )
+
+        assertTrue(usedDraft)
+        assertEquals(BleedingIntensity.MEDIUM, restored.bleeding)
+        assertEquals("in progress", restored.note)
+        assertEquals(setOf("Gym", "NewTag"), restored.tags)
+        assertEquals("sleep", restored.tagDraft)
+        assertEquals(listOf("Gym", "NewTag", "travel"), restored.tagChoices)
+        assertTrue(restored.showPregnancySymptoms)
+        assertTrue(DayLogSection.NOTE in restored.shownSections)
+        assertTrue(restored.hasUnsavedChangesFrom(base))
+    }
+
+    @Test
+    fun savedLogWinsOverStaleOrMismatchedDraft() {
+        val oldBase = base
+        val staleDraft = encodeDayLogDraft(
+            DayLogDraft(
+                date = date.toString(),
+                base = oldBase.toDraftFields(),
+                current = oldBase.copy(note = "stale draft").toDraftFields(),
+            ),
+        )
+        val newerSaved = base.copy(note = "saved from import", bleeding = BleedingIntensity.LIGHT)
+
+        val (restored, usedDraft) = newerSaved.restoreDraftIfFresh(
+            rawDraft = staleDraft,
+            hiddenSections = emptySet(),
+            pregnancyActive = false,
+        )
+
+        assertFalse(usedDraft)
+        assertEquals(newerSaved, restored)
+
+        val wrongDateDraft = encodeDayLogDraft(
+            DayLogDraft(
+                date = date.minusDays(1).toString(),
+                base = oldBase.toDraftFields(),
+                current = oldBase.copy(note = "yesterday").toDraftFields(),
+            ),
+        )
+        val (dateMismatchRestored, dateMismatchUsed) = oldBase.restoreDraftIfFresh(
+            rawDraft = wrongDateDraft,
+            hiddenSections = emptySet(),
+            pregnancyActive = false,
+        )
+        assertFalse(dateMismatchUsed)
+        assertEquals(oldBase, dateMismatchRestored)
     }
 }

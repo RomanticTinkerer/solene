@@ -33,6 +33,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
@@ -88,7 +91,7 @@ data class DayLogUiState(
  */
 @HiltViewModel
 class DayLogViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+    private val savedStateHandle: SavedStateHandle,
     private val cycleRepository: CycleRepository,
     private val healthConnectRepository: HealthConnectRepository,
     private val userPrefs: UserPreferencesRepository,
@@ -158,18 +161,28 @@ class DayLogViewModel @Inject constructor(
                 shownSections = DayLogSection.entries.filter { it.isShown(profile.hiddenDayLogSections, saved) }.toSet(),
             )
             loaded = state
-            val prefill = if (day?.temperature == null) {
-                runCatching { healthConnectRepository.readBasalTemperatureForDate(date) }.getOrNull()
+            val (restored, usedDraft) = state.restoreDraftIfFresh(
+                rawDraft = savedStateHandle.get<String>(DRAFT_KEY),
+                hiddenSections = profile.hiddenDayLogSections,
+                pregnancyActive = profile.activePregnancy != null,
+            )
+            if (usedDraft) {
+                _uiState.value = restored
             } else {
-                null
-            }
-            _uiState.value = if (prefill != null) {
-                state.copy(
-                    temperature = prefill.celsius.toString(),
-                    isTemperaturePrefilled = true,
-                )
-            } else {
-                state
+                savedStateHandle.remove<String>(DRAFT_KEY)
+                val prefill = if (day?.temperature == null) {
+                    runCatching { healthConnectRepository.readBasalTemperatureForDate(date) }.getOrNull()
+                } else {
+                    null
+                }
+                _uiState.value = if (prefill != null) {
+                    state.copy(
+                        temperature = prefill.celsius.toString(),
+                        isTemperaturePrefilled = true,
+                    )
+                } else {
+                    state
+                }
             }
         }
     }
@@ -177,7 +190,24 @@ class DayLogViewModel @Inject constructor(
     fun hasUnsavedChanges(): Boolean = _uiState.value.hasUnsavedChangesFrom(loaded)
 
     private fun update(transform: DayLogUiState.() -> DayLogUiState) {
-        _uiState.value = _uiState.value.transform()
+        val next = _uiState.value.transform()
+        _uiState.value = next
+        syncDraft(next)
+    }
+
+    private fun syncDraft(state: DayLogUiState) {
+        val baseState = loaded ?: return
+        if (state.isLoading || state.isDone || !state.hasUnsavedChangesFrom(baseState)) {
+            savedStateHandle.remove<String>(DRAFT_KEY)
+            return
+        }
+        savedStateHandle[DRAFT_KEY] = encodeDayLogDraft(
+            DayLogDraft(
+                date = date.toString(),
+                base = baseState.toDraftFields(),
+                current = state.toDraftFields(),
+            ),
+        )
     }
 
     fun toggleBleeding(value: BleedingIntensity) = update { withToggledBleeding(value) }
@@ -248,16 +278,24 @@ class DayLogViewModel @Inject constructor(
             return
         }
         cycleRepository.saveCycleDay(day)
+        savedStateHandle.remove<String>(DRAFT_KEY)
         update { copy(isDone = true) }
     }
 
     fun clear() {
         if (_uiState.value.isDone || _uiState.value.isLoading) return
         cycleRepository.saveCycleDay(CycleDay(date = date))
+        savedStateHandle.remove<String>(DRAFT_KEY)
+        update { copy(isDone = true) }
+    }
+
+    fun discard() {
+        savedStateHandle.remove<String>(DRAFT_KEY)
         update { copy(isDone = true) }
     }
 
     companion object {
+        internal const val DRAFT_KEY = "day_log_draft"
         const val MIN_TEMPERATURE = 35.0
         const val MAX_TEMPERATURE = 42.0
         private const val TEMPERATURE_ERROR = "Enter a temperature between 35 and 42 °C"
@@ -357,3 +395,113 @@ internal fun DayLogUiState.toCycleDay(): Result<CycleDay> =
             pregnancySymptoms = PregnancySymptom.entries.filter { it in pregnancySymptoms },
         )
     }
+
+@Serializable
+internal data class DayLogDraftFields(
+    val bleeding: BleedingIntensity? = null,
+    val bleedingExcluded: Boolean = false,
+    val periodProducts: Set<PeriodProduct> = emptySet(),
+    val temperature: String = "",
+    val isTemperaturePrefilled: Boolean = false,
+    val temperatureExcluded: Boolean = false,
+    val mucus: MucusQuality? = null,
+    val cervixOpening: CervixOpening? = null,
+    val cervixFirmness: CervixFirmness? = null,
+    val cervixPosition: CervixPosition? = null,
+    val moods: Set<Mood> = emptySet(),
+    val pain: Set<PainType> = emptySet(),
+    val symptoms: Set<Symptom> = emptySet(),
+    val medication: Set<Medication> = emptySet(),
+    val exercise: Set<Exercise> = emptySet(),
+    val desire: DesireLevel? = null,
+    val sex: SexActivity? = null,
+    val ovulationTest: TestResult? = null,
+    val pregnancyTest: TestResult? = null,
+    val pregnancySymptoms: Set<PregnancySymptom> = emptySet(),
+    val note: String = "",
+    val tags: Set<String> = emptySet(),
+    val tagDraft: String = "",
+)
+
+@Serializable
+internal data class DayLogDraft(
+    val date: String,
+    val base: DayLogDraftFields,
+    val current: DayLogDraftFields,
+)
+
+private val draftJson = Json { ignoreUnknownKeys = true }
+
+internal fun encodeDayLogDraft(draft: DayLogDraft): String = draftJson.encodeToString(draft)
+
+internal fun DayLogUiState.toDraftFields(): DayLogDraftFields = DayLogDraftFields(
+    bleeding = bleeding,
+    bleedingExcluded = bleedingExcluded,
+    periodProducts = periodProducts,
+    temperature = temperature,
+    isTemperaturePrefilled = isTemperaturePrefilled,
+    temperatureExcluded = temperatureExcluded,
+    mucus = mucus,
+    cervixOpening = cervixOpening,
+    cervixFirmness = cervixFirmness,
+    cervixPosition = cervixPosition,
+    moods = moods,
+    pain = pain,
+    symptoms = symptoms,
+    medication = medication,
+    exercise = exercise,
+    desire = desire,
+    sex = sex,
+    ovulationTest = ovulationTest,
+    pregnancyTest = pregnancyTest,
+    pregnancySymptoms = pregnancySymptoms,
+    note = note,
+    tags = tags,
+    tagDraft = tagDraft,
+)
+
+internal fun DayLogUiState.withDraft(draft: DayLogDraftFields): DayLogUiState = copy(
+    bleeding = draft.bleeding,
+    bleedingExcluded = draft.bleedingExcluded,
+    periodProducts = draft.periodProducts,
+    temperature = draft.temperature,
+    temperatureError = null,
+    isTemperaturePrefilled = draft.isTemperaturePrefilled,
+    temperatureExcluded = draft.temperatureExcluded,
+    mucus = draft.mucus,
+    cervixOpening = draft.cervixOpening,
+    cervixFirmness = draft.cervixFirmness,
+    cervixPosition = draft.cervixPosition,
+    moods = draft.moods,
+    pain = draft.pain,
+    symptoms = draft.symptoms,
+    medication = draft.medication,
+    exercise = draft.exercise,
+    desire = draft.desire,
+    sex = draft.sex,
+    ovulationTest = draft.ovulationTest,
+    pregnancyTest = draft.pregnancyTest,
+    pregnancySymptoms = draft.pregnancySymptoms,
+    note = draft.note,
+    tags = draft.tags,
+    tagDraft = draft.tagDraft,
+    tagChoices = distinctSortedTags(tagChoices + draft.tags),
+)
+
+internal fun DayLogUiState.restoreDraftIfFresh(
+    rawDraft: String?,
+    hiddenSections: Set<String>,
+    pregnancyActive: Boolean,
+): Pair<DayLogUiState, Boolean> {
+    if (rawDraft.isNullOrBlank()) return this to false
+    val draft = runCatching { draftJson.decodeFromString<DayLogDraft>(rawDraft) }.getOrNull()
+        ?: return this to false
+    if (draft.date != date.toString() || draft.base != toDraftFields()) {
+        return this to false
+    }
+    val restored = withDraft(draft.current)
+    return restored.copy(
+        showPregnancySymptoms = pregnancyActive || restored.pregnancySymptoms.isNotEmpty(),
+        shownSections = DayLogSection.entries.filter { it.isShown(hiddenSections, restored) }.toSet(),
+    ) to true
+}

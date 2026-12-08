@@ -116,7 +116,7 @@ fun DayLogScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
-                    onDone()
+                    viewModel.discard()
                 }) { Text("Discard") }
             },
             dismissButton = {
