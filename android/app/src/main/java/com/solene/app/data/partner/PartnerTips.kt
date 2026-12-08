@@ -1,5 +1,6 @@
 package com.solene.app.data.partner
 
+import com.solene.app.data.pregnancy.PregnancyDates
 import java.time.LocalDate
 
 data class PartnerTip(val title: String, val body: String)
@@ -39,9 +40,9 @@ fun partnerTips(
     }.distinct().take(4)
     val practical = if (tips.size >= 2) tips else (tips + FALLBACK).distinct().take(2)
     val stage = when {
-        pregnancyWeek != null -> when {
-            pregnancyWeek <= 13 -> FIRST_TRIMESTER
-            pregnancyWeek <= 27 -> SECOND_TRIMESTER
+        pregnancyWeek != null -> when (PregnancyDates.trimester(pregnancyWeek)) {
+            1 -> FIRST_TRIMESTER
+            2 -> SECOND_TRIMESTER
             else -> THIRD_TRIMESTER
         }
         onPeriod -> if (cycleDay != null && cycleDay <= 2) PERIOD_EARLY else PERIOD_LATER
@@ -57,12 +58,12 @@ fun partnerTips(
         PartnerTip("Did you know?", stage.facts[day.mod(stage.facts.size)])
 }
 
-private fun trimesterTip(week: Int) = when {
-    week <= 13 -> PartnerTip(
+private fun trimesterTip(week: Int) = when (PregnancyDates.trimester(week)) {
+    1 -> PartnerTip(
         "The early weeks",
         "Tiredness and nausea are common now. Take over the cooking if smells bother them, let them rest, and let them decide when to tell people.",
     )
-    week <= 27 -> PartnerTip(
+    2 -> PartnerTip(
         "The middle stretch",
         "Lots of people get some energy back around now. It's a good time to ask if they'd like you at the next appointment and to sort out the practical stuff together.",
     )

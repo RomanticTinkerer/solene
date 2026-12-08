@@ -24,6 +24,13 @@ object PregnancyDates {
         fun weekLabel(): String = "W$weeks"
     }
 
+    /** Trimester (1, 2 or 3) for a gestational week: weeks 0 to 13, 14 to 27, then 28 on. */
+    fun trimester(week: Int): Int = when {
+        week <= 13 -> 1
+        week <= 27 -> 2
+        else -> 3
+    }
+
     fun parseDate(iso: String?): LocalDate? =
         iso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
