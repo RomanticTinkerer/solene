@@ -462,7 +462,8 @@ fun SettingsScreen(
 
     if (uiState.showStartPregnancyDialog) {
         StartPregnancyDialog(
-            initialLastPeriod = uiState.lastPeriodDateForStart ?: uiState.today,
+            // The setup date goes stale once periods are logged, so the day log comes first.
+            initialLastPeriod = viewModel.currentCycleStart() ?: uiState.lastPeriodDateForStart ?: uiState.today,
             onConfirm = { lastPeriod, due -> viewModel.startPregnancy(lastPeriod, due) },
             onDismiss = { viewModel.dismissStartPregnancyDialog() },
         )

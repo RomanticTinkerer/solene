@@ -586,6 +586,10 @@ class SettingsViewModel @Inject constructor(
 
     fun loggedDayCount(): Int = cycleRepository.getLoggedDays().size
 
+    /** Where the current cycle began going by the day log, or null when there isn't one. */
+    fun currentCycleStart(): LocalDate? =
+        cycleRepository.getCurrentCycleDayNumber()?.let { LocalDate.now(clock).minusDays(it - 1L) }
+
     /** Runs a confirmed [DevDataAction]. The confirm dialog has already said what it deletes. */
     internal fun runDevDataAction(action: DevDataAction) {
         viewModelScope.launch {
