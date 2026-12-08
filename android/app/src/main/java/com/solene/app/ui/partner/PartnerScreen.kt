@@ -1,8 +1,11 @@
 package com.solene.app.ui.partner
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,8 +59,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -167,7 +172,15 @@ fun PartnerScreen(
         )
     }
 
+    var notificationsAllowed by remember { mutableStateOf(arePartnerNotificationsAllowed(context)) }
+    var notificationDenied by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        notificationsAllowed = arePartnerNotificationsAllowed(context)
+        onPauseOrDispose { }
+    }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsAllowed = arePartnerNotificationsAllowed(context)
+        notificationDenied = !granted
         if (granted) viewModel.setHeadsUp(true)
     }
     val turnOnHeadsUp = {
@@ -333,6 +346,23 @@ fun PartnerScreen(
                         )
                     },
                 )
+                if (!notificationsAllowed && (state.headsUp || notificationDenied)) {
+                    val openSettings = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                        )
+                    }
+                    SettingsRow(
+                        icon = Icons.Outlined.NotificationsOff,
+                        title = "Notifications are off for Solene",
+                        subtitle = "Reminders can't appear until you allow them in system settings.",
+                        tone = Tone.Error,
+                        titleColor = MaterialTheme.colorScheme.error,
+                        onClick = openSettings,
+                        trailing = { TextButton(onClick = openSettings) { Text("Allow") } },
+                    )
+                }
             }
         }
 
@@ -425,3 +455,9 @@ fun PartnerScreen(
         Spacer(Modifier.height(8.dp))
     }
 }
+
+private fun arePartnerNotificationsAllowed(context: Context): Boolean =
+    (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED) &&
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
