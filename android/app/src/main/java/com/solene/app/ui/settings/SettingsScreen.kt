@@ -464,6 +464,7 @@ fun SettingsScreen(
         StartPregnancyDialog(
             // The setup date goes stale once periods are logged, so the day log comes first.
             initialLastPeriod = viewModel.currentCycleStart() ?: uiState.lastPeriodDateForStart ?: uiState.today,
+            today = uiState.today,
             onConfirm = { lastPeriod, due -> viewModel.startPregnancy(lastPeriod, due) },
             onDismiss = { viewModel.dismissStartPregnancyDialog() },
         )
@@ -482,7 +483,8 @@ fun SettingsScreen(
 
     if (uiState.showEndPregnancyDialog) {
         EndPregnancyDialog(
-            initialEndDate = uiState.today,
+            today = uiState.today,
+            startDate = PregnancyDates.parseDate(uiState.activePregnancy?.lastPeriodDate),
             onConfirm = { endedDate, hideAfterEnd, outcome -> viewModel.endPregnancy(endedDate, hideAfterEnd, outcome) },
             onDismiss = { viewModel.dismissEndPregnancyDialog() },
         )
@@ -1111,6 +1113,7 @@ private enum class PregnancyStartMode(val label: String) {
 @Composable
 private fun StartPregnancyDialog(
     initialLastPeriod: LocalDate,
+    today: LocalDate,
     onConfirm: (lastPeriodDate: LocalDate, dueDate: LocalDate) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1200,6 +1203,13 @@ private fun StartPregnancyDialog(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (lastPeriodDate.isAfter(today)) {
+                    Text(
+                        text = "The last period can't be in the future.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
                 Text(
                     text = "Due date is an estimate based on a 280-day (40-week) calculation.",
                     style = MaterialTheme.typography.bodySmall,
@@ -1208,7 +1218,10 @@ private fun StartPregnancyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(lastPeriodDate, dueDate) }) { Text("Start") }
+            TextButton(
+                onClick = { onConfirm(lastPeriodDate, dueDate) },
+                enabled = !lastPeriodDate.isAfter(today),
+            ) { Text("Start") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
@@ -1218,12 +1231,20 @@ private fun StartPregnancyDialog(
 
 @Composable
 private fun EndPregnancyDialog(
-    initialEndDate: LocalDate,
+    today: LocalDate,
+    startDate: LocalDate?,
     onConfirm: (endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var endedDateIso by rememberSaveable { mutableStateOf(initialEndDate.toString()) }
+    var endedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
     val endedDate = LocalDate.parse(endedDateIso)
+    // A future end date would keep predictions paused, and one before the start makes no sense.
+    val dateError = when {
+        endedDate.isAfter(today) -> "The end date can't be in the future."
+        startDate != null && !startDate.isAfter(today) && endedDate.isBefore(startDate) ->
+            "The end date can't be before the pregnancy started."
+        else -> null
+    }
     var hideAfterEnd by rememberSaveable { mutableStateOf(false) }
     var outcomeLabel by rememberSaveable { mutableStateOf<String?>(null) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
@@ -1278,6 +1299,9 @@ private fun EndPregnancyDialog(
                         Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     }
                 }
+                dateError?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 PregnancyOutcomePicker(selected = outcomeLabel, onSelect = { outcomeLabel = it })
                 Row(
                     modifier = Modifier
@@ -1304,9 +1328,12 @@ private fun EndPregnancyDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                onConfirm(endedDate, hideAfterEnd, pregnancyOutcomeChoices.firstOrNull { it.first == outcomeLabel }?.second)
-            }) { Text("Confirm") }
+            TextButton(
+                onClick = {
+                    onConfirm(endedDate, hideAfterEnd, pregnancyOutcomeChoices.firstOrNull { it.first == outcomeLabel }?.second)
+                },
+                enabled = dateError == null,
+            ) { Text("Confirm") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
