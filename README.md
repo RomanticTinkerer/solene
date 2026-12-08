@@ -76,7 +76,8 @@ You can pick from five Material 3 styles (Tonal Spot, Expressive, Vibrant, Monoc
 - **App lock:** Protect Solene with a PIN or fingerprint.
 - **Privacy switches:** Discreet notifications, hide app content, allow screenshots and a plain app icon.
 - **Home screen widget:** Shows your cycle day and next period, or neutral text when discreet notifications are on.
-- **Developer options:** Tap Version 7 times to unlock them. You can send test notifications, pretend today is a different date, look at the numbers behind the current prediction, edit your onboarding cycle history, load demo cycles, reset onboarding and wipe data.
+- **Wipe all data:** At the bottom of the Data section in Settings. It erases everything on the phone after you confirm.
+- **Developer options:** Tap Version 7 times to unlock them. You can jump to any cycle phase, preview the partner view and pregnancy cards, test every notification, check what partner sync did lately, pretend today is a different date, look at the numbers behind the current prediction, edit your onboarding cycle history, load demo cycles, reset onboarding and reset app state.
 
 ## How prediction works
 
