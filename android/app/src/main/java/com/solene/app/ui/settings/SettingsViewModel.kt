@@ -10,6 +10,8 @@ import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.CustomPalette
 import com.solene.app.data.datastore.KickSession
+import com.solene.app.data.datastore.PARTNER_HEADS_UP_DISCREET
+import com.solene.app.data.pregnancy.BodyFrame
 import com.solene.app.data.datastore.PARTNER_PERIOD_HEADS_UP
 import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.PregnancyRecord
@@ -19,6 +21,7 @@ import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.datastore.cleanDisplayName
+import com.solene.app.data.datastore.partnerHeadsUpDiscreet
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.ui.partner.PartnerInbox
 import com.solene.app.data.fertility.FertilitySigns
@@ -418,6 +421,7 @@ class SettingsViewModel @Inject constructor(
             val kicks = userPrefs.kickSessions.first()
             val alertRule = userPrefs.contractionAlertRule.first()
             val partnerHeadsUp = appContext.partnerPeriodHeadsUp.first()
+            val partnerHeadsUpDiscreet = appContext.partnerHeadsUpDiscreet.first()
             val role = partnerStore.settings.first().role
             // Read from storage: after a process death the screen state may not be loaded yet.
             val format = ExportFormat.entries.find { it.label == profile.exportFormat } ?: ExportFormat.CSV
@@ -435,6 +439,7 @@ class SettingsViewModel @Inject constructor(
                         profile = profile,
                         contractionAlertRule = alertRule,
                         partnerPeriodHeadsUp = partnerHeadsUp,
+                        partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
                         role = role,
                     ),
                 )
@@ -1060,6 +1065,8 @@ data class BackupSettings(
     val allowScreenshots: Boolean? = null,
     val plainAppIcon: Boolean? = null,
     val partnerPeriodHeadsUp: Boolean? = null,
+    val partnerHeadsUpDiscreet: Boolean? = null,
+    val bodyFrame: String? = null,
     val role: String? = null,
 )
 
@@ -1067,6 +1074,7 @@ internal fun buildBackupSettings(
     profile: UserProfile,
     contractionAlertRule: ContractionAlertRule? = null,
     partnerPeriodHeadsUp: Boolean = false,
+    partnerHeadsUpDiscreet: Boolean = false,
     role: PartnerRole = PartnerRole.TRACKER,
 ): BackupSettings = BackupSettings(
     version = 1,
@@ -1128,6 +1136,8 @@ internal fun buildBackupSettings(
     allowScreenshots = profile.allowScreenshots,
     plainAppIcon = profile.plainAppIcon,
     partnerPeriodHeadsUp = partnerPeriodHeadsUp,
+    partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
+    bodyFrame = profile.bodyFrame.name,
     role = role.name,
 )
 
@@ -1227,6 +1237,8 @@ internal suspend fun restoreBackupSettings(
         settings.allowScreenshots?.let { prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = it }
         settings.plainAppIcon?.let { prefs[PreferenceKeys.PLAIN_APP_ICON] = it }
         settings.partnerPeriodHeadsUp?.let { prefs[PARTNER_PERIOD_HEADS_UP] = it }
+        settings.partnerHeadsUpDiscreet?.let { prefs[PARTNER_HEADS_UP_DISCREET] = it }
+        settings.bodyFrame?.toEnumIgnoreCase<BodyFrame>()?.let { prefs[PreferenceKeys.BODY_FRAME] = it.name }
     }
     settings.role?.toEnumIgnoreCase<PartnerRole>()?.let { partnerStore.setRole(it) }
 }
