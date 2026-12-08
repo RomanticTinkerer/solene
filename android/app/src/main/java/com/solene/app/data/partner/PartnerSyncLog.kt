@@ -61,4 +61,9 @@ object PartnerSyncLog {
 
     fun opened(opened: Opened) =
         event(null, if (opened is Opened.Error) "Rejected update: ${opened.name}" else "Accepted update")
+
+    fun clear() {
+        _events.value = emptyList()
+        _transports.value = PartnerTransport.entries.associateWith { TransportState() }
+    }
 }

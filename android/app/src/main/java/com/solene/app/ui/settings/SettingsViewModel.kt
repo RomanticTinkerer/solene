@@ -35,6 +35,7 @@ import com.solene.app.data.importers.appImportResult
 import com.solene.app.data.importers.parseOtherAppExport
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
+import com.solene.app.data.partner.PartnerSyncLog
 import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.PregnancyDates
@@ -621,6 +622,11 @@ class SettingsViewModel @Inject constructor(
                 DevDataAction.WIPE -> {
                     userPrefs.wipeAllData()
                     PartnerInbox.pending = null
+                    PartnerSyncLog.clear()
+                    reminderNotifications.cancelAll()
+                    reminderScheduler.cancelTestDailyReminder()
+                    reminderScheduler.reschedule()
+                    CycleWidgetProvider.requestUpdate(appContext)
                     AppLockSession.unlocked = false
                     AppLockSession.attempts.reset()
                 }

@@ -131,6 +131,10 @@ class ReminderScheduler @Inject constructor(
         )
     }
 
+    fun cancelTestDailyReminder() {
+        setAlarm(ACTION_TEST_DAILY, REQUEST_TEST_DAILY, null)
+    }
+
     /** Posts the reminder for a fired alarm unless it was turned off or is no longer needed. */
     suspend fun onAlarm(action: String) {
         cycleRepository.updates.first()

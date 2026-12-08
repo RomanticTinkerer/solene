@@ -28,5 +28,9 @@ class PartnerSyncLogTest {
         val wifiLast = PartnerSyncLog.transports.value.getValue(PartnerTransport.WIFI).last!!
         assertFalse(wifiLast.ok)
         assertTrue(wifiLast.text.contains("Rejected", ignoreCase = true))
+
+        PartnerSyncLog.clear()
+        assertTrue(PartnerSyncLog.events.value.isEmpty())
+        assertTrue(PartnerSyncLog.transports.value.values.none { it.listening || it.last != null })
     }
 }

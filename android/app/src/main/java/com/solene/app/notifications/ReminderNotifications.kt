@@ -158,6 +158,10 @@ class ReminderNotifications @Inject constructor(
         manager.cancel(ID_PILL)
     }
 
+    fun cancelAll() {
+        manager.cancelAll()
+    }
+
     private fun quickLogAction(requestCode: Int, action: String, date: LocalDate): PendingIntent =
         PendingIntent.getBroadcast(
             context,
