@@ -18,7 +18,7 @@ Health Connect is optional. If you allow it, Solene reads vitals like resting he
 
 ### Getting started
 
-On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Solene never asks for gender). Setup then asks for your last period start, how heavy each day was, your cycle length or a few past cycle lengths, and your usual ovulation timing if you know it. It ends with a look at permissions, screen privacy and partner sharing. You can add your name and a photo later on the You tab.
+On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Solene never asks for gender). Tracking setup walks through your last period start, how heavy each day was, your cycle length or a few past cycle lengths, your usual ovulation timing if you know it, permissions, screen privacy and PIN lock, and optional partner sharing. Partner setup skips the cycle questions and takes you straight through permissions, privacy and pairing. You can add your name and a photo later on the You tab.
 
 ### Logging
 
