@@ -59,6 +59,7 @@ fun HomeScreen(
     onLogDay: (LocalDate) -> Unit,
     onOpenKickCounter: () -> Unit = {},
     onOpenContractions: () -> Unit = {},
+    onOpenBelly: () -> Unit = {},
     /** The partner's name while paired, for the "Shared with" row. */
     sharedWith: String? = null,
     onOpenPartner: () -> Unit = {},
@@ -132,7 +133,7 @@ fun HomeScreen(
                 onOpenKickCounter = onOpenKickCounter,
                 onOpenContractions = onOpenContractions,
             )
-            uiState.activePregnancyWeek?.let { PregnancyWeekCard(it) }
+            uiState.activePregnancyWeek?.let { PregnancyWeekCard(it, uiState.bodyParams, onOpenBelly) }
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "Due dates are estimates, not medical advice.",

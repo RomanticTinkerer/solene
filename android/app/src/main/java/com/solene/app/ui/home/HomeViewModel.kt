@@ -11,6 +11,7 @@ import com.solene.app.data.insights.personalPmsLeadDays
 import com.solene.app.data.insights.pmsWindowMessage
 import com.solene.app.data.insights.tryingToConceiveLines
 import com.solene.app.data.pregnancy.AfterPregnancyInfo
+import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.data.pregnancy.Postpartum
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.FertilityStatus
@@ -57,6 +58,7 @@ data class HomeUiState(
     val activePregnancyDueDate: LocalDate? = null,
     val gestationalAgeText: String? = null,
     val activePregnancyWeek: Int? = null,
+    val bodyParams: BodyParams = BodyParams(),
     val awaitingPostPregnancyPeriod: Boolean = false,
     val pmsWindowText: String? = null,
     val tryingToConceiveLines: List<String>? = null,
@@ -161,6 +163,7 @@ class HomeViewModel @Inject constructor(
             activePregnancyDueDate = activePregnancyDueDate,
             gestationalAgeText = gestationalAgeText,
             activePregnancyWeek = gestationalAge?.weeks,
+            bodyParams = BodyParams(profile.heightCm, profile.weightKg, profile.bodyFrame),
             awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
             pmsWindowText = pmsWindowText,
             tryingToConceiveLines = if (profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null) {

@@ -84,6 +84,7 @@ fun SoleneNavGraph(
                     onLogDay = { navController.navigate(SoleneRoutes.log(it)) },
                     onOpenKickCounter = { navController.navigate(SoleneRoutes.KICK_COUNTER) },
                     onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
+                    onOpenBelly = { navController.navigate(SoleneRoutes.BELLY) },
                     sharedWith = partner.partnerLabel.takeIf { partner.paired },
                     onOpenPartner = openPartner,
                 )

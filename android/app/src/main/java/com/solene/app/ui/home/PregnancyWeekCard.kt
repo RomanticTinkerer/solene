@@ -1,10 +1,14 @@
 package com.solene.app.ui.home
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material3.ButtonDefaults
@@ -21,22 +25,29 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.data.pregnancy.PregnancyWeekGuide
 import com.solene.app.data.pregnancy.PregnancyWeeks
 import com.solene.app.ui.components.ExpressiveCard
+import com.solene.app.ui.pregnancy.BellyDotMatrix
 
 /** Card on Home showing week-by-week fetal size, body changes, and browsing controls. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PregnancyWeekCard(
     currentWeek: Int,
+    bodyParams: BodyParams,
+    onOpenBelly: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -65,8 +76,26 @@ fun PregnancyWeekCard(
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        WeekDetailLine(label = "Baby", text = entry.baby)
-        WeekDetailLine(label = "You", text = entry.you)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BellyDotMatrix(
+                week = displayedWeek,
+                params = bodyParams,
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(MaterialTheme.shapes.large)
+                    .clickable(onClickLabel = "Open bump view", role = Role.Button, onClick = onOpenBelly),
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                WeekDetailLine(label = "Baby", text = entry.baby)
+                WeekDetailLine(label = "You", text = entry.you)
+            }
+        }
         entry.tip?.let { WeekDetailLine(label = "Tip", text = it) }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
