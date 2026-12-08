@@ -640,8 +640,7 @@ class UserPreferencesRepository(
 
     /** Deletes everything in this store, app lock and partner keys included, and the profile photo. */
     suspend fun wipeAllData() {
-        dataStore.edit { it.clear() }
-        onWipe?.invoke()
+        // Files go first, so screens that react to the cleared store find them gone.
         profilePhoto?.let {
             withContext(Dispatchers.IO) {
                 it.delete()
@@ -650,6 +649,8 @@ class UserPreferencesRepository(
                 File(it.parentFile, "pregnancy-preview-snapshot.json").delete()
             }
         }
+        dataStore.edit { it.clear() }
+        onWipe?.invoke()
     }
 
     /** "Allow screenshots" wins over hiding, so turning one on turns the other off. */

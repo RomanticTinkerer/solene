@@ -90,6 +90,8 @@ class YouViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(
                         displayName = profile.displayName,
+                        // A wipe deletes the file while this tab is still alive in the back stack.
+                        profilePhoto = state.profilePhoto?.takeIf { photoFile.exists() },
                         heightCm = if (personalInfoDirty) state.heightCm else profile.heightCm?.toString() ?: "",
                         weightKg = if (personalInfoDirty) {
                             state.weightKg
