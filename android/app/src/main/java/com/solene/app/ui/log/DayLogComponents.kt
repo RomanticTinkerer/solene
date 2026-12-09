@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -55,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.BleedingIntensity
@@ -245,13 +245,14 @@ internal fun ConnectedBleedingChoice(
     onToggle: (BleedingIntensity) -> Unit,
 ) {
     val entries = BleedingIntensity.entries
+    val shape = RoundedCornerShape(percent = 50)
     // Flows onto a second line when a whole word won't fit, so big fonts never cut a label.
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        entries.forEachIndexed { index, option ->
+        entries.forEach { option ->
             val isSelected = option == selected
             val interactionSource = remember { MutableInteractionSource() }
             val pressed by interactionSource.collectIsPressedAsState()
@@ -264,18 +265,14 @@ internal fun ConnectedBleedingChoice(
             ToggleButton(
                 checked = isSelected,
                 onCheckedChange = { onToggle(option) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
                 colors = ToggleButtonDefaults.toggleButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     checkedContainerColor = style.containerColor,
                     checkedContentColor = style.onContainerColor,
                 ),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                 interactionSource = interactionSource,
                 modifier = Modifier
                     .weight(1f)
@@ -290,6 +287,9 @@ internal fun ConnectedBleedingChoice(
                     text = option.label(),
                     style = MaterialTheme.typography.labelLarge,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
                 )
             }
         }

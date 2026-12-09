@@ -6,8 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Timeline
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +40,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.healthconnect.CycleTrend
@@ -53,7 +52,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Resting HR or temperature by cycle day against the user's own first-half baseline. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTrend?) {
     var showTemperature by rememberSaveable { mutableStateOf(restingHeartRate == null) }
@@ -76,45 +75,56 @@ internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTr
                 ),
             ),
         ) {
-            // Flows onto a second line when a whole word won't fit, so big fonts never cut a label.
-            FlowRow(
+            val shape = RoundedCornerShape(percent = 50)
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 ToggleButton(
                     checked = !showTemperature,
                     onCheckedChange = { showTemperature = false },
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
                     colors = ToggleButtonDefaults.toggleButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         checkedContainerColor = MaterialTheme.colorScheme.secondary,
                         checkedContentColor = MaterialTheme.colorScheme.onSecondary,
                     ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxRowHeight()
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Resting HR", textAlign = TextAlign.Center)
+                    Text(
+                        "Resting HR",
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                    )
                 }
                 ToggleButton(
                     checked = showTemperature,
                     onCheckedChange = { showTemperature = true },
-                    shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                    shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
                     colors = ToggleButtonDefaults.toggleButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                         checkedContainerColor = MaterialTheme.colorScheme.secondary,
                         checkedContentColor = MaterialTheme.colorScheme.onSecondary,
                     ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxRowHeight()
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Temperature", textAlign = TextAlign.Center)
+                    Text(
+                        "Temperature",
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        softWrap = false,
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))

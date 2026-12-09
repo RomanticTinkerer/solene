@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -854,24 +855,34 @@ private fun PeriodIntensityPage(
                         }
                     },
                 ) {
+                    val shape = RoundedCornerShape(percent = 50)
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         BleedingScore.entries.forEach { option ->
                             ToggleButton(
                                 checked = score == option.score,
                                 onCheckedChange = { onScoreChange(index, option.score) },
+                                shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
                                 colors = ToggleButtonDefaults.toggleButtonColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     contentColor = MaterialTheme.colorScheme.onSurface,
                                 ),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .semantics {
                                         contentDescription = "Day $day, ${option.label}"
                                     },
-                            ) { Text(option.label) }
+                            ) {
+                                Text(
+                                    option.label,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
