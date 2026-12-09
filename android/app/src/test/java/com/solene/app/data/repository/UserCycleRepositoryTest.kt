@@ -389,6 +389,11 @@ class UserCycleRepositoryTest {
             )
             val prefs = UserPreferencesRepository(dataStore)
             prefs.completeOnboarding(lastPeriodDate = today.minusDays(10), avgCycleLength = 28, avgPeriodLength = 5)
+            // Fertility phases need at least one temperature in the cycle to exist at all.
+            prefs.saveLoggedCycleDays(
+                (0L..4L).map { CycleDay(date = today.minusDays(10 - it), bleeding = BleedingIntensity.MEDIUM) } +
+                    CycleDay(date = today, temperature = 36.4),
+            )
             val repo = UserCycleRepository(prefs, engine, SoleneClock())
             repo.updates.first()
 
