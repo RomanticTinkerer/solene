@@ -97,7 +97,7 @@ class ContractionTimerViewModel @Inject constructor(
         viewModelScope.launch(NonCancellable) {
             if (wasActive) {
                 userPrefs.stopActiveContraction(now)
-                announcement.value = "Contraction stopped, duration ${ContractionStats.formatDurationWords(activeElapsed)}"
+                announcement.value = "Contraction stopped, duration ${ContractionStats.formatDurationSpoken(activeElapsed)}"
             } else {
                 userPrefs.startContraction(now)
                 announcement.value = "Contraction started"

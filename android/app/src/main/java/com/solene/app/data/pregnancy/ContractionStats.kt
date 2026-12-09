@@ -210,6 +210,20 @@ object ContractionStats {
         }
     }
 
+    /** Like [formatDurationWords] but for screen readers, which can read "1m" as "1 metre". */
+    fun formatDurationSpoken(ms: Long): String {
+        val totalSeconds = (ms / 1_000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        return when {
+            hours > 0L -> "$hours hr $minutes min"
+            minutes > 0L && seconds > 0L -> "$minutes min $seconds sec"
+            minutes > 0L -> "$minutes min"
+            else -> "$seconds sec"
+        }
+    }
+
     fun formatDurationWords(ms: Long): String {
         val totalSeconds = (ms / 1_000L).coerceAtLeast(0L)
         val hours = totalSeconds / 3_600L

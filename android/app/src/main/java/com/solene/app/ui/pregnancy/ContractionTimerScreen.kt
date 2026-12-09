@@ -309,7 +309,7 @@ private fun HeroTimerCard(
                 color = contentColor,
                 modifier = Modifier.semantics {
                     contentDescription = if (isActive) {
-                        "Elapsed time ${ContractionStats.formatDurationWords(elapsedMs)}"
+                        "Elapsed time ${ContractionStats.formatDurationSpoken(elapsedMs)}"
                     } else {
                         "Timer ready"
                     }

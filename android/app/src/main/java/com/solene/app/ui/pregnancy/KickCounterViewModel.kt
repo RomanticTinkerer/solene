@@ -123,7 +123,7 @@ internal fun nextKickAnnouncement(
         prevActive != null && nextActive == null -> {
             val finished = current.firstOrNull { it.id == prevActive.id && it.endedAtEpochMs != null }
                 ?: return lastAnnouncement
-            val duration = ContractionStats.formatDurationWords(
+            val duration = ContractionStats.formatDurationSpoken(
                 KickSessions.sessionDurationMs(finished, finished.endedAtEpochMs ?: finished.startedAtEpochMs),
             )
             val noun = if (finished.count == 1) "movement" else "movements"
