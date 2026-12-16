@@ -31,6 +31,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -116,6 +117,7 @@ internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream) {
 class DoctorReportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val cycleRepository: CycleRepository,
+    private val userPreferencesRepository: UserPreferencesRepository,
     private val clock: Clock,
 ) : ViewModel() {
     val message = MutableStateFlow<String?>(null)
@@ -132,6 +134,9 @@ class DoctorReportViewModel @Inject constructor(
                 from = today.minusMonths(months.toLong()),
                 today = today,
                 nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod,
+                pregnancies = userPreferencesRepository.realPregnancyRecords(),
+                kickSessions = userPreferencesRepository.kickSessions.first(),
+                contractionSessions = userPreferencesRepository.contractionSessions.first(),
             )
             val saved = runCatching {
                 withContext(Dispatchers.IO) {

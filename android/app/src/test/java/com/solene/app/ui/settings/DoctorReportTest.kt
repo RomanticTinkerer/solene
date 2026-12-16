@@ -1,5 +1,11 @@
 package com.solene.app.ui.settings
 
+import com.solene.app.data.datastore.ContractionEntry
+import com.solene.app.data.datastore.ContractionSession
+import com.solene.app.data.datastore.KickSession
+import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.pregnancy.Postpartum
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
@@ -13,6 +19,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 
 class DoctorReportTest {
     private val today = LocalDate.of(2026, 12, 1)
@@ -160,6 +167,136 @@ class DoctorReportTest {
         assertTrue("Oct 4, 2026: Felt dizzy..." in text)
         assertTrue("No finished cycles in this range" in text)
     }
+
+    @Test
+    fun activePregnancyShowsAgeDueDateAndLastPeriod() {
+        val due = LocalDate.of(2026, 12, 15)
+        val lmp = PregnancyDates.lastPeriodFromDueDate(due)
+        val active = PregnancyRecord("now", lmp.toString(), due.toString())
+        val beforeRange = PregnancyRecord(
+            "old",
+            "2024-01-01",
+            "2024-10-07",
+            endedDate = "2024-08-01",
+            outcome = Postpartum.LOSS,
+        )
+        val lines = buildDoctorReport(
+            days = listOf(CycleDay(today, moods = listOf(Mood.CALM))),
+            cycles = emptyList(),
+            from = from,
+            today = today,
+            nextPeriod = null,
+            pregnancies = listOf(beforeRange, active),
+        )
+        val text = texts(lines)
+
+        assertTrue(ReportLine.Heading("Pregnancy") in lines)
+        assertTrue("Week 38, day 0" in text)
+        assertTrue("Estimated due date: Dec 15, 2026" in text)
+        assertTrue("Last period start: Mar 10, 2026" in text)
+        assertFalse(text.any { it.contains("2024") || it.contains("Pregnancy loss") })
+        assertTrue("Finished cycles: 0" in text)
+    }
+
+    @Test
+    fun endedPregnancyInRangeIncludesOutcomeAndEmptyDaysStillReport() {
+        val born = PregnancyRecord(
+            "born",
+            "2026-01-05",
+            "2026-10-12",
+            endedDate = "2026-09-20",
+            outcome = Postpartum.BIRTH,
+        )
+        val unstated = PregnancyRecord(
+            "unstated",
+            "2026-02-01",
+            "2026-11-08",
+            endedDate = "2026-09-02",
+        )
+        val lines = buildDoctorReport(
+            emptyList(),
+            emptyList(),
+            from,
+            today,
+            nextPeriod = null,
+            pregnancies = listOf(born, unstated),
+        )
+        val text = texts(lines)
+
+        assertFalse(NO_DAYS_IN_RANGE in text)
+        assertFalse(lines.any { it == ReportLine.Heading("Summary") })
+        assertEquals(
+            listOf(
+                "Last period start: Jan 5, 2026, ended Sep 20, 2026, Baby was born",
+                "Last period start: Feb 1, 2026, ended Sep 2, 2026",
+            ),
+            text.filter { it.startsWith("Last period start") },
+        )
+    }
+
+    @Test
+    fun kickAndContractionSummariesUseLatestSessionsInRange() {
+        val inRange = LocalDate.of(2026, 11, 20)
+        val start = epoch(inRange)
+        val kicks = listOf(
+            KickSession("open", start, endedAtEpochMs = null, count = 4),
+            KickSession("old", epoch(LocalDate.of(2026, 1, 2)), epoch(LocalDate.of(2026, 1, 2)) + 60_000, count = 8),
+            KickSession("dropped", epoch(LocalDate.of(2026, 9, 10)), epoch(LocalDate.of(2026, 9, 10)) + 60_000, count = 7),
+            KickSession("ten", start, start + 32 * 60_000L, count = 10),
+            KickSession("one", epoch(inRange.plusDays(1)), epoch(inRange.plusDays(1)) + 90_000, count = 1),
+        ) + (0 until 10).map { i ->
+            val day = LocalDate.of(2026, 11, 22).plusDays(i.toLong())
+            val at = epoch(day)
+            KickSession("cap$i", at, at + 60_000, count = 3)
+        }
+        val contractionStart = epoch(LocalDate.of(2026, 11, 18))
+        val contractions = listOf(
+            ContractionSession("empty", contractionStart, emptyList()),
+            ContractionSession(
+                "three",
+                contractionStart,
+                listOf(
+                    ContractionEntry(contractionStart, contractionStart + 45_000),
+                    ContractionEntry(contractionStart + 300_000, contractionStart + 350_000),
+                    ContractionEntry(contractionStart + 600_000, contractionStart + 640_000),
+                ),
+            ),
+            ContractionSession(
+                "single",
+                epoch(LocalDate.of(2026, 11, 19)),
+                listOf(ContractionEntry(epoch(LocalDate.of(2026, 11, 19)), epoch(LocalDate.of(2026, 11, 19)) + 30_000)),
+            ),
+            ContractionSession(
+                "outside",
+                epoch(LocalDate.of(2026, 1, 2)),
+                listOf(ContractionEntry(epoch(LocalDate.of(2026, 1, 2)), epoch(LocalDate.of(2026, 1, 2)) + 20_000)),
+            ),
+        )
+        val lines = buildDoctorReport(
+            emptyList(),
+            emptyList(),
+            from,
+            today,
+            nextPeriod = null,
+            kickSessions = kicks,
+            contractionSessions = contractions,
+        )
+        val text = texts(lines)
+        val kickSection = lines.dropWhile { it != ReportLine.Heading("Kick counter") }.drop(1)
+            .takeWhile { it !is ReportLine.Heading }
+
+        assertEquals(12, kickSection.size)
+        assertTrue("Nov 20, 2026: 10 movements, 32m" in text)
+        assertTrue("Nov 21, 2026: 1 movement, 1m 30s" in text)
+        assertFalse(text.any { it.contains("7 movements") || it.contains("8 movements") })
+        assertFalse(text.any { it.startsWith("Jan 2, 2026") })
+        assertTrue("Nov 18, 2026: 3 contractions, average duration 45s, average interval 5m" in text)
+        assertTrue("Nov 19, 2026: 1 contraction, average duration 30s" in text)
+        assertFalse(NO_DAYS_IN_RANGE in text)
+    }
+
+    private fun epoch(date: LocalDate) =
+        date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     @Test
     fun fitPdfTextHandlesVeryNarrowColumns() {
