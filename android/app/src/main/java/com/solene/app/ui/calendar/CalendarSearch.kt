@@ -78,8 +78,9 @@ fun searchCalendarDays(
     query: String = "",
     filters: Set<CalendarSearchFilter> = emptySet(),
 ): List<CalendarSearchHit> {
-    val text = query.trim()
+    val text = flatten(query)
     return days
+        .filter { it.hasData() }
         .filter { day -> matchesFilters(day, filters) && matchesQuery(day, text) }
         .sortedByDescending { it.date }
         .map { day -> CalendarSearchHit(day, summaryFor(day, text)) }
@@ -102,11 +103,17 @@ private fun matchesFilter(day: CycleDay, filter: CalendarSearchFilter): Boolean 
 
 private fun matchesQuery(day: CycleDay, query: String): Boolean {
     if (query.isEmpty()) return true
-    return searchLines(day).any { it.contains(query, ignoreCase = true) }
+    if (day.temperature != null && temperatureQueryMatches(day.temperature, query)) return true
+    return textLines(day).any { it.contains(query, ignoreCase = true) }
 }
 
 private fun searchLines(day: CycleDay): List<String> = buildList {
-    day.note?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+    addAll(textLines(day))
+    day.temperature?.let { add(formatTemperature(it)) }
+}
+
+private fun textLines(day: CycleDay): List<String> = buildList {
+    day.note?.let { flatten(it).takeIf { it.isNotEmpty() } }?.let { add(it) }
     day.tags.map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
     day.symptoms.forEach { add(it.label()) }
     day.pain.forEach { add(it.label()) }
@@ -120,13 +127,12 @@ private fun searchLines(day: CycleDay): List<String> = buildList {
         cervix.firmness?.let { add(it.label()) }
         cervix.position?.let { add(it.label()) }
     }
-    day.temperature?.let { add(formatTemperature(it)) }
     day.ovulationTest?.let { add("Ovulation ${it.label().lowercase(Locale.ROOT)}") }
     day.pregnancyTest?.let { add("Pregnancy ${it.label().lowercase(Locale.ROOT)}") }
 }
 
 private fun summaryFor(day: CycleDay, query: String): String {
-    val note = day.note?.trim().orEmpty()
+    val note = day.note?.let(::flatten).orEmpty()
     if (query.isNotEmpty() && note.contains(query, ignoreCase = true)) {
         return clip(noteExcerpt(note, query))
     }
@@ -134,11 +140,33 @@ private fun summaryFor(day: CycleDay, query: String): String {
     val ordered = if (query.isEmpty()) {
         lines
     } else {
-        val (hit, miss) = lines.partition { it.contains(query, ignoreCase = true) }
+        val (hit, miss) = lines.partition { lineMatches(day, it, query) }
         hit + miss
     }
     return clip(ordered.joinToString(", ").ifBlank { "Logged" })
 }
+
+private fun lineMatches(day: CycleDay, line: String, query: String): Boolean {
+    val temp = day.temperature
+    if (temp != null && line == formatTemperature(temp)) return temperatureQueryMatches(temp, query)
+    return line.contains(query, ignoreCase = true)
+}
+
+/** "36.5" matches 36.50, and not 36.55. "36.50" matches the same reading. */
+private fun temperatureQueryMatches(value: Double, query: String): Boolean {
+    val q = query.lowercase(Locale.ROOT).removeSuffix("°c").trim().replace(',', '.')
+    if (q.isEmpty() || q.any { it != '.' && !it.isDigit() }) return false
+    val two = String.format(Locale.US, "%.2f", value)
+    val shown = two.trimEnd('0').trimEnd('.')
+    return temperaturePrefix(shown, q) || temperaturePrefix(two, q)
+}
+
+private fun temperaturePrefix(text: String, query: String): Boolean {
+    if (!text.startsWith(query)) return false
+    return query.length == text.length || !text[query.length].isDigit()
+}
+
+private fun flatten(text: String): String = text.trim().replace(Regex("\\s+"), " ")
 
 private fun noteExcerpt(note: String, query: String): String {
     val clean = note.replace('\n', ' ')

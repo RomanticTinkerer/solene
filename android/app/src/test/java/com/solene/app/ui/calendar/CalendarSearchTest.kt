@@ -12,6 +12,7 @@ import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -127,6 +128,69 @@ class CalendarSearchTest {
         assertEquals(listOf(newer.date, older.date), dates(days, filters = emptySet()))
         assertTrue(searchCalendarDays(days).all { it.summary.isNotBlank() })
         assertTrue(searchCalendarDays(days).first().summary.contains("Acne"))
+    }
+
+    @Test
+    fun emptyDaysBlankQueriesAndLiteralSymbols() {
+        assertTrue(searchCalendarDays(emptyList()).isEmpty())
+        assertTrue(searchCalendarDays(emptyList(), query = "[").isEmpty())
+
+        val empty = CycleDay(LocalDate.of(2026, 1, 1))
+        val blank = day(LocalDate.of(2026, 1, 2), note = " \n ")
+        val real = day(LocalDate.of(2026, 1, 3), note = "hi")
+        assertEquals(listOf(real.date), dates(listOf(empty, blank, real)))
+        assertEquals(listOf(real.date), dates(listOf(empty, blank, real), query = "   "))
+        assertFalse(empty.hasData())
+        assertFalse(blank.hasData())
+
+        val symbols = day(LocalDate.of(2026, 2, 2), note = "see [a] (b) *c \\d")
+        val plain = day(LocalDate.of(2026, 2, 3), note = "nothing special")
+        assertEquals(listOf(symbols.date), dates(listOf(symbols, plain), "["))
+        assertEquals(listOf(symbols.date), dates(listOf(symbols, plain), "(b)"))
+        assertEquals(listOf(symbols.date), dates(listOf(symbols, plain), "*c"))
+        assertEquals(listOf(symbols.date), dates(listOf(symbols, plain), "\\d"))
+        assertTrue(dates(listOf(plain), "*").isEmpty())
+        assertTrue(dates(listOf(plain), "[").isEmpty())
+        assertTrue(dates(listOf(plain), "(").isEmpty())
+        assertTrue(dates(listOf(plain), "\\").isEmpty())
+    }
+
+    @Test
+    fun multilineEmojiAndLongNotesKeepTheMatch() {
+        val wrapped = day(LocalDate.of(2026, 3, 3), note = "cramps\nin the morning")
+        assertEquals(listOf(wrapped.date), dates(listOf(wrapped), "cramps in"))
+        assertTrue(searchCalendarDays(listOf(wrapped), "cramps in").single().summary.contains("cramps in"))
+
+        val emoji = day(LocalDate.of(2026, 3, 4), note = "cramps 😊 today")
+        assertEquals(listOf(emoji.date), dates(listOf(emoji), "😊"))
+        assertTrue(searchCalendarDays(listOf(emoji), "😊").single().summary.contains("😊"))
+
+        val start = day(LocalDate.of(2026, 3, 5), note = "STARTTOKEN " + "x".repeat(500))
+        val middle = day(LocalDate.of(2026, 3, 6), note = "a".repeat(240) + " MIDDLETOKEN " + "b".repeat(240))
+        val end = day(LocalDate.of(2026, 3, 7), note = "y".repeat(500) + " ENDTOKEN")
+        assertTrue(searchCalendarDays(listOf(start), "STARTTOKEN").single().summary.contains("STARTTOKEN"))
+        assertTrue(searchCalendarDays(listOf(middle), "MIDDLETOKEN").single().summary.contains("MIDDLETOKEN"))
+        assertTrue(searchCalendarDays(listOf(end), "ENDTOKEN").single().summary.contains("ENDTOKEN"))
+    }
+
+    @Test
+    fun temperatureSearchMatchesTheReadingNotALongerNumber() {
+        val exact = day(LocalDate.of(2026, 4, 1), temperature = 36.5)
+        val alsoExact = day(LocalDate.of(2026, 4, 2), temperature = 36.50)
+        val finer = day(LocalDate.of(2026, 4, 3), temperature = 36.55)
+        val noted = day(LocalDate.of(2026, 4, 4), note = "temp looked like 36.55 today")
+        val days = listOf(exact, alsoExact, finer, noted)
+
+        // The note says 36.55, so a text search for 36.5 still hits it. The 36.55 reading does not.
+        assertEquals(listOf(noted.date, alsoExact.date, exact.date), dates(days, "36.5"))
+        assertEquals(listOf(alsoExact.date, exact.date), dates(days, "36.50"))
+        assertEquals(listOf(alsoExact.date, exact.date), dates(days, "36,5"))
+        assertEquals(listOf(noted.date, finer.date), dates(days, "36.55"))
+        assertEquals(listOf(finer.date), dates(listOf(exact, alsoExact, finer), "36.55"))
+        assertEquals(
+            listOf(noted.date, alsoExact.date, exact.date),
+            dates(days, "36.5", setOf(CalendarSearchFilter.TEMPERATURE, CalendarSearchFilter.NOTES)),
+        )
     }
 
     private fun dates(
