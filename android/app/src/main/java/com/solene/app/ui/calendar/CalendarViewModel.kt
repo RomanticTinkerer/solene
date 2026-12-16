@@ -3,6 +3,7 @@ package com.solene.app.ui.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.insights.predictedOvulation
+import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -25,6 +26,8 @@ data class CalendarUiState(
     val bleedingDays: Set<LocalDate> = emptySet(),
     /** Days with anything logged, bleeding or not. */
     val loggedDays: Set<LocalDate> = emptySet(),
+    /** Full logged days, oldest first, for search. */
+    val loggedCycleDays: List<CycleDay> = emptyList(),
     val predictedBleedingDays: Set<LocalDate> = emptySet(),
     val fertileDays: Set<LocalDate> = emptySet(),
     val estimatedOvulationDay: LocalDate? = null,
@@ -72,11 +75,13 @@ class CalendarViewModel @Inject constructor(
         } else {
             emptySet()
         }
+        val logged = cycleRepository.getLoggedDays()
         _uiState.value = old.copy(
             // Jump to the new month when "today" moves, e.g. a simulated date is set.
             currentMonth = month,
             bleedingDays = cycleRepository.getBleedingDays().toSet(),
-            loggedDays = cycleRepository.getLoggedDays().map { it.date }.toSet(),
+            loggedDays = logged.map { it.date }.toSet(),
+            loggedCycleDays = logged,
             predictedBleedingDays = cycleRepository.getPredictedBleedingDays().toSet(),
             fertileDays = fertileDays,
             estimatedOvulationDay = ovulationDay,
@@ -87,11 +92,21 @@ class CalendarViewModel @Inject constructor(
     }
 
     fun navigateMonth(delta: Int) {
-        val nextMonth = _uiState.value.currentMonth.plusMonths(delta.toLong())
+        showMonth(_uiState.value.currentMonth.plusMonths(delta.toLong()))
+    }
+
+    /** Back to the month that contains today, and refresh that month's markers. */
+    fun jumpToToday() {
+        val today = LocalDate.now(clock)
+        showMonth(YearMonth.from(today), today)
+    }
+
+    private fun showMonth(month: YearMonth, today: LocalDate = _uiState.value.today) {
         _uiState.value = _uiState.value.copy(
-            currentMonth = nextMonth,
-            pregnancyWeekLabels = weekLabelsFor(nextMonth),
-            phaseDays = cycleRepository.getFertilityPhasesForMonth(nextMonth.year, nextMonth.monthValue),
+            currentMonth = month,
+            today = today,
+            pregnancyWeekLabels = weekLabelsFor(month),
+            phaseDays = cycleRepository.getFertilityPhasesForMonth(month.year, month.monthValue),
         )
     }
 

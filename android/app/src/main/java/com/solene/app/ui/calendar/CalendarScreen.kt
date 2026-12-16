@@ -9,15 +9,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +31,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -35,11 +42,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -52,7 +62,9 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.abs
 
 private val MonthSlideSpring = spring<IntOffset>(
     dampingRatio = 0.6f,
@@ -75,86 +87,110 @@ fun CalendarScreen(
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showSearch by remember { mutableStateOf(false) }
+    val swipeMonth = remember(viewModel) { viewModel::navigateMonth }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose {}
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        MonthNavigationHeader(
-            currentMonth = uiState.currentMonth,
-            onPrevious = { viewModel.navigateMonth(-1) },
-            onNext = { viewModel.navigateMonth(1) },
-        )
-
-        Surface(
-            shape = CalendarCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier.fillMaxWidth(),
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                WeekdayHeaderRow()
+            MonthNavigationHeader(
+                currentMonth = uiState.currentMonth,
+                today = uiState.today,
+                onPrevious = { viewModel.navigateMonth(-1) },
+                onNext = { viewModel.navigateMonth(1) },
+                onToday = viewModel::jumpToToday,
+                onSearch = { showSearch = true },
+            )
 
-                AnimatedContent(
-                    targetState = uiState.currentMonth,
-                    transitionSpec = {
-                        val direction = if (targetState > initialState) 1 else -1
-                        (slideInHorizontally(MonthSlideSpring) { direction * it / 2 } +
-                            fadeIn(MonthFadeSpring)) togetherWith
-                            (slideOutHorizontally(MonthSlideSpring) { -direction * it / 2 } +
-                                fadeOut(MonthFadeSpring))
-                    },
-                    label = "calendar_month_grid",
-                ) { month ->
-                    CalendarGrid(
-                        yearMonth = month,
-                        today = uiState.today,
-                        bleedingDays = uiState.bleedingDays,
-                        loggedDays = uiState.loggedDays,
-                        predictedDays = uiState.predictedBleedingDays,
-                        fertileDays = uiState.fertileDays,
-                        estimatedOvulationDay = uiState.estimatedOvulationDay,
-                        pregnancyWeekLabels = uiState.pregnancyWeekLabels,
-                        phaseDays = uiState.phaseDays,
-                        onDayClick = onDayClick,
+            Surface(
+                shape = CalendarCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .swipeMonths(swipeMonth),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    WeekdayHeaderRow()
+
+                    AnimatedContent(
+                        targetState = uiState.currentMonth,
+                        transitionSpec = {
+                            val direction = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(MonthSlideSpring) { direction * it / 2 } +
+                                fadeIn(MonthFadeSpring)) togetherWith
+                                (slideOutHorizontally(MonthSlideSpring) { -direction * it / 2 } +
+                                    fadeOut(MonthFadeSpring))
+                        },
+                        label = "calendar_month_grid",
+                    ) { month ->
+                        CalendarGrid(
+                            yearMonth = month,
+                            today = uiState.today,
+                            bleedingDays = uiState.bleedingDays,
+                            loggedDays = uiState.loggedDays,
+                            predictedDays = uiState.predictedBleedingDays,
+                            fertileDays = uiState.fertileDays,
+                            estimatedOvulationDay = uiState.estimatedOvulationDay,
+                            pregnancyWeekLabels = uiState.pregnancyWeekLabels,
+                            phaseDays = uiState.phaseDays,
+                            onDayClick = onDayClick,
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    Text(
+                        text = "Tap a day to log or edit it",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
 
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Text(
-                    text = "Tap a day to log or edit it",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            Surface(
+                shape = CalendarCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    CalendarLegend(
+                        hasPregnancyWeeks = uiState.pregnancyWeekLabels.isNotEmpty(),
+                        hasPhases = uiState.phaseDays.isNotEmpty(),
+                    )
+                }
             }
         }
-
-        Surface(
-            shape = CalendarCardShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            ) {
-                CalendarLegend(
-                    hasPregnancyWeeks = uiState.pregnancyWeekLabels.isNotEmpty(),
-                    hasPhases = uiState.phaseDays.isNotEmpty(),
-                )
-            }
+        if (showSearch) {
+            CalendarSearchSheet(
+                days = uiState.loggedCycleDays,
+                onDismiss = { showSearch = false },
+                onDayClick = { date ->
+                    showSearch = false
+                    val delta = ChronoUnit.MONTHS.between(
+                        viewModel.uiState.value.currentMonth,
+                        YearMonth.from(date),
+                    ).toInt()
+                    if (delta != 0) viewModel.navigateMonth(delta)
+                    onDayClick(date)
+                },
+            )
         }
     }
 }
@@ -162,59 +198,115 @@ fun CalendarScreen(
 @Composable
 private fun MonthNavigationHeader(
     currentMonth: YearMonth,
+    today: LocalDate,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    onToday: () -> Unit,
+    onSearch: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PillNavButton(
-            icon = Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = "Previous month",
-            onClick = onPrevious,
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PillNavButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Previous month",
+                onClick = onPrevious,
+            )
 
-        AnimatedContent(
-            targetState = currentMonth,
-            transitionSpec = {
-                val direction = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(MonthSlideSpring) { direction * it / 3 } +
-                    fadeIn(MonthFadeSpring)) togetherWith
-                    (slideOutHorizontally(MonthSlideSpring) { -direction * it / 3 } +
-                        fadeOut(MonthFadeSpring))
-            },
-            modifier = Modifier.weight(1f),
-            label = "calendar_month_title",
-        ) { month ->
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                FitText(
-                    text = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
+            AnimatedContent(
+                targetState = currentMonth,
+                transitionSpec = {
+                    val direction = if (targetState > initialState) 1 else -1
+                    (slideInHorizontally(MonthSlideSpring) { direction * it / 3 } +
+                        fadeIn(MonthFadeSpring)) togetherWith
+                        (slideOutHorizontally(MonthSlideSpring) { -direction * it / 3 } +
+                            fadeOut(MonthFadeSpring))
+                },
+                modifier = Modifier.weight(1f),
+                label = "calendar_month_title",
+            ) { month ->
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    FitText(
+                        text = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()),
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = month.year.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PillNavButton(
+                    icon = Icons.Outlined.Search,
+                    contentDescription = "Search logs",
+                    onClick = onSearch,
                 )
-                Text(
-                    text = month.year.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    textAlign = TextAlign.Center,
+                PillNavButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Next month",
+                    onClick = onNext,
                 )
             }
         }
+        if (currentMonth != YearMonth.from(today)) {
+            FilledTonalButton(
+                onClick = onToday,
+                shape = RoundedCornerShape(percent = 50),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .heightIn(min = 48.dp),
+            ) {
+                Text("Today", fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
 
-        PillNavButton(
-            icon = Icons.AutoMirrored.Filled.ArrowForward,
-            contentDescription = "Next month",
-            onClick = onNext,
-        )
+/** One horizontal drag past the threshold moves a single month. Left is next, right is previous. */
+private fun Modifier.swipeMonths(onSwipe: (Int) -> Unit): Modifier = pointerInput(onSwipe) {
+    val threshold = 56.dp.toPx()
+    var total = 0f
+    var fired = false
+    detectHorizontalDragGestures(
+        onDragStart = {
+            total = 0f
+            fired = false
+        },
+        onDragEnd = {
+            total = 0f
+            fired = false
+        },
+        onDragCancel = {
+            total = 0f
+            fired = false
+        },
+    ) { _, dragAmount ->
+        if (fired) return@detectHorizontalDragGestures
+        total += dragAmount
+        if (abs(total) >= threshold) {
+            fired = true
+            onSwipe(if (total < 0f) 1 else -1)
+        }
     }
 }
 
