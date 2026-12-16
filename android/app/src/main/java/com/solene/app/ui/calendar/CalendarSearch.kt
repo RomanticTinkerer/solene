@@ -1,0 +1,320 @@
+package com.solene.app.ui.calendar
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.solene.app.domain.model.CycleDay
+import com.solene.app.ui.log.label
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Quick filters for calendar search. Several filters match a day that has any of them. */
+enum class CalendarSearchFilter(val chipLabel: String) {
+    NOTES("Notes"),
+    BLEEDING("Bleeding"),
+    TEMPERATURE("Temperature"),
+    SYMPTOMS("Symptoms"),
+    PAIN("Pain"),
+    MOODS("Moods"),
+    TESTS("Tests"),
+}
+
+data class CalendarSearchHit(
+    val day: CycleDay,
+    val summary: String,
+)
+
+private const val SUMMARY_LIMIT = 96
+
+/**
+ * Logged days that match [query] and the selected [filters], newest first.
+ * A blank query and no filters returns every day, still newest first.
+ * With both a query and filters, a day has to match the text and at least one filter.
+ */
+fun searchCalendarDays(
+    days: List<CycleDay>,
+    query: String = "",
+    filters: Set<CalendarSearchFilter> = emptySet(),
+): List<CalendarSearchHit> {
+    val text = query.trim()
+    return days
+        .filter { day -> matchesFilters(day, filters) && matchesQuery(day, text) }
+        .sortedByDescending { it.date }
+        .map { day -> CalendarSearchHit(day, summaryFor(day, text)) }
+}
+
+private fun matchesFilters(day: CycleDay, filters: Set<CalendarSearchFilter>): Boolean {
+    if (filters.isEmpty()) return true
+    return filters.any { matchesFilter(day, it) }
+}
+
+private fun matchesFilter(day: CycleDay, filter: CalendarSearchFilter): Boolean = when (filter) {
+    CalendarSearchFilter.NOTES -> !day.note.isNullOrBlank()
+    CalendarSearchFilter.BLEEDING -> day.bleeding != null
+    CalendarSearchFilter.TEMPERATURE -> day.temperature != null
+    CalendarSearchFilter.SYMPTOMS -> day.symptoms.isNotEmpty()
+    CalendarSearchFilter.PAIN -> day.pain.isNotEmpty()
+    CalendarSearchFilter.MOODS -> day.moods.isNotEmpty()
+    CalendarSearchFilter.TESTS -> day.ovulationTest != null || day.pregnancyTest != null
+}
+
+private fun matchesQuery(day: CycleDay, query: String): Boolean {
+    if (query.isEmpty()) return true
+    return searchLines(day).any { it.contains(query, ignoreCase = true) }
+}
+
+private fun searchLines(day: CycleDay): List<String> = buildList {
+    day.note?.trim()?.takeIf { it.isNotEmpty() }?.let { add(it) }
+    day.tags.map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
+    day.symptoms.forEach { add(it.label()) }
+    day.pain.forEach { add(it.label()) }
+    day.moods.forEach { add(it.label()) }
+    day.medication.forEach { add(it.label()) }
+    day.exercise.forEach { add(it.label()) }
+    day.bleeding?.let { add(it.label()) }
+    day.mucus?.let { add(it.label()) }
+    day.cervix?.let { cervix ->
+        cervix.opening?.let { add(it.label()) }
+        cervix.firmness?.let { add(it.label()) }
+        cervix.position?.let { add(it.label()) }
+    }
+    day.temperature?.let { add(formatTemperature(it)) }
+    day.ovulationTest?.let { add("Ovulation ${it.label().lowercase(Locale.ROOT)}") }
+    day.pregnancyTest?.let { add("Pregnancy ${it.label().lowercase(Locale.ROOT)}") }
+}
+
+private fun summaryFor(day: CycleDay, query: String): String {
+    val note = day.note?.trim().orEmpty()
+    if (query.isNotEmpty() && note.contains(query, ignoreCase = true)) {
+        return clip(noteExcerpt(note, query))
+    }
+    val lines = searchLines(day)
+    val ordered = if (query.isEmpty()) {
+        lines
+    } else {
+        val (hit, miss) = lines.partition { it.contains(query, ignoreCase = true) }
+        hit + miss
+    }
+    return clip(ordered.joinToString(", ").ifBlank { "Logged" })
+}
+
+private fun noteExcerpt(note: String, query: String): String {
+    val clean = note.replace('\n', ' ')
+    if (clean.length <= SUMMARY_LIMIT) return clean
+    val index = clean.indexOf(query, ignoreCase = true).coerceAtLeast(0)
+    val start = (index - 24).coerceAtLeast(0)
+    val end = (start + SUMMARY_LIMIT - 3).coerceAtMost(clean.length)
+    val slice = clean.substring(start, end).trim()
+    val prefix = if (start > 0) "..." else ""
+    val suffix = if (end < clean.length) "..." else ""
+    return prefix + slice + suffix
+}
+
+private fun clip(text: String): String {
+    val clean = text.replace('\n', ' ').trim()
+    if (clean.length <= SUMMARY_LIMIT) return clean
+    return clean.take(SUMMARY_LIMIT - 3).trimEnd() + "..."
+}
+
+private fun formatTemperature(value: Double): String {
+    val text = String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+    return "$text°C"
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun CalendarSearchSheet(
+    days: List<CycleDay>,
+    onDismiss: () -> Unit,
+    onDayClick: (LocalDate) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(emptySet<CalendarSearchFilter>()) }
+    val hits = remember(days, query, selected) { searchCalendarDays(days, query, selected) }
+    val browsing = query.isBlank() && selected.isEmpty()
+    val focusManager = LocalFocusManager.current
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val listMax = searchListMax(maxHeight)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 20.dp),
+            ) {
+                Text(
+                    text = "Search logs",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 56.dp),
+                    placeholder = { Text("Notes, symptoms, tags") },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.Search, contentDescription = null)
+                    },
+                    trailingIcon = if (query.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(28.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CalendarSearchFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = filter in selected,
+                            onClick = {
+                                selected = if (filter in selected) selected - filter else selected + filter
+                            },
+                            label = { Text(filter.chipLabel) },
+                            shape = RoundedCornerShape(percent = 50),
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                when {
+                    hits.isEmpty() -> {
+                        Text(
+                            text = if (days.isEmpty()) {
+                                "Nothing logged yet. Days you log will show up here."
+                            } else {
+                                "No days match that. Try another word or filter."
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp),
+                        )
+                    }
+                    else -> {
+                        if (browsing) {
+                            Text(
+                                text = "Recent logs",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp),
+                            )
+                        }
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = listMax),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(hits, key = { it.day.date.toEpochDay() }) { hit ->
+                                SearchResultRow(
+                                    hit = hit,
+                                    onClick = { onDayClick(hit.day.date) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun searchListMax(maxHeight: Dp): Dp =
+    if (maxHeight == Dp.Infinity) 420.dp else (maxHeight - 240.dp).coerceAtLeast(180.dp)
+
+@Composable
+private fun SearchResultRow(
+    hit: CalendarSearchHit,
+    onClick: () -> Unit,
+) {
+    val dateText = remember(hit.day.date) {
+        hit.day.date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = dateText,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = hit.summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
