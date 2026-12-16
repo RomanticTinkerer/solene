@@ -209,6 +209,21 @@ enum class ExportFormat(val label: String) {
     JSON("JSON"),
 }
 
+/** A passphrase means the user asked for a locked JSON file, even if storage still says CSV. */
+internal fun exportFormatFor(storedLabel: String?, passphrase: String?): ExportFormat =
+    if (!passphrase.isNullOrEmpty()) ExportFormat.JSON
+    else ExportFormat.entries.find { it.label == storedLabel } ?: ExportFormat.CSV
+
+/**
+ * Null when a passphrase was set but [format] is not JSON.
+ * The caller must not write [plain] in that case.
+ */
+internal fun protectExport(format: ExportFormat, passphrase: String?, plain: String): String? {
+    if (passphrase.isNullOrEmpty()) return plain
+    if (format != ExportFormat.JSON) return null
+    return BackupCrypto.encryptBackup(plain, passphrase)
+}
+
 val nfpMethods = FertilitySigns.entries.map { it.label }
 
 @HiltViewModel
@@ -428,8 +443,8 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
-     * Builds the export in the chosen format and hands it to [write], which runs on the IO dispatcher.
-     * A [passphrase] locks a JSON export. CSV ignores it.
+     * Builds the export and hands it to [write], which runs on the IO dispatcher.
+     * A [passphrase] forces encrypted JSON. Nothing is written if that lock fails.
      */
     fun exportTo(passphrase: String? = null, write: (String) -> Unit) {
         viewModelScope.launch {
@@ -443,8 +458,9 @@ class SettingsViewModel @Inject constructor(
             val partnerHeadsUp = appContext.partnerPeriodHeadsUp.first()
             val partnerHeadsUpDiscreet = appContext.partnerHeadsUpDiscreet.first()
             val role = partnerStore.settings.first().role
-            // Read from storage: after a process death the screen state may not be loaded yet.
-            val format = ExportFormat.entries.find { it.label == profile.exportFormat } ?: ExportFormat.CSV
+            // Storage wins for a plain export: after a process death the screen state may not be loaded yet.
+            // A passphrase forces JSON so a lagging "CSV" value cannot write the file in the clear.
+            val format = exportFormatFor(profile.exportFormat, passphrase)
             val plain = when (format) {
                 ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
                 ExportFormat.JSON -> buildJsonExport(
@@ -464,14 +480,15 @@ class SettingsViewModel @Inject constructor(
                     ),
                 )
             }
-            val data = if (format == ExportFormat.JSON && !passphrase.isNullOrEmpty()) {
-                runCatching { withContext(Dispatchers.Default) { BackupCrypto.encryptBackup(plain, passphrase) } }
-                    .getOrElse {
+            val data = if (passphrase.isNullOrEmpty()) {
+                plain
+            } else {
+                runCatching { withContext(Dispatchers.Default) { protectExport(format, passphrase, plain) } }
+                    .getOrNull()
+                    ?: run {
                         _uiState.value = _uiState.value.copy(toastMessage = "Could not encrypt the backup")
                         return@launch
                     }
-            } else {
-                plain
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
             _uiState.value = _uiState.value.copy(toastMessage = if (saved) "Export saved" else "Could not save the export")
@@ -683,41 +700,17 @@ class SettingsViewModel @Inject constructor(
     fun onBackupFileSelected(readText: suspend () -> String) {
         viewModelScope.launch {
             val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()
-            if (raw == null) {
-                _uiState.value = _uiState.value.copy(restoreError = "Could not read the selected file")
-                return@launch
+            val file = if (raw == null) {
+                IncomingFile.RestoreFailed("Could not read the selected file")
+            } else {
+                withContext(Dispatchers.Default) { readBackupFile(raw) }
             }
-            prepareBackupRestore(raw)
+            _uiState.value = _uiState.value.withIncoming(file)
         }
     }
 
     internal fun prepareBackupRestore(raw: String) {
-        if (BackupCrypto.isEncryptedBackup(raw)) {
-            _uiState.value = _uiState.value.copy(
-                pendingEncryptedBackup = raw,
-                encryptedBackupError = null,
-                unlockingBackup = false,
-                pendingRestore = null,
-                restoreError = null,
-            )
-            return
-        }
-        when (val result = parseJsonBackup(raw)) {
-            is BackupParseResult.Success -> _uiState.value = _uiState.value.copy(
-                pendingRestore = result,
-                restoreError = null,
-                pendingEncryptedBackup = null,
-                encryptedBackupError = null,
-                unlockingBackup = false,
-            )
-            is BackupParseResult.Error -> _uiState.value = _uiState.value.copy(
-                pendingRestore = null,
-                restoreError = result.message,
-                pendingEncryptedBackup = null,
-                encryptedBackupError = null,
-                unlockingBackup = false,
-            )
-        }
+        _uiState.value = _uiState.value.withIncoming(readBackupFile(raw))
     }
 
     fun submitBackupPassphrase(passphrase: String) {
@@ -789,26 +782,12 @@ class SettingsViewModel @Inject constructor(
     fun onImportFileSelected(readText: suspend () -> String) {
         viewModelScope.launch {
             val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()
-            if (raw == null) {
-                _uiState.value = _uiState.value.copy(appImportMessage = "Could not read the selected file")
-                return@launch
+            val file = if (raw == null) {
+                IncomingFile.Notice("Could not read the selected file")
+            } else {
+                withContext(Dispatchers.Default) { readImportFile(raw) }
             }
-            if (withContext(Dispatchers.Default) { BackupCrypto.isEncryptedBackup(raw) }) {
-                prepareBackupRestore(raw)
-                return@launch
-            }
-            val backup = withContext(Dispatchers.Default) { parseJsonBackup(raw) }
-            if (backup is BackupParseResult.Success) {
-                _uiState.value = _uiState.value.copy(pendingRestore = backup, restoreError = null)
-                return@launch
-            }
-            val import = withContext(Dispatchers.Default) { parseOtherAppExport(raw) }
-            _uiState.value = when {
-                import == null -> _uiState.value.copy(appImportMessage = "This file isn't a drip, Clue or Flo export.")
-                import.days.isEmpty() ->
-                    _uiState.value.copy(appImportMessage = "There are no days to import in this ${import.source} export.")
-                else -> _uiState.value.copy(pendingAppImport = import)
-            }
+            _uiState.value = _uiState.value.withIncoming(file)
         }
     }
 
@@ -1315,6 +1294,55 @@ internal suspend fun restoreBackupSettings(
     settings.role?.toEnumIgnoreCase<PartnerRole>()?.let { partnerStore.setRole(it) }
 }
 
+internal sealed interface IncomingFile {
+    data class Encrypted(val raw: String) : IncomingFile
+    data class Solene(val backup: BackupParseResult.Success) : IncomingFile
+    data class RestoreFailed(val message: String) : IncomingFile
+    data class FromApp(val import: AppImport) : IncomingFile
+    data class Notice(val message: String) : IncomingFile
+}
+
+internal fun readBackupFile(raw: String): IncomingFile {
+    if (BackupCrypto.isEncryptedBackup(raw)) return IncomingFile.Encrypted(raw)
+    return when (val result = parseJsonBackup(raw)) {
+        is BackupParseResult.Success -> IncomingFile.Solene(result)
+        is BackupParseResult.Error -> IncomingFile.RestoreFailed(result.message)
+    }
+}
+
+/** Import picker: a Solene backup (locked or not), otherwise drip, Clue or Flo. */
+internal fun readImportFile(raw: String): IncomingFile {
+    if (BackupCrypto.isEncryptedBackup(raw)) return IncomingFile.Encrypted(raw)
+    val backup = parseJsonBackup(raw)
+    if (backup is BackupParseResult.Success) return IncomingFile.Solene(backup)
+    val import = parseOtherAppExport(raw)
+    return when {
+        import == null -> IncomingFile.Notice("This file isn't a drip, Clue or Flo export.")
+        import.days.isEmpty() -> IncomingFile.Notice("There are no days to import in this ${import.source} export.")
+        else -> IncomingFile.FromApp(import)
+    }
+}
+
+/** Drops every in-progress restore or import dialog, then shows [file]. */
+internal fun SettingsUiState.withIncoming(file: IncomingFile): SettingsUiState {
+    val cleared = copy(
+        pendingRestore = null,
+        restoreError = null,
+        pendingEncryptedBackup = null,
+        encryptedBackupError = null,
+        unlockingBackup = false,
+        pendingAppImport = null,
+        appImportMessage = null,
+    )
+    return when (file) {
+        is IncomingFile.Encrypted -> cleared.copy(pendingEncryptedBackup = file.raw)
+        is IncomingFile.Solene -> cleared.copy(pendingRestore = file.backup)
+        is IncomingFile.RestoreFailed -> cleared.copy(restoreError = file.message)
+        is IncomingFile.FromApp -> cleared.copy(pendingAppImport = file.import)
+        is IncomingFile.Notice -> cleared.copy(appImportMessage = file.message)
+    }
+}
+
 sealed interface BackupParseResult {
     data class Success(
         val days: List<CycleDay>,
@@ -1379,7 +1407,12 @@ private data class JsonBackupCervix(
 )
 
 internal fun parseJsonBackup(raw: String): BackupParseResult {
-    val root = runCatching { backupImportJson.decodeFromString<JsonBackupRoot>(raw) }.getOrNull()
+    val text = raw.removePrefix("\uFEFF").trim()
+    // A locked file can also carry plaintext days. Never restore those.
+    if ("soleneEncryptedBackup" in text && BackupCrypto.isEncryptedBackup(text)) {
+        return BackupParseResult.Error("This backup is locked with a passphrase.")
+    }
+    val root = runCatching { backupImportJson.decodeFromString<JsonBackupRoot>(text) }.getOrNull()
         ?: return BackupParseResult.Error("Not a valid JSON backup file")
     if (!root.app.equals("Solene", ignoreCase = true) || root.cycleDays == null) {
         return BackupParseResult.Error("This file is not a Solene backup")

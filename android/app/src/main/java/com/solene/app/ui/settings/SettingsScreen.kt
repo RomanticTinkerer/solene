@@ -213,13 +213,16 @@ fun SettingsScreen(
             },
         )
     }
-    if (uiState.pendingEncryptedBackup != null) {
-        UnlockBackupDialog(
-            error = uiState.encryptedBackupError,
-            busy = uiState.unlockingBackup,
-            onUnlock = { viewModel.submitBackupPassphrase(it) },
-            onDismiss = { viewModel.dismissEncryptedBackup() },
-        )
+    uiState.pendingEncryptedBackup?.let { locked ->
+        // A new ciphertext gets a fresh field, so the previous passphrase is not reused.
+        key(locked) {
+            UnlockBackupDialog(
+                error = uiState.encryptedBackupError,
+                busy = uiState.unlockingBackup,
+                onUnlock = { viewModel.submitBackupPassphrase(it) },
+                onDismiss = { viewModel.dismissEncryptedBackup() },
+            )
+        }
     }
     // Export saves a file the user picks, so large backups never go through an intent extra
     var showJsonExportDialog by rememberSaveable { mutableStateOf(false) }

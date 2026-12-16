@@ -43,7 +43,7 @@ object BackupCrypto {
     private val unb64 = Base64.getDecoder()
 
     fun isEncryptedBackup(raw: String): Boolean {
-        val root = runCatching { json.parseToJsonElement(raw.trim()) }.getOrNull() as? JsonObject ?: return false
+        val root = runCatching { json.parseToJsonElement(raw.removePrefix("\uFEFF").trim()) }.getOrNull() as? JsonObject ?: return false
         val version = (root["soleneEncryptedBackup"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
             ?: return false
         return version >= 1
@@ -79,7 +79,7 @@ object BackupCrypto {
     private fun open(wrappedJson: String, passphrase: String): String {
         checkPassphrase(passphrase)
         val envelope = try {
-            json.decodeFromString(Envelope.serializer(), wrappedJson.trim())
+            json.decodeFromString(Envelope.serializer(), wrappedJson.removePrefix("\uFEFF").trim())
         } catch (_: Exception) {
             fail("This backup file is damaged.")
         }
