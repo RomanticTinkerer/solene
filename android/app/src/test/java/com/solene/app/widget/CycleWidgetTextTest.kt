@@ -1,6 +1,7 @@
 package com.solene.app.widget
 
 import com.solene.app.data.partner.PartnerSnapshot
+import com.solene.app.data.pregnancy.PregnancyDates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -65,13 +66,48 @@ class CycleWidgetTextTest {
     @Test
     fun pregnancyShowsPregnancyModeUnlessDiscreet() {
         assertEquals(
-            CycleWidgetText("Solene", "Pregnancy mode"),
+            CycleWidgetText("Pregnancy mode", "Tap to open"),
             buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = false, pregnant = true),
         )
         assertEquals(
             CycleWidgetText("Solene", "Tap to open"),
             buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = true, pregnant = true),
         )
+    }
+
+    @Test
+    fun pregnantNonDiscreetShowsWeekAndDaysToGo() {
+        fun text(weeks: Int, day: Int, daysUntilDue: Int) = buildCycleWidgetText(
+            cycleDay = null,
+            daysUntilPeriod = null,
+            discreet = false,
+            pregnant = true,
+            gestationalAge = PregnancyDates.GestationalAge(weeks, day),
+            daysUntilDue = daysUntilDue,
+        )
+
+        assertEquals(CycleWidgetText("Week 20, day 3", "40 days to go"), text(20, 3, 40))
+        assertEquals(CycleWidgetText("Week 39, day 6", "1 day to go"), text(39, 6, 1))
+        assertEquals(CycleWidgetText("Week 40, day 0", "Due today"), text(40, 0, 0))
+        assertEquals(CycleWidgetText("Week 40, day 1", "1 day past due"), text(40, 1, -1))
+        assertEquals(CycleWidgetText("Week 41, day 2", "9 days past due"), text(41, 2, -9))
+    }
+
+    @Test
+    fun pregnantDiscreetStaysNeutralEvenWithAge() {
+        val text = buildCycleWidgetText(
+            cycleDay = 12,
+            daysUntilPeriod = 4,
+            discreet = true,
+            pregnant = true,
+            gestationalAge = PregnancyDates.GestationalAge(20, 3),
+            daysUntilDue = 40,
+        )
+
+        assertEquals(CycleWidgetText("Solene", "Tap to open"), text)
+        val combined = "${text.title} ${text.subtitle}".lowercase()
+        assertFalse("week" in combined)
+        assertFalse("pregnan" in combined)
     }
 
     @Test
@@ -85,7 +121,7 @@ class CycleWidgetTextTest {
             buildCycleWidgetText(cycleDay = 26, daysUntilPeriod = 2, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Solene", "Pregnancy mode"),
+            CycleWidgetText("Pregnancy mode", "Tap to open"),
             buildCycleWidgetText(cycleDay = 20, daysUntilPeriod = 1, discreet = false, pregnant = true),
         )
     }

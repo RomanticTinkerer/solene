@@ -14,6 +14,7 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.partner.PartnerStore
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -43,6 +44,8 @@ fun buildCycleWidgetText(
     daysUntilPeriod: Int?,
     discreet: Boolean,
     pregnant: Boolean = false,
+    gestationalAge: PregnancyDates.GestationalAge? = null,
+    daysUntilDue: Int? = null,
 ): CycleWidgetText {
     if (discreet) {
         return CycleWidgetText(
@@ -50,7 +53,12 @@ fun buildCycleWidgetText(
             subtitle = "Tap to open",
         )
     }
-    if (pregnant) return CycleWidgetText(title = "Solene", subtitle = "Pregnancy mode")
+    if (pregnant) {
+        return CycleWidgetText(
+            title = gestationalAge?.format() ?: "Pregnancy mode",
+            subtitle = pregnancyDaysText(daysUntilDue),
+        )
+    }
     if (cycleDay == null || cycleDay <= 0) {
         return CycleWidgetText(
             title = "Solene",
@@ -68,6 +76,15 @@ fun buildCycleWidgetText(
         title = "Day $cycleDay of your cycle",
         subtitle = subtitle,
     )
+}
+
+private fun pregnancyDaysText(daysUntilDue: Int?): String = when {
+    daysUntilDue == null -> "Tap to open"
+    daysUntilDue > 1 -> "$daysUntilDue days to go"
+    daysUntilDue == 1 -> "1 day to go"
+    daysUntilDue == 0 -> "Due today"
+    daysUntilDue == -1 -> "1 day past due"
+    else -> "${-daysUntilDue} days past due"
 }
 
 /** Pure text builder for the home screen widget in partner mode. Neutral when [discreet] is true. */
@@ -175,19 +192,24 @@ class CycleWidgetProvider : AppWidgetProvider() {
         repo.updates.first()
         val discreet = prefs.userProfile.first().discreetNotifications
         val partner = partnerStore.settings.first()
+        val today = LocalDate.now(entryPoint.clock())
         val text = if (partner.role == PartnerRole.PARTNER) {
             buildPartnerWidgetText(
                 partnerName = partner.partnerName,
                 snapshot = partnerStore.latestSnapshot.first(),
-                today = LocalDate.now(entryPoint.clock()),
+                today = today,
                 discreet = discreet,
             )
         } else {
+            val pregnancy = repo.getActivePregnancy()
+            val due = pregnancy?.let { PregnancyDates.parseDate(it.dueDate) }
             buildCycleWidgetText(
                 cycleDay = repo.getCurrentCycleDayNumber(),
                 daysUntilPeriod = repo.getFertilityStatus().daysUntilNextPeriod,
                 discreet = discreet,
-                pregnant = repo.getActivePregnancy() != null,
+                pregnant = pregnancy != null,
+                gestationalAge = due?.let { PregnancyDates.gestationalAge(it, today) },
+                daysUntilDue = due?.let { ChronoUnit.DAYS.between(today, it).toInt() },
             )
         }
         appWidgetManager.updateAppWidget(appWidgetIds, buildRemoteViews(context, text))
