@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.domain.model.BodyUnit
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.data.importers.appImportPrompt
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
@@ -562,6 +566,37 @@ fun SettingsScreen(
                 subtitle = "Colours, style and dark mode",
                 badgeShape = MaterialShapes.Cookie9Sided,
                 onClick = onOpenAppearance,
+            )
+        }
+
+        SettingsSection(title = "Units", tone = Tone.Primary) {
+            SettingsRow(
+                icon = Icons.Outlined.Thermostat,
+                title = "Temperature",
+                subtitle = "Day log, charts and search",
+                badgeShape = MaterialShapes.Sunny,
+                below = {
+                    UnitPills(
+                        options = TemperatureUnit.entries,
+                        selected = uiState.temperatureUnit,
+                        label = { it.symbol },
+                        onSelect = viewModel::setTemperatureUnit,
+                    )
+                },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.MonitorWeight,
+                title = "Height and weight",
+                subtitle = "Profile and weight trend",
+                badgeShape = MaterialShapes.Cookie6Sided,
+                below = {
+                    UnitPills(
+                        options = BodyUnit.entries,
+                        selected = uiState.bodyUnit,
+                        label = { if (it == BodyUnit.METRIC) "Metric" else "Imperial" },
+                        onSelect = viewModel::setBodyUnit,
+                    )
+                },
             )
         }
 
@@ -1221,6 +1256,47 @@ private fun PassphraseField(
         shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun <T> UnitPills(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    val shape = RoundedCornerShape(percent = 50)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        options.forEach { option ->
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = { checked -> if (checked) onSelect(option) },
+                shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
+                colors = ToggleButtonDefaults.toggleButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    checkedContainerColor = MaterialTheme.colorScheme.primary,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+            ) {
+                Text(
+                    text = label(option),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    softWrap = false,
+                )
+            }
+        }
+    }
 }
 
 private fun areNotificationsAllowed(context: Context): Boolean =

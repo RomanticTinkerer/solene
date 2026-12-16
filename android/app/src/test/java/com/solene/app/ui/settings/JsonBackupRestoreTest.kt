@@ -26,6 +26,7 @@ import com.solene.app.data.datastore.mergeRestoredContractions
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.prediction.PredictionPolicy
+import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -42,6 +43,7 @@ import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.notifications.WellbeingPhase
@@ -582,6 +584,39 @@ class JsonBackupRestoreTest {
             assertTrue(restored.appearance.pureBlack)
             assertEquals(PartnerRole.PARTNER, partner.settings.first().role)
             assertEquals(true, store.data.first()[PARTNER_PERIOD_HEADS_UP])
+        }
+    }
+
+    @Test
+    fun temperatureAndBodyUnitsRoundTripAndOlderBackupsKeepTheCurrentChoice() = withStore("units") { prefs, _, _ ->
+        prefs.updateTemperatureUnit(TemperatureUnit.FAHRENHEIT)
+        prefs.updateBodyUnit(BodyUnit.IMPERIAL)
+        val exported = buildJsonExport(
+            days = emptyList(),
+            pregnancies = emptyList(),
+            exportDate = LocalDate.of(2026, 1, 1),
+            appVersion = "1.0.0",
+            settings = buildBackupSettings(prefs.userProfile.first()),
+        )
+        val parsed = parseJsonBackup(exported) as BackupParseResult.Success
+        assertEquals("FAHRENHEIT", parsed.settings?.temperatureUnit)
+        assertEquals("IMPERIAL", parsed.settings?.bodyUnit)
+
+        val old = """
+            {"export_date":"2026-01-01","app":"Solene","version":"1.0.0","settings":{"version":1,"nfp_method":"Symptothermal"},"cycle_days":[]}
+        """.trimIndent()
+        val parsedOld = parseJsonBackup(old) as BackupParseResult.Success
+        assertNull(parsedOld.settings?.temperatureUnit)
+        assertNull(parsedOld.settings?.bodyUnit)
+
+        withStore("units-target") { target, targetPartner, _ ->
+            restoreBackupSettings(parsedOld.settings!!, target, targetPartner)
+            assertEquals(TemperatureUnit.CELSIUS, target.userProfile.first().temperatureUnit)
+            assertEquals(BodyUnit.METRIC, target.userProfile.first().bodyUnit)
+
+            restoreBackupSettings(parsed.settings!!, target, targetPartner)
+            assertEquals(TemperatureUnit.FAHRENHEIT, target.userProfile.first().temperatureUnit)
+            assertEquals(BodyUnit.IMPERIAL, target.userProfile.first().bodyUnit)
         }
     }
 }

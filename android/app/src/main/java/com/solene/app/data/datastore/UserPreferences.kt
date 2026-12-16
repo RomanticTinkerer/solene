@@ -9,6 +9,7 @@ import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.BodyFrame
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
+import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -27,6 +28,7 @@ import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.ui.theme.ThemePreset
 import kotlinx.coroutines.flow.Flow
@@ -116,6 +118,10 @@ data class UserProfile(
     val breastfeeding: Boolean = false,
     /** Shape of the pregnancy dot figure. */
     val bodyFrame: BodyFrame = BodyFrame.AVERAGE,
+    /** Display only. Readings stay in Celsius. */
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
+    /** Display only. Height stays in cm and weight stays in kg. */
+    val bodyUnit: BodyUnit = BodyUnit.METRIC,
     val appearance: Appearance = Appearance(),
 ) {
     val activePregnancy: PregnancyRecord?
@@ -219,6 +225,8 @@ object PreferenceKeys {
     val TRACKING_GOAL = stringPreferencesKey("tracking_goal")
     val BREASTFEEDING = booleanPreferencesKey("breastfeeding")
     val BODY_FRAME = stringPreferencesKey("body_frame")
+    val TEMPERATURE_UNIT = stringPreferencesKey("temperature_unit")
+    val BODY_UNIT = stringPreferencesKey("body_unit")
     // Appearance
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val PALETTE_STYLE = stringPreferencesKey("palette_style")
@@ -429,6 +437,9 @@ class UserPreferencesRepository(
             trackingGoal = prefs[PreferenceKeys.TRACKING_GOAL]?.let { runCatching { TrackingGoal.valueOf(it) }.getOrNull() } ?: TrackingGoal.CYCLE,
             breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,
             bodyFrame = prefs[PreferenceKeys.BODY_FRAME].toEnumOrNull<BodyFrame>() ?: BodyFrame.AVERAGE,
+            temperatureUnit = prefs[PreferenceKeys.TEMPERATURE_UNIT].toEnumOrNull<TemperatureUnit>()
+                ?: TemperatureUnit.CELSIUS,
+            bodyUnit = prefs[PreferenceKeys.BODY_UNIT].toEnumOrNull<BodyUnit>() ?: BodyUnit.METRIC,
             appearance = prefs.appearance(),
         )
     }
@@ -793,6 +804,14 @@ class UserPreferencesRepository(
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.BODY_FRAME] = frame.name
         }
+    }
+
+    suspend fun updateTemperatureUnit(unit: TemperatureUnit) {
+        dataStore.edit { prefs -> prefs[PreferenceKeys.TEMPERATURE_UNIT] = unit.name }
+    }
+
+    suspend fun updateBodyUnit(unit: BodyUnit) {
+        dataStore.edit { prefs -> prefs[PreferenceKeys.BODY_UNIT] = unit.name }
     }
 
     suspend fun updatePredictionPolicy(policy: PredictionPolicy) {

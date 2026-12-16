@@ -40,6 +40,7 @@ import com.solene.app.data.partner.PartnerSyncLog
 import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.PregnancyDates
+import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -56,6 +57,7 @@ import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.domain.repository.CycleRepository
@@ -124,6 +126,8 @@ data class SettingsUiState(
     val timePickerTarget: TimePickerTarget? = null,
     val nfpMethod: String = FertilitySigns.MUCUS.label,
     val isNfpDropdownExpanded: Boolean = false,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
+    val bodyUnit: BodyUnit = BodyUnit.METRIC,
     val hideAppContent: Boolean = false,
     val allowScreenshots: Boolean = true,
     val healthConnectWritePeriods: Boolean = false,
@@ -284,6 +288,8 @@ class SettingsViewModel @Inject constructor(
                     phaseMultipliers = profile.wellbeingMultipliers,
                     reminderTime = ReminderTime.parse(profile.reminderTime),
                     nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
+                    temperatureUnit = profile.temperatureUnit,
+                    bodyUnit = profile.bodyUnit,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
                     hideAppContent = profile.hideAppContent,
@@ -585,6 +591,16 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userPrefs.updateNfpMethod(method)
         }
+    }
+
+    fun setTemperatureUnit(unit: TemperatureUnit) {
+        _uiState.value = _uiState.value.copy(temperatureUnit = unit)
+        viewModelScope.launch { userPrefs.updateTemperatureUnit(unit) }
+    }
+
+    fun setBodyUnit(unit: BodyUnit) {
+        _uiState.value = _uiState.value.copy(bodyUnit = unit)
+        viewModelScope.launch { userPrefs.updateBodyUnit(unit) }
     }
 
     fun toggleLicenseDialog() {
@@ -1119,6 +1135,8 @@ data class BackupSettings(
     val partnerHeadsUpDiscreet: Boolean? = null,
     val bodyFrame: String? = null,
     val role: String? = null,
+    val temperatureUnit: String? = null,
+    val bodyUnit: String? = null,
 )
 
 internal fun buildBackupSettings(
@@ -1190,6 +1208,8 @@ internal fun buildBackupSettings(
     partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
     bodyFrame = profile.bodyFrame.name,
     role = role.name,
+    temperatureUnit = profile.temperatureUnit.name,
+    bodyUnit = profile.bodyUnit.name,
 )
 
 /** Writes only the settings present in [settings], leaving anything missing untouched on the phone. */
@@ -1290,6 +1310,10 @@ internal suspend fun restoreBackupSettings(
         settings.partnerPeriodHeadsUp?.let { prefs[PARTNER_PERIOD_HEADS_UP] = it }
         settings.partnerHeadsUpDiscreet?.let { prefs[PARTNER_HEADS_UP_DISCREET] = it }
         settings.bodyFrame?.toEnumIgnoreCase<BodyFrame>()?.let { prefs[PreferenceKeys.BODY_FRAME] = it.name }
+        settings.temperatureUnit?.toEnumIgnoreCase<TemperatureUnit>()?.let {
+            prefs[PreferenceKeys.TEMPERATURE_UNIT] = it.name
+        }
+        settings.bodyUnit?.toEnumIgnoreCase<BodyUnit>()?.let { prefs[PreferenceKeys.BODY_UNIT] = it.name }
     }
     settings.role?.toEnumIgnoreCase<PartnerRole>()?.let { partnerStore.setRole(it) }
 }
