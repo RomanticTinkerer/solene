@@ -223,10 +223,10 @@ fun SettingsScreen(
     }
     // Export saves a file the user picks, so large backups never go through an intent extra
     var showJsonExportDialog by rememberSaveable { mutableStateOf(false) }
-    var jsonPassphrase by rememberSaveable { mutableStateOf("") }
-    var jsonPassphraseConfirm by rememberSaveable { mutableStateOf("") }
-    var showPassphrase by rememberSaveable { mutableStateOf(false) }
-    var pendingExportPassphrase by rememberSaveable { mutableStateOf("") }
+    var jsonPassphrase by remember { mutableStateOf("") }
+    var jsonPassphraseConfirm by remember { mutableStateOf("") }
+    var showPassphrase by remember { mutableStateOf(false) }
+    var pendingExportPassphrase by remember { mutableStateOf("") }
     var exportLocked by rememberSaveable { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(if (uiState.exportFormat == ExportFormat.CSV) "text/csv" else "application/json"),
@@ -1157,8 +1157,8 @@ private fun UnlockBackupDialog(
     onUnlock: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var passphrase by rememberSaveable { mutableStateOf("") }
-    var visible by rememberSaveable { mutableStateOf(false) }
+    var passphrase by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text("Unlock backup") },
