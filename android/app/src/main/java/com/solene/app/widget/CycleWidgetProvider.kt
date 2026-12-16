@@ -54,10 +54,13 @@ fun buildCycleWidgetText(
         )
     }
     if (pregnant) {
-        return CycleWidgetText(
-            title = gestationalAge?.format() ?: "Pregnancy mode",
-            subtitle = pregnancyDaysText(daysUntilDue),
-        )
+        // A due date more than 280 days out is real, but gestational age is null until week 0.
+        val title = when {
+            gestationalAge != null -> gestationalAge.format()
+            daysUntilDue != null -> "Before week 0"
+            else -> "Pregnancy mode"
+        }
+        return CycleWidgetText(title = title, subtitle = pregnancyDaysText(daysUntilDue))
     }
     if (cycleDay == null || cycleDay <= 0) {
         return CycleWidgetText(

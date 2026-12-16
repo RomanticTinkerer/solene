@@ -10,6 +10,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 
 class CycleWidgetTextTest {
 
@@ -170,6 +171,85 @@ class CycleWidgetTextTest {
         assertEquals(
             CycleWidgetText("Your partner · Week 21", "Pregnancy"),
             buildPartnerWidgetText(null, pregnant, LocalDate.of(2026, 12, 8), discreet = false),
+        )
+    }
+
+    @Test
+    fun pregnancyWidgetCoversWeekZeroPastDueAndADueDateBeforeWeekZero() {
+        val today = LocalDate.of(2026, 12, 16)
+        fun textFor(due: String?): CycleWidgetText {
+            val parsed = PregnancyDates.parseDate(due)
+            return buildCycleWidgetText(
+                cycleDay = 12,
+                daysUntilPeriod = 4,
+                discreet = false,
+                pregnant = true,
+                gestationalAge = parsed?.let { PregnancyDates.gestationalAge(it, today) },
+                daysUntilDue = parsed?.let { ChronoUnit.DAYS.between(today, it).toInt() },
+            )
+        }
+
+        assertEquals(CycleWidgetText("Week 0, day 0", "280 days to go"), textFor(today.plusDays(280).toString()))
+        assertEquals(CycleWidgetText("Before week 0", "300 days to go"), textFor(today.plusDays(300).toString()))
+        assertEquals(CycleWidgetText("Week 42, day 0", "14 days past due"), textFor(today.minusDays(14).toString()))
+        assertEquals(CycleWidgetText("Week 42, day 3", "17 days past due"), textFor(today.minusDays(17).toString()))
+        assertEquals(CycleWidgetText("Pregnancy mode", "Tap to open"), textFor("not-a-date"))
+        assertEquals(CycleWidgetText("Pregnancy mode", "Tap to open"), textFor(null))
+        assertEquals(
+            CycleWidgetText("Week 40, day 1", "1 day past due"),
+            textFor(today.minusDays(1).toString()),
+        )
+        assertEquals(
+            CycleWidgetText("Solene", "Tap to open"),
+            buildCycleWidgetText(
+                cycleDay = 12,
+                daysUntilPeriod = 4,
+                discreet = true,
+                pregnant = true,
+                gestationalAge = null,
+                daysUntilDue = 300,
+            ),
+        )
+    }
+
+    @Test
+    fun partnerWidgetStalePregnancyBeatsCycleAndFutureShareDoesNotRollBackward() {
+        val today = LocalDate.of(2026, 12, 16)
+        val stalePregnancy = PartnerSnapshot(
+            at = "2026-11-25T10:00:00Z",
+            day = 200,
+            week = 20,
+            period = "2026-12-20",
+        )
+        assertEquals(
+            CycleWidgetText("Sam · Week 23", "Pregnancy"),
+            buildPartnerWidgetText("Sam", stalePregnancy, today, discreet = false),
+        )
+        assertEquals(
+            CycleWidgetText("Solene", "Tap to open"),
+            buildPartnerWidgetText("Sam", stalePregnancy, today, discreet = true),
+        )
+
+        val staleCycle = PartnerSnapshot(at = "2026-11-25T10:00:00Z", day = 10, period = "2026-12-20")
+        assertEquals(
+            CycleWidgetText("Sam · Day 31", "Period in 4 days"),
+            buildPartnerWidgetText("Sam", staleCycle, today, discreet = false),
+        )
+        val late = PartnerSnapshot(at = "2026-11-25T10:00:00Z", day = 10, period = "2026-12-01")
+        assertEquals(
+            CycleWidgetText("Sam · Day 31", "Period may be late"),
+            buildPartnerWidgetText("Sam", late, today, discreet = false),
+        )
+
+        val futurePregnancy = PartnerSnapshot(at = "2026-12-20T10:00:00Z", day = 210, week = 30, period = "2026-12-22")
+        assertEquals(
+            CycleWidgetText("Sam · Week 30", "Pregnancy"),
+            buildPartnerWidgetText("Sam", futurePregnancy, today, discreet = false),
+        )
+        val futureCycle = PartnerSnapshot(at = "2026-12-20T10:00:00Z", day = 10, period = "nope")
+        assertEquals(
+            CycleWidgetText("Sam · Day 10", "Tap to open"),
+            buildPartnerWidgetText("Sam", futureCycle, today, discreet = false),
         )
     }
 }
