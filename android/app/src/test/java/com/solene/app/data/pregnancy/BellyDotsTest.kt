@@ -3,7 +3,9 @@ package com.solene.app.data.pregnancy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 
 class BellyDotsTest {
 
@@ -31,33 +33,57 @@ class BellyDotsTest {
     }
 
     @Test
-    fun everyPointIsOnTheFrontShell() {
-        for (week in listOf(6f, 40f)) {
+    fun torsoHasRoundedBackAndWideOvalProfile() {
+        val perRing = BellyDots.POINTS_PER_RING
+        for (week in listOf(6f, 20f, 40f)) {
             val points = BellyDots.bellyPoints(week, params)
-            for (i in points.indices step 3) {
-                // Behind the side plane only the wrap round the sides is allowed, never the middle of the back.
-                if (points[i + 2] < 0f) assertTrue("x=${points[i]} z=${points[i + 2]}", abs(points[i]) > 0.04f)
+            for (ring in 0 until BellyDots.RINGS) {
+                var minZ = Float.POSITIVE_INFINITY
+                var maxZ = Float.NEGATIVE_INFINITY
+                var minX = Float.POSITIVE_INFINITY
+                var maxX = Float.NEGATIVE_INFINITY
+                for (p in 0 until perRing) {
+                    val idx = (ring * perRing + p) * 3
+                    val x = points[idx]
+                    val z = points[idx + 2]
+                    if (z < minZ) minZ = z
+                    if (z > maxZ) maxZ = z
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                }
+                assertTrue("week $week ring $ring flat back minZ=$minZ", minZ < -0.14f)
+                if (week == 6f) {
+                    assertTrue("ring $ring wider than deep", maxX - minX > maxZ - minZ)
+                }
             }
         }
     }
 
     @Test
-    fun backWrapNeverFoldsForward() {
+    fun closedRingsNeverFoldOrSelfIntersect() {
         val perRing = BellyDots.POINTS_PER_RING
+        val twoPi = (2.0 * PI).toFloat()
         for (week in listOf(6f, 20f, 40f)) {
             val points = BellyDots.bellyPoints(week, params)
             for (ring in 0 until BellyDots.RINGS) {
-                for (end in listOf(0, perRing - 1)) {
-                    val step = if (end == 0) 1 else -1
-                    // Each open end sits behind the side plane, and depth only rises from there to the side.
-                    var p = end
-                    assertTrue("week $week ring $ring end $end", points[(ring * perRing + p) * 3 + 2] < 0f)
-                    while (points[(ring * perRing + p) * 3 + 2] < 0f) {
-                        val z = points[(ring * perRing + p) * 3 + 2]
-                        val next = points[(ring * perRing + p + step) * 3 + 2]
-                        assertTrue("week $week ring $ring column $p: $z then $next", next >= z - 1e-4f)
-                        p += step
-                    }
+                var sumX = 0f
+                var sumZ = 0f
+                for (p in 0 until perRing) {
+                    val idx = (ring * perRing + p) * 3
+                    sumX += points[idx]
+                    sumZ += points[idx + 2]
+                }
+                val cx = sumX / perRing
+                val cz = sumZ / perRing
+                for (p in 0 until perRing) {
+                    val a = (ring * perRing + p) * 3
+                    val b = (ring * perRing + (p + 1) % perRing) * 3
+                    val angA = atan2(points[a + 2] - cz, points[a] - cx)
+                    val angB = atan2(points[b + 2] - cz, points[b] - cx)
+                    var diff = (angB - angA) % twoPi
+                    if (diff < -PI.toFloat()) diff += twoPi
+                    if (diff > PI.toFloat()) diff -= twoPi
+                    assertTrue("week $week ring $ring column $p folded: diff=$diff", diff > 0f)
                 }
             }
         }
