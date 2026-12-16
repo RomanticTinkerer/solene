@@ -237,6 +237,7 @@ private fun parseFloCsv(text: String): AppImport? {
     if (signals.size < 2 && signals.none { it in FLO_STRONG }) return null
 
     val days = linkedMapOf<LocalDate, CycleDay>()
+    val ranges = mutableListOf<Pair<LocalDate, LocalDate>>()
     var skipped = 0
     for (row in rows.drop(1)) {
         if (row.all { it.isBlank() }) continue
@@ -244,12 +245,20 @@ private fun parseFloCsv(text: String): AppImport? {
         header.forEachIndexed { index, name ->
             if (name.isNotEmpty() && name !in cells) cells[name] = row.getOrNull(index)?.trim().orEmpty()
         }
-        skipped += applyCsvRow(cells, days)
+        skipped += applyCsvRow(cells, days, ranges)
+    }
+    // Default medium fill runs after every explicit flow, or a later "spotting" loses to it.
+    for ((start, end) in ranges) {
+        if (!applyPeriod(start, end, days)) skipped++
     }
     return finish(days, skipped)
 }
 
-private fun applyCsvRow(cells: Map<String, String>, days: MutableMap<LocalDate, CycleDay>): Int {
+private fun applyCsvRow(
+    cells: Map<String, String>,
+    days: MutableMap<LocalDate, CycleDay>,
+    ranges: MutableList<Pair<LocalDate, LocalDate>>,
+): Int {
     val rawDates = listOf("date", "day", "log_date", "period_start_date", "period_start", "period_end_date", "period_end")
         .mapNotNull { cells[it]?.takeIf(String::isNotEmpty) }
     if (rawDates.isEmpty() || rawDates.any { parseDay(it) == null }) return 1
@@ -286,10 +295,6 @@ private fun applyCsvRow(cells: Map<String, String>, days: MutableMap<LocalDate, 
     }
     if (day.hasData()) days[date] = day
 
-    val start = (cells["period_start_date"] ?: cells["period_start"])?.let(::parseDay)
-    val end = (cells["period_end_date"] ?: cells["period_end"])?.let(::parseDay)
-    if (start != null && end != null && !applyPeriod(start, end, days)) missed++
-
     val flow = listOf("period", "bleeding", "flow", "menstruation").firstNotNullOfOrNull { cells[it]?.takeIf(String::isNotEmpty) }
     if (flow != null) {
         val current = days[date] ?: CycleDay(date)
@@ -297,6 +302,10 @@ private fun applyCsvRow(cells: Map<String, String>, days: MutableMap<LocalDate, 
         missed += rowMissed
         if (next.hasData()) days[date] = next
     }
+
+    val start = (cells["period_start_date"] ?: cells["period_start"])?.let(::parseDay)
+    val end = (cells["period_end_date"] ?: cells["period_end"])?.let(::parseDay)
+    if (start != null && end != null) ranges += start to end
     return missed
 }
 

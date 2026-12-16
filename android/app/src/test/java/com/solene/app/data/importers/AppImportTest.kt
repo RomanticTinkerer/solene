@@ -34,6 +34,35 @@ class AppImportTest {
     }
 
     @Test
+    fun clueDripAndFloDoNotClaimEachOther() {
+        val drip = "date,bleeding.value,temperature.value\n2024-01-01,2,36.5\n"
+        val clue = """[{"type":"period","date":"2024-01-01","value":{"option":"heavy"}}]"""
+        val clueData = """{"data":[{"day":"2018-01-05T00:00:00Z","period":"heavy"}]}"""
+        val floJson = """{"operational_data":{"cycles":[{"period_start_date":"2024-01-01","period_end_date":"2024-01-02"}]}}"""
+        val floCsv = "date,period,symptoms\n2024-01-01,heavy,cramps\n"
+
+        assertEquals("drip", parseOtherAppExport(drip)?.source)
+        assertEquals("drip", parseOtherAppExport("\uFEFF$drip")?.source)
+        assertEquals("Clue", parseOtherAppExport(clue)?.source)
+        assertEquals("Clue", parseOtherAppExport("\uFEFF$clue")?.source)
+        assertEquals("Clue", parseOtherAppExport(clueData)?.source)
+        assertEquals("Flo", parseOtherAppExport(floJson)?.source)
+        assertEquals("Flo", parseOtherAppExport("\uFEFF$floJson")?.source)
+        assertEquals("Flo", parseOtherAppExport(floCsv)?.source)
+        assertEquals("Flo", parseOtherAppExport(floCsv.replace("\n", "\r\n"))?.source)
+
+        assertNull(FloImport.parse(drip))
+        assertNull(FloImport.parse(clue))
+        assertNull(FloImport.parse(clueData))
+        assertNull(parseDripCsv(floCsv))
+        assertNull(parseDripCsv(floJson))
+        assertNull(parseDripCsv(clue))
+        assertNull(parseClueExport(floJson))
+        assertNull(parseClueExport(floCsv))
+        assertNull(parseClueExport(drip))
+    }
+
+    @Test
     fun promptNamesTheAppAndDayCount() {
         assertEquals("Import 412 days from drip? Days you already logged are kept.", appImportPrompt(import(412, 0)))
         assertEquals("Import 1 day from Clue? Days you already logged are kept.", appImportPrompt(import(1, 0, "Clue")))
