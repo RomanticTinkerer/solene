@@ -5,6 +5,7 @@ import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
+import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.PregnancySymptom
 import org.junit.Assert.assertEquals
@@ -133,5 +134,107 @@ class PartnerCryptoTest {
         assertEquals(PartnerRole.PARTNER, PartnerRole.fromSetting("PARTNER"))
         assertEquals(PartnerRole.TRACKER, PartnerRole.fromSetting("MALE"))
         assertEquals(PartnerRole.TRACKER, PartnerRole.fromSetting(null))
+    }
+
+    @Test
+    fun pastedCodesKeepATrailingPeriodAndLongNamesStayWhole() {
+        val sealed = PartnerCrypto.seal(snapshot(), trackerKey)
+        val found = PartnerCrypto.findCode("Update for you: $sealed. See you tonight.")
+        assertEquals(sealed, found)
+        assertTrue(PartnerCrypto.open(found!!, partnerKey, latest = null) is Opened.Ok)
+
+        val emptyName = PartnerCrypto.pairingCode(tracker.public.encoded, "   ")
+        assertEquals("", PartnerCrypto.parsePairingCode(PartnerCrypto.findCode("Add me: $emptyName.")!!)!!.name)
+
+        val longName = "N".repeat(80)
+        assertEquals("N".repeat(40), PartnerCrypto.parsePairingCode(PartnerCrypto.pairingCode(tracker.public.encoded, longName))!!.name)
+
+        val splitEmoji = "A".repeat(39) + "\uD83D\uDE00"
+        val clipped = PartnerCrypto.parsePairingCode(PartnerCrypto.pairingCode(tracker.public.encoded, splitEmoji))!!.name
+        assertEquals("A".repeat(39), clipped)
+        assertFalse(clipped.last().isHighSurrogate())
+
+        val keptEmoji = "B".repeat(38) + "\uD83D\uDE00"
+        assertEquals(keptEmoji, PartnerCrypto.parsePairingCode(PartnerCrypto.pairingCode(tracker.public.encoded, keptEmoji))!!.name)
+    }
+
+    @Test
+    fun truncatedVersionsAndClockSkewDoNotThrow() {
+        val sealed = PartnerCrypto.seal(snapshot(), trackerKey)
+        assertTrue(PartnerCrypto.open(sealed.dropLast(8), partnerKey, latest = null) is Opened.Error)
+        assertEquals(Opened.Error.NOT_SOLENE, PartnerCrypto.open("SLNE1.abc", partnerKey, latest = null))
+        assertEquals(Opened.Error.NEWER_VERSION, PartnerCrypto.open(PartnerCrypto.seal(snapshot().copy(v = 9), trackerKey), partnerKey, latest = null))
+        assertEquals(Opened.Error.NOT_SOLENE, PartnerCrypto.open(PartnerCrypto.seal(snapshot().copy(v = 0), trackerKey), partnerKey, latest = null))
+
+        val ahead = snapshot().copy(at = now.plusHours(1).toString())
+        assertTrue(PartnerCrypto.open(PartnerCrypto.seal(ahead, trackerKey), partnerKey, latest = null, now = now.toInstant()) is Opened.Ok)
+        assertEquals(Opened.Error.NOT_NEWER, PartnerCrypto.open(sealed, partnerKey, latest = ahead, now = now.toInstant()))
+        val farAhead = snapshot().copy(at = now.plusDays(2).toString())
+        assertTrue(PartnerCrypto.open(sealed, partnerKey, latest = farAhead, now = now.toInstant()) is Opened.Ok)
+
+        val missing = PartnerSnapshot.fromJson("""{"v":1,"at":"2026-10-09T18:00+05:30","day":4}""")
+        assertEquals(4, missing?.day)
+        assertNull(missing?.phase)
+        assertNull(missing?.symptoms)
+        assertNull(missing?.week)
+        assertNull(PartnerSnapshot.fromJson("""{"v":1,"at":"2026-10-09T18:00+05:30"}"""))
+        assertNull(PartnerSnapshot.fromJson("""{"v":1,"at":"not-a-date","day":4}"""))
+    }
+
+    @Test
+    fun unsharedFieldsStayOutOfCyclePregnancyAndDefaultShares() {
+        val day = CycleDay(
+            date = LocalDate.of(2026, 10, 9),
+            bleeding = BleedingIntensity.MEDIUM,
+            temperature = 36.55,
+            mucus = MucusQuality.EGG_WHITE,
+            note = "secret note",
+            pregnancySymptoms = listOf(PregnancySymptom.HEARTBURN),
+        )
+        val fertility = FertilityStatus(
+            2,
+            FertilityLevel.FERTILE,
+            "secret status",
+            predictedNextPeriod = LocalDate.of(2026, 10, 25),
+        )
+        val window = LocalDate.of(2026, 10, 18)..LocalDate.of(2026, 10, 23)
+        val defaults = ShareField.entries.filter { it.default }.toSet()
+
+        val cycleJson = PartnerSnapshot.toJson(
+            PartnerSnapshotBuilder.build(now, 12, fertility, window, day, pregnancyWeek = null, shared = defaults)!!,
+        )
+        assertTrue(cycleJson.contains("\"phase\""))
+        assertTrue(cycleJson.contains("\"bleeding\":true"))
+        assertFalse(cycleJson.contains("secret"))
+        assertFalse(cycleJson.contains("36.55"))
+        assertFalse(cycleJson.contains("Heartburn"))
+        assertFalse(cycleJson.contains("fertile"))
+        assertFalse(cycleJson.contains("week"))
+        assertFalse(cycleJson.contains("symptoms"))
+
+        assertNull(
+            PartnerSnapshotBuilder.build(
+                now, null, fertility, window, day, pregnancyWeek = 20,
+                shared = setOf(ShareField.SYMPTOMS, ShareField.ON_PERIOD, ShareField.PHASE),
+            ),
+        )
+
+        val pregnantJson = PartnerSnapshot.toJson(
+            PartnerSnapshotBuilder.build(now, null, fertility, window, day, pregnancyWeek = 20, shared = setOf(ShareField.PREGNANCY))!!,
+        )
+        assertTrue(pregnantJson.contains("\"week\":20"))
+        assertFalse(pregnantJson.contains("bleeding"))
+        assertFalse(pregnantJson.contains("Heartburn"))
+        assertFalse(pregnantJson.contains("phase"))
+        assertFalse(pregnantJson.contains("secret"))
+        assertFalse(pregnantJson.contains("36.55"))
+
+        val quiet = PartnerSnapshotBuilder.build(
+            now, 3, null, null,
+            day.copy(pregnancySymptoms = emptyList(), bleeding = null),
+            pregnancyWeek = null,
+            shared = setOf(ShareField.SYMPTOMS),
+        )!!
+        assertFalse(PartnerSnapshot.toJson(quiet).contains("symptoms"))
     }
 }

@@ -96,7 +96,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun setMyName(name: String) {
-        dataStore.edit { it[MY_NAME] = name.take(40) }
+        dataStore.edit { it[MY_NAME] = PartnerCrypto.clipPartnerName(name) }
     }
 
     /** This phone's public key, X.509 bytes. Makes the key pair on first use. */
@@ -231,7 +231,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
             if (partnerName.isNullOrBlank()) {
                 prefs.remove(PARTNER_NAME)
             } else {
-                prefs[PARTNER_NAME] = partnerName.trim().take(40)
+                prefs[PARTNER_NAME] = PartnerCrypto.clipPartnerName(partnerName)
             }
             if (switchToPartnerRole) prefs[ROLE] = PartnerRole.PARTNER.name
         }

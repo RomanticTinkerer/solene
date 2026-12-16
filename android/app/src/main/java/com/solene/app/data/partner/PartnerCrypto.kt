@@ -62,7 +62,24 @@ object PartnerCrypto {
     /** Finds the first Solene code in [text], so a whole pasted message works. */
     private val CODE = Regex("SLN[A-Z][0-9]+\\.[A-Za-z0-9_\\-.]+")
 
-    fun findCode(text: String): String? = CODE.find(text)?.value
+    fun findCode(text: String): String? {
+        val raw = CODE.find(text)?.value ?: return null
+        // A sentence period sticks to the code. Pairing codes end in ".<name>", and an empty name is that dot.
+        if (!raw.startsWith(PAIRING_PREFIX)) return raw.trimEnd('.')
+        val body = raw.removePrefix(PAIRING_PREFIX)
+        val sep = body.indexOf('.')
+        if (sep < 0) return raw.trimEnd('.')
+        val name = body.substring(sep + 1).trimEnd('.')
+        return PAIRING_PREFIX + body.substring(0, sep) + "." + name
+    }
+
+    /** Trims and caps a partner name without cutting an emoji in half. */
+    internal fun clipPartnerName(name: String): String {
+        val trimmed = name.trim()
+        if (trimmed.length <= MAX_NAME) return trimmed
+        val cut = if (trimmed[MAX_NAME - 1].isHighSurrogate()) MAX_NAME - 1 else MAX_NAME
+        return trimmed.substring(0, cut)
+    }
 
     fun newKeyPair(): KeyPair =
         KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1"), random) }.generateKeyPair()
@@ -153,7 +170,7 @@ object PartnerCrypto {
     }
 
     fun pairingCode(publicKey: ByteArray, name: String): String =
-        PAIRING_PREFIX + b64.encodeToString(publicKey) + "." + b64.encodeToString(name.trim().take(MAX_NAME).toByteArray())
+        PAIRING_PREFIX + b64.encodeToString(publicKey) + "." + b64.encodeToString(clipPartnerName(name).toByteArray())
 
     /** Null unless [raw] is a pairing code with a valid P-256 key. */
     fun parsePairingCode(raw: String): PairingCode? {
@@ -163,7 +180,7 @@ object PartnerCrypto {
         val name = runCatching { String(unb64.decode(parts[1])) }.getOrNull() ?: return null
         // Control and direction-override characters could make a name look like something else.
         val clean = name.filter { !it.isISOControl() && Character.getType(it) != Character.FORMAT.toInt() }
-        return PairingCode(key, clean.trim().take(MAX_NAME))
+        return PairingCode(key, clipPartnerName(clean))
     }
 
     /**
