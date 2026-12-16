@@ -68,7 +68,7 @@ class CalendarViewModel @Inject constructor(
     private fun loadCalendarData() {
         val today = LocalDate.now(clock)
         val old = _uiState.value
-        val month = if (today == old.today) old.currentMonth else YearMonth.from(today)
+        val month = keptMonth(old.currentMonth, old.today, today)
         val ovulationDay = predictedOvulation(cycleRepository, today)
         val fertileDays = if (ovulationDay != null) {
             (1L..5L).map { ovulationDay.minusDays(it) }.toSet()
@@ -114,3 +114,10 @@ class CalendarViewModel @Inject constructor(
         cycleRepository.getPregnancyWeekStartsForMonth(month.year, month.monthValue)
             .mapValues { (_, week) -> "W$week" }
 }
+
+/**
+ * The month to keep when data reloads. A same-day refresh keeps a month the user
+ * opened. A new today (midnight, or a simulated date) jumps to that month.
+ */
+internal fun keptMonth(shown: YearMonth, shownToday: LocalDate, today: LocalDate): YearMonth =
+    if (today == shownToday) shown else YearMonth.from(today)

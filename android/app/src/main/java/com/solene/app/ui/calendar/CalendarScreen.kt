@@ -9,7 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -183,10 +185,7 @@ fun CalendarScreen(
                 onDismiss = { showSearch = false },
                 onDayClick = { date ->
                     showSearch = false
-                    val delta = ChronoUnit.MONTHS.between(
-                        viewModel.uiState.value.currentMonth,
-                        YearMonth.from(date),
-                    ).toInt()
+                    val delta = monthsTo(viewModel.uiState.value.currentMonth, date)
                     if (delta != 0) viewModel.navigateMonth(delta)
                     onDayClick(date)
                 },
@@ -282,30 +281,54 @@ private fun MonthNavigationHeader(
     }
 }
 
-/** One horizontal drag past the threshold moves a single month. Left is next, right is previous. */
+/** Whole months from [from] to the month containing [date]. [YearMonth.plusMonths] of this lands on that month. */
+internal fun monthsTo(from: YearMonth, date: LocalDate): Int =
+    ChronoUnit.MONTHS.between(from, YearMonth.from(date)).toInt()
+
+/**
+ * How a drag on the month grid should resolve.
+ * A vertical or equal diagonal drag scrolls the page. A mostly horizontal drag can change the month.
+ */
+internal enum class MonthSwipe { Undecided, Vertical, Horizontal, Previous, Next }
+
+internal fun monthSwipe(totalX: Float, totalY: Float, slop: Float, threshold: Float): MonthSwipe {
+    if (abs(totalX) < slop && abs(totalY) < slop) return MonthSwipe.Undecided
+    if (abs(totalX) <= abs(totalY)) return MonthSwipe.Vertical
+    if (abs(totalX) < threshold) return MonthSwipe.Horizontal
+    return if (totalX < 0f) MonthSwipe.Next else MonthSwipe.Previous
+}
+
+/** One mostly-horizontal drag past the threshold moves a single month. Left is next, right is previous. */
 private fun Modifier.swipeMonths(onSwipe: (Int) -> Unit): Modifier = pointerInput(onSwipe) {
     val threshold = 56.dp.toPx()
-    var total = 0f
-    var fired = false
-    detectHorizontalDragGestures(
-        onDragStart = {
-            total = 0f
-            fired = false
-        },
-        onDragEnd = {
-            total = 0f
-            fired = false
-        },
-        onDragCancel = {
-            total = 0f
-            fired = false
-        },
-    ) { _, dragAmount ->
-        if (fired) return@detectHorizontalDragGestures
-        total += dragAmount
-        if (abs(total) >= threshold) {
-            fired = true
-            onSwipe(if (total < 0f) 1 else -1)
+    val slop = viewConfiguration.touchSlop
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        var totalX = 0f
+        var totalY = 0f
+        var horizontal = false
+        var fired = false
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed) break
+            if (!horizontal && change.isConsumed) break
+            val delta = change.positionChange()
+            totalX += delta.x
+            totalY += delta.y
+            val swipe = monthSwipe(totalX, totalY, slop, threshold)
+            if (!horizontal) {
+                when (swipe) {
+                    MonthSwipe.Undecided -> continue
+                    MonthSwipe.Vertical -> break
+                    MonthSwipe.Horizontal, MonthSwipe.Previous, MonthSwipe.Next -> horizontal = true
+                }
+            }
+            change.consume()
+            if (!fired && (swipe == MonthSwipe.Next || swipe == MonthSwipe.Previous)) {
+                fired = true
+                onSwipe(if (swipe == MonthSwipe.Next) 1 else -1)
+            }
         }
     }
 }
