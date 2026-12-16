@@ -207,7 +207,23 @@ class ReminderNotificationsTest {
             assertEquals("Done", discreet.pillActionLabel)
             assertFalse(discreet.includeWellbeingActions)
             assertNoSensitiveTerms(discreet)
+            assertEquals("Done", discreet.pillActionLabel)
+            assertFalse("taken" in discreet.pillActionLabel!!.lowercase())
+            assertFalse("pill" in discreet.pillActionLabel!!.lowercase())
         }
+    }
+
+    @Test
+    fun discreetWellbeingDropsTheSymptomActions() {
+        val discreet = selectNotificationCopy(
+            ReminderNotificationSpec.Wellbeing(WellbeingNotificationCopy("4,200 steps", "A short walk")),
+            discreet = true,
+        )
+        assertFalse(discreet.includeWellbeingActions)
+        assertEquals("Solene", discreet.title)
+        val partner = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp("Sam"), discreet = true)
+        assertFalse(partner.text.contains("Sam"))
+        assertFalse(partner.text.contains("period"))
     }
 
     private fun assertNoSensitiveTerms(copy: NotificationCopy) {

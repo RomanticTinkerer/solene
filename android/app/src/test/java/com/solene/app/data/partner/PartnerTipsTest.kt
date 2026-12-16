@@ -99,4 +99,21 @@ class PartnerTipsTest {
         }
         assertEquals(stages.size, pools.toSet().size)
     }
+
+    @Test
+    fun extremesStillReturnTips() {
+        val inputs = listOf(
+            partnerTips(false, null, null, null, emptySet(), null, LocalDate.MIN),
+            partnerTips(true, 1, 1, null, setOf("Cramps", "Headache", "Nausea", "Swelling"), 12, LocalDate.MAX),
+            partnerTips(false, 200, null, -40, emptySet(), null, LocalDate.of(1969, 12, 31)),
+            partnerTips(false, null, null, null, emptySet(), 0, LocalDate.of(1970, 1, 1)),
+            partnerTips(false, null, null, null, emptySet(), -3, LocalDate.of(2026, 1, 1)),
+            partnerTips(false, null, null, null, setOf("not a real chip"), 40),
+        )
+        inputs.forEach { tips ->
+            assertTrue(tips.size >= 2)
+            assertEquals(listOf("Treat idea", "Did you know?"), tips.takeLast(2).map { it.title })
+            assertTrue(tips.all { it.body.isNotEmpty() })
+        }
+    }
 }

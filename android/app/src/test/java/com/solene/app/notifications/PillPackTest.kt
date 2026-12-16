@@ -108,4 +108,15 @@ class PillPackTest {
         assertEquals("Your pack starts later", pillStatusText(null, taken = false))
         assertEquals("Your pack starts later", pillStatusText(null, taken = true))
     }
+
+    @Test
+    fun continuousPackCrossesLeapDayAndTheNewYear() {
+        val leap = pillPackDay(LocalDate.of(2024, 2, 28), 28, 0, LocalDate.of(2024, 2, 29))!!
+        assertEquals(2, leap.number)
+        assertTrue(leap.isActive)
+        val newYear = pillPackDay(LocalDate.of(2025, 12, 30), 21, 0, LocalDate.of(2026, 1, 2))!!
+        assertEquals(4, newYear.number)
+        assertTrue(newYear.isActive)
+        assertNull(pillPackDay(LocalDate.of(2026, 6, 1), 21, 0, LocalDate.of(2026, 5, 31)))
+    }
 }

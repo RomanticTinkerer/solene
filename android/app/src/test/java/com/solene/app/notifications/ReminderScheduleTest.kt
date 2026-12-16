@@ -126,5 +126,37 @@ class ReminderScheduleTest {
         assertTrue(ReminderSchedule.remindersActive(profile.copy(simulatedDate = null)))
         assertFalse(ReminderSchedule.remindersActive(UserProfile()))
         assertFalse(ReminderSchedule.remindersActive(profile, PartnerRole.PARTNER))
+        assertTrue(ReminderSchedule.remindersActive(profile, PartnerRole.TRACKER))
+    }
+
+    @Test
+    fun yearBoundaryAndUsDstScheduleASingleInstant() {
+        val ny = ZoneId.of("America/New_York")
+        assertEquals(
+            at("2027-01-01T00:15", ny),
+            ReminderSchedule.nextDaily(at("2026-12-31T23:30", ny), LocalTime.of(0, 15)),
+        )
+        assertEquals(
+            at("2026-01-01T08:00", ny),
+            ReminderSchedule.nextDaily(at("2025-12-31T22:00", ny), eight),
+        )
+
+        // 2026-03-08 is the US spring-forward, 02:00 -> 03:00.
+        val spring = ReminderSchedule.nextDaily(at("2026-03-08T01:30", ny), LocalTime.of(2, 30))
+        assertEquals(at("2026-03-08T03:30", ny).toInstant(), spring.toInstant())
+
+        val periodOnGap = ReminderSchedule.periodReminder(
+            at("2026-03-07T12:00", ny),
+            LocalDate.of(2026, 3, 11),
+            LocalTime.of(2, 30),
+        )
+        assertEquals(at("2026-03-08T03:30", ny).toInstant(), periodOnGap!!.toInstant())
+
+        // 2026-11-01 is the US fall-back. Once the second 01:15 has started, 01:30 has already happened.
+        val secondPass = ZonedDateTime.of(2026, 11, 1, 1, 15, 0, 0, ny).withLaterOffsetAtOverlap()
+        assertEquals(
+            at("2026-11-02T01:30", ny).toInstant(),
+            ReminderSchedule.nextDaily(secondPass, LocalTime.of(1, 30)).toInstant(),
+        )
     }
 }
