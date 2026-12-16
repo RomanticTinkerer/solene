@@ -7,7 +7,6 @@ import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.fertility.NfpChartData
-import com.solene.app.data.fertility.SecondarySymptom
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.SymptomPattern
 import com.solene.app.data.insights.findSymptomPatterns
@@ -101,7 +100,7 @@ class StatsViewModel @Inject constructor(
         today: LocalDate,
     ): List<NfpChartCycle>? {
         if (cycleRepository.getActivePregnancy() != null) return null
-        val secondary = FertilitySigns.fromSetting(profile.nfpMethod).secondary ?: SecondarySymptom.MUCUS
+        val secondary = FertilitySigns.fromSetting(profile.nfpMethod).secondary ?: return null
         val charts = NfpChartData.cycles(loggedDays, starts, today, secondary)
         return charts.takeIf { list -> list.any { cycle -> cycle.days.any { it.temperature != null } } }
     }
