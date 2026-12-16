@@ -938,7 +938,7 @@ fun SettingsScreen(
             if (!partnerMode) SettingsRow(
                 icon = Icons.Outlined.MoveToInbox,
                 title = "Import from another app",
-                subtitle = "Add days from a drip or Clue export",
+                subtitle = "Add days from a drip, Clue or Flo export",
                 badgeShape = MaterialShapes.Gem,
                 onClick = {
                     appImportLauncher.launch(

@@ -19,6 +19,10 @@ class AppImportTest {
             parseOtherAppExport("""[{"type":"period","date":"2024-01-01","value":{"option":"heavy"}}]""")?.source,
         )
         assertEquals("Clue", parseOtherAppExport("""{"data":[{"day":"2018-01-05T00:00:00Z","period":"heavy"}]}""")?.source)
+        assertEquals(
+            "Flo",
+            parseOtherAppExport("""{"operational_data":{"cycles":[{"period_start_date":"2024-01-01","period_end_date":"2024-01-02"}]}}""")?.source,
+        )
     }
 
     @Test
