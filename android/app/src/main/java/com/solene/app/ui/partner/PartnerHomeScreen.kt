@@ -60,6 +60,7 @@ fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = h
             EmptyPartnerCard(paired = state.settings.paired, name = state.settings.partnerLabel, onOpenPartner = onOpenPartner)
         } else {
             SharedCycleCard(state.settings.partnerName?.takeIf { it.isNotBlank() } ?: "Your partner", latest, today)
+            partnerLookahead(latest, today)?.let { PartnerLookaheadCard(it) }
             PartnerTipsCard(tipsFor(latest, today))
         }
     }
