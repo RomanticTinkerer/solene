@@ -32,8 +32,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// The cloud is only the front shell, so dragging stops at about 60 degrees either way, well before its
-// open back edge could come round the side.
+// Dragging stops at about 60 degrees either way so the bump stays in front-to-side view.
 private const val MAX_YAW = 1.05f
 
 // The idle sway stays on one side, between about 25 and 55 degrees, so the bump's profile always shows.
@@ -159,11 +158,16 @@ fun BellyDotMatrix(
         }
         nearest.fill(-9f)
         for (ring in 0 until BellyDots.RINGS - 1) {
-            for (p in 0 until BellyDots.POINTS_PER_RING - 1) {
-                val a = ring * BellyDots.POINTS_PER_RING + p
-                val below = a + BellyDots.POINTS_PER_RING
-                fillTriangle(grid, screen, nearest, a, a + 1, below)
-                fillTriangle(grid, screen, nearest, a + 1, below + 1, below)
+            val row = ring * BellyDots.POINTS_PER_RING
+            val nextRow = row + BellyDots.POINTS_PER_RING
+            for (p in 0 until BellyDots.POINTS_PER_RING) {
+                val nextP = if (p + 1 == BellyDots.POINTS_PER_RING) 0 else p + 1
+                val a = row + p
+                val b = row + nextP
+                val below = nextRow + p
+                val belowNext = nextRow + nextP
+                fillTriangle(grid, screen, nearest, a, b, below)
+                fillTriangle(grid, screen, nearest, b, belowNext, below)
             }
         }
         order.sort()
