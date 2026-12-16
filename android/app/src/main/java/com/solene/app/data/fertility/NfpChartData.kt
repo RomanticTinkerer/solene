@@ -33,6 +33,8 @@ data class NfpChartCycle(
     val firstHighMeasurementDay: Int?,
     val temperatureEvaluationCompleteDay: Int?,
     val peakDay: Int?,
+    /** The sign the user tracks. The chart scores this one, not whichever was also logged. */
+    val secondary: SecondarySymptom,
 )
 
 object NfpChartData {
@@ -84,6 +86,7 @@ object NfpChartData {
                 firstHighMeasurementDay = shift?.let { cycleDay(start, it.firstHighMeasurementDay.date, dayCount) },
                 temperatureEvaluationCompleteDay = shift?.let { cycleDay(start, it.evaluationCompleteDay.date, dayCount) },
                 peakDay = secondaryShift?.let { cycleDay(start, it.peakDay.date, dayCount) },
+                secondary = secondary,
             )
         }
     }

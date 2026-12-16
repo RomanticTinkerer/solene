@@ -50,10 +50,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.fertility.NfpChartData
 import com.solene.app.data.fertility.NfpChartDay
+import com.solene.app.data.fertility.SecondarySymptom
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -203,8 +205,7 @@ private fun NfpChart(cycle: NfpChartCycle, modifier: Modifier = Modifier) {
     LaunchedEffect(cycle.start) { scroll.scrollTo(0) }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val available = maxWidth - AxisWidth
-        val plotWidth = maxOf(available, MinDayWidth * cycle.dayCount)
+        val plotWidth = chartPlotWidth(maxWidth, cycle.dayCount)
         val totalHeight = ChartHeight + DayLabelHeight + MarkerRowHeight * rows.size
         Row(Modifier.fillMaxWidth()) {
             Canvas(
@@ -331,13 +332,13 @@ private fun NfpChart(cycle: NfpChartCycle, modifier: Modifier = Modifier) {
                             val barH = (rowPx - 2.dp.toPx()) * fraction
                             val top = chartPx + labelPx + rowPx - barH - 1.dp.toPx()
                             drawRoundRect(
-                                color = lineColor.copy(alpha = 0.45f + 0.18f * bleeding.ordinal),
+                                color = lineColor.copy(alpha = bleedingBarAlpha(bleeding)),
                                 topLeft = Offset(cx - barW / 2f, top),
                                 size = Size(barW, barH),
                                 cornerRadius = CornerRadius(barW / 2f, barW / 2f),
                             )
                         }
-                        val score = signScore(day)
+                        val score = signScore(day, cycle.secondary)
                         if (score > 0) {
                             val cy = chartPx + labelPx + rowPx * 1.5f
                             val radius = if (score >= 3) 5.dp.toPx() else 3.5.dp.toPx()
@@ -360,34 +361,38 @@ private fun NfpChart(cycle: NfpChartCycle, modifier: Modifier = Modifier) {
     }
 }
 
-private fun chartRows(cycle: NfpChartCycle): List<String> = buildList {
+internal fun chartPlotWidth(maxWidth: Dp, dayCount: Int): Dp {
+    val available = maxWidth - AxisWidth
+    return maxOf(available, MinDayWidth * dayCount.coerceAtLeast(1))
+}
+
+/** Heavier bleeding is darker. Capped so a new intensity can't push the colour past opaque. */
+internal fun bleedingBarAlpha(bleeding: BleedingIntensity): Float =
+    (0.45f + 0.18f * bleeding.ordinal).coerceIn(0f, 1f)
+
+internal fun chartRows(cycle: NfpChartCycle): List<String> = buildList {
     add("Bleed")
-    add(
-        when {
-            cycle.days.any { it.mucus != null } -> "Mucus"
-            cycle.days.any { it.cervix?.isEmpty() == false } -> "Cervix"
-            else -> "Mucus"
-        },
-    )
+    add(if (cycle.secondary == SecondarySymptom.CERVIX) "Cervix" else "Mucus")
     if (cycle.days.any { it.ovulationTest == TestResult.POSITIVE }) add("LH")
 }
 
 /** 0 nothing logged, 1 infertile sign, 2 fertile, 3 peak-quality mucus or an open or soft cervix. */
-private fun signScore(day: NfpChartDay): Int {
-    val mucus = when (day.mucus?.nfpValue) {
+internal fun signScore(day: NfpChartDay, secondary: SecondarySymptom): Int = when (secondary) {
+    SecondarySymptom.MUCUS -> when (day.mucus?.nfpValue) {
         null -> 0
         in 0..1 -> 1
         2 -> 2
         else -> 3
     }
-    val cervix = day.cervix
-    val cervixScore = when {
-        cervix == null || cervix.isEmpty() -> 0
-        (cervix.opening != null && cervix.opening != CervixOpening.CLOSED) ||
-            (cervix.firmness != null && cervix.firmness != CervixFirmness.FIRM) -> 3
-        else -> 1
+    SecondarySymptom.CERVIX -> {
+        val cervix = day.cervix
+        when {
+            cervix == null || cervix.isEmpty() -> 0
+            (cervix.opening != null && cervix.opening != CervixOpening.CLOSED) ||
+                (cervix.firmness != null && cervix.firmness != CervixFirmness.FIRM) -> 3
+            else -> 1
+        }
     }
-    return maxOf(mucus, cervixScore)
 }
 
 private fun DrawScope.drawAxisLabel(
@@ -401,13 +406,13 @@ private fun DrawScope.drawAxisLabel(
     drawText(layout, topLeft = Offset(x, centerY - layout.size.height / 2f))
 }
 
-private fun yOnChart(value: Double, low: Double, high: Double, chartPx: Float, inset: Float): Float {
+internal fun yOnChart(value: Double, low: Double, high: Double, chartPx: Float, inset: Float): Float {
     val span = (high - low).takeIf { it > 0.001 } ?: 1.0
     val h = (chartPx - 2 * inset).coerceAtLeast(1f)
     return inset + (h * (1 - (value - low) / span)).toFloat()
 }
 
-private fun temperatureBounds(values: List<Double>, coverline: Double?): Pair<Double, Double> {
+internal fun temperatureBounds(values: List<Double>, coverline: Double?): Pair<Double, Double> {
     if (values.isEmpty() && coverline == null) return 36.2 to 37.0
     val all = if (coverline == null) values else values + coverline
     val minV = all.min()
@@ -428,7 +433,7 @@ private fun floorTenth(value: Double) = floor(value * 10 + 1e-6) / 10.0
 
 private fun ceilTenth(value: Double) = ceil(value * 10 - 1e-6) / 10.0
 
-private fun temperatureTicks(low: Double, high: Double): List<Double> {
+internal fun temperatureTicks(low: Double, high: Double): List<Double> {
     val span = high - low
     val step = when {
         span <= 0.55 -> 0.1
@@ -441,7 +446,7 @@ private fun temperatureTicks(low: Double, high: Double): List<Double> {
     return (first..last).map { (it * step * 100).roundToInt() / 100.0 }
 }
 
-private fun formatTemp(value: Double): String {
+internal fun formatTemp(value: Double): String {
     val hundredths = (value * 100).roundToInt()
     val pattern = if (hundredths % 10 == 0) "%.1f" else "%.2f"
     return pattern.format(Locale.getDefault(), value)

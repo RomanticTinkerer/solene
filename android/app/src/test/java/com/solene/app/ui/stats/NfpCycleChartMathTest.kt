@@ -1,0 +1,135 @@
+package com.solene.app.ui.stats
+
+import androidx.compose.ui.unit.dp
+import com.solene.app.data.fertility.NfpChartCycle
+import com.solene.app.data.fertility.NfpChartDay
+import com.solene.app.data.fertility.SecondarySymptom
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.CervixFirmness
+import com.solene.app.domain.model.CervixOpening
+import com.solene.app.domain.model.CervixState
+import com.solene.app.domain.model.MucusQuality
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.util.Locale
+
+class NfpCycleChartMathTest {
+
+    @Test
+    fun identicalAndSingleTemperaturesStayFinite() {
+        val single = temperatureBounds(listOf(36.5), null)
+        assertSpread(single)
+        assertFinite(yOnChart(36.5, single.first, single.second, 400f, 24f))
+
+        val flat = temperatureBounds(List(10) { 36.50 }, 36.50)
+        assertSpread(flat)
+        assertFinite(yOnChart(36.50, flat.first, flat.second, 400f, 24f))
+
+        // Equal bounds would divide by zero without the span guard.
+        assertFinite(yOnChart(36.5, 36.5, 36.5, 400f, 24f))
+
+        val wide = temperatureBounds(listOf(35.0, 42.0), null)
+        val ticks = temperatureTicks(wide.first, wide.second)
+        assertTrue(ticks.size in 2..40)
+        assertTrue(ticks.all { it.isFinite() })
+        assertFinite(yOnChart(35.0, wide.first, wide.second, 400f, 24f))
+        assertFinite(yOnChart(42.0, wide.first, wide.second, 400f, 24f))
+
+        val empty = temperatureBounds(emptyList(), null)
+        assertEquals(36.2, empty.first, 0.001)
+        assertEquals(37.0, empty.second, 0.001)
+        assertTrue(temperatureTicks(empty.first, empty.second).all { it.isFinite() })
+    }
+
+    @Test
+    fun bleedingAlphaStaysOpaqueAndHeavierIsDarker() {
+        val alphas = BleedingIntensity.entries.map { bleedingBarAlpha(it) }
+        assertTrue(alphas.all { it in 0f..1f })
+        assertTrue(alphas.zipWithNext().all { (lighter, heavier) -> heavier > lighter })
+    }
+
+    @Test
+    fun narrowAndLongCyclesKeepAPositivePlot() {
+        assertEquals(16.dp, chartPlotWidth(40.dp, 1))
+        assertEquals(1920.dp, chartPlotWidth(360.dp, 120))
+        assertTrue(chartPlotWidth(400.dp, 1) > 16.dp)
+    }
+
+    @Test
+    fun formatTempDoesNotThrowForACommaLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            assertEquals("36.5", formatTemp(36.5))
+            assertEquals("36.55", formatTemp(36.55))
+            Locale.setDefault(Locale.GERMANY)
+            assertTrue(formatTemp(36.5).any { it.isDigit() })
+            assertTrue(formatTemp(36.55).any { it.isDigit() })
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
+    fun signRowFollowsTheTrackedSignWhenBothAreLogged() {
+        val dryOpen = day(mucus = MucusQuality.DRY, cervix = CervixState(CervixOpening.OPEN, CervixFirmness.SOFT))
+        val eggClosed = day(
+            mucus = MucusQuality.EGG_WHITE,
+            cervix = CervixState(CervixOpening.CLOSED, CervixFirmness.FIRM),
+        )
+        val cervixOnly = day(cervix = CervixState(CervixOpening.OPEN, CervixFirmness.SOFT))
+        val mucusOnly = day(mucus = MucusQuality.EGG_WHITE)
+
+        val cervixChart = chart(SecondarySymptom.CERVIX, listOf(dryOpen, eggClosed, cervixOnly))
+        assertEquals(listOf("Bleed", "Cervix"), chartRows(cervixChart))
+        assertEquals(3, signScore(dryOpen, SecondarySymptom.CERVIX))
+        assertEquals(1, signScore(eggClosed, SecondarySymptom.CERVIX))
+        assertEquals(3, signScore(cervixOnly, SecondarySymptom.CERVIX))
+        assertEquals(0, signScore(mucusOnly, SecondarySymptom.CERVIX))
+
+        val mucusChart = chart(SecondarySymptom.MUCUS, listOf(dryOpen, eggClosed, mucusOnly))
+        assertEquals(listOf("Bleed", "Mucus"), chartRows(mucusChart))
+        assertEquals(1, signScore(dryOpen, SecondarySymptom.MUCUS))
+        assertEquals(3, signScore(eggClosed, SecondarySymptom.MUCUS))
+        assertEquals(0, signScore(cervixOnly, SecondarySymptom.MUCUS))
+
+        val emptyCervix = chart(SecondarySymptom.CERVIX, listOf(day()))
+        assertEquals(listOf("Bleed", "Cervix"), chartRows(emptyCervix))
+    }
+
+    private fun assertSpread(bounds: Pair<Double, Double>) {
+        assertTrue(bounds.second - bounds.first >= 0.39)
+        assertTrue(bounds.first.isFinite() && bounds.second.isFinite())
+    }
+
+    private fun assertFinite(y: Float) {
+        assertTrue(y.isFinite())
+    }
+
+    private fun day(
+        mucus: MucusQuality? = null,
+        cervix: CervixState? = null,
+    ) = NfpChartDay(
+        cycleDay = 1,
+        date = LocalDate.of(2026, 8, 1),
+        temperature = 36.5,
+        temperatureExcluded = false,
+        bleeding = BleedingIntensity.LIGHT,
+        mucus = mucus,
+        cervix = cervix,
+        ovulationTest = null,
+    )
+
+    private fun chart(secondary: SecondarySymptom, days: List<NfpChartDay>) = NfpChartCycle(
+        start = days.first().date,
+        dayCount = days.size,
+        days = days,
+        coverline = null,
+        firstHighMeasurementDay = null,
+        temperatureEvaluationCompleteDay = null,
+        peakDay = null,
+        secondary = secondary,
+    )
+}

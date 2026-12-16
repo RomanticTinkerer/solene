@@ -212,4 +212,127 @@ class NfpChartDataTest {
         assertEquals(36.5, onlySetup.days.first { it.cycleDay == 11 }.temperature!!, 0.001)
         assertNull(onlySetup.coverline)
     }
+
+    @Test
+    fun mucusAndCervixPeaksFollowTheSelectedSign() {
+        val start = LocalDate.of(2026, 7, 1)
+        val days = (1..28).map { n ->
+            val open = n in 12..14
+            CycleDay(
+                date = start.plusDays(n - 1L),
+                bleeding = BleedingIntensity.MEDIUM.takeIf { n <= 4 },
+                temperature = if (n <= 14) 36.4 else 36.8,
+                mucus = when {
+                    n <= 4 -> null
+                    n in 10..12 -> MucusQuality.EGG_WHITE
+                    else -> MucusQuality.DRY
+                },
+                cervix = CervixState(
+                    opening = if (open) CervixOpening.OPEN else CervixOpening.CLOSED,
+                    firmness = if (open) CervixFirmness.SOFT else CervixFirmness.FIRM,
+                ),
+            )
+        }
+        val today = start.plusDays(27)
+        val mucus = NfpChartData.cycles(days, listOf(start), today, SecondarySymptom.MUCUS).single()
+        val cervix = NfpChartData.cycles(days, listOf(start), today, SecondarySymptom.CERVIX).single()
+        assertEquals(12, mucus.peakDay)
+        assertEquals(14, cervix.peakDay)
+        assertEquals(36.4, mucus.coverline!!, 0.001)
+        assertEquals(mucus.coverline, cervix.coverline)
+        assertEquals(SecondarySymptom.MUCUS, mucus.secondary)
+        assertEquals(SecondarySymptom.CERVIX, cervix.secondary)
+    }
+
+    @Test
+    fun shortLongFutureAndDuplicateStarts() {
+        val today = LocalDate.of(2026, 6, 1)
+        val one = NfpChartData.cycles(
+            listOf(CycleDay(date = today, bleeding = BleedingIntensity.MEDIUM, temperature = 36.5)),
+            listOf(today, today),
+            today,
+            SecondarySymptom.MUCUS,
+        ).single()
+        assertEquals(1, one.dayCount)
+        assertEquals(today, one.days.single().date)
+        assertEquals(36.5, one.days.single().temperature!!, 0.001)
+
+        val start = today.minusDays(119)
+        val long = NfpChartData.cycles(
+            listOf(
+                CycleDay(date = start, bleeding = BleedingIntensity.HEAVY, temperature = 36.4),
+                CycleDay(date = today, temperature = 36.7),
+                CycleDay(date = today.plusDays(3), temperature = 40.0),
+            ),
+            listOf(today.plusDays(10), start),
+            today,
+            SecondarySymptom.CERVIX,
+        ).single()
+        assertEquals(120, long.dayCount)
+        assertEquals(today, long.days.last().date)
+        assertTrue(long.days.none { it.date.isAfter(today) || it.temperature == 40.0 })
+        assertEquals(SecondarySymptom.CERVIX, long.secondary)
+
+        val older = LocalDate.of(2026, 1, 1)
+        val newer = LocalDate.of(2026, 2, 1)
+        val charts = NfpChartData.cycles(
+            listOf(
+                CycleDay(date = newer, bleeding = BleedingIntensity.LIGHT, temperature = 36.6),
+                CycleDay(date = older, bleeding = BleedingIntensity.MEDIUM, temperature = 36.4),
+            ),
+            listOf(newer, older, older, today.plusMonths(2)),
+            newer.plusDays(10),
+            SecondarySymptom.MUCUS,
+        )
+        assertEquals(listOf(older, newer), charts.map { it.start })
+
+        assertTrue(
+            NfpChartData.cycles(
+                listOf(CycleDay(date = today.plusDays(1), temperature = 36.5)),
+                listOf(today.minusDays(5)),
+                today,
+                SecondarySymptom.MUCUS,
+            ).isEmpty(),
+        )
+        assertTrue(
+            NfpChartData.cycles(
+                listOf(CycleDay(date = today, temperature = 36.5)),
+                emptyList(),
+                today,
+                SecondarySymptom.MUCUS,
+            ).isEmpty(),
+        )
+    }
+
+    @Test
+    fun allExcludedTemperaturesStayOnTheChartAndFormNoRun() {
+        val start = LocalDate.of(2026, 3, 1)
+        val days = cycle(start, 28).map { it.copy(temperatureExcluded = true) }
+        val chart = NfpChartData.cycles(days, listOf(start), start.plusDays(27), SecondarySymptom.MUCUS).single()
+        assertNull(chart.coverline)
+        assertNull(chart.peakDay)
+        assertTrue(chart.days.all { it.temperature != null && it.temperatureExcluded })
+        assertTrue(NfpChartData.validTemperatureRuns(chart.days).isEmpty())
+    }
+
+    @Test
+    fun gapOfThreeCycleDaysStaysJoinedAndFourSplits() {
+        fun day(n: Int, temp: Double? = 36.5, excluded: Boolean = false) = NfpChartDay(
+            cycleDay = n,
+            date = LocalDate.of(2026, 1, 1).plusDays(n - 1L),
+            temperature = temp,
+            temperatureExcluded = excluded && temp != null,
+            bleeding = null,
+            mucus = null,
+            cervix = null,
+            ovulationTest = null,
+        )
+        fun runs(days: List<NfpChartDay>) = NfpChartData.validTemperatureRuns(days).map { run -> run.map { it.cycleDay } }
+
+        assertEquals(listOf(listOf(1, 4)), runs(listOf(day(1), day(2, null), day(3, null), day(4))))
+        assertEquals(listOf(listOf(1), listOf(5)), runs(listOf(day(1), day(2, null), day(3, null), day(4, null), day(5))))
+        assertEquals(listOf(listOf(1), listOf(3)), runs(listOf(day(1), day(2, excluded = true), day(3))))
+        assertEquals(listOf(listOf(1)), runs(listOf(day(1))))
+        assertTrue(runs(listOf(day(1, excluded = true), day(2, excluded = true))).isEmpty())
+    }
 }
