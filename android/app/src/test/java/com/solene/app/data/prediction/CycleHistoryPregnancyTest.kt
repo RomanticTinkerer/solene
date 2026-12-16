@@ -1,10 +1,16 @@
 package com.solene.app.data.prediction
 
 import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.datastore.UserProfile
+import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
+import com.solene.app.domain.model.CycleDay
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 class CycleHistoryPregnancyTest {
 
@@ -73,5 +79,54 @@ class CycleHistoryPregnancyTest {
             ),
             cycles,
         )
+    }
+
+    @Test
+    fun aNineMonthGapBetweenRealCyclesIsNeverACycleLength() {
+        val earlier = LocalDate.of(2023, 12, 4)
+        val before = LocalDate.of(2024, 1, 1)
+        val lmp = LocalDate.of(2024, 3, 1)
+        val after = lmp.plusDays(280)
+        val later = after.plusDays(28)
+        val pregnancy = PregnancyRecord(
+            id = "gap-280",
+            lastPeriodDate = lmp.toString(),
+            dueDate = lmp.plusDays(280).toString(),
+            endedDate = lmp.plusDays(250).toString(),
+        )
+        // The span from `before` to `after` is the pregnancy gap. `lmp` itself is one of the starts.
+        val withLmp = CycleHistory.completedCycles(
+            starts = listOf(earlier, before, lmp, after, later),
+            setupLengths = emptyList(),
+            setupStart = null,
+            pregnancies = listOf(pregnancy),
+        )
+        assertTrue(withLmp.none { it.length >= 90 || it.length == 280 })
+        assertEquals(listOf(28, 60, 28), withLmp.map { it.length })
+
+        fun bleed(start: LocalDate, intensity: BleedingIntensity = BleedingIntensity.MEDIUM, excluded: Boolean = false) =
+            (0L until 3L).map {
+                CycleDay(date = start.plusDays(it), bleeding = intensity, bleedingExcluded = excluded)
+            }
+        val spottingDays = bleed(earlier) + bleed(before) +
+            bleed(lmp, BleedingIntensity.SPOTTING) +
+            bleed(after) + bleed(later)
+        val spottingStarts = CycleHistory.periodStarts(spottingDays, null, later.plusDays(10))
+        val spottingCycles = CycleHistory.completedCycles(spottingStarts, emptyList(), null, listOf(pregnancy))
+        assertTrue(spottingCycles.none { it.length >= 90 || it.length == 280 })
+
+        val excludedDays = bleed(earlier) + bleed(before) + bleed(lmp, excluded = true) + bleed(after)
+        val excludedStarts = CycleHistory.periodStarts(excludedDays, null, after.plusDays(10))
+        val excludedCycles = CycleHistory.completedCycles(excludedStarts, emptyList(), null, listOf(pregnancy))
+        assertTrue(excludedCycles.none { it.length >= 90 || it.length == 280 })
+
+        val scored = PredictionBacktest.run(
+            withLmp,
+            UserProfile(onboardingCompleted = true, averageCycleLength = 28),
+            emptyList(),
+            CyclePredictionEngine { null },
+        )
+        assertTrue(scored.checks.none { ChronoUnit.DAYS.between(it.start, it.actualNextStart) >= 90 })
+        assertFalse(scored.meanAbsoluteError.isNaN())
     }
 }

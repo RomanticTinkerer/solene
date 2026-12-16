@@ -25,7 +25,8 @@ data class PredictionBacktest(
     val policy: PredictionPolicy = PredictionPolicy.AUTO,
 ) {
     val withinTwoDays: Int get() = checks.count { it.missDays <= 2 }
-    val meanAbsoluteError: Double get() = checks.map { it.missDays }.average()
+    val meanAbsoluteError: Double
+        get() = if (checks.isEmpty()) 0.0 else checks.sumOf { it.missDays } / checks.size.toDouble()
 
     companion object {
         const val RECENT_CHECKS = 7

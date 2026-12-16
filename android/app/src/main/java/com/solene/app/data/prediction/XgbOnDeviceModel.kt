@@ -60,8 +60,11 @@ class XgbOnDeviceModel(
     val metrics: ModelMetrics? get() = meta.metrics
 
     /** Passes missing features through so each split takes its learned missing branch, then clamps. */
-    fun predict(rawFeatures: Map<String, Double?>): Double =
-        min(meta.clamps.max, max(meta.clamps.min, rawMargin(rawFeatures)))
+    fun predict(rawFeatures: Map<String, Double?>): Double {
+        val margin = rawMargin(rawFeatures)
+        if (!margin.isFinite()) return margin
+        return min(meta.clamps.max, max(meta.clamps.min, margin))
+    }
 
     /** Booster output as-is: null or NaN features take each node's missing branch. */
     fun rawMargin(features: Map<String, Double?>): Double {
@@ -88,7 +91,7 @@ class XgbOnDeviceModel(
 
         val value = features[split]
         val nextId = when {
-            value == null || value.isNaN() -> missing
+            value == null || value.isFinite().not() -> missing
             value < condition -> yes
             else -> no
         }

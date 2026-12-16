@@ -8,6 +8,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -46,5 +47,20 @@ class XgbOnDeviceModelTest {
         val model = TestModels.load("cycle_length")
         val partial = mapOf("LengthofCycle" to 38.0, "MeanCycleLength" to 38.0)
         assertEquals(model.rawMargin(partial), model.predict(partial), 1e-6)
+    }
+
+    @Test
+    fun extremeFeatureValuesStayFinite() {
+        val model = TestModels.load("cycle_length")
+        val cases = listOf(
+            emptyMap<String, Double?>(),
+            mapOf("LengthofCycle" to Double.NaN, "MeanCycleLength" to Double.POSITIVE_INFINITY),
+            mapOf("LengthofCycle" to -1.0, "MeanCycleLength" to 1.0e9, "LengthofMenses" to 0.0),
+            mapOf("LengthofCycle" to Double.NEGATIVE_INFINITY),
+        )
+        for (features in cases) {
+            assertTrue(model.rawMargin(features).isFinite())
+            assertTrue(model.predict(features).isFinite())
+        }
     }
 }

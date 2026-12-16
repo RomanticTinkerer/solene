@@ -5,6 +5,8 @@ import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -135,5 +137,13 @@ class PredictionBacktestTest {
         )
         assertEquals(PredictionPolicy.PREFER_MEAN, result.policy)
         assertTrue(result.checks.all { it.lengthSource == PredictionSource.USER_AVERAGE })
+    }
+
+    @Test
+    fun anEmptyBacktestIsZeroNotNan() {
+        val empty = PredictionBacktest(emptyList())
+        assertEquals(0.0, empty.meanAbsoluteError, 0.0)
+        assertFalse(empty.meanAbsoluteError.isNaN())
+        assertNull(PredictionBacktest.choose(empty, empty))
     }
 }

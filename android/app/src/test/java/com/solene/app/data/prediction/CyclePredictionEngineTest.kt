@@ -7,6 +7,7 @@ import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -350,5 +351,51 @@ class CyclePredictionEngineTest {
         assertEquals(6, four.features.size)
         assertEquals(null, four.features["TotalMensesScore"])
         assertEquals(2.2013422818791946, four.heldOut!!.mae!!, 1e-9)
+    }
+
+    @Test
+    fun extremeLengthsAndABrokenModelStayFinite() {
+        val plain = CyclePredictionEngine { null }
+        val huge = requireNotNull(
+            plain.predict(profile(), emptyList(), start, today, history = List(4) { 1_500_000_000 }),
+        )
+        assertEquals(60, huge.predictedCycleLength)
+
+        val histories = listOf(
+            listOf(15),
+            listOf(90),
+            listOf(200),
+            listOf(28),
+            listOf(26, 31),
+            listOf(28, 29, 30),
+            listOf(28, 29, 27, 30, 31),
+            listOf(15, 90, 200, 280),
+        )
+        for (history in histories) {
+            val prediction = requireNotNull(
+                plain.predict(profile(average = 0), emptyList(), start, today, history = history),
+            )
+            assertTrue(prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CyclePredictionEngine.MAX_CYCLE_LENGTH)
+            assertTrue(prediction.predictedOvulationDay in CyclePredictionEngine.MIN_OVULATION_DAY until prediction.predictedCycleLength)
+        }
+        assertEquals(30, predict(profile()).predictedCycleLength)
+        assertNull(plain.predict(profile(average = 0), emptyList(), start, today, history = emptyList()))
+        assertEquals(0.0, CyclePredictionEngine.sampleStandardDeviation(emptyList()), 0.0)
+        assertEquals(0.0, CyclePredictionEngine.sampleStandardDeviation(listOf(200)), 0.0)
+        assertTrue(CyclePredictionEngine.sampleStandardDeviation(listOf(15, 90, 200)).isFinite())
+
+        fun broken(score: Double) = CyclePredictionEngine {
+            XgbOnDeviceModel(
+                XgbModelPayload("test", score, emptyList(), emptyList()),
+                XgbModelMeta("cycle_length", emptyList(), emptyMap(), ClampRange(18.0, 60.0)),
+            )
+        }
+        for (score in listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)) {
+            val prediction = requireNotNull(
+                broken(score).predict(profile(history = listOf(28)), emptyList(), start, today, history = listOf(28)),
+            )
+            assertEquals(28, prediction.predictedCycleLength)
+            assertEquals(PredictionSource.USER_AVERAGE, prediction.lengthSource)
+        }
     }
 }

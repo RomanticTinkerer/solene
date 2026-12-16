@@ -32,7 +32,9 @@ fun wellbeingPhase(today: CycleDay?, fertilityPhase: Int): WellbeingPhase = when
 fun effectiveGoal(baseGoal: Int?, phase: WellbeingPhase, multipliers: Map<WellbeingPhase, Float>): Int? {
     val goal = baseGoal?.takeIf { it > 0 } ?: return null
     val multiplier = if (phase == WellbeingPhase.UNKNOWN) 1f else multipliers[phase] ?: 1f
-    return (goal * multiplier).roundToInt().coerceAtLeast(1)
+    val scaled = goal * multiplier
+    if (!scaled.isFinite()) return goal
+    return scaled.roundToInt().coerceAtLeast(1)
 }
 
 /** True when logged pain, tiredness, or low motivation already explains taking it easy today. */

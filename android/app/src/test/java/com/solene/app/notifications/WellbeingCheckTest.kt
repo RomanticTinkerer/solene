@@ -175,4 +175,10 @@ class WellbeingCheckTest {
             ),
         )
     }
+
+    @Test
+    fun aBrokenGoalMultiplierDoesNotThrow() {
+        assertEquals(7000, effectiveGoal(7000, WellbeingPhase.LUTEAL, mapOf(WellbeingPhase.LUTEAL to Float.NaN)))
+        assertEquals(7000, effectiveGoal(7000, WellbeingPhase.LUTEAL, mapOf(WellbeingPhase.LUTEAL to Float.POSITIVE_INFINITY)))
+    }
 }

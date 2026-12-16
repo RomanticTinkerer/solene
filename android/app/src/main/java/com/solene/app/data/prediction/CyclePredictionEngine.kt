@@ -111,6 +111,7 @@ class CyclePredictionEngine internal constructor(
         val modelLength = cycleLengthModel
             ?.takeIf { usesModel(history, profile.predictionPolicy) }
             ?.predict(features)
+            ?.takeIf { it.isFinite() }
             ?.roundToInt()
         val cycleLength = (modelLength ?: baseLength).coerceIn(MIN_CYCLE_LENGTH, MAX_CYCLE_LENGTH)
         val lengthSource = if (modelLength != null) PredictionSource.MODEL else PredictionSource.USER_AVERAGE
@@ -159,7 +160,7 @@ class CyclePredictionEngine internal constructor(
             policy = profile.predictionPolicy,
             completedCycles = history.size,
             prediction = prediction,
-            modelLength = cycleLengthModel?.takeIf { history.isNotEmpty() }?.predict(features),
+            modelLength = cycleLengthModel?.takeIf { history.isNotEmpty() }?.predict(features)?.takeIf { it.isFinite() },
             recentMedian = recentMedian(history),
             features = features,
             heldOut = cycleLengthModel?.metrics,
@@ -287,7 +288,7 @@ private fun median(values: List<Int>): Double {
     return if (sorted.size % 2 == 1) {
         sorted[mid].toDouble()
     } else {
-        (sorted[mid - 1] + sorted[mid]) / 2.0
+        (sorted[mid - 1].toLong() + sorted[mid].toLong()) / 2.0
     }
 }
 
