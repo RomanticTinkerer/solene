@@ -86,7 +86,9 @@ internal class FrameBuffer {
 
     fun append(chunk: ByteArray): Step {
         if (chunk.isEmpty()) return Step.Invalid
-        if (stream.size() + chunk.size > 4 + MAX_PAYLOAD_BYTES) return Step.Invalid
+        // Adding the sizes can wrap a huge chunk into a small negative and then try to buffer it.
+        val limit = 4 + MAX_PAYLOAD_BYTES
+        if (chunk.size > limit || stream.size() > limit - chunk.size) return Step.Invalid
         stream.write(chunk)
 
         if (expectedTotal == null && stream.size() >= 4) {

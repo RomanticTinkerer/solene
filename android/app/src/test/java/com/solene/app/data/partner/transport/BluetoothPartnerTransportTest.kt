@@ -7,6 +7,8 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
+import java.time.Duration
+import java.time.Instant
 
 class BluetoothPartnerTransportTest {
 
@@ -60,5 +62,41 @@ class BluetoothPartnerTransportTest {
 
         val trailing = ByteBuffer.allocate(8).putInt(2).put(byteArrayOf(1, 2, 3, 4)).array()
         assertEquals(FrameBuffer.Step.Invalid, FrameBuffer().append(trailing))
+    }
+
+    @Test
+    fun `one byte chunks reassemble and an oversized chunk is rejected`() {
+        val payload = byteArrayOf(9, 8, 7)
+        val framed = framePayload(payload)
+        val buffer = FrameBuffer()
+        var step: FrameBuffer.Step = FrameBuffer.Step.NeedMore
+        for (byte in framed) {
+            step = buffer.append(byteArrayOf(byte))
+        }
+        assertTrue(step is FrameBuffer.Step.Complete)
+        assertArrayEquals(payload, (step as FrameBuffer.Step.Complete).payload)
+        assertEquals(FrameBuffer.Step.Invalid, FrameBuffer().append(ByteArray(MAX_PAYLOAD_BYTES + 8)))
+    }
+
+    @Test
+    fun `hourly ids stay neighbors across midnight dst the new year and one hour of skew`() {
+        val instants = listOf(
+            Instant.parse("2025-12-31T23:30:00Z"),
+            Instant.parse("2026-01-01T00:30:00Z"),
+            Instant.parse("2026-03-29T01:30:00Z"),
+            Instant.parse("2026-10-25T01:30:00Z"),
+            Instant.parse("2026-06-15T18:30:00Z"),
+        )
+        val key = PartnerCrypto.sharedKey(PartnerCrypto.newKeyPair().private, PartnerCrypto.newKeyPair().public)
+        for (instant in instants) {
+            val here = PartnerCrypto.timeWindow(instant)
+            for (skew in listOf(Duration.ofHours(-1), Duration.ofHours(1))) {
+                val there = PartnerCrypto.timeWindow(instant.plus(skew))
+                assertTrue("$instant $skew", there in (here - 1)..(here + 1))
+            }
+            assertNotEquals(serviceUuid(key, here), serviceUuid(key, here + 1))
+            assertNotEquals(serviceNameFor(key, here), serviceNameFor(key, here + 1))
+            assertEquals(serviceUuid(key, here), serviceUuid(key, here))
+        }
     }
 }

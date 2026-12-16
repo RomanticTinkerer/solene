@@ -29,6 +29,7 @@ import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -444,16 +445,24 @@ internal fun selectAllowedAddresses(addresses: List<InetAddress>): List<InetAddr
         .filter(::isAllowedLocalAddress)
         .sortedBy { if (it is Inet4Address) 0 else 1 }
 
-/** Reads a 4-byte length-prefixed frame up to [maxBytes]; returns null if oversized or negative. */
+/** Reads a 4-byte length-prefixed frame up to [maxBytes]; returns null if truncated, oversized, or negative. */
 internal fun readFrame(
     input: InputStream,
     maxBytes: Int = WifiPartnerTransport.MAX_PAYLOAD_BYTES
 ): ByteArray? {
     val dataIn = DataInputStream(BufferedInputStream(input))
-    val length = dataIn.readInt()
+    val length = try {
+        dataIn.readInt()
+    } catch (_: EOFException) {
+        return null
+    }
     if (length < 0 || length > maxBytes) return null
     val payload = ByteArray(length)
-    dataIn.readFully(payload)
+    try {
+        dataIn.readFully(payload)
+    } catch (_: EOFException) {
+        return null
+    }
     return payload
 }
 

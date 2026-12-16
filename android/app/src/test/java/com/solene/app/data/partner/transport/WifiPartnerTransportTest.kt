@@ -118,4 +118,12 @@ class WifiPartnerTransportTest {
             )
         )
     }
+
+    @Test
+    fun readFrameReturnsNullWhenTheStreamEndsEarly() {
+        assertNull(readFrame(ByteArrayInputStream(byteArrayOf(0, 0))))
+        assertNull(readFrame(ByteArrayInputStream(byteArrayOf(0, 0, 0, 4, 1, 2))))
+        val empty = ByteArrayOutputStream().also { DataOutputStream(it).writeInt(0) }
+        assertArrayEquals(ByteArray(0), readFrame(ByteArrayInputStream(empty.toByteArray())))
+    }
 }
