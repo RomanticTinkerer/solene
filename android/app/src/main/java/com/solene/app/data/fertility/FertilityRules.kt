@@ -111,6 +111,17 @@ object FertilityRules {
             surge?.let { start to it + 1 }
         }.toMap()
 
+    /** One [Sympto.status] per period start, using the same cycles as [forDay]. */
+    internal fun cycleStatuses(
+        loggedDays: List<CycleDay>,
+        periodStarts: List<LocalDate>,
+        secondary: SecondarySymptom,
+    ): List<SymptoStatus> {
+        if (periodStarts.isEmpty()) return emptyList()
+        val cycles = cyclesUpTo(periodStarts.lastIndex, loggedDays, periodStarts)
+        return List(periodStarts.size) { index -> statusAt(index, cycles, secondary) }
+    }
+
     private fun cyclesUpTo(
         lastIndex: Int,
         loggedDays: List<CycleDay>,
