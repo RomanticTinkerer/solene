@@ -143,7 +143,3 @@ Solene is licensed under the [GNU General Public License v3.0 or later](LICENSE)
 
 - [drip](https://gitlab.com/bloodyhealth/drip) by Bloody Health GbR, GPL-3.0-or-later. Solene started from its code, and the fertility status texts are drip's.
 - The fertility rules in `android/app/src/main/java/com/solene/app/data/fertility/Sympto.kt` are a port of [sympto](https://gitlab.com/bloodyhealth/sympto) by Julia Friesel, Marie Kochsiek and Tina Baumann, licensed AGPL-3.0-or-later. The port keeps that licence. It differs in one spot: when two dates fall in different months, sympto counts some cycle days in months, but the port counts real days.
-
-## How it's made
-
-I write long, detailed prompts describing what to build, Claude writes most of the code from them, and I review, test and ship it.
