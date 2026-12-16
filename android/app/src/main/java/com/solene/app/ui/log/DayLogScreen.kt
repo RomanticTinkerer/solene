@@ -218,7 +218,7 @@ fun DayLogScreen(
                     value = uiState.temperature,
                     onValueChange = viewModel::setTemperature,
                     label = { Text("Basal body temperature") },
-                    suffix = { Text("°C") },
+                    suffix = { Text(uiState.temperatureUnit.symbol) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     isError = uiState.temperatureError != null,

@@ -9,6 +9,7 @@ import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
 import com.solene.app.domain.model.CervixState
 import com.solene.app.domain.model.MucusQuality
+import com.solene.app.domain.model.TemperatureUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,6 +68,28 @@ class NfpCycleChartMathTest {
             Locale.setDefault(Locale.GERMANY)
             assertTrue(formatTemp(36.5).any { it.isDigit() })
             assertTrue(formatTemp(36.55).any { it.isDigit() })
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test
+    fun fahrenheitChartScalesTicksAndDescriptionInFahrenheit() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            val cycle = chart(SecondarySymptom.MUCUS, listOf(day())).copy(coverline = 36.5)
+            val shown = cycle.inTemperatureUnit(TemperatureUnit.FAHRENHEIT)
+            assertEquals(97.7, shown.days.single().temperature!!, 0.05)
+            assertEquals(97.7, shown.coverline!!, 0.05)
+            val bounds = temperatureBounds(shown.days.mapNotNull { it.temperature }, shown.coverline)
+            assertTrue(bounds.first > 90.0)
+            assertTrue(temperatureTicks(bounds.first, bounds.second).all { it > 90.0 })
+            val spoken = describeChart(shown, TemperatureUnit.FAHRENHEIT)
+            assertTrue(spoken.contains("97.7"))
+            assertTrue(spoken.contains("°F"))
+            assertTrue(describeChart(cycle).contains("°C"))
+            assertTrue(describeChart(cycle).contains("36.5"))
         } finally {
             Locale.setDefault(previous)
         }

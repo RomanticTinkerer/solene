@@ -59,7 +59,9 @@ import com.solene.app.data.fertility.SecondarySymptom
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
+import com.solene.app.domain.model.celsiusToFahrenheit
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -82,19 +84,20 @@ private val spokenDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d,
 fun NfpCycleChartCard(
     cycles: List<NfpChartCycle>,
     modifier: Modifier = Modifier,
+    temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
 ) {
     if (cycles.isEmpty()) return
     val cycleKey = cycles.joinToString(",") { it.start.toEpochDay().toString() }
     val defaultIndex = cycles.indexOfLast { cycle -> cycle.days.any { it.temperature != null } }.coerceAtLeast(0)
     var selected by rememberSaveable(cycleKey) { mutableIntStateOf(defaultIndex) }
     val index = selected.coerceIn(0, cycles.lastIndex)
-    val cycle = cycles[index]
+    val cycle = cycles[index].inTemperatureUnit(temperatureUnit)
     val end = cycle.start.plusDays((cycle.dayCount - 1).toLong())
     val startText = if (cycle.start.year == end.year) cycle.start.format(monthDay) else cycle.start.format(monthDayYear)
     val range = "$startText to ${end.format(monthDayYear)} · ${cycle.dayCount} days"
     val coverline = cycle.coverline
     val shiftLine = when {
-        coverline != null -> "Coverline ${formatTemp(coverline)} °C"
+        coverline != null -> "Coverline ${formatTemp(coverline)} ${temperatureUnit.symbol}"
         cycle.days.any { it.temperature != null } -> "No temperature shift yet"
         else -> "No temperatures logged"
     }
@@ -166,6 +169,7 @@ fun NfpCycleChartCard(
             ) {
                 NfpChart(
                     cycle = cycle,
+                    unit = temperatureUnit,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                 )
             }
@@ -181,12 +185,16 @@ fun NfpCycleChartCard(
 }
 
 @Composable
-private fun NfpChart(cycle: NfpChartCycle, modifier: Modifier = Modifier) {
+private fun NfpChart(
+    cycle: NfpChartCycle,
+    unit: TemperatureUnit,
+    modifier: Modifier = Modifier,
+) {
     if (cycle.days.isEmpty()) return
     val temps = cycle.days.mapNotNull { it.temperature }
     val (low, high) = temperatureBounds(temps, cycle.coverline)
     val ticks = temperatureTicks(low, high)
-    val description = describeChart(cycle)
+    val description = describeChart(cycle, unit)
     val measurer = rememberTextMeasurer()
     val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val coverStyle = axisStyle.copy(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold)
@@ -452,7 +460,15 @@ internal fun formatTemp(value: Double): String {
     return pattern.format(Locale.getDefault(), value)
 }
 
-private fun describeChart(cycle: NfpChartCycle): String {
+internal fun NfpChartCycle.inTemperatureUnit(unit: TemperatureUnit): NfpChartCycle {
+    if (unit == TemperatureUnit.CELSIUS) return this
+    return copy(
+        coverline = coverline?.let(::celsiusToFahrenheit),
+        days = days.map { day -> day.copy(temperature = day.temperature?.let(::celsiusToFahrenheit)) },
+    )
+}
+
+internal fun describeChart(cycle: NfpChartCycle, unit: TemperatureUnit = TemperatureUnit.CELSIUS): String {
     val started = cycle.start.format(spokenDate)
     val temps = cycle.days.mapNotNull { it.temperature }
     if (temps.isEmpty()) {
@@ -460,7 +476,8 @@ private fun describeChart(cycle: NfpChartCycle): String {
     }
     val low = temps.min()
     val high = temps.max()
-    val range = if (low == high) "${formatTemp(low)} °C" else "from ${formatTemp(low)} to ${formatTemp(high)} °C"
+    val symbol = unit.symbol
+    val range = if (low == high) "${formatTemp(low)} $symbol" else "from ${formatTemp(low)} to ${formatTemp(high)} $symbol"
     val excluded = cycle.days.count { it.temperatureExcluded }
     val excludedText = when (excluded) {
         0 -> ""
@@ -472,7 +489,7 @@ private fun describeChart(cycle: NfpChartCycle): String {
     val peak = cycle.peakDay
     val shift = if (coverline != null) {
         buildString {
-            append("Temperature shift detected, coverline ${formatTemp(coverline)} °C.")
+            append("Temperature shift detected, coverline ${formatTemp(coverline)} ${unit.symbol}.")
             firstHigh?.let { append(" First high measurement on cycle day $it.") }
             peak?.let { append(" Peak day is cycle day $it.") }
         }

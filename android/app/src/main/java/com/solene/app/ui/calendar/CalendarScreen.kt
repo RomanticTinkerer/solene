@@ -182,6 +182,7 @@ fun CalendarScreen(
         if (showSearch) {
             CalendarSearchSheet(
                 days = uiState.loggedCycleDays,
+                temperatureUnit = uiState.temperatureUnit,
                 onDismiss = { showSearch = false },
                 onDayClick = { date ->
                     showSearch = false

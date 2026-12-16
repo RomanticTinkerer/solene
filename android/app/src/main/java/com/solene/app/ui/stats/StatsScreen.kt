@@ -93,6 +93,7 @@ fun StatsScreen(
         uiState.nfpCycles?.let {
             NfpCycleChartCard(
                 cycles = it,
+                temperatureUnit = uiState.temperatureUnit,
                 modifier = Modifier.padding(bottom = 20.dp),
             )
         }

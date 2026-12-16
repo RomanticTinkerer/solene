@@ -2,8 +2,10 @@ package com.solene.app.ui.calendar
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.insights.predictedOvulation
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -35,6 +37,7 @@ data class CalendarUiState(
     /** Fertility-rule phase (1 to 3) per day, from the same rules as the Home card. */
     val phaseDays: Map<LocalDate, Int> = emptyMap(),
     val today: LocalDate,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
 )
 
 /**
@@ -43,6 +46,7 @@ data class CalendarUiState(
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
+    private val userPrefs: UserPreferencesRepository,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -51,8 +55,15 @@ class CalendarViewModel @Inject constructor(
     )
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
     private val refreshTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private var temperatureUnit = TemperatureUnit.CELSIUS
 
     init {
+        viewModelScope.launch {
+            userPrefs.userProfile.collect { profile ->
+                temperatureUnit = profile.temperatureUnit
+                _uiState.value = _uiState.value.copy(temperatureUnit = profile.temperatureUnit)
+            }
+        }
         viewModelScope.launch {
             merge(cycleRepository.updates, refreshTrigger).collect {
                 cycleRepository.updates.first()
@@ -88,6 +99,7 @@ class CalendarViewModel @Inject constructor(
             pregnancyWeekLabels = weekLabelsFor(month),
             phaseDays = cycleRepository.getFertilityPhasesForMonth(month.year, month.monthValue),
             today = today,
+            temperatureUnit = temperatureUnit,
         )
     }
 

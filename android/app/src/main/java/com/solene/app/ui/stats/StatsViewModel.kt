@@ -14,6 +14,7 @@ import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ data class StatsUiState(
     val patterns: List<SymptomPattern>? = null,
     /** Null in pregnancy, or when no cycle has a waking temperature. */
     val nfpCycles: List<NfpChartCycle>? = null,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val selectedTimeRange: TimeRange = TimeRange.ALL_TIME,
     val isLoading: Boolean = false,
 )
@@ -89,6 +91,7 @@ class StatsViewModel @Inject constructor(
             cycleChanges = cycleChanges(),
             patterns = symptomPatterns(),
             nfpCycles = nfpCycles(loggedDays, starts, today),
+            temperatureUnit = profile.temperatureUnit,
             selectedTimeRange = range,
             isLoading = false,
         )

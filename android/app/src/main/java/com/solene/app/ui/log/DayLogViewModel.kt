@@ -23,8 +23,11 @@ import com.solene.app.domain.model.distinctSortedTags
 import com.solene.app.domain.model.normalizeTag
 import com.solene.app.domain.model.takeMaxTagLength
 import com.solene.app.domain.model.SexActivity
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.formatTemperatureNumber
+import com.solene.app.domain.model.parseTemperatureInput
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.navigation.SoleneRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -39,7 +42,6 @@ import kotlinx.serialization.json.Json
 import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
-import kotlin.math.roundToInt
 
 data class DayLogUiState(
     val date: LocalDate,
@@ -51,6 +53,7 @@ data class DayLogUiState(
     /** The bleeding exclude switch shows with developer options on, or when a day is already excluded. */
     val showBleedingExclude: Boolean = false,
     val temperature: String = "",
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val temperatureError: String? = null,
     val isTemperaturePrefilled: Boolean = false,
     val temperatureExcluded: Boolean = false,
@@ -133,7 +136,8 @@ class DayLogViewModel @Inject constructor(
                 periodProducts = day?.periodProducts.orEmpty().toSet(),
                 showBleedingExclude = day?.bleedingExcluded == true ||
                     profile.developerOptionsEnabled,
-                temperature = day?.temperature?.toString().orEmpty(),
+                temperature = day?.temperature?.let { formatTemperatureNumber(it, profile.temperatureUnit) }.orEmpty(),
+                temperatureUnit = profile.temperatureUnit,
                 temperatureExcluded = day?.temperatureExcluded == true,
                 mucus = day?.mucus,
                 cervixOpening = day?.cervix?.opening,
@@ -177,7 +181,7 @@ class DayLogViewModel @Inject constructor(
                 }
                 _uiState.value = if (prefill != null) {
                     state.copy(
-                        temperature = prefill.celsius.toString(),
+                        temperature = formatTemperatureNumber(prefill.celsius, profile.temperatureUnit),
                         isTemperaturePrefilled = true,
                     )
                 } else {
@@ -273,8 +277,8 @@ class DayLogViewModel @Inject constructor(
     fun save() {
         val current = _uiState.value
         if (current.isDone || current.isLoading) return
-        val day = current.toCycleDay().getOrElse {
-            update { copy(temperatureError = TEMPERATURE_ERROR) }
+        val day = current.toCycleDay().getOrElse { error ->
+            update { copy(temperatureError = error.message) }
             return
         }
         cycleRepository.saveCycleDay(day)
@@ -296,19 +300,10 @@ class DayLogViewModel @Inject constructor(
 
     companion object {
         internal const val DRAFT_KEY = "day_log_draft"
-        const val MIN_TEMPERATURE = 35.0
-        const val MAX_TEMPERATURE = 42.0
-        private const val TEMPERATURE_ERROR = "Enter a temperature between 35 and 42 °C"
 
         /** Celsius rounded to 0.01, null for blank input, failure when out of range. */
-        fun parseTemperature(text: String): Result<Double?> {
-            val normalized = text.trim().replace(',', '.')
-            if (normalized.isEmpty()) return Result.success(null)
-            val value = normalized.toDoubleOrNull()
-                ?.takeIf { it in MIN_TEMPERATURE..MAX_TEMPERATURE }
-                ?: return Result.failure(IllegalArgumentException(TEMPERATURE_ERROR))
-            return Result.success((value * 100).roundToInt() / 100.0)
-        }
+        fun parseTemperature(text: String): Result<Double?> =
+            parseTemperatureInput(text, TemperatureUnit.CELSIUS)
     }
 }
 
@@ -370,7 +365,7 @@ internal fun tagsForSave(tags: Set<String>, draft: String, known: Collection<Str
     distinctSortedTags(tags + listOfNotNull(normalizeTag(draft, known)))
 
 internal fun DayLogUiState.toCycleDay(): Result<CycleDay> =
-    DayLogViewModel.parseTemperature(temperature).map { parsedTemp ->
+    parseTemperatureInput(temperature, temperatureUnit).map { parsedTemp ->
         CycleDay(
             date = date,
             bleeding = bleeding,

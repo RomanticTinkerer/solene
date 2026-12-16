@@ -45,6 +45,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.TemperatureUnit
+import com.solene.app.domain.model.celsiusToFahrenheit
+import com.solene.app.domain.model.formatTemperature
+import com.solene.app.domain.model.formatTemperatureNumber
 import com.solene.app.ui.log.label
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -77,13 +81,14 @@ fun searchCalendarDays(
     days: List<CycleDay>,
     query: String = "",
     filters: Set<CalendarSearchFilter> = emptySet(),
+    temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
 ): List<CalendarSearchHit> {
     val text = flatten(query)
     return days
         .filter { it.hasData() }
-        .filter { day -> matchesFilters(day, filters) && matchesQuery(day, text) }
+        .filter { day -> matchesFilters(day, filters) && matchesQuery(day, text, temperatureUnit) }
         .sortedByDescending { it.date }
-        .map { day -> CalendarSearchHit(day, summaryFor(day, text)) }
+        .map { day -> CalendarSearchHit(day, summaryFor(day, text, temperatureUnit)) }
 }
 
 private fun matchesFilters(day: CycleDay, filters: Set<CalendarSearchFilter>): Boolean {
@@ -101,15 +106,15 @@ private fun matchesFilter(day: CycleDay, filter: CalendarSearchFilter): Boolean 
     CalendarSearchFilter.TESTS -> day.ovulationTest != null || day.pregnancyTest != null
 }
 
-private fun matchesQuery(day: CycleDay, query: String): Boolean {
+private fun matchesQuery(day: CycleDay, query: String, unit: TemperatureUnit): Boolean {
     if (query.isEmpty()) return true
-    if (day.temperature != null && temperatureQueryMatches(day.temperature, query)) return true
+    if (day.temperature != null && temperatureQueryMatches(day.temperature, query, unit)) return true
     return textLines(day).any { it.contains(query, ignoreCase = true) }
 }
 
-private fun searchLines(day: CycleDay): List<String> = buildList {
+private fun searchLines(day: CycleDay, unit: TemperatureUnit): List<String> = buildList {
     addAll(textLines(day))
-    day.temperature?.let { add(formatTemperature(it)) }
+    day.temperature?.let { add(formatTemperature(it, unit)) }
 }
 
 private fun textLines(day: CycleDay): List<String> = buildList {
@@ -131,33 +136,42 @@ private fun textLines(day: CycleDay): List<String> = buildList {
     day.pregnancyTest?.let { add("Pregnancy ${it.label().lowercase(Locale.ROOT)}") }
 }
 
-private fun summaryFor(day: CycleDay, query: String): String {
+private fun summaryFor(day: CycleDay, query: String, unit: TemperatureUnit): String {
     val note = day.note?.let(::flatten).orEmpty()
     if (query.isNotEmpty() && note.contains(query, ignoreCase = true)) {
         return clip(noteExcerpt(note, query))
     }
-    val lines = searchLines(day)
+    val lines = searchLines(day, unit)
     val ordered = if (query.isEmpty()) {
         lines
     } else {
-        val (hit, miss) = lines.partition { lineMatches(day, it, query) }
+        val (hit, miss) = lines.partition { lineMatches(day, it, query, unit) }
         hit + miss
     }
     return clip(ordered.joinToString(", ").ifBlank { "Logged" })
 }
 
-private fun lineMatches(day: CycleDay, line: String, query: String): Boolean {
+private fun lineMatches(day: CycleDay, line: String, query: String, unit: TemperatureUnit): Boolean {
     val temp = day.temperature
-    if (temp != null && line == formatTemperature(temp)) return temperatureQueryMatches(temp, query)
+    if (temp != null && line == formatTemperature(temp, unit)) return temperatureQueryMatches(temp, query, unit)
     return line.contains(query, ignoreCase = true)
 }
 
-/** "36.5" matches 36.50, and not 36.55. "36.50" matches the same reading. */
-private fun temperatureQueryMatches(value: Double, query: String): Boolean {
-    val q = query.lowercase(Locale.ROOT).removeSuffix("°c").trim().replace(',', '.')
+/** "36.5" matches 36.50, and not 36.55. The match uses the temperature in [unit]. */
+private fun temperatureQueryMatches(celsius: Double, query: String, unit: TemperatureUnit): Boolean {
+    val q = query.lowercase(Locale.ROOT)
+        .removeSuffix(unit.symbol.lowercase(Locale.ROOT))
+        .removeSuffix("°c")
+        .removeSuffix("°f")
+        .trim()
+        .replace(',', '.')
     if (q.isEmpty() || q.any { it != '.' && !it.isDigit() }) return false
-    val two = String.format(Locale.US, "%.2f", value)
-    val shown = two.trimEnd('0').trimEnd('.')
+    val display = when (unit) {
+        TemperatureUnit.CELSIUS -> celsius
+        TemperatureUnit.FAHRENHEIT -> celsiusToFahrenheit(celsius)
+    }
+    val two = String.format(Locale.US, "%.2f", display)
+    val shown = formatTemperatureNumber(celsius, unit)
     return temperaturePrefix(shown, q) || temperaturePrefix(two, q)
 }
 
@@ -186,21 +200,19 @@ private fun clip(text: String): String {
     return clean.take(SUMMARY_LIMIT - 3).trimEnd() + "..."
 }
 
-private fun formatTemperature(value: Double): String {
-    val text = String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
-    return "$text°C"
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun CalendarSearchSheet(
     days: List<CycleDay>,
     onDismiss: () -> Unit,
     onDayClick: (LocalDate) -> Unit,
+    temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
 ) {
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptySet<CalendarSearchFilter>()) }
-    val hits = remember(days, query, selected) { searchCalendarDays(days, query, selected) }
+    val hits = remember(days, query, selected, temperatureUnit) {
+        searchCalendarDays(days, query, selected, temperatureUnit)
+    }
     val browsing = query.isBlank() && selected.isEmpty()
     val focusManager = LocalFocusManager.current
 

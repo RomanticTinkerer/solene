@@ -10,6 +10,7 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -190,6 +191,20 @@ class CalendarSearchTest {
         assertEquals(
             listOf(noted.date, alsoExact.date, exact.date),
             dates(days, "36.5", setOf(CalendarSearchFilter.TEMPERATURE, CalendarSearchFilter.NOTES)),
+        )
+    }
+
+    @Test
+    fun fahrenheitSearchMatchesTheConvertedReading() {
+        val exact = day(LocalDate.of(2026, 4, 1), temperature = 36.5)
+        val hits = searchCalendarDays(listOf(exact), "97.7", temperatureUnit = TemperatureUnit.FAHRENHEIT)
+        assertEquals(listOf(exact.date), hits.map { it.day.date })
+        assertTrue(hits.single().summary.contains("97.7"))
+        assertTrue(hits.single().summary.contains("°F"))
+        assertTrue(searchCalendarDays(listOf(exact), "36.5", temperatureUnit = TemperatureUnit.FAHRENHEIT).isEmpty())
+        assertEquals(
+            listOf(exact.date),
+            searchCalendarDays(listOf(exact), "97,7", temperatureUnit = TemperatureUnit.FAHRENHEIT).map { it.day.date },
         )
     }
 

@@ -16,6 +16,7 @@ import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
+import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,6 +144,22 @@ class DayLogStateTest {
         assertEquals(CervixState(firmness = CervixFirmness.MEDIUM), partialCervix.cervix)
 
         assertTrue(base.copy(temperature = "42.1").toCycleDay().isFailure)
+    }
+
+    @Test
+    fun fahrenheitInputStoresCelsiusAndDraftsStillCompareTheShownText() {
+        val loaded = base.copy(temperature = "97.7", temperatureUnit = TemperatureUnit.FAHRENHEIT)
+        assertFalse(loaded.hasUnsavedChangesFrom(loaded))
+        assertTrue(loaded.copy(temperature = "98.0").hasUnsavedChangesFrom(loaded))
+
+        val saved = loaded.toCycleDay().getOrThrow()
+        assertEquals(36.5, saved.temperature!!, 0.0)
+        val top = base.copy(temperature = "107.6", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().getOrThrow()
+        assertEquals(42.0, top.temperature!!, 0.001)
+        assertTrue(base.copy(temperature = "94.9", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().isFailure)
+        val message = base.copy(temperature = "94.9", temperatureUnit = TemperatureUnit.FAHRENHEIT)
+            .toCycleDay().exceptionOrNull()!!.message!!
+        assertTrue(message.contains("95.0") && message.contains("°F"))
     }
 
     @Test
