@@ -90,6 +90,12 @@ fun StatsScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         CycleChangesCard(uiState.cycleChanges)
+        uiState.nfpCycles?.let {
+            NfpCycleChartCard(
+                cycles = it,
+                modifier = Modifier.padding(bottom = 20.dp),
+            )
+        }
         val stats = uiState.stats
         if (stats == null) {
             EmptyStats(range = uiState.selectedTimeRange)

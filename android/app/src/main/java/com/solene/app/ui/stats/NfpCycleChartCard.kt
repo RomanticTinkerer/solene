@@ -1,0 +1,478 @@
+package com.solene.app.ui.stats
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Thermostat
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.solene.app.data.fertility.NfpChartCycle
+import com.solene.app.data.fertility.NfpChartData
+import com.solene.app.data.fertility.NfpChartDay
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.CervixFirmness
+import com.solene.app.domain.model.CervixOpening
+import com.solene.app.domain.model.TestResult
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+private val ChartHeight = 156.dp
+private val DayLabelHeight = 16.dp
+private val MarkerRowHeight = 18.dp
+private val AxisWidth = 52.dp
+private val MinDayWidth = 16.dp
+
+private val monthDay: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
+private val monthDayYear: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
+private val spokenDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy")
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun NfpCycleChartCard(
+    cycles: List<NfpChartCycle>,
+    modifier: Modifier = Modifier,
+) {
+    if (cycles.isEmpty()) return
+    val cycleKey = cycles.joinToString(",") { it.start.toEpochDay().toString() }
+    val defaultIndex = cycles.indexOfLast { cycle -> cycle.days.any { it.temperature != null } }.coerceAtLeast(0)
+    var selected by rememberSaveable(cycleKey) { mutableIntStateOf(defaultIndex) }
+    val index = selected.coerceIn(0, cycles.lastIndex)
+    val cycle = cycles[index]
+    val end = cycle.start.plusDays((cycle.dayCount - 1).toLong())
+    val startText = if (cycle.start.year == end.year) cycle.start.format(monthDay) else cycle.start.format(monthDayYear)
+    val range = "$startText to ${end.format(monthDayYear)} · ${cycle.dayCount} days"
+    val coverline = cycle.coverline
+    val shiftLine = when {
+        coverline != null -> "Coverline ${formatTemp(coverline)} °C"
+        cycle.days.any { it.temperature != null } -> "No temperature shift yet"
+        else -> "No temperatures logged"
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatsShapeIcon(
+                    icon = Icons.Outlined.Thermostat,
+                    shape = MaterialShapes.Sunny.toShape(),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = "Cycle chart",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (cycles.size > 1) {
+                    FilledTonalIconButton(
+                        onClick = { selected = index - 1 },
+                        enabled = index > 0,
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous cycle")
+                    }
+                }
+                Column(
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = range,
+                        style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = shiftLine,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (cycles.size > 1) {
+                    FilledTonalIconButton(
+                        onClick = { selected = index + 1 },
+                        enabled = index < cycles.lastIndex,
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next cycle")
+                    }
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            ) {
+                NfpChart(
+                    cycle = cycle,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                )
+            }
+            Text(
+                text = "Dashed line: coverline. Filled dots: waking temperature. Hollow dots: excluded temperature. " +
+                    "Shaded columns: first high measurement and peak day. Bars: bleeding, taller is heavier. " +
+                    "Dots: mucus or cervix, bigger when more fertile. Plus: positive ovulation test.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NfpChart(cycle: NfpChartCycle, modifier: Modifier = Modifier) {
+    if (cycle.days.isEmpty()) return
+    val temps = cycle.days.mapNotNull { it.temperature }
+    val (low, high) = temperatureBounds(temps, cycle.coverline)
+    val ticks = temperatureTicks(low, high)
+    val description = describeChart(cycle)
+    val measurer = rememberTextMeasurer()
+    val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val coverStyle = axisStyle.copy(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold)
+    val lineColor = MaterialTheme.colorScheme.primary
+    val coverColor = MaterialTheme.colorScheme.tertiary
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val fhmColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    val peakColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.18f)
+    val excludedColor = MaterialTheme.colorScheme.outline
+    val plotBackground = MaterialTheme.colorScheme.surfaceContainerLowest
+    val fertileColor = MaterialTheme.colorScheme.tertiary
+    val infertileColor = MaterialTheme.colorScheme.outline
+    val lhColor = MaterialTheme.colorScheme.secondary
+    val rows = chartRows(cycle)
+    val scroll = rememberScrollState()
+    LaunchedEffect(cycle.start) { scroll.scrollTo(0) }
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val available = maxWidth - AxisWidth
+        val plotWidth = maxOf(available, MinDayWidth * cycle.dayCount)
+        val totalHeight = ChartHeight + DayLabelHeight + MarkerRowHeight * rows.size
+        Row(Modifier.fillMaxWidth()) {
+            Canvas(
+                modifier = Modifier
+                    .width(AxisWidth)
+                    .height(totalHeight)
+                    .clearAndSetSemantics {},
+            ) {
+                val chartPx = ChartHeight.toPx()
+                val labelPx = DayLabelHeight.toPx()
+                val rowPx = MarkerRowHeight.toPx()
+                fun y(value: Double): Float = yOnChart(value, low, high, chartPx, 12.dp.toPx())
+                if (temps.isNotEmpty()) {
+                    ticks.forEach { tick ->
+                        drawAxisLabel(measurer, formatTemp(tick), axisStyle, y(tick))
+                    }
+                    cycle.coverline?.let { cover ->
+                        val coverY = y(cover)
+                        val crowded = ticks.any { abs(y(it) - coverY) < 14.dp.toPx() }
+                        if (!crowded) drawAxisLabel(measurer, formatTemp(cover), coverStyle, coverY)
+                    }
+                }
+                rows.forEachIndexed { row, label ->
+                    val center = chartPx + labelPx + rowPx * (row + 0.5f)
+                    drawAxisLabel(measurer, label, axisStyle, center)
+                }
+            }
+            Column(Modifier.weight(1f).horizontalScroll(scroll)) {
+                Canvas(
+                    modifier = Modifier
+                        .width(plotWidth)
+                        .height(totalHeight)
+                        .semantics { contentDescription = description },
+                ) {
+                    val chartPx = ChartHeight.toPx()
+                    val labelPx = DayLabelHeight.toPx()
+                    val rowPx = MarkerRowHeight.toPx()
+                    val slot = size.width / cycle.days.size
+                    val inset = 12.dp.toPx()
+                    fun x(day: Int) = slot * (day - 0.5f)
+                    fun y(value: Double) = yOnChart(value, low, high, chartPx, inset)
+
+                    cycle.firstHighMeasurementDay?.let { day ->
+                        drawRect(fhmColor, Offset(slot * (day - 1), 0f), Size(slot, size.height))
+                    }
+                    cycle.peakDay?.let { day ->
+                        drawRect(peakColor, Offset(slot * (day - 1), 0f), Size(slot, size.height))
+                    }
+                    val coverline = cycle.coverline
+                    if (temps.isEmpty()) {
+                        val message = measurer.measure("No temperatures this cycle", axisStyle)
+                        drawText(
+                            message,
+                            topLeft = Offset((size.width - message.size.width) / 2f, (chartPx - message.size.height) / 2f),
+                        )
+                    } else {
+                        ticks.forEach { tick ->
+                            val onCover = coverline != null && abs(tick - coverline) < 0.03
+                            if (!onCover) {
+                                drawLine(gridColor, Offset(0f, y(tick)), Offset(size.width, y(tick)), 1.dp.toPx())
+                            }
+                        }
+                        drawLine(gridColor, Offset(0f, chartPx), Offset(size.width, chartPx), 1.dp.toPx())
+                        coverline?.let { cover ->
+                            drawLine(
+                                color = coverColor,
+                                start = Offset(0f, y(cover)),
+                                end = Offset(size.width, y(cover)),
+                                strokeWidth = 1.5.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())),
+                            )
+                        }
+                        val dot = 4.dp.toPx()
+                        NfpChartData.validTemperatureRuns(cycle.days).forEach { run ->
+                            for (i in 1 until run.size) {
+                                val a = run[i - 1]
+                                val b = run[i]
+                                drawLine(
+                                    lineColor,
+                                    Offset(x(a.cycleDay), y(a.temperature!!)),
+                                    Offset(x(b.cycleDay), y(b.temperature!!)),
+                                    2.5.dp.toPx(),
+                                    StrokeCap.Round,
+                                )
+                            }
+                            run.forEach { day ->
+                                drawCircle(lineColor, dot, Offset(x(day.cycleDay), y(day.temperature!!)))
+                            }
+                        }
+                        cycle.days.forEach { day ->
+                            val temp = day.temperature
+                            if (temp != null && day.temperatureExcluded) {
+                                val center = Offset(x(day.cycleDay), y(temp))
+                                drawCircle(plotBackground, dot, center)
+                                drawCircle(excludedColor, dot, center, style = Stroke(2.dp.toPx()))
+                            }
+                        }
+                    }
+
+                    val showEveryDay = slot >= 28.dp.toPx()
+                    cycle.days.forEach { day ->
+                        val show = showEveryDay || day.cycleDay == 1 || day.cycleDay == cycle.dayCount || day.cycleDay % 5 == 0
+                        if (!show) return@forEach
+                        val layout = measurer.measure(day.cycleDay.toString(), axisStyle)
+                        drawText(
+                            layout,
+                            topLeft = Offset(
+                                x(day.cycleDay) - layout.size.width / 2f,
+                                chartPx + (labelPx - layout.size.height) / 2f,
+                            ),
+                        )
+                    }
+
+                    cycle.days.forEach { day ->
+                        val cx = x(day.cycleDay)
+                        day.bleeding?.let { bleeding ->
+                            val barW = (slot * 0.42f).coerceIn(3.dp.toPx(), 8.dp.toPx())
+                            val fraction = when (bleeding) {
+                                BleedingIntensity.SPOTTING -> 0.35f
+                                BleedingIntensity.LIGHT -> 0.55f
+                                BleedingIntensity.MEDIUM -> 0.78f
+                                BleedingIntensity.HEAVY -> 1f
+                            }
+                            val barH = (rowPx - 2.dp.toPx()) * fraction
+                            val top = chartPx + labelPx + rowPx - barH - 1.dp.toPx()
+                            drawRoundRect(
+                                color = lineColor.copy(alpha = 0.45f + 0.18f * bleeding.ordinal),
+                                topLeft = Offset(cx - barW / 2f, top),
+                                size = Size(barW, barH),
+                                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                            )
+                        }
+                        val score = signScore(day)
+                        if (score > 0) {
+                            val cy = chartPx + labelPx + rowPx * 1.5f
+                            val radius = if (score >= 3) 5.dp.toPx() else 3.5.dp.toPx()
+                            if (score == 1) {
+                                drawCircle(infertileColor, radius, Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
+                            } else {
+                                drawCircle(fertileColor.copy(alpha = if (score == 2) 0.7f else 1f), radius, Offset(cx, cy))
+                            }
+                        }
+                        if (day.ovulationTest == TestResult.POSITIVE) {
+                            val cy = chartPx + labelPx + rowPx * 2.5f
+                            val arm = 3.5.dp.toPx()
+                            drawLine(lhColor, Offset(cx - arm, cy), Offset(cx + arm, cy), 1.5.dp.toPx(), StrokeCap.Round)
+                            drawLine(lhColor, Offset(cx, cy - arm), Offset(cx, cy + arm), 1.5.dp.toPx(), StrokeCap.Round)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun chartRows(cycle: NfpChartCycle): List<String> = buildList {
+    add("Bleed")
+    add(
+        when {
+            cycle.days.any { it.mucus != null } -> "Mucus"
+            cycle.days.any { it.cervix?.isEmpty() == false } -> "Cervix"
+            else -> "Mucus"
+        },
+    )
+    if (cycle.days.any { it.ovulationTest == TestResult.POSITIVE }) add("LH")
+}
+
+/** 0 nothing logged, 1 infertile sign, 2 fertile, 3 peak-quality mucus or an open or soft cervix. */
+private fun signScore(day: NfpChartDay): Int {
+    val mucus = when (day.mucus?.nfpValue) {
+        null -> 0
+        in 0..1 -> 1
+        2 -> 2
+        else -> 3
+    }
+    val cervix = day.cervix
+    val cervixScore = when {
+        cervix == null || cervix.isEmpty() -> 0
+        (cervix.opening != null && cervix.opening != CervixOpening.CLOSED) ||
+            (cervix.firmness != null && cervix.firmness != CervixFirmness.FIRM) -> 3
+        else -> 1
+    }
+    return maxOf(mucus, cervixScore)
+}
+
+private fun DrawScope.drawAxisLabel(
+    measurer: TextMeasurer,
+    text: String,
+    style: TextStyle,
+    centerY: Float,
+) {
+    val layout = measurer.measure(text, style)
+    val x = (size.width - layout.size.width - 4.dp.toPx()).coerceAtLeast(0f)
+    drawText(layout, topLeft = Offset(x, centerY - layout.size.height / 2f))
+}
+
+private fun yOnChart(value: Double, low: Double, high: Double, chartPx: Float, inset: Float): Float {
+    val span = (high - low).takeIf { it > 0.001 } ?: 1.0
+    val h = (chartPx - 2 * inset).coerceAtLeast(1f)
+    return inset + (h * (1 - (value - low) / span)).toFloat()
+}
+
+private fun temperatureBounds(values: List<Double>, coverline: Double?): Pair<Double, Double> {
+    if (values.isEmpty() && coverline == null) return 36.2 to 37.0
+    val all = if (coverline == null) values else values + coverline
+    val minV = all.min()
+    val maxV = all.max()
+    val pad = ((maxV - minV) * 0.15).coerceAtLeast(0.1)
+    var low = floorTenth(minV - pad)
+    var high = ceilTenth(maxV + pad)
+    if (high - low < 0.4) {
+        val mid = (minV + maxV) / 2.0
+        low = floorTenth(mid - 0.2)
+        high = ceilTenth(mid + 0.2)
+    }
+    if (high <= low) high = low + 0.4
+    return low to high
+}
+
+private fun floorTenth(value: Double) = floor(value * 10 + 1e-6) / 10.0
+
+private fun ceilTenth(value: Double) = ceil(value * 10 - 1e-6) / 10.0
+
+private fun temperatureTicks(low: Double, high: Double): List<Double> {
+    val span = high - low
+    val step = when {
+        span <= 0.55 -> 0.1
+        span <= 1.2 -> 0.2
+        else -> 0.5
+    }
+    val first = ceil(low / step - 1e-9).toInt()
+    val last = floor(high / step + 1e-9).toInt()
+    if (first > last) return listOf(low, high)
+    return (first..last).map { (it * step * 100).roundToInt() / 100.0 }
+}
+
+private fun formatTemp(value: Double): String {
+    val hundredths = (value * 100).roundToInt()
+    val pattern = if (hundredths % 10 == 0) "%.1f" else "%.2f"
+    return pattern.format(Locale.getDefault(), value)
+}
+
+private fun describeChart(cycle: NfpChartCycle): String {
+    val started = cycle.start.format(spokenDate)
+    val temps = cycle.days.mapNotNull { it.temperature }
+    if (temps.isEmpty()) {
+        return "Cycle starting $started, ${cycle.dayCount} days. No waking temperatures logged."
+    }
+    val low = temps.min()
+    val high = temps.max()
+    val range = if (low == high) "${formatTemp(low)} °C" else "from ${formatTemp(low)} to ${formatTemp(high)} °C"
+    val excluded = cycle.days.count { it.temperatureExcluded }
+    val excludedText = when (excluded) {
+        0 -> ""
+        1 -> " 1 temperature excluded."
+        else -> " $excluded temperatures excluded."
+    }
+    val coverline = cycle.coverline
+    val firstHigh = cycle.firstHighMeasurementDay
+    val peak = cycle.peakDay
+    val shift = if (coverline != null) {
+        buildString {
+            append("Temperature shift detected, coverline ${formatTemp(coverline)} °C.")
+            firstHigh?.let { append(" First high measurement on cycle day $it.") }
+            peak?.let { append(" Peak day is cycle day $it.") }
+        }
+    } else {
+        "No temperature shift detected."
+    }
+    return "Cycle starting $started, ${cycle.dayCount} days. Waking temperature $range.$excludedText $shift"
+}

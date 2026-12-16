@@ -4,11 +4,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.fertility.FertilitySigns
+import com.solene.app.data.fertility.NfpChartCycle
+import com.solene.app.data.fertility.NfpChartData
+import com.solene.app.data.fertility.SecondarySymptom
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.SymptomPattern
 import com.solene.app.data.insights.findSymptomPatterns
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.PredictionBacktest
+import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -34,6 +39,8 @@ data class StatsUiState(
     val cycleChanges: List<String> = emptyList(),
     /** Over all history, whatever the time range; null hides the card (pregnancy mode). */
     val patterns: List<SymptomPattern>? = null,
+    /** Null in pregnancy, or when no cycle has a waking temperature. */
+    val nfpCycles: List<NfpChartCycle>? = null,
     val selectedTimeRange: TimeRange = TimeRange.ALL_TIME,
     val isLoading: Boolean = false,
 )
@@ -82,9 +89,21 @@ class StatsViewModel @Inject constructor(
             backtest = cycleRepository.getPredictionBacktest(),
             cycleChanges = cycleChanges(),
             patterns = symptomPatterns(),
+            nfpCycles = nfpCycles(loggedDays, starts, today),
             selectedTimeRange = range,
             isLoading = false,
         )
+    }
+
+    private fun nfpCycles(
+        loggedDays: List<CycleDay>,
+        starts: List<LocalDate>,
+        today: LocalDate,
+    ): List<NfpChartCycle>? {
+        if (cycleRepository.getActivePregnancy() != null) return null
+        val secondary = FertilitySigns.fromSetting(profile.nfpMethod).secondary ?: SecondarySymptom.MUCUS
+        val charts = NfpChartData.cycles(loggedDays, starts, today, secondary)
+        return charts.takeIf { list -> list.any { cycle -> cycle.days.any { it.temperature != null } } }
     }
 
     private fun symptomPatterns(): List<SymptomPattern>? {
