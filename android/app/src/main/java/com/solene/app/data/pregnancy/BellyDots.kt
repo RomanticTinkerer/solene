@@ -42,55 +42,59 @@ object BellyDots {
     private const val EDGE_FADE_RINGS = 7
     private const val ARC_SAMPLES = 160
     private const val PROFILE_SAMPLES = 160
-    private const val ROW_BLEND = 0.85f
+    private const val ROW_BLEND = 0.78f
+    private const val ROW_Z_WEIGHT = 0.32f
 
     // The bump sits low and forward, growing mostly forward and gently down across the weeks.
-    // Its vertical profile fuses into the front torso with smoothMax, then sweeps smoothly around
-    // the flanks so the back stays round and nothing creases or folds.
-    private const val DOME_Y = -0.145f
-    private const val DOME_SAG = 0.032f
-    private const val DOME_Z = -0.14f
-    private const val DOME_RY_UP_START = 0.21f
-    private const val DOME_RY_UP_END = 0.365f
-    private const val DOME_RY_DOWN_START = 0.175f
-    private const val DOME_RY_DOWN_END = 0.275f
-    private const val DOME_RZ_START = 0.302f
-    private const val DOME_RZ_END = 0.600f
-    private const val DOME_BLEND = 0.135f
+    // Its vertical profile is an ellipse up to DOME_TANGENT_U and continues along its tangent so
+    // smoothMax forms soft concave fillets at both the under-bust and the pubic crease.
+    private const val DOME_Y = -0.125f
+    private const val DOME_SAG = 0.025f
+    private const val DOME_Z_START = -0.04f
+    private const val DOME_Z_END = 0.025f
+    private const val DOME_RY_UP_START = 0.170f
+    private const val DOME_RY_UP_END = 0.245f
+    private const val DOME_RY_DOWN_START = 0.165f
+    private const val DOME_RY_DOWN_END = 0.250f
+    private const val DOME_RZ_START = 0.220f
+    private const val DOME_RZ_END = 0.410f
+    private const val DOME_TANGENT_U = 0.82f
+    private const val DOME_BLEND_UP = 0.155f
+    private const val DOME_BLEND_DOWN = 0.092f
 
-    // Smooth-ReLU angular sweep: zero at the back, rounding across the flanks, convex in front.
-    private const val BUMP_ANG_EPS = 0.24f
-    private const val BUMP_ANG_POWER = 1.32f
-    private const val BUMP_TOP_NARROW = 0.45f
-    private const val FLANK_WIDEN = 0.085f
+    // Smooth-ReLU angular sweep broadened into a round circular front arc.
+    private const val BUMP_ANG_EPS = 0.22f
+    private const val BUMP_BROADEN = 0.25f
+    private const val BUMP_TOP_NARROW = 0.05f
+    private const val FLANK_WIDEN = 0.052f
     private const val LUMBAR_SHIFT = 0.014f
 
     private val POS_MIN = 0.5f * (-1f + hypot(-1f, BUMP_ANG_EPS))
     private val POS_MAX = 0.5f * (1f + hypot(1f, BUMP_ANG_EPS))
 
-    // Bust: one soft, rounded dome per side on the upper chest, gently blended with no seams.
+    // Bust: one soft, rounded dome per side sitting above the belly's reach so it stays steady.
     private const val BUST_X = 0.132f
-    private const val BUST_Y = 0.210f
+    private const val BUST_Y = 0.242f
     private const val BUST_Z = -0.075f
-    private const val BUST_RX = 0.160f
-    private const val BUST_RY_UP = 0.215f
-    private const val BUST_RY_DOWN = 0.125f
+    private const val BUST_RX = 0.156f
+    private const val BUST_RY_UP = 0.196f
+    private const val BUST_RY_DOWN = 0.118f
     private const val BUST_RZ = 0.308f
-    private const val BUST_BLEND = 0.120f
+    private const val BUST_BLEND = 0.118f
 
     // Torso silhouette from lower pelvis (0, pubic level) to just above the bust (1):
     // t, half width, front z, back z. The front and back z values encode the spine's S-curve:
     // upper back curves out, small of the back curves in, upper hips curve out below.
     private val profile = arrayOf(
-        floatArrayOf(0.00f, 0.340f, 0.132f, -0.212f),
-        floatArrayOf(0.10f, 0.360f, 0.172f, -0.228f),
-        floatArrayOf(0.22f, 0.338f, 0.186f, -0.198f),
-        floatArrayOf(0.36f, 0.288f, 0.180f, -0.168f),
+        floatArrayOf(0.00f, 0.324f, 0.130f, -0.208f),
+        floatArrayOf(0.11f, 0.354f, 0.165f, -0.226f),
+        floatArrayOf(0.23f, 0.334f, 0.180f, -0.198f),
+        floatArrayOf(0.36f, 0.288f, 0.178f, -0.168f),
         floatArrayOf(0.49f, 0.272f, 0.175f, -0.178f),
-        floatArrayOf(0.62f, 0.295f, 0.182f, -0.204f),
-        floatArrayOf(0.76f, 0.310f, 0.180f, -0.220f),
-        floatArrayOf(0.89f, 0.304f, 0.158f, -0.212f),
-        floatArrayOf(1.00f, 0.292f, 0.132f, -0.192f),
+        floatArrayOf(0.62f, 0.294f, 0.180f, -0.204f),
+        floatArrayOf(0.76f, 0.308f, 0.178f, -0.220f),
+        floatArrayOf(0.89f, 0.302f, 0.158f, -0.212f),
+        floatArrayOf(1.00f, 0.290f, 0.132f, -0.192f),
     )
 
     fun weekT(week: Float): Float = ((week - MIN_WEEK) / (MAX_WEEK - MIN_WEEK)).coerceIn(0f, 1f)
@@ -148,11 +152,12 @@ object BellyDots {
         val widthScale = bodyScale * params.frame.widthScale
         val g = growth(week)
         val cy = (DOME_Y - DOME_SAG * g * g) * heightScale
+        val cz = lerp(DOME_Z_START, DOME_Z_END, g) * bodyScale
         val ryUp = lerp(DOME_RY_UP_START, DOME_RY_UP_END, g) * heightScale
         val ryDown = lerp(DOME_RY_DOWN_START, DOME_RY_DOWN_END, g) * heightScale
         val rz = lerp(DOME_RZ_START, DOME_RZ_END, g) * bodyScale
-        val cz = DOME_Z * bodyScale
-        val blend = DOME_BLEND * bodyScale
+        val blendUp = DOME_BLEND_UP * bodyScale
+        val blendDown = DOME_BLEND_DOWN * bodyScale
         val minY = MIN_Y * heightScale
         val maxY = MAX_Y * heightScale
         val hit = FloatArray(2)
@@ -180,18 +185,19 @@ object BellyDots {
             val c = cos(angle)
 
             val dy = (y - cy) / (if (y >= cy) ryUp else ryDown)
-            val qy = 1f - dy * dy
-            val domeFront = if (qy > 0f) cz + rz * sqrt(qy) else cz
+            val domeFront = cz + rz * softEllipse(dy, DOME_TANGENT_U)
+            val blend = lerp(blendDown, blendUp, smoothstep((dy + 0.5f) / 1f))
             val bump = max(smoothMax(frontZ, domeFront, blend) - frontZ, 0f)
 
-            val widenY = exp(-0.85f * dy * dy)
-            val widenMask = smoothstep((s + 0.5f) / 1f)
-            val x = halfWidth * widthScale * (1f + g * FLANK_WIDEN * widenY * widenMask) * c
+            val waistDelta = (t - 0.38f) / 0.16f
+            val waistBell = exp(-waistDelta * waistDelta)
+            val widenMask = smoothstep((s + 0.45f) / 0.95f)
+            val x = halfWidth * widthScale * (1f + g * FLANK_WIDEN * waistBell * widenMask) * c
             val base = centerZ + halfDepth * s
 
             val above = max(dy, 0f)
-            val angPower = BUMP_ANG_POWER + BUMP_TOP_NARROW * above * above
             val fw = frontWave(s)
+            val angPower = 1f + BUMP_TOP_NARROW * above * above
             var z = base + bump * (if (fw > 0f) fw.pow(angPower) else 0f)
 
             val bustMask = smoothstep((s - 0.05f) / 0.55f)
@@ -205,15 +211,15 @@ object BellyDots {
 
         fun profileY(j: Int) = (MIN_Y + (MAX_Y - MIN_Y) * j / PROFILE_SAMPLES) * heightScale
 
-        // Re-space front rows by arc length down the front centre line so the growing bump keeps
-        // even vertical dot spacing without bunching rings under the bust.
+        // Re-space front rows softly along the front centre line so slopes stay filled without
+        // bunching dots into a horizontal band under the bust.
         val profileLength = FloatArray(PROFILE_SAMPLES + 1)
         surface(HALF_PI, profileY(0))
         var previousZ = hit[1]
         for (j in 1..PROFILE_SAMPLES) {
             surface(HALF_PI, profileY(j))
             val z = hit[1]
-            profileLength[j] = profileLength[j - 1] + hypot(profileY(j) - profileY(j - 1), z - previousZ)
+            profileLength[j] = profileLength[j - 1] + hypot(profileY(j) - profileY(j - 1), ROW_Z_WEIGHT * (z - previousZ))
             previousZ = z
         }
 
@@ -265,7 +271,15 @@ object BellyDots {
 
     private fun frontWave(s: Float): Float {
         val v = 0.5f * (s + hypot(s, BUMP_ANG_EPS))
-        return ((v - POS_MIN) / (POS_MAX - POS_MIN)).coerceIn(0f, 1f)
+        val u = ((v - POS_MIN) / (POS_MAX - POS_MIN)).coerceIn(0f, 1f)
+        return u + BUMP_BROADEN * u * (1f - u * u)
+    }
+
+    /** Exact ellipse for |u| <= u0, continuing along its tangent past u0 for soft fillets. */
+    private fun softEllipse(u: Float, u0: Float): Float {
+        val a = abs(u)
+        val r0 = sqrt(1f - u0 * u0)
+        return if (a <= u0) sqrt(1f - a * a) else r0 - (u0 / r0) * (a - u0)
     }
 
     /** Index of the table segment holding [target], searching forward from [from]. */
