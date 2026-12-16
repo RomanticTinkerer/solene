@@ -85,13 +85,14 @@ private fun pregnancyLookahead(
         LookaheadDay(
             date = date,
             today = date == today,
-            // Week ticks up every 7 days after the day they shared.
-            nextWeek = sinceShared > 0 && sinceShared % 7 == 0L,
+            // Week already moved on currentWeek when today itself is a 7-day boundary.
+            // Only later days are "next week", and a future share date (negative gap) is not one.
+            nextWeek = date.isAfter(today) && sinceShared > 0 && sinceShared % 7 == 0L,
         )
     }
     return PartnerLookahead(
         days = days,
-        summary = pregnancySummary(today, days, currentWeek, trimester, weeksLeft),
+        summary = pregnancySummary(today, days, currentWeek, trimester),
         pregnancyWeek = currentWeek,
         trimester = trimester,
         weeksLeft = weeksLeft,
@@ -122,8 +123,8 @@ private fun cycleLookahead(
     return PartnerLookahead(days = days, summary = cycleSummary(today, days))
 }
 
-/** Inclusive fertile range, or null when it was not shared or cannot be read. */
-private fun fertileRange(snapshot: PartnerSnapshot): Pair<LocalDate, LocalDate>? {
+/** Inclusive fertile range, or null when it was not shared, reversed, or cannot be read. */
+internal fun fertileRange(snapshot: PartnerSnapshot): Pair<LocalDate, LocalDate>? {
     val raw = snapshot.fertile?.takeIf { it.size == 2 } ?: return null
     val start = runCatching { LocalDate.parse(raw[0]) }.getOrNull() ?: return null
     val end = runCatching { LocalDate.parse(raw[1]) }.getOrNull() ?: return null
@@ -155,7 +156,6 @@ private fun pregnancySummary(
     days: List<LookaheadDay>,
     week: Int,
     trimester: Int,
-    weeksLeft: Int,
 ): String {
     val fmt = dayFormat()
     val rolls = days.filter { it.nextWeek }
@@ -164,7 +164,7 @@ private fun pregnancySummary(
     } else {
         " Next pregnancy week on ${rolls.joinToString(" and ") { it.date.format(fmt) }}."
     }
-    return "Week $week, ${trimesterPhrase(trimester)}, ${weeksLeftNote(weeksLeft)}. Today is ${today.format(fmt)}.$next"
+    return "Week $week, ${trimesterPhrase(trimester)}, ${weeksLeftNote(week)}. Today is ${today.format(fmt)}.$next"
 }
 
 private fun trimesterPhrase(trimester: Int) = when (trimester) {
@@ -174,8 +174,14 @@ private fun trimesterPhrase(trimester: Int) = when (trimester) {
     else -> "trimester $trimester"
 }
 
-private fun weeksLeftNote(weeksLeft: Int) =
-    "about $weeksLeft ${if (weeksLeft == 1) "week" else "weeks"} left"
+private fun weeksLeftNote(week: Int) = when {
+    week > 40 -> "past the due week"
+    week == 40 -> "due this week"
+    else -> {
+        val left = (40 - week).coerceAtLeast(0)
+        "about $left ${if (left == 1) "week" else "weeks"} left"
+    }
+}
 
 /** Compact two-week strip of upcoming shared dates. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -192,7 +198,7 @@ fun PartnerLookaheadCard(lookahead: PartnerLookahead, modifier: Modifier = Modif
         val left = lookahead.weeksLeft
         if (week != null && trimester != null && left != null) {
             Text(
-                text = "${trimesterPhrase(trimester).replaceFirstChar { it.uppercaseChar() }}, ${weeksLeftNote(left)}.",
+                text = "${trimesterPhrase(trimester).replaceFirstChar { it.uppercaseChar() }}, ${weeksLeftNote(week)}.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

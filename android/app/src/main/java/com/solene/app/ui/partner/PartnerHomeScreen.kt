@@ -96,7 +96,7 @@ private fun EmptyPartnerCard(paired: Boolean, name: String, onOpenPartner: () ->
 @Composable
 private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: LocalDate) {
     val asOf = snapshot.atTime().toLocalDate()
-    val daysAgo = ChronoUnit.DAYS.between(asOf, today).coerceAtLeast(0)
+    val daysAgo = partnerDaysSinceShare(asOf, today)
     val fmt = DateTimeFormatter.ofPattern("d MMM")
     val asOfText = asOf.format(fmt)
     ExpressiveCard(
@@ -106,9 +106,7 @@ private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: Loca
         overline = name,
         title = snapshot.week?.let { "Week ${it + daysAgo / 7} of pregnancy" } ?: "Cycle day ${snapshot.day + daysAgo}",
     ) {
-        snapshot.bleeding?.takeIf { it }?.let {
-            Line(if (daysAgo == 0L) "On their period today" else "Was on their period on $asOfText")
-        }
+        snapshot.bleeding?.takeIf { it }?.let { Line(partnerBleedingLine(asOf, today)) }
         snapshot.phase?.let { Line("Phase on $asOfText: ${phaseLabel(it)}") }
         snapshot.period?.let { raw ->
             val period = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return@let
@@ -122,17 +120,12 @@ private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: Loca
                 },
             )
         }
-        snapshot.fertile?.takeIf { it.size == 2 }?.let { (start, end) ->
-            runCatching { "Fertile window ${LocalDate.parse(start).format(fmt)} to ${LocalDate.parse(end).format(fmt)}" }
-                .getOrNull()?.let { Line(it) }
+        fertileRange(snapshot)?.let { (start, end) ->
+            Line("Fertile window ${start.format(fmt)} to ${end.format(fmt)}")
         }
         snapshot.symptoms?.takeIf { it.isNotEmpty() }?.let { Line("Logged on $asOfText: ${it.joinToString(", ")}") }
         Text(
-            text = "As of $asOfText, " + when (daysAgo) {
-                0L -> "today"
-                1L -> "1 day ago"
-                else -> "$daysAgo days ago"
-            },
+            text = partnerAsOfCaption(asOf, today),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 4.dp),
@@ -142,8 +135,10 @@ private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: Loca
 
 /** Tips from the snapshot moved on to [today]. Bleeding and symptoms only count on the day they were shared. */
 private fun tipsFor(snapshot: PartnerSnapshot, today: LocalDate): List<PartnerTip> {
-    val daysAgo = ChronoUnit.DAYS.between(snapshot.atTime().toLocalDate(), today).coerceAtLeast(0)
-    val sameDay = daysAgo == 0L
+    val asOf = snapshot.atTime().toLocalDate()
+    val daysAgo = partnerDaysSinceShare(asOf, today)
+    // A share dated ahead of this phone is clock skew, not "today".
+    val sameDay = asOf == today
     return partnerTips(
         onPeriod = sameDay && snapshot.bleeding == true,
         cycleDay = (snapshot.day + daysAgo).toInt(),
@@ -164,4 +159,29 @@ private fun phaseLabel(phase: Int) = when (phase) {
     1 -> "early cycle, before the fertile days"
     2 -> "fertile days"
     else -> "after ovulation"
+}
+
+/** How far the share has moved on, or 0 when this phone's clock is behind the tracker. */
+internal fun partnerDaysSinceShare(asOf: LocalDate, today: LocalDate): Long =
+    ChronoUnit.DAYS.between(asOf, today).coerceAtLeast(0)
+
+internal fun partnerAsOfCaption(asOf: LocalDate, today: LocalDate): String {
+    val days = ChronoUnit.DAYS.between(asOf, today)
+    val date = asOf.format(DateTimeFormatter.ofPattern("d MMM"))
+    return when {
+        days > 1 -> "As of $date, $days days ago"
+        days == 1L -> "As of $date, 1 day ago"
+        days == 0L -> "As of $date, today"
+        days == -1L -> "As of $date, 1 day ahead of this phone"
+        else -> "As of $date, ${-days} days ahead of this phone"
+    }
+}
+
+internal fun partnerBleedingLine(asOf: LocalDate, today: LocalDate): String {
+    val date = asOf.format(DateTimeFormatter.ofPattern("d MMM"))
+    return when {
+        asOf == today -> "On their period today"
+        asOf.isAfter(today) -> "On their period on $date"
+        else -> "Was on their period on $date"
+    }
 }
