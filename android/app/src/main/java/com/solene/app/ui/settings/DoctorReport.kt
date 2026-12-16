@@ -51,16 +51,22 @@ fun buildDoctorReport(
     kickSessions: List<KickSession> = emptyList(),
     contractionSessions: List<ContractionSession> = emptyList(),
 ): List<ReportLine> {
+    fun inRange(date: LocalDate) = !date.isBefore(from) && !date.isAfter(today)
+    val rangeDays = days.filter { inRange(it.date) }.sortedBy { it.date }
+    val pregnancy = pregnancyLines(pregnancies, from, today)
+    val extra = pregnancy +
+        kickLines(kickSessions, from, today) +
+        contractionLines(contractionSessions, from, today)
+    val title = when {
+        extra.isEmpty() -> "Cycle report"
+        rangeDays.isEmpty() -> "Pregnancy report"
+        else -> "Pregnancy and cycle report"
+    }
     val lines = mutableListOf<ReportLine>(
-        ReportLine.Title("Cycle report"),
+        ReportLine.Title(title),
         ReportLine.Text("${from.format(reportDate)} to ${today.format(reportDate)}"),
         ReportLine.Text("Generated ${today.format(reportDate)}"),
     )
-    fun inRange(date: LocalDate) = !date.isBefore(from) && !date.isAfter(today)
-    val rangeDays = days.filter { inRange(it.date) }.sortedBy { it.date }
-    val extra = pregnancyLines(pregnancies, from, today) +
-        kickLines(kickSessions, from, today) +
-        contractionLines(contractionSessions, from, today)
     if (rangeDays.isEmpty()) {
         return if (extra.isEmpty()) lines + ReportLine.Text(NO_DAYS_IN_RANGE) else lines + extra
     }
@@ -143,9 +149,14 @@ private fun pregnancyLines(pregnancies: List<PregnancyRecord>, from: LocalDate, 
     active.forEach { record ->
         val due = PregnancyDates.parseDate(record.dueDate)
         val lmp = PregnancyDates.parseDate(record.lastPeriodDate)
-        due?.let { PregnancyDates.gestationalAge(it, today)?.format() }?.let { lines += ReportLine.Text(it) }
-        due?.let { lines += ReportLine.Text("Estimated due date: ${it.format(reportDate)}") }
+        val before = lines.size
+        if (due != null) {
+            val age = PregnancyDates.gestationalAge(due, today)?.format() ?: "Before week 0"
+            lines += ReportLine.Text(age)
+            lines += ReportLine.Text("Estimated due date: ${due.format(reportDate)}")
+        }
         lmp?.let { lines += ReportLine.Text("Last period start: ${it.format(reportDate)}") }
+        if (lines.size == before) lines += ReportLine.Text("Pregnancy dates could not be read")
     }
     ended.sortedByDescending { it.endedDate.orEmpty() }.forEach { record ->
         val lmp = PregnancyDates.parseDate(record.lastPeriodDate)?.format(reportDate) ?: record.lastPeriodDate
@@ -158,9 +169,11 @@ private fun pregnancyLines(pregnancies: List<PregnancyRecord>, from: LocalDate, 
 
 private fun pregnancyOverlaps(record: PregnancyRecord, from: LocalDate, today: LocalDate): Boolean {
     if (record.isActive) return true
-    val start = PregnancyDates.parseDate(record.lastPeriodDate) ?: return false
     val end = PregnancyDates.parseDate(record.endedDate) ?: return false
-    return !end.isBefore(from) && !start.isAfter(today)
+    if (end.isBefore(from)) return false
+    val start = PregnancyDates.parseDate(record.lastPeriodDate)
+    // A broken last-period string still overlaps when the end date does.
+    return start == null || !start.isAfter(today)
 }
 
 private fun outcomeLabel(outcome: String?): String? = when (outcome) {
@@ -177,10 +190,7 @@ private fun kickLines(sessions: List<KickSession>, from: LocalDate, today: Local
         .map { session ->
             val date = sessionDate(session.startedAtEpochMs).format(reportDate)
             val noun = if (session.count == 1) "movement" else "movements"
-            val duration = ContractionStats.formatDurationWords(
-                KickSessions.sessionDurationMs(session, session.startedAtEpochMs),
-            )
-            ReportLine.Text("$date: ${session.count} $noun, $duration")
+            ReportLine.Text("$date: ${session.count} $noun${kickDurationSuffix(session)}")
         }
     if (lines.isEmpty()) return emptyList()
     return listOf(ReportLine.Heading("Kick counter")) + lines
@@ -195,12 +205,24 @@ private fun contractionLines(sessions: List<ContractionSession>, from: LocalDate
     return listOf(ReportLine.Heading("Contractions")) + lines
 }
 
+/** Omit a duration when the end stamp is missing or earlier than the start. 0ms is a real duration. */
+private fun kickDurationSuffix(session: KickSession): String {
+    val end = session.endedAtEpochMs ?: return ""
+    if (end < session.startedAtEpochMs) return ""
+    return ", ${ContractionStats.formatDurationWords(end - session.startedAtEpochMs)}"
+}
+
 private fun contractionSummary(session: ContractionSession): String {
     val date = sessionDate(session.startedAtEpochMs).format(reportDate)
-    val count = session.entries.size
+    val completed = session.entries.filter { it.endEpochMs != null }
+    if (completed.isEmpty()) return "$date: timer still open"
+    val count = completed.size
     val noun = if (count == 1) "contraction" else "contractions"
-    val summaries = ContractionStats.summarizeEntries(session.entries)
-    val duration = summaries.mapNotNull { it.durationMs }.averageRounded()
+    val summaries = ContractionStats.summarizeEntries(completed)
+    val duration = summaries.mapNotNull { summary ->
+        val end = summary.entry.endEpochMs ?: return@mapNotNull null
+        if (end < summary.entry.startEpochMs) null else summary.durationMs
+    }.averageRounded()
     val interval = summaries.mapNotNull { it.intervalFromPreviousMs }.averageRounded()
     return listOfNotNull(
         "$date: $count $noun",

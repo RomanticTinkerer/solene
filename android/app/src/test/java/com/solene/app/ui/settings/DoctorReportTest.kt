@@ -190,6 +190,7 @@ class DoctorReportTest {
         )
         val text = texts(lines)
 
+        assertEquals(ReportLine.Title("Pregnancy and cycle report"), lines.first())
         assertTrue(ReportLine.Heading("Pregnancy") in lines)
         assertTrue("Week 38, day 0" in text)
         assertTrue("Estimated due date: Dec 15, 2026" in text)
@@ -223,6 +224,7 @@ class DoctorReportTest {
         )
         val text = texts(lines)
 
+        assertEquals(ReportLine.Title("Pregnancy report"), lines.first())
         assertFalse(NO_DAYS_IN_RANGE in text)
         assertFalse(lines.any { it == ReportLine.Heading("Summary") })
         assertEquals(
@@ -304,5 +306,218 @@ class DoctorReportTest {
         assertEquals("ab...", fitPdfText("abcdef", 5))
         assertEquals("...", fitPdfText("abcdef", 2))
         assertEquals("...", fitPdfText("abcdef", 0))
+    }
+
+    @Test
+    fun fitPdfTextKeepsRealSummariesAndEllipsizesALinePastThePage() {
+        val contraction = "Sep 20, 2026: 99 contractions, average duration 59m 59s, average interval 59m 59s"
+        val ended = "Last period start: Sep 20, 2026, ended Dec 1, 2026, Baby was born"
+        val title = "Pregnancy and cycle report"
+        // Body text is 10pt on a 499pt content width, about 90 characters. These built-in lines are shorter.
+        assertTrue(contraction.length < 90)
+        assertEquals(contraction, fitPdfText(contraction, 90))
+        assertEquals(ended, fitPdfText(ended, 90))
+        assertEquals(title, fitPdfText(title, 40))
+        val huge = ended + ", " + "custom outcome ".repeat(20)
+        val fitted = fitPdfText(huge, 90)
+        assertEquals(90, fitted.length)
+        assertTrue(fitted.endsWith("..."))
+    }
+
+    @Test
+    fun pregnancyEdgesCoverBadDatesOverlapAndBeforeWeekZero() {
+        val activeDue = PregnancyDates.dueDateFromLastPeriod(LocalDate.of(2026, 10, 1))
+        val active = PregnancyRecord("active", "2026-10-01", activeDue.toString())
+        val spanned = PregnancyRecord(
+            "span",
+            "2026-06-01",
+            "2027-03-08",
+            endedDate = "2026-10-15",
+            outcome = Postpartum.BIRTH,
+        )
+        val outside = PregnancyRecord(
+            "old",
+            "2025-01-01",
+            "2025-10-08",
+            endedDate = "2026-08-01",
+            outcome = "should-stay-out",
+        )
+        val unreadable = PregnancyRecord("bad", "not-a-date", "also-nope")
+        val badLastPeriod = PregnancyRecord(
+            "bad-lmp",
+            "not-a-date",
+            "2027-01-01",
+            endedDate = "2026-10-20",
+            outcome = Postpartum.LOSS,
+        )
+        val badEnd = PregnancyRecord("bad-end", "2026-09-01", "2027-06-08", endedDate = "nope")
+        val beforeWeek0 = PregnancyRecord("early", today.plusDays(10).toString(), today.plusDays(300).toString())
+        val pregnancies = listOf(active, spanned, outside, unreadable, badLastPeriod, badEnd, beforeWeek0)
+
+        val lines = buildDoctorReport(
+            days = listOf(CycleDay(today, moods = listOf(Mood.CALM))),
+            cycles = emptyList(),
+            from = from,
+            today = today,
+            nextPeriod = null,
+            pregnancies = pregnancies,
+        )
+        val text = texts(lines)
+        assertEquals(ReportLine.Title("Pregnancy and cycle report"), lines.first())
+        assertTrue(PregnancyDates.gestationalAge(activeDue, today)!!.format() in text)
+        assertTrue("Before week 0" in text)
+        assertTrue("Pregnancy dates could not be read" in text)
+        assertEquals(
+            listOf(
+                "Last period start: not-a-date, ended Oct 20, 2026, Pregnancy loss",
+                "Last period start: Jun 1, 2026, ended Oct 15, 2026, Baby was born",
+            ),
+            text.filter { it.contains(", ended ") },
+        )
+        assertFalse(text.any { it.contains("should-stay-out") || it.contains("nope") || it.contains("Aug 1, 2026") })
+
+        val pregnancyOnly = buildDoctorReport(
+            emptyList(),
+            emptyList(),
+            from,
+            today,
+            nextPeriod = null,
+            pregnancies = listOf(unreadable),
+        )
+        assertEquals(ReportLine.Title("Pregnancy report"), pregnancyOnly.first())
+        assertFalse(NO_DAYS_IN_RANGE in texts(pregnancyOnly))
+    }
+
+    @Test
+    fun kickCapKeepsLatestTwelveAndSkipsOpenOrCorruptDuration() {
+        val sessions = mutableListOf<KickSession>()
+        repeat(12) { i ->
+            val at = epoch(today.plusDays(1L + i))
+            sessions += KickSession("future$i", at, at + 60_000, count = 500 + i)
+        }
+        repeat(20) { i ->
+            val at = epoch(today.minusDays(i.toLong()))
+            val end = when (i) {
+                3 -> at - 5_000
+                4 -> at
+                else -> at + 60_000
+            }
+            val count = if (i == 2) 0 else 100 + i
+            sessions += KickSession("in$i", at, end, count = count)
+        }
+        val before = epoch(from.minusDays(1))
+        sessions += KickSession("before", before, before + 60_000, count = 77)
+        sessions += KickSession("open", epoch(today), endedAtEpochMs = null, count = 999)
+
+        val lines = buildDoctorReport(emptyList(), emptyList(), from, today, null, kickSessions = sessions)
+        val kicks = lines.dropWhile { it != ReportLine.Heading("Kick counter") }.drop(1)
+            .takeWhile { it !is ReportLine.Heading }
+            .map { (it as ReportLine.Text).text }
+
+        assertEquals(ReportLine.Title("Pregnancy report"), lines.first())
+        assertEquals(12, kicks.size)
+        assertEquals("Dec 1, 2026: 100 movements, 1m", kicks.first())
+        assertTrue("Nov 29, 2026: 0 movements, 1m" in kicks)
+        assertTrue("Nov 28, 2026: 103 movements" in kicks)
+        assertFalse(kicks.any { it.contains("103 movements,") })
+        assertTrue("Nov 27, 2026: 104 movements, 0s" in kicks)
+        assertTrue(kicks.any { it.contains("111 movements") })
+        assertFalse(kicks.any { it.contains("112 movements") || it.contains("77 movements") || it.contains("999") })
+        assertFalse(kicks.any { it.contains("500 movements") || it.contains("511 movements") })
+    }
+
+    @Test
+    fun kickSessionsOnTheRangeEndsAreIncluded() {
+        val kicks = listOf(
+            KickSession("from", epoch(from), epoch(from) + 1_000, count = 2),
+            KickSession("today", epoch(today), epoch(today) + 1_000, count = 3),
+            KickSession("after", epoch(today.plusDays(1)), epoch(today.plusDays(1)) + 1_000, count = 4),
+            KickSession("before", epoch(from.minusDays(1)), epoch(from.minusDays(1)) + 1_000, count = 5),
+        )
+        val text = texts(buildDoctorReport(emptyList(), emptyList(), from, today, null, kickSessions = kicks))
+        assertTrue("Sep 1, 2026: 2 movements, 1s" in text)
+        assertTrue("Dec 1, 2026: 3 movements, 1s" in text)
+        assertFalse(text.any { it.contains("4 movements") || it.contains("5 movements") })
+    }
+
+    @Test
+    fun contractionEdgesCoverOpenCorruptZeroIntervalAndMany() {
+        fun at(day: LocalDate) = epoch(day)
+        val openDay = LocalDate.of(2026, 11, 23)
+        val mixedDay = LocalDate.of(2026, 11, 24)
+        val corruptDay = LocalDate.of(2026, 11, 20)
+        val zeroDay = LocalDate.of(2026, 11, 21)
+        val reversedDay = LocalDate.of(2026, 11, 22)
+        val sessions = listOf(
+            ContractionSession("empty", at(openDay), emptyList()),
+            ContractionSession("open", at(openDay), listOf(ContractionEntry(at(openDay), null))),
+            ContractionSession(
+                "mixed",
+                at(mixedDay),
+                listOf(
+                    ContractionEntry(at(mixedDay), at(mixedDay) + 30_000),
+                    ContractionEntry(at(mixedDay) + 60_000, null),
+                ),
+            ),
+            ContractionSession(
+                "corrupt",
+                at(corruptDay),
+                listOf(
+                    ContractionEntry(at(corruptDay), at(corruptDay) + 45_000),
+                    ContractionEntry(at(corruptDay) + 60_000, at(corruptDay) + 50_000),
+                ),
+            ),
+            ContractionSession(
+                "zero",
+                at(zeroDay),
+                listOf(
+                    ContractionEntry(at(zeroDay), at(zeroDay) + 30_000),
+                    ContractionEntry(at(zeroDay), at(zeroDay) + 40_000),
+                ),
+            ),
+            ContractionSession(
+                "reversed",
+                at(reversedDay),
+                listOf(
+                    ContractionEntry(at(reversedDay) + 100_000, at(reversedDay) + 110_000),
+                    ContractionEntry(at(reversedDay), at(reversedDay) + 10_000),
+                ),
+            ),
+            ContractionSession("from", at(from), listOf(ContractionEntry(at(from), at(from) + 25_000))),
+            ContractionSession("today", at(today), listOf(ContractionEntry(at(today), at(today) + 15_000))),
+            ContractionSession(
+                "outside",
+                at(from.minusDays(1)),
+                listOf(ContractionEntry(at(from.minusDays(1)), at(from.minusDays(1)) + 10_000)),
+            ),
+        ) + (0 until 15).map { i ->
+            val day = LocalDate.of(2026, 11, 15).minusDays(i.toLong())
+            ContractionSession("m$i", at(day), listOf(ContractionEntry(at(day), at(day) + 20_000)))
+        }
+
+        val lines = buildDoctorReport(
+            emptyList(),
+            emptyList(),
+            from,
+            today,
+            null,
+            contractionSessions = sessions,
+        )
+        val section = lines.dropWhile { it != ReportLine.Heading("Contractions") }.drop(1)
+            .takeWhile { it !is ReportLine.Heading }
+            .map { (it as ReportLine.Text).text }
+
+        assertEquals(22, section.size)
+        assertEquals("Dec 1, 2026: 1 contraction, average duration 15s", section.first())
+        assertEquals("Sep 1, 2026: 1 contraction, average duration 25s", section.last())
+        assertTrue("Nov 23, 2026: timer still open" in section)
+        assertTrue("Nov 24, 2026: 1 contraction, average duration 30s" in section)
+        assertFalse(section.any { it.startsWith("Nov 24, 2026:") && it.contains("interval") })
+        assertTrue("Nov 20, 2026: 2 contractions, average duration 45s, average interval 1m" in section)
+        assertTrue("Nov 21, 2026: 2 contractions, average duration 35s, average interval 0s" in section)
+        assertTrue("Nov 22, 2026: 2 contractions, average duration 10s, average interval 1m 40s" in section)
+        assertTrue(section.any { it.startsWith("Nov 15, 2026:") })
+        assertTrue(section.any { it.startsWith("Nov 1, 2026:") })
+        assertFalse(section.any { it.startsWith("Aug 31, 2026") })
     }
 }
