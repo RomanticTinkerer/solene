@@ -26,7 +26,8 @@ class ProfileNameAndPhotoTest {
         assertEquals(1, photoSampleSize(400, 512))
         assertEquals(1, photoSampleSize(1000, 512))
         assertEquals(2, photoSampleSize(1024, 512))
-        assertEquals(8, photoSampleSize(4032, 512))
+        assertEquals(4, photoSampleSize(4032, 512))
+        assertEquals(8, photoSampleSize(4096, 512))
     }
 
     @Test
