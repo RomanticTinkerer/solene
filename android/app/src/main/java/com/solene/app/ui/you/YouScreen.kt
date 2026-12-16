@@ -42,6 +42,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.datastore.DISPLAY_NAME_MAX
 import com.solene.app.data.datastore.capDisplayName
+import com.solene.app.domain.model.BodyUnit
+import com.solene.app.domain.model.TemperatureUnit
+import com.solene.app.domain.model.formatTemperatureNumber
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthVitals
 import com.solene.app.data.healthconnect.formatMenstruationImportSummary
@@ -188,6 +191,7 @@ fun YouScreen(
                 permissionsGranted = uiState.healthPermissionsGranted,
                 basalTempPermissionGranted = uiState.basalTempPermissionGranted,
                 vitals = uiState.healthVitals,
+                temperatureUnit = uiState.temperatureUnit,
                 isLoading = uiState.isLoadingHealth,
                 isImportingPeriods = uiState.isImportingPeriods,
                 error = uiState.healthError,
@@ -210,12 +214,17 @@ fun YouScreen(
                 CycleTrendsCard(
                     restingHeartRate = uiState.restingHeartRateTrend,
                     temperature = uiState.temperatureTrend,
+                    temperatureUnit = uiState.temperatureUnit,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
             uiState.weightTrend?.let { weightTrend ->
-                WeightCard(trend = weightTrend, showPregnancy = !partnerMode)
+                WeightCard(
+                    trend = weightTrend,
+                    showPregnancy = !partnerMode,
+                    bodyUnit = uiState.bodyUnit,
+                )
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
@@ -278,26 +287,60 @@ fun YouScreen(
                 badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
-                OutlinedTextField(
-                    value = uiState.heightCm,
-                    onValueChange = { viewModel.updateHeight(it) },
-                    label = { Text("Height (cm)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = fieldShape,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (uiState.bodyUnit == BodyUnit.IMPERIAL) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.heightFeet,
+                            onValueChange = viewModel::updateHeightFeet,
+                            label = { Text("Feet") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = fieldShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                        )
+                        OutlinedTextField(
+                            value = uiState.heightInches,
+                            onValueChange = viewModel::updateHeightInches,
+                            label = { Text("Inches") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = fieldShape,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                        )
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = uiState.heightCm,
+                        onValueChange = viewModel::updateHeight,
+                        label = { Text("Height (cm)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = fieldShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = uiState.weightKg,
-                    onValueChange = { viewModel.updateWeight(it) },
-                    label = { Text("Weight (kg)") },
+                    onValueChange = viewModel::updateWeight,
+                    label = { Text(if (uiState.bodyUnit == BodyUnit.IMPERIAL) "Weight (lb)" else "Weight (kg)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     shape = fieldShape,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                 )
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -640,6 +683,7 @@ private fun HealthVitalsCard(
     permissionsGranted: Boolean,
     basalTempPermissionGranted: Boolean,
     vitals: HealthVitals,
+    temperatureUnit: TemperatureUnit,
     isLoading: Boolean,
     isImportingPeriods: Boolean,
     error: String?,
@@ -729,7 +773,7 @@ private fun HealthVitalsCard(
                     )
                 }
                 else -> {
-                    HealthVitalsGrid(vitals = vitals, onRefresh = onRefresh)
+                    HealthVitalsGrid(vitals = vitals, temperatureUnit = temperatureUnit, onRefresh = onRefresh)
                     if (showCycleActions && !basalTempPermissionGranted) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -785,6 +829,7 @@ private fun HealthVitalsCard(
 @Composable
 private fun HealthVitalsGrid(
     vitals: HealthVitals,
+    temperatureUnit: TemperatureUnit,
     onRefresh: () -> Unit,
 ) {
     val hasAnyData = vitals.heartRate != null || vitals.oxygenSaturation != null ||
@@ -861,8 +906,8 @@ private fun HealthVitalsGrid(
             VitalTile(
                 icon = Icons.Outlined.Thermostat,
                 label = "Body temp",
-                value = vitals.bodyTemperature?.let { "%.1f".format(it) },
-                unit = "°C",
+                value = vitals.bodyTemperature?.let { formatTemperatureNumber(it, temperatureUnit) },
+                unit = temperatureUnit.symbol,
                 badgeShape = MaterialShapes.Sunny.toShape(),
                 badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,

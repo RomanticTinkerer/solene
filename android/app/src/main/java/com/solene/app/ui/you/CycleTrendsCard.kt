@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.healthconnect.CycleTrend
 import com.solene.app.data.healthconnect.TrendMetric
+import com.solene.app.domain.model.TemperatureUnit
+import com.solene.app.domain.model.celsiusToFahrenheit
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -54,9 +56,13 @@ import kotlin.math.roundToInt
 /** Resting HR or temperature by cycle day against the user's own first-half baseline. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTrend?) {
+internal fun CycleTrendsCard(
+    restingHeartRate: CycleTrend?,
+    temperature: CycleTrend?,
+    temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
+) {
     var showTemperature by rememberSaveable { mutableStateOf(restingHeartRate == null) }
-    val trend = if (showTemperature) temperature else restingHeartRate
+    val trend = if (showTemperature) temperature?.inTemperatureUnit(temperatureUnit) else restingHeartRate
 
     SectionCard(
         title = "Cycle trends",
@@ -135,16 +141,16 @@ internal fun CycleTrendsCard(restingHeartRate: CycleTrend?, temperature: CycleTr
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                 )
             } else {
-                TrendDetails(trend)
+                TrendDetails(trend, temperatureUnit)
             }
         }
     }
 }
 
 @Composable
-private fun TrendDetails(trend: CycleTrend) {
+private fun TrendDetails(trend: CycleTrend, temperatureUnit: TemperatureUnit) {
     Text(
-        text = "${trend.metric.title} (${trend.metric.unit})",
+        text = "${trend.metric.title} (${trend.metric.unitLabel(temperatureUnit)})",
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
     )
@@ -154,7 +160,7 @@ private fun TrendDetails(trend: CycleTrend) {
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            TrendChart(trend)
+            TrendChart(trend, temperatureUnit)
         }
     }
     Spacer(modifier = Modifier.height(12.dp))
@@ -167,7 +173,7 @@ private fun TrendDetails(trend: CycleTrend) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
     )
-    trendSummary(trend)?.let {
+    trendSummary(trend, temperatureUnit)?.let {
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = it,
@@ -188,15 +194,15 @@ private fun TrendDetails(trend: CycleTrend) {
 }
 
 @Composable
-private fun TrendChart(trend: CycleTrend) {
+private fun TrendChart(trend: CycleTrend, temperatureUnit: TemperatureUnit) {
     LineTrendChart(
         values = trend.values,
         baseline = trend.baseline,
-        minPadding = trend.metric.minPadding,
+        minPadding = trend.metric.minPadding(temperatureUnit),
         formatAxis = trend.metric::format,
         xStartLabel = "Day 1",
         xEndLabel = "Day ${trend.values.size}",
-        description = chartDescription(trend),
+        description = chartDescription(trend, temperatureUnit),
         strokeColor = MaterialTheme.colorScheme.primary,
         fillColor = MaterialTheme.colorScheme.primaryContainer,
     )
@@ -316,11 +322,19 @@ private val TrendMetric.title: String
         TrendMetric.SKIN_TEMPERATURE -> "Skin temperature change"
     }
 
-private val TrendMetric.unit: String
-    get() = if (this == TrendMetric.RESTING_HEART_RATE) "bpm" else "°C"
+private fun TrendMetric.unitLabel(unit: TemperatureUnit): String = when (this) {
+    TrendMetric.RESTING_HEART_RATE -> "bpm"
+    TrendMetric.BASAL_TEMPERATURE, TrendMetric.SKIN_TEMPERATURE -> unit.symbol
+}
 
-private val TrendMetric.minPadding: Double
-    get() = if (this == TrendMetric.RESTING_HEART_RATE) 1.0 else 0.05
+private fun TrendMetric.minPadding(unit: TemperatureUnit): Double {
+    val base = if (this == TrendMetric.RESTING_HEART_RATE) 1.0 else 0.05
+    return if (this != TrendMetric.RESTING_HEART_RATE && unit == TemperatureUnit.FAHRENHEIT) {
+        base * 9.0 / 5.0
+    } else {
+        base
+    }
+}
 
 private fun TrendMetric.format(value: Double): String = when (this) {
     TrendMetric.RESTING_HEART_RATE -> value.roundToInt().toString()
@@ -328,7 +342,7 @@ private fun TrendMetric.format(value: Double): String = when (this) {
     TrendMetric.SKIN_TEMPERATURE -> String.format(Locale.getDefault(), "%+.1f", value)
 }
 
-private fun trendSummary(trend: CycleTrend): String? {
+private fun trendSummary(trend: CycleTrend, temperatureUnit: TemperatureUnit): String? {
     val diff = trend.secondHalfDifference ?: return null
     val name = trend.metric.title.removeSuffix(" change").lowercase(Locale.getDefault())
     val amount = if (trend.metric == TrendMetric.RESTING_HEART_RATE) {
@@ -338,18 +352,32 @@ private fun trendSummary(trend: CycleTrend): String? {
     }
     if (amount.all { it == '0' || !it.isDigit() }) return "Your $name was about the same in both halves of this cycle."
     val direction = if (diff > 0) "higher" else "lower"
-    return "Your $name averaged $amount ${trend.metric.unit} $direction in the second half of this cycle."
+    return "Your $name averaged $amount ${trend.metric.unitLabel(temperatureUnit)} $direction in the second half of this cycle."
 }
 
-private fun chartDescription(trend: CycleTrend): String {
+internal fun CycleTrend.inTemperatureUnit(unit: TemperatureUnit): CycleTrend {
+    if (unit == TemperatureUnit.CELSIUS || metric == TrendMetric.RESTING_HEART_RATE) return this
+    val convert: (Double) -> Double = when (metric) {
+        TrendMetric.BASAL_TEMPERATURE -> ::celsiusToFahrenheit
+        TrendMetric.SKIN_TEMPERATURE -> { celsius -> celsiusToFahrenheit(celsius) - 32.0 }
+        TrendMetric.RESTING_HEART_RATE -> return this
+    }
+    return copy(
+        values = values.map { it?.let(convert) },
+        baseline = baseline?.let(convert),
+        secondHalfDifference = secondHalfDifference?.let { celsiusToFahrenheit(it) - 32.0 },
+    )
+}
+
+private fun chartDescription(trend: CycleTrend, temperatureUnit: TemperatureUnit): String {
     val days = trend.values.size
     val withReadings = trend.values.count { it != null }
     val shown = trend.values.filterNotNull()
     return buildString {
         append("${trend.metric.title} by cycle day, day 1 to $days. ")
         append("$withReadings days have a reading and ${days - withReadings} have none. ")
-        append("Lowest ${trend.metric.format(shown.min())}, highest ${trend.metric.format(shown.max())} ${trend.metric.unit}. ")
-        trend.baseline?.let { append("Your baseline is ${trend.metric.format(it)} ${trend.metric.unit}. ") }
-        trendSummary(trend)?.let { append(it) }
+        append("Lowest ${trend.metric.format(shown.min())}, highest ${trend.metric.format(shown.max())} ${trend.metric.unitLabel(temperatureUnit)}. ")
+        trend.baseline?.let { append("Your baseline is ${trend.metric.format(it)} ${trend.metric.unitLabel(temperatureUnit)}. ") }
+        trendSummary(trend, temperatureUnit)?.let { append(it) }
     }.trim()
 }

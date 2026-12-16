@@ -18,19 +18,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.healthconnect.WeightTrend
+import com.solene.app.data.healthconnect.WeightUnit
 import com.solene.app.data.healthconnect.formatWeightDelta
-import com.solene.app.data.healthconnect.formatWeightValue
-import com.solene.app.data.healthconnect.weightUnitForLocale
+import com.solene.app.domain.model.BodyUnit
+import com.solene.app.domain.model.formatWeight
+import com.solene.app.domain.model.kgToLbs
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun WeightCard(trend: WeightTrend, showPregnancy: Boolean = true) {
+internal fun WeightCard(
+    trend: WeightTrend,
+    showPregnancy: Boolean = true,
+    bodyUnit: BodyUnit = BodyUnit.METRIC,
+) {
     val locale = Locale.getDefault()
-    val unit = weightUnitForLocale(locale)
+    val unit = when (bodyUnit) {
+        BodyUnit.METRIC -> WeightUnit.KG
+        BodyUnit.IMPERIAL -> WeightUnit.LB
+    }
     val dateFormat = DateTimeFormatter.ofPattern("MMM d", locale)
-    val weeklyValues = trend.weeklyAveragesKg.map { kg -> kg?.let { it * unit.kgFactor } }
+    val weeklyValues = trend.weeklyAveragesKg.map { kg ->
+        kg?.let { if (bodyUnit == BodyUnit.IMPERIAL) kgToLbs(it.toFloat()).toDouble() else it }
+    }
     val nonNullWeeks = weeklyValues.filterNotNull()
 
     SectionCard(
@@ -44,7 +55,7 @@ internal fun WeightCard(trend: WeightTrend, showPregnancy: Boolean = true) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = "Latest: ${formatWeightValue(trend.latestKg, unit, locale)} on ${trend.latestDate.format(dateFormat)}",
+                text = "Latest: ${formatWeight(trend.latestKg.toFloat(), bodyUnit)} on ${trend.latestDate.format(dateFormat)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
