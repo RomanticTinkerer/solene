@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -211,21 +213,83 @@ fun SettingsScreen(
             },
         )
     }
+    if (uiState.pendingEncryptedBackup != null) {
+        UnlockBackupDialog(
+            error = uiState.encryptedBackupError,
+            busy = uiState.unlockingBackup,
+            onUnlock = { viewModel.submitBackupPassphrase(it) },
+            onDismiss = { viewModel.dismissEncryptedBackup() },
+        )
+    }
     // Export saves a file the user picks, so large backups never go through an intent extra
+    var showJsonExportDialog by rememberSaveable { mutableStateOf(false) }
+    var jsonPassphrase by rememberSaveable { mutableStateOf("") }
+    var jsonPassphraseConfirm by rememberSaveable { mutableStateOf("") }
+    var showPassphrase by rememberSaveable { mutableStateOf(false) }
+    var pendingExportPassphrase by rememberSaveable { mutableStateOf("") }
+    var exportLocked by rememberSaveable { mutableStateOf(false) }
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(if (uiState.exportFormat == ExportFormat.CSV) "text/csv" else "application/json"),
     ) { uri ->
+        val passphrase = pendingExportPassphrase.takeIf { it.isNotEmpty() }
+        val locked = exportLocked
+        pendingExportPassphrase = ""
+        exportLocked = false
         if (uri == null) return@rememberLauncherForActivityResult
-        viewModel.exportTo { data ->
+        if (locked && passphrase == null) {
+            showShortToast("Export cancelled. Set the passphrase again.")
+            return@rememberLauncherForActivityResult
+        }
+        viewModel.exportTo(passphrase = passphrase) { data ->
             // "wt" truncates. Plain "w" can leave the tail of a longer old file behind, which breaks the backup.
             val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
             out.bufferedWriter().use { it.write(data) }
         }
     }
+    val launchJsonFile = {
+        exportLauncher.launch("solene-backup-${uiState.today}.json")
+    }
     val launchExport = {
-        exportLauncher.launch(
-            if (uiState.exportFormat == ExportFormat.CSV) "solene-export-${uiState.today}.csv"
-            else "solene-backup-${uiState.today}.json",
+        if (uiState.exportFormat == ExportFormat.JSON) {
+            jsonPassphrase = ""
+            jsonPassphraseConfirm = ""
+            showPassphrase = false
+            showJsonExportDialog = true
+        } else {
+            pendingExportPassphrase = ""
+            exportLocked = false
+            exportLauncher.launch("solene-export-${uiState.today}.csv")
+        }
+    }
+    if (showJsonExportDialog) {
+        JsonExportDialog(
+            passphrase = jsonPassphrase,
+            confirm = jsonPassphraseConfirm,
+            visible = showPassphrase,
+            onPassphraseChange = { jsonPassphrase = it },
+            onConfirmChange = { jsonPassphraseConfirm = it },
+            onToggleVisible = { showPassphrase = !showPassphrase },
+            onPlain = {
+                showJsonExportDialog = false
+                jsonPassphrase = ""
+                jsonPassphraseConfirm = ""
+                pendingExportPassphrase = ""
+                exportLocked = false
+                launchJsonFile()
+            },
+            onEncrypted = {
+                showJsonExportDialog = false
+                pendingExportPassphrase = jsonPassphrase
+                exportLocked = true
+                jsonPassphrase = ""
+                jsonPassphraseConfirm = ""
+                launchJsonFile()
+            },
+            onDismiss = {
+                showJsonExportDialog = false
+                jsonPassphrase = ""
+                jsonPassphraseConfirm = ""
+            },
         )
     }
 
@@ -1028,6 +1092,133 @@ private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
         PackageManager.PERMISSION_GRANTED
+
+private const val MIN_BACKUP_PASSPHRASE = 6
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun JsonExportDialog(
+    passphrase: String,
+    confirm: String,
+    visible: Boolean,
+    onPassphraseChange: (String) -> Unit,
+    onConfirmChange: (String) -> Unit,
+    onToggleVisible: () -> Unit,
+    onPlain: () -> Unit,
+    onEncrypted: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val tooShort = passphrase.isNotEmpty() && passphrase.length < MIN_BACKUP_PASSPHRASE
+    val mismatch = confirm.isNotEmpty() && confirm != passphrase
+    val canEncrypt = passphrase.length >= MIN_BACKUP_PASSPHRASE && passphrase == confirm
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Export JSON") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Save a plain JSON file, or lock it with a passphrase. You'll need that passphrase to restore it.")
+                PassphraseField(
+                    value = passphrase,
+                    onValueChange = onPassphraseChange,
+                    label = "Passphrase",
+                    visible = visible,
+                    onToggleVisible = onToggleVisible,
+                    error = "Use at least 6 characters".takeIf { tooShort },
+                )
+                PassphraseField(
+                    value = confirm,
+                    onValueChange = onConfirmChange,
+                    label = "Confirm passphrase",
+                    visible = visible,
+                    onToggleVisible = onToggleVisible,
+                    error = "Passphrases don't match".takeIf { mismatch },
+                    hint = "Leave these blank and tap Export plain JSON.".takeIf { passphrase.isEmpty() && confirm.isEmpty() },
+                )
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton(onClick = onPlain) { Text("Export plain JSON") }
+                TextButton(onClick = onEncrypted, enabled = canEncrypt) { Text("Export encrypted") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnlockBackupDialog(
+    error: String?,
+    busy: Boolean,
+    onUnlock: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var passphrase by rememberSaveable { mutableStateOf("") }
+    var visible by rememberSaveable { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Unlock backup") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("This backup is locked with a passphrase.")
+                PassphraseField(
+                    value = passphrase,
+                    onValueChange = { passphrase = it },
+                    label = "Passphrase",
+                    visible = visible,
+                    onToggleVisible = { visible = !visible },
+                    error = error,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onUnlock(passphrase) },
+                enabled = passphrase.isNotEmpty() && !busy,
+            ) { Text(if (busy) "Checking..." else "Unlock") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PassphraseField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    visible: Boolean,
+    onToggleVisible: () -> Unit,
+    error: String? = null,
+    hint: String? = null,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(label) },
+        singleLine = true,
+        isError = error != null,
+        supportingText = (error ?: hint)?.let { message -> { Text(message) } },
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                    contentDescription = if (visible) "Hide passphrase" else "Show passphrase",
+                )
+            }
+        },
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
 
 private fun areNotificationsAllowed(context: Context): Boolean =
     hasNotificationPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()

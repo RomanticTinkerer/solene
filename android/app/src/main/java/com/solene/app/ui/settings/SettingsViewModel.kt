@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.materialkolor.PaletteStyle
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
+import com.solene.app.data.backup.BackupCrypto
 import com.solene.app.privacyFlagsAfterAllowToggle
 import com.solene.app.privacyFlagsAfterHideToggle
 import com.solene.app.data.datastore.ColorPacks
@@ -149,6 +150,9 @@ data class SettingsUiState(
     // Backup restore
     val pendingRestore: BackupParseResult.Success? = null,
     val restoreError: String? = null,
+    val pendingEncryptedBackup: String? = null,
+    val encryptedBackupError: String? = null,
+    val unlockingBackup: Boolean = false,
     val toastMessage: String? = null,
     // Import from another app
     val pendingAppImport: AppImport? = null,
@@ -423,8 +427,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Builds the export in the chosen format and hands it to [write], which runs on the IO dispatcher. */
-    fun exportTo(write: (String) -> Unit) {
+    /**
+     * Builds the export in the chosen format and hands it to [write], which runs on the IO dispatcher.
+     * A [passphrase] locks a JSON export. CSV ignores it.
+     */
+    fun exportTo(passphrase: String? = null, write: (String) -> Unit) {
         viewModelScope.launch {
             cycleRepository.updates.first()
             val days = cycleRepository.getLoggedDays()
@@ -438,7 +445,7 @@ class SettingsViewModel @Inject constructor(
             val role = partnerStore.settings.first().role
             // Read from storage: after a process death the screen state may not be loaded yet.
             val format = ExportFormat.entries.find { it.label == profile.exportFormat } ?: ExportFormat.CSV
-            val data = when (format) {
+            val plain = when (format) {
                 ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
                 ExportFormat.JSON -> buildJsonExport(
                     days = days,
@@ -456,6 +463,15 @@ class SettingsViewModel @Inject constructor(
                         role = role,
                     ),
                 )
+            }
+            val data = if (format == ExportFormat.JSON && !passphrase.isNullOrEmpty()) {
+                runCatching { withContext(Dispatchers.Default) { BackupCrypto.encryptBackup(plain, passphrase) } }
+                    .getOrElse {
+                        _uiState.value = _uiState.value.copy(toastMessage = "Could not encrypt the backup")
+                        return@launch
+                    }
+            } else {
+                plain
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
             _uiState.value = _uiState.value.copy(toastMessage = if (saved) "Export saved" else "Could not save the export")
@@ -676,16 +692,63 @@ class SettingsViewModel @Inject constructor(
     }
 
     internal fun prepareBackupRestore(raw: String) {
+        if (BackupCrypto.isEncryptedBackup(raw)) {
+            _uiState.value = _uiState.value.copy(
+                pendingEncryptedBackup = raw,
+                encryptedBackupError = null,
+                unlockingBackup = false,
+                pendingRestore = null,
+                restoreError = null,
+            )
+            return
+        }
         when (val result = parseJsonBackup(raw)) {
             is BackupParseResult.Success -> _uiState.value = _uiState.value.copy(
                 pendingRestore = result,
                 restoreError = null,
+                pendingEncryptedBackup = null,
+                encryptedBackupError = null,
+                unlockingBackup = false,
             )
             is BackupParseResult.Error -> _uiState.value = _uiState.value.copy(
                 pendingRestore = null,
                 restoreError = result.message,
+                pendingEncryptedBackup = null,
+                encryptedBackupError = null,
+                unlockingBackup = false,
             )
         }
+    }
+
+    fun submitBackupPassphrase(passphrase: String) {
+        val wrapped = _uiState.value.pendingEncryptedBackup ?: return
+        if (passphrase.isEmpty()) {
+            _uiState.value = _uiState.value.copy(encryptedBackupError = "Enter the passphrase.")
+            return
+        }
+        if (_uiState.value.unlockingBackup) return
+        _uiState.value = _uiState.value.copy(unlockingBackup = true, encryptedBackupError = null)
+        viewModelScope.launch {
+            val decrypted = withContext(Dispatchers.Default) { BackupCrypto.decryptBackup(wrapped, passphrase) }
+            if (_uiState.value.pendingEncryptedBackup != wrapped) return@launch
+            decrypted.fold(
+                onSuccess = { prepareBackupRestore(it) },
+                onFailure = { error ->
+                    _uiState.value = _uiState.value.copy(
+                        unlockingBackup = false,
+                        encryptedBackupError = error.message ?: "Couldn't unlock this backup.",
+                    )
+                },
+            )
+        }
+    }
+
+    fun dismissEncryptedBackup() {
+        _uiState.value = _uiState.value.copy(
+            pendingEncryptedBackup = null,
+            encryptedBackupError = null,
+            unlockingBackup = false,
+        )
     }
 
     fun confirmBackupRestore() {
@@ -728,6 +791,10 @@ class SettingsViewModel @Inject constructor(
             val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()
             if (raw == null) {
                 _uiState.value = _uiState.value.copy(appImportMessage = "Could not read the selected file")
+                return@launch
+            }
+            if (withContext(Dispatchers.Default) { BackupCrypto.isEncryptedBackup(raw) }) {
+                prepareBackupRestore(raw)
                 return@launch
             }
             val backup = withContext(Dispatchers.Default) { parseJsonBackup(raw) }
