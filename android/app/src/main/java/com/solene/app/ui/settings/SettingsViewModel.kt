@@ -518,7 +518,8 @@ class SettingsViewModel @Inject constructor(
             val alertRule = userPrefs.contractionAlertRule.first()
             val partnerHeadsUp = appContext.partnerPeriodHeadsUp.first()
             val partnerHeadsUpDiscreet = appContext.partnerHeadsUpDiscreet.first()
-            val role = partnerStore.settings.first().role
+            val partnerSettings = partnerStore.settings.first()
+            val role = partnerSettings.role
             // Storage wins for a plain export: after a process death the screen state may not be loaded yet.
             // A passphrase forces JSON so a lagging "CSV" value cannot write the file in the clear.
             val format = exportFormatFor(profile.exportFormat, passphrase)
@@ -540,6 +541,7 @@ class SettingsViewModel @Inject constructor(
                         partnerPeriodHeadsUp = partnerHeadsUp,
                         partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
                         role = role,
+                        partnerOvernightSync = partnerSettings.overnight,
                     ),
                 )
             }
@@ -1336,6 +1338,7 @@ data class BackupSettings(
     val plainAppIcon: Boolean? = null,
     val partnerPeriodHeadsUp: Boolean? = null,
     val partnerHeadsUpDiscreet: Boolean? = null,
+    val partnerOvernightSync: Boolean? = null,
     val bodyFrame: String? = null,
     val role: String? = null,
     val temperatureUnit: String? = null,
@@ -1392,6 +1395,7 @@ internal fun buildBackupSettings(
     partnerPeriodHeadsUp: Boolean = false,
     partnerHeadsUpDiscreet: Boolean = false,
     role: PartnerRole = PartnerRole.TRACKER,
+    partnerOvernightSync: Boolean = true,
 ): BackupSettings = BackupSettings(
     version = 1,
     onboardingCompleted = profile.onboardingCompleted,
@@ -1454,6 +1458,7 @@ internal fun buildBackupSettings(
     plainAppIcon = profile.plainAppIcon,
     partnerPeriodHeadsUp = partnerPeriodHeadsUp,
     partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
+    partnerOvernightSync = partnerOvernightSync,
     bodyFrame = profile.bodyFrame.name,
     role = role.name,
     temperatureUnit = profile.temperatureUnit.name,
@@ -1612,6 +1617,7 @@ internal suspend fun restoreBackupSettings(
         settings.bodyUnit?.toEnumIgnoreCase<BodyUnit>()?.let { prefs[PreferenceKeys.BODY_UNIT] = it.name }
     }
     settings.role?.toEnumIgnoreCase<PartnerRole>()?.let { partnerStore.setRole(it) }
+    settings.partnerOvernightSync?.let { partnerStore.setOvernight(it) }
 }
 
 internal sealed interface IncomingFile {

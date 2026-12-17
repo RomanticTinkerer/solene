@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -310,6 +311,25 @@ fun PartnerScreen(
                     tone = Tone.Error,
                     titleColor = MaterialTheme.colorScheme.error,
                     onClick = { confirmUnpair = true },
+                )
+            }
+        }
+
+        if (settings.paired) {
+            SettingsSection(title = "Sync", tone = Tone.Secondary) {
+                SettingsRow(
+                    icon = Icons.Outlined.BatteryChargingFull,
+                    title = "Catch up overnight while charging",
+                    subtitle = "Uses home Wi-Fi only while charging",
+                    badgeShape = MaterialShapes.Cookie6Sided,
+                    onClick = { viewModel.setOvernight(!settings.overnight) },
+                    trailing = {
+                        SettingsSwitch(
+                            checked = settings.overnight,
+                            onCheckedChange = viewModel::setOvernight,
+                            modifier = Modifier.semantics { contentDescription = "Catch up overnight while charging" },
+                        )
+                    },
                 )
             }
         }
