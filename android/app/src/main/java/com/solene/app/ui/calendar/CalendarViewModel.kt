@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.insights.predictedOvulation
+import com.solene.app.data.partner.PartnerRole
+import com.solene.app.data.partner.PartnerStore
+import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.repository.CycleRepository
@@ -38,6 +41,28 @@ data class CalendarUiState(
     val phaseDays: Map<LocalDate, Int> = emptyMap(),
     val today: LocalDate,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
+    /** False in pregnancy mode and for the partner role. */
+    val canLogPeriod: Boolean = false,
+    /** Non-null while a period range is being picked or confirmed. */
+    val periodPick: PeriodPick? = null,
+    /** Shown under the calendar hint when the last tap could not start a save. */
+    val periodMessage: String? = null,
+    /** Snackbar text. [CalendarNotice.undoToken] is set when Undo can put the days back. */
+    val notice: CalendarNotice? = null,
+)
+
+/** First tap, then last tap, then the confirm step. */
+data class PeriodPick(
+    val anchor: LocalDate? = null,
+    val end: LocalDate? = null,
+    val confirming: Boolean = false,
+    val flow: BleedingIntensity = BleedingIntensity.MEDIUM,
+)
+
+data class CalendarNotice(
+    val id: Int,
+    val message: String,
+    val undoToken: Int? = null,
 )
 
 /**
@@ -47,6 +72,7 @@ data class CalendarUiState(
 class CalendarViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
     private val userPrefs: UserPreferencesRepository,
+    private val partnerStore: PartnerStore,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -56,8 +82,19 @@ class CalendarViewModel @Inject constructor(
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
     private val refreshTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private var temperatureUnit = TemperatureUnit.CELSIUS
+    private var partnerMode = false
+    private var loaded = false
+    private var noticeId = 0
+    private var undoToken = 0
+    private var undo: Pair<Int, List<CycleDay>>? = null
 
     init {
+        viewModelScope.launch {
+            partnerStore.settings.collect { settings ->
+                partnerMode = settings.role == PartnerRole.PARTNER
+                if (loaded) publishAccess()
+            }
+        }
         viewModelScope.launch {
             userPrefs.userProfile.collect { profile ->
                 temperatureUnit = profile.temperatureUnit
@@ -76,6 +113,106 @@ class CalendarViewModel @Inject constructor(
         refreshTrigger.tryEmit(Unit)
     }
 
+    fun startLoggingPeriod() {
+        if (!_uiState.value.canLogPeriod) return
+        _uiState.value = _uiState.value.copy(periodPick = PeriodPick(), periodMessage = null)
+    }
+
+    fun cancelLoggingPeriod() {
+        _uiState.value = _uiState.value.copy(periodPick = null, periodMessage = null)
+    }
+
+    fun setPeriodFlow(flow: BleedingIntensity) {
+        val pick = _uiState.value.periodPick ?: return
+        _uiState.value = _uiState.value.copy(periodPick = pick.copy(flow = flow))
+    }
+
+    fun pickPeriodDay(date: LocalDate) {
+        val state = _uiState.value
+        val pick = state.periodPick ?: return
+        if (!state.canLogPeriod || date.isAfter(state.today)) return
+        val anchor = pick.anchor
+        if (anchor == null) {
+            _uiState.value = state.copy(periodPick = pick.copy(anchor = date), periodMessage = null)
+            return
+        }
+        val plan = planPeriodRange(anchor, date, pick.flow, state.today, state.loggedCycleDays)
+        if (plan.dates.isEmpty()) {
+            _uiState.value = state.copy(periodMessage = "You can't log future days.")
+            return
+        }
+        if (plan.toSave.isEmpty()) {
+            _uiState.value = state.copy(
+                periodPick = pick.copy(end = null, confirming = false),
+                periodMessage = "Those days already have a flow.",
+            )
+            return
+        }
+        _uiState.value = state.copy(
+            periodPick = pick.copy(end = date, confirming = true),
+            periodMessage = null,
+        )
+    }
+
+    /** Writes each changed day through [CycleRepository.saveCycleDay], same as the day log. */
+    fun savePeriod() {
+        val state = _uiState.value
+        val pick = state.periodPick ?: return
+        val anchor = pick.anchor ?: return
+        val end = pick.end ?: return
+        val plan = planPeriodRange(
+            anchor,
+            end,
+            pick.flow,
+            LocalDate.now(clock),
+            cycleRepository.getLoggedDays(),
+        )
+        _uiState.value = state.copy(periodPick = null, periodMessage = null)
+        if (plan.toSave.isEmpty()) {
+            showNotice(if (plan.dates.isEmpty()) "You can't log future days." else "Those days already have a flow.")
+            return
+        }
+        plan.toSave.forEach { cycleRepository.saveCycleDay(it) }
+        undoToken += 1
+        undo = undoToken to plan.undo
+        showNotice("Period logged", undoToken)
+    }
+
+    fun undoPeriod(token: Int) {
+        val pending = undo ?: return
+        if (pending.first != token) return
+        undo = null
+        val state = _uiState.value
+        _uiState.value = state.copy(notice = state.notice?.takeUnless { it.undoToken == token })
+        pending.second.forEach { cycleRepository.saveCycleDay(it) }
+    }
+
+    fun dismissNotice(id: Int) {
+        val notice = _uiState.value.notice ?: return
+        if (notice.id != id) return
+        if (notice.undoToken != null && undo?.first == notice.undoToken) undo = null
+        _uiState.value = _uiState.value.copy(notice = null)
+    }
+
+    private fun showNotice(message: String, undoToken: Int? = null) {
+        noticeId += 1
+        _uiState.value = _uiState.value.copy(notice = CalendarNotice(noticeId, message, undoToken))
+    }
+
+    private fun publishAccess() {
+        val can = canLogPeriod()
+        val old = _uiState.value
+        if (old.canLogPeriod == can && (can || old.periodPick == null)) return
+        _uiState.value = old.copy(
+            canLogPeriod = can,
+            periodPick = if (can) old.periodPick else null,
+            periodMessage = if (can) old.periodMessage else null,
+        )
+    }
+
+    private fun canLogPeriod(): Boolean =
+        cycleRepository.getActivePregnancy() == null && !partnerMode
+
     private fun loadCalendarData() {
         val today = LocalDate.now(clock)
         val old = _uiState.value
@@ -87,6 +224,8 @@ class CalendarViewModel @Inject constructor(
             emptySet()
         }
         val logged = cycleRepository.getLoggedDays()
+        loaded = true
+        val can = canLogPeriod()
         _uiState.value = old.copy(
             // Jump to the new month when "today" moves, e.g. a simulated date is set.
             currentMonth = month,
@@ -100,6 +239,9 @@ class CalendarViewModel @Inject constructor(
             phaseDays = cycleRepository.getFertilityPhasesForMonth(month.year, month.monthValue),
             today = today,
             temperatureUnit = temperatureUnit,
+            canLogPeriod = can,
+            periodPick = if (can) old.periodPick else null,
+            periodMessage = if (can) old.periodMessage else null,
         )
     }
 

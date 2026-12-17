@@ -33,16 +33,26 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,10 +62,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.ui.log.label
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,6 +81,8 @@ import com.solene.app.ui.components.FitText
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -80,9 +100,12 @@ private val MonthFadeSpring = spring<Float>(
 
 private val CalendarCardShape = RoundedCornerShape(28.dp)
 
-/**
- * Calendar screen showing a monthly cycle grid with shape-coded markers.
- */
+private val PeriodFlows = listOf(
+    BleedingIntensity.LIGHT,
+    BleedingIntensity.MEDIUM,
+    BleedingIntensity.HEAVY,
+)
+
 @Composable
 fun CalendarScreen(
     onDayClick: (LocalDate) -> Unit,
@@ -91,10 +114,43 @@ fun CalendarScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showSearch by remember { mutableStateOf(false) }
     val swipeMonth = remember(viewModel) { viewModel::navigateMonth }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val density = LocalDensity.current
+    var panelHeightPx by remember { mutableIntStateOf(0) }
+    val pick = uiState.periodPick
+    val anchor = pick?.anchor
+    val end = pick?.end
+    val plan = if (pick != null && anchor != null && end != null) {
+        planPeriodRange(anchor, end, pick.flow, uiState.today, uiState.loggedCycleDays)
+    } else {
+        null
+    }
+    val showPanel = pick?.confirming == true && plan != null && plan.dates.isNotEmpty()
+    val selectedDays: Set<LocalDate> = when {
+        showPanel -> plan.dates.toSet()
+        anchor != null -> setOf(anchor)
+        else -> emptySet()
+    }
+    val bottomPad = if (showPanel) with(density) { panelHeightPx.toDp() } else 0.dp
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose {}
+    }
+
+    val notice = uiState.notice
+    LaunchedEffect(notice?.id) {
+        val current = notice ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = current.message,
+            actionLabel = if (current.undoToken != null) "Undo" else null,
+            duration = if (current.undoToken != null) SnackbarDuration.Long else SnackbarDuration.Short,
+        )
+        if (current.undoToken != null && result == SnackbarResult.ActionPerformed) {
+            viewModel.undoPeriod(current.undoToken)
+        } else {
+            viewModel.dismissNotice(current.id)
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -102,7 +158,7 @@ fun CalendarScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp + bottomPad),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             MonthNavigationHeader(
@@ -148,19 +204,45 @@ fun CalendarScreen(
                             estimatedOvulationDay = uiState.estimatedOvulationDay,
                             pregnancyWeekLabels = uiState.pregnancyWeekLabels,
                             phaseDays = uiState.phaseDays,
-                            onDayClick = onDayClick,
+                            selectedDays = selectedDays,
+                            onDayClick = { date ->
+                                if (uiState.periodPick != null) viewModel.pickPeriodDay(date)
+                                else onDayClick(date)
+                            },
                         )
                     }
 
                     Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
-                        text = "Tap a day to log or edit it",
+                        text = periodHint(uiState.periodPick),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                     )
+                    uiState.periodMessage?.let { message ->
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
+                    if (uiState.canLogPeriod && !showPanel) {
+                        LogPeriodButton(
+                            picking = uiState.periodPick != null,
+                            onClick = {
+                                if (uiState.periodPick == null) viewModel.startLoggingPeriod()
+                                else viewModel.cancelLoggingPeriod()
+                            },
+                        )
+                    }
                 }
             }
 
@@ -192,6 +274,25 @@ fun CalendarScreen(
                 },
             )
         }
+        if (showPanel) {
+            PeriodConfirmPanel(
+                plan = plan,
+                flow = pick.flow,
+                onFlow = viewModel::setPeriodFlow,
+                onSave = viewModel::savePeriod,
+                onCancel = viewModel::cancelLoggingPeriod,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .onSizeChanged { panelHeightPx = it.height }
+                    .padding(12.dp),
+            )
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomPad),
+        )
     }
 }
 
@@ -402,6 +503,7 @@ private fun CalendarGrid(
     estimatedOvulationDay: LocalDate?,
     pregnancyWeekLabels: Map<LocalDate, String>,
     phaseDays: Map<LocalDate, Int>,
+    selectedDays: Set<LocalDate>,
     onDayClick: (LocalDate) -> Unit,
 ) {
     val firstDayOfMonth = yearMonth.atDay(1)
@@ -439,6 +541,7 @@ private fun CalendarGrid(
                             isOvulation = date == estimatedOvulationDay,
                             weekLabel = pregnancyWeekLabels[date],
                             phase = phaseDays[date],
+                            inRange = date in selectedDays,
                             onClick = { onDayClick(date) }.takeUnless { date.isAfter(today) },
                             modifier = Modifier.weight(1f),
                         )
@@ -449,4 +552,180 @@ private fun CalendarGrid(
             }
         }
     }
+}
+
+@Composable
+private fun LogPeriodButton(picking: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "log_period_press",
+    )
+    FilledTonalButton(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(percent = 50),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
+        Text(if (picking) "Cancel" else "Log period", fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PeriodConfirmPanel(
+    plan: PeriodRangePlan,
+    flow: BleedingIntensity,
+    onFlow: (BleedingIntensity) -> Unit,
+    onSave: () -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val count = plan.dates.size
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = CalendarCardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = formatPeriodDates(plan.dates.first(), plan.dates.last()),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = if (count == 1) "1 day" else "$count days",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            periodNotice(plan)?.let { notice ->
+                Text(
+                    text = notice,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = "Days that already have a flow keep it.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "Flow for these days",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PeriodFlows.forEach { option ->
+                    PeriodFlowButton(
+                        label = option.label(),
+                        selected = option == flow,
+                        onClick = { onFlow(option) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onCancel,
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text("Cancel", fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = onSave,
+                    shape = RoundedCornerShape(percent = 50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text("Save", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PeriodFlowButton(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "period_flow_press",
+    )
+    val shape = RoundedCornerShape(percent = 50)
+    ToggleButton(
+        checked = selected,
+        onCheckedChange = { onClick() },
+        shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
+        interactionSource = interaction,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
+        )
+    }
+}
+
+private fun periodHint(pick: PeriodPick?): String = when {
+    pick == null -> "Tap a day to log or edit it"
+    pick.anchor == null -> "Tap the first day of your period"
+    !pick.confirming -> "Tap the last day"
+    else -> "Highlighted days will be saved together"
+}
+
+private fun periodNotice(plan: PeriodRangePlan): String? = when {
+    plan.capped && plan.droppedFuture ->
+        "Only the first $MAX_PERIOD_DAYS days are included. Future days are left out."
+    plan.capped -> "Only the first $MAX_PERIOD_DAYS days are included."
+    plan.droppedFuture -> "Future days are left out."
+    else -> null
+}
+
+private fun formatPeriodDates(start: LocalDate, end: LocalDate): String {
+    val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+    val from = start.format(format)
+    if (start == end) return from
+    return "$from to ${end.format(format)}"
 }

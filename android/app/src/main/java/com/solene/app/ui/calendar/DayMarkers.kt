@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +75,7 @@ internal fun CalendarDayCell(
     isOvulation: Boolean,
     weekLabel: String?,
     phase: Int?,
+    inRange: Boolean,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
@@ -97,6 +99,7 @@ internal fun CalendarDayCell(
         }
         if (hasOtherData) append(", Logged")
         if (weekLabel != null) append(", $weekLabel")
+        if (inRange) append(", Selected")
     }
 
     Column(
@@ -110,6 +113,7 @@ internal fun CalendarDayCell(
             hasOtherData = hasOtherData,
             weekLabel = weekLabel,
             phase = phase,
+            inRange = inRange,
             accessibilityLabel = accessibilityLabel,
             onClick = onClick,
         )
@@ -132,6 +136,7 @@ private fun DayMarkerBox(
     hasOtherData: Boolean,
     weekLabel: String?,
     phase: Int?,
+    inRange: Boolean,
     accessibilityLabel: String,
     onClick: (() -> Unit)?,
 ) {
@@ -190,6 +195,7 @@ private fun DayMarkerBox(
     val semanticsModifier = Modifier.semantics {
         contentDescription = accessibilityLabel
         if (phase != null) stateDescription = "Rule phase $phase"
+        if (inRange) selected = true
     }
 
     Box(
@@ -201,6 +207,7 @@ private fun DayMarkerBox(
                 scaleY = scale
             }
             .clip(CircleShape)
+            .background(if (inRange) colors.primaryContainer else Color.Transparent)
             .then(clickModifier)
             .then(semanticsModifier)
             .padding(2.dp),
