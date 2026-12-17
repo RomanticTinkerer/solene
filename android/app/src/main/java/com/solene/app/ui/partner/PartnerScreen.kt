@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -67,6 +68,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import com.solene.app.R
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.ShareField
 import com.solene.app.ui.components.SoleneButtonMedium
@@ -83,16 +85,17 @@ import kotlin.math.roundToInt
 /** The "Partner mode" switch, shared by Settings and the Partner screen. */
 @Composable
 fun PartnerModeRow(role: PartnerRole, onChange: (Boolean) -> Unit) {
+    val mode = stringResource(R.string.partner_mode)
     SettingsRow(
         icon = Icons.Outlined.VolunteerActivism,
-        title = "Partner mode",
-        subtitle = "For when you're supporting a partner who tracks with Solene. Hides logging, the calendar and stats.",
+        title = mode,
+        subtitle = stringResource(R.string.partner_mode_sub),
         onClick = { onChange(role != PartnerRole.PARTNER) },
         trailing = {
             SettingsSwitch(
                 checked = role == PartnerRole.PARTNER,
                 onCheckedChange = onChange,
-                modifier = Modifier.semantics { contentDescription = "Partner mode" },
+                modifier = Modifier.semantics { contentDescription = mode },
             )
         },
     )
@@ -122,7 +125,7 @@ fun PartnerScreen(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
             val text = withContext(Dispatchers.IO) { decodeQrImage(context, uri) }
-            if (text == null) viewModel.message = "Couldn't find a QR code in that picture." else viewModel.handleCode(text)
+            if (text == null) viewModel.message = context.getString(R.string.partner_qr_missing) else viewModel.handleCode(text)
         }
     }
 
@@ -156,20 +159,17 @@ fun PartnerScreen(
         }
         AlertDialog(
             onDismissRequest = dismiss,
-            title = { Text("Use Bluetooth too?") },
+            title = { Text(stringResource(R.string.partner_bluetooth_title)) },
             text = {
-                Text(
-                    "Bluetooth lets Solene reach ${settings.partnerLabel}'s phone when you're close by " +
-                        "but not on the same Wi-Fi. It's only used for this, while Solene is open.",
-                )
+                Text(stringResource(R.string.partner_bluetooth_body, settings.partnerLabel))
             },
             confirmButton = {
                 TextButton(onClick = {
                     askBluetooth = emptyList()
                     bluetoothLauncher.launch(missing.toTypedArray())
-                }) { Text("Allow") }
+                }) { Text(stringResource(R.string.partner_allow)) }
             },
-            dismissButton = { TextButton(onClick = dismiss) { Text("Not now") } },
+            dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.partner_not_now)) } },
         )
     }
 
@@ -200,42 +200,37 @@ fun PartnerScreen(
     viewModel.message?.let { text ->
         AlertDialog(
             onDismissRequest = { viewModel.message = null },
-            confirmButton = { TextButton(onClick = { viewModel.message = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { viewModel.message = null }) { Text(stringResource(R.string.partner_ok)) } },
             text = { Text(text) },
         )
     }
     if (confirmUnpair) {
         AlertDialog(
             onDismissRequest = { confirmUnpair = false },
-            title = { Text("Unpair from ${settings.partnerLabel}?") },
-            text = {
-                Text(
-                    "This deletes their key from this phone, so no more updates can be made or read. " +
-                        "Anything already shared stays on their phone until it's replaced or removed.",
-                )
-            },
+            title = { Text(stringResource(R.string.partner_unpair_title, settings.partnerLabel)) },
+            text = { Text(stringResource(R.string.partner_unpair_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmUnpair = false
                     viewModel.unpair()
-                }) { Text("Unpair") }
+                }) { Text(stringResource(R.string.partner_unpair)) }
             },
-            dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmUnpair = false }) { Text(stringResource(R.string.partner_cancel)) } },
         )
     }
     if (showMyCode) state.myCode?.let { code ->
         CodeDialog(
             code = code,
-            title = "Your pairing code",
-            note = "Your partner scans this in Solene, or you send it as text. It holds your name and a public key, nothing about your cycle.",
+            title = stringResource(R.string.partner_your_code),
+            note = stringResource(R.string.partner_your_code_note),
             onDismiss = { showMyCode = false },
         )
     }
     viewModel.shareCode?.let { code ->
         CodeDialog(
             code = code,
-            title = "Update for ${settings.partnerLabel}",
-            note = "It's encrypted, so only ${settings.partnerLabel}'s phone can read it, even if someone else sees or copies it.",
+            title = stringResource(R.string.partner_update_for, settings.partnerLabel),
+            note = stringResource(R.string.partner_update_note, settings.partnerLabel),
             onDismiss = { viewModel.shareCode = null },
         )
     }
@@ -256,20 +251,20 @@ fun PartnerScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        SettingsSection(title = "Mode", tone = Tone.Cycle) {
+        SettingsSection(title = stringResource(R.string.partner_mode_section), tone = Tone.Cycle) {
             PartnerModeRow(settings.role) { viewModel.setPartnerMode(it) }
         }
 
         SettingsSection(
-            title = "Pairing",
+            title = stringResource(R.string.partner_pairing),
             tone = Tone.Primary,
             modifier = Modifier.onGloballyPositioned { pairingSectionTop = it.positionInParent().y.roundToInt() },
         ) {
             var name by rememberSaveable { mutableStateOf(settings.myName) }
             SettingsRow(
                 icon = Icons.Outlined.Badge,
-                title = "Your name",
-                subtitle = "Your partner sees this when they add your code",
+                title = stringResource(R.string.partner_your_name),
+                subtitle = stringResource(R.string.partner_your_name_sub),
                 badgeShape = MaterialShapes.Cookie9Sided,
                 below = {
                     OutlinedTextField(
@@ -279,7 +274,7 @@ fun PartnerScreen(
                             viewModel.setMyName(name)
                         },
                         singleLine = true,
-                        placeholder = { Text("Name or nickname") },
+                        placeholder = { Text(stringResource(R.string.partner_name_placeholder)) },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -287,27 +282,30 @@ fun PartnerScreen(
             )
             SettingsRow(
                 icon = Icons.Outlined.QrCode2,
-                title = "Your pairing code",
-                subtitle = "Pairing works both ways: each phone adds the other's code once",
+                title = stringResource(R.string.partner_your_code),
+                subtitle = stringResource(R.string.partner_pairing_sub),
                 below = {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SoleneButtonMedium(onClick = { showMyCode = true }) { Text("Show code") }
-                        SoleneButtonSmall(onClick = { state.myCode?.let { shareText(context, it) } }) { Text("Send as text") }
+                        SoleneButtonMedium(onClick = { showMyCode = true }) { Text(stringResource(R.string.partner_show_code)) }
+                        SoleneButtonSmall(onClick = { state.myCode?.let { shareText(context, it) } }) { Text(stringResource(R.string.partner_send_as_text)) }
                     }
                 },
             )
             if (settings.paired) {
                 SettingsRow(
                     icon = Icons.Outlined.VerifiedUser,
-                    title = "Paired with ${settings.partnerLabel}",
-                    subtitle = "Safety number ${state.safetyNumber}. Both phones should show the same number. " +
-                        "If they don't, unpair and add each other's codes again.",
+                    title = stringResource(R.string.partner_paired_with_title, settings.partnerLabel),
+                    subtitle = stringResource(R.string.partner_safety_number, state.safetyNumber.orEmpty()),
                     badgeShape = MaterialShapes.Clover4Leaf,
                 )
                 SettingsRow(
                     icon = Icons.Outlined.LinkOff,
-                    title = if (settings.role == PartnerRole.TRACKER) "Stop sharing" else "Unpair",
-                    subtitle = "Deletes ${settings.partnerLabel}'s key from this phone",
+                    title = if (settings.role == PartnerRole.TRACKER) {
+                        stringResource(R.string.partner_stop_sharing)
+                    } else {
+                        stringResource(R.string.partner_unpair)
+                    },
+                    subtitle = stringResource(R.string.partner_deletes_key, settings.partnerLabel),
                     tone = Tone.Error,
                     titleColor = MaterialTheme.colorScheme.error,
                     onClick = { confirmUnpair = true },
@@ -316,18 +314,19 @@ fun PartnerScreen(
         }
 
         if (settings.paired) {
-            SettingsSection(title = "Sync", tone = Tone.Secondary) {
+            SettingsSection(title = stringResource(R.string.partner_sync), tone = Tone.Secondary) {
+                val overnight = stringResource(R.string.partner_overnight)
                 SettingsRow(
                     icon = Icons.Outlined.BatteryChargingFull,
-                    title = "Catch up overnight while charging",
-                    subtitle = "Uses home Wi-Fi only while charging",
+                    title = overnight,
+                    subtitle = stringResource(R.string.partner_overnight_sub),
                     badgeShape = MaterialShapes.Cookie6Sided,
                     onClick = { viewModel.setOvernight(!settings.overnight) },
                     trailing = {
                         SettingsSwitch(
                             checked = settings.overnight,
                             onCheckedChange = viewModel::setOvernight,
-                            modifier = Modifier.semantics { contentDescription = "Catch up overnight while charging" },
+                            modifier = Modifier.semantics { contentDescription = overnight },
                         )
                     },
                 )
@@ -335,26 +334,28 @@ fun PartnerScreen(
         }
 
         if (settings.role == PartnerRole.PARTNER) {
-            SettingsSection(title = "Reminders", tone = Tone.Tertiary) {
+            SettingsSection(title = stringResource(R.string.partner_reminders), tone = Tone.Tertiary) {
                 val onHeadsUp: (Boolean) -> Unit = { if (it) turnOnHeadsUp() else viewModel.setHeadsUp(false) }
+                val headsUp = stringResource(R.string.partner_heads_up)
+                val discreet = stringResource(R.string.partner_discreet)
                 SettingsRow(
                     icon = Icons.Outlined.NotificationsActive,
-                    title = "Heads-up 3 days before their period",
-                    subtitle = "Uses the latest update from ${settings.partnerLabel}, so it's only as good as that estimate",
+                    title = headsUp,
+                    subtitle = stringResource(R.string.partner_heads_up_sub, settings.partnerLabel),
                     badgeShape = MaterialShapes.Cookie6Sided,
                     onClick = { onHeadsUp(!state.headsUp) },
                     trailing = {
                         SettingsSwitch(
                             checked = state.headsUp,
                             onCheckedChange = onHeadsUp,
-                            modifier = Modifier.semantics { contentDescription = "Heads-up 3 days before their period" },
+                            modifier = Modifier.semantics { contentDescription = headsUp },
                         )
                     },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.NotificationsOff,
-                    title = "Keep this alert discreet",
-                    subtitle = "Shows generic text even after you unlock your phone",
+                    title = discreet,
+                    subtitle = stringResource(R.string.partner_discreet_sub),
                     enabled = state.headsUp,
                     onClick = { viewModel.setHeadsUpDiscreet(!state.headsUpDiscreet) },
                     trailing = {
@@ -362,7 +363,7 @@ fun PartnerScreen(
                             checked = state.headsUpDiscreet,
                             onCheckedChange = viewModel::setHeadsUpDiscreet,
                             enabled = state.headsUp,
-                            modifier = Modifier.semantics { contentDescription = "Keep this alert discreet" },
+                            modifier = Modifier.semantics { contentDescription = discreet },
                         )
                     },
                 )
@@ -375,22 +376,26 @@ fun PartnerScreen(
                     }
                     SettingsRow(
                         icon = Icons.Outlined.NotificationsOff,
-                        title = "Notifications are off for Solene",
-                        subtitle = "Reminders can't appear until you allow them in system settings.",
+                        title = stringResource(R.string.partner_notifications_off),
+                        subtitle = stringResource(R.string.partner_notifications_off_sub),
                         tone = Tone.Error,
                         titleColor = MaterialTheme.colorScheme.error,
                         onClick = openSettings,
-                        trailing = { TextButton(onClick = openSettings) { Text("Allow") } },
+                        trailing = { TextButton(onClick = openSettings) { Text(stringResource(R.string.partner_allow)) } },
                     )
                 }
             }
         }
 
-        SettingsSection(title = "Add a code", tone = Tone.Secondary) {
+        SettingsSection(title = stringResource(R.string.partner_add_code), tone = Tone.Secondary) {
             SettingsRow(
                 icon = Icons.Outlined.QrCodeScanner,
-                title = if (settings.paired && settings.role == PartnerRole.PARTNER) "Add an update" else "Add your partner's code",
-                subtitle = "Scan it, paste it from a message, or pick a screenshot of it",
+                title = if (settings.paired && settings.role == PartnerRole.PARTNER) {
+                    stringResource(R.string.partner_add_update)
+                } else {
+                    stringResource(R.string.partner_add_partner_code)
+                },
+                subtitle = stringResource(R.string.partner_add_code_sub),
                 badgeShape = MaterialShapes.Sunny,
                 below = {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -398,30 +403,30 @@ fun PartnerScreen(
                             scanner.launch(
                                 ScanOptions()
                                     .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                    .setPrompt("Point the camera at the Solene code")
+                                    .setPrompt(context.getString(R.string.partner_scan_prompt))
                                     .setBeepEnabled(false)
                                     .setOrientationLocked(false),
                             )
-                        }) { Text("Scan") }
+                        }) { Text(stringResource(R.string.partner_scan)) }
                         SoleneButtonSmall(onClick = {
                             val text = clipboard.getText()?.text
-                            if (text.isNullOrBlank()) viewModel.message = "Nothing to paste. Copy the code from your messages first."
+                            if (text.isNullOrBlank()) viewModel.message = context.getString(R.string.partner_nothing_to_paste)
                             else viewModel.handleCode(text)
-                        }) { Text("Paste") }
+                        }) { Text(stringResource(R.string.partner_paste)) }
                         SoleneButtonSmall(onClick = {
                             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }) { Text("From a picture") }
+                        }) { Text(stringResource(R.string.partner_from_picture)) }
                     }
                 },
             )
         }
 
         if (settings.role == PartnerRole.TRACKER && settings.paired) {
-            SettingsSection(title = "What ${settings.partnerLabel} sees", tone = Tone.Tertiary) {
+            SettingsSection(title = stringResource(R.string.partner_what_they_see, settings.partnerLabel), tone = Tone.Tertiary) {
                 SettingsRow(
                     icon = Icons.Outlined.Tune,
-                    title = "Cycle day, plus what you pick here",
-                    subtitle = "Your notes are never shared",
+                    title = stringResource(R.string.partner_cycle_day_plus),
+                    subtitle = stringResource(R.string.partner_notes_never_shared),
                     badgeShape = MaterialShapes.Pentagon,
                 )
                 ShareField.entries.forEach { field ->
@@ -440,11 +445,11 @@ fun PartnerScreen(
                 }
                 SettingsRow(
                     icon = Icons.AutoMirrored.Outlined.Send,
-                    title = "Share update",
+                    title = stringResource(R.string.partner_share_update),
                     subtitle = when {
-                        state.canShare -> "Shows an encrypted code for ${settings.partnerLabel} to scan, or to send as text"
-                        state.isPregnant -> "Turn on Pregnancy week above to share an update during pregnancy"
-                        else -> "Log a period first, so there's a cycle day to share"
+                        state.canShare -> stringResource(R.string.partner_share_update_ready, settings.partnerLabel)
+                        state.isPregnant -> stringResource(R.string.partner_share_need_week)
+                        else -> stringResource(R.string.partner_share_need_period)
                     },
                     badgeShape = MaterialShapes.Burst,
                     below = {
@@ -452,21 +457,28 @@ fun PartnerScreen(
                             onClick = { viewModel.shareUpdate() },
                             enabled = state.canShare,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Share update") }
+                        ) { Text(stringResource(R.string.partner_share_update)) }
                     },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Sync,
-                    title = "Sync now",
-                    subtitle = "Sends it straight to ${settings.partnerLabel}'s phone over Wi-Fi or Bluetooth. " +
-                        "Solene needs to be open on their phone.",
+                    title = stringResource(R.string.partner_sync_now),
+                    subtitle = stringResource(R.string.partner_sync_now_sub, settings.partnerLabel),
                     badgeShape = MaterialShapes.Cookie9Sided,
                     below = {
                         SoleneButtonMedium(
                             onClick = { withBluetooth { viewModel.syncNow() } },
                             enabled = state.canShare && !viewModel.syncing,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text(if (viewModel.syncing) "Sending…" else "Sync now") }
+                        ) {
+                            Text(
+                                if (viewModel.syncing) {
+                                    stringResource(R.string.partner_sending)
+                                } else {
+                                    stringResource(R.string.partner_sync_now)
+                                },
+                            )
+                        }
                     },
                 )
             }

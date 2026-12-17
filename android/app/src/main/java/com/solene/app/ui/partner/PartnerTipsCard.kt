@@ -15,8 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.partner.PartnerTip
 import com.solene.app.ui.components.ExpressiveCard
 
@@ -29,7 +31,7 @@ fun PartnerTipsCard(tips: List<PartnerTip>, modifier: Modifier = Modifier) {
         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
         icon = Icons.Outlined.VolunteerActivism,
         iconShape = MaterialShapes.Heart.toShape(),
-        title = "How you can help",
+        title = stringResource(R.string.partner_how_you_can_help),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             tips.forEachIndexed { i, tip ->

@@ -23,12 +23,15 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.ui.components.ExpressiveCard
@@ -53,7 +56,6 @@ data class LookaheadDay(
 /** Fourteen days, or null when the tracker shared nothing that lands in this stretch. */
 data class PartnerLookahead(
     val days: List<LookaheadDay>,
-    val summary: String,
     val pregnancyWeek: Int? = null,
     val trimester: Int? = null,
     val weeksLeft: Int? = null,
@@ -92,7 +94,6 @@ private fun pregnancyLookahead(
     }
     return PartnerLookahead(
         days = days,
-        summary = pregnancySummary(today, days, currentWeek, trimester),
         pregnancyWeek = currentWeek,
         trimester = trimester,
         weeksLeft = weeksLeft,
@@ -120,7 +121,7 @@ private fun cycleLookahead(
         )
     }
     if (days.none { it.expectedPeriod || it.fertile }) return null
-    return PartnerLookahead(days = days, summary = cycleSummary(today, days))
+    return PartnerLookahead(days = days)
 }
 
 /** Inclusive fertile range, or null when it was not shared, reversed, or cannot be read. */
@@ -134,53 +135,77 @@ internal fun fertileRange(snapshot: PartnerSnapshot): Pair<LocalDate, LocalDate>
 
 private fun dayFormat() = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 
-private fun span(days: List<LookaheadDay>, fmt: DateTimeFormatter): String {
-    val first = days.first().date.format(fmt)
-    val last = days.last().date.format(fmt)
-    return if (first == last) first else "$first to $last"
-}
-
-private fun cycleSummary(today: LocalDate, days: List<LookaheadDay>): String {
+internal fun cycleSummaryPhrases(today: LocalDate, days: List<LookaheadDay>): List<Phrase> {
     val fmt = dayFormat()
     val period = days.filter { it.expectedPeriod }
     val fertile = days.filter { it.fertile }
-    return buildString {
-        append("Coming up. Today is ${today.format(fmt)}.")
-        if (period.isNotEmpty()) append(" Expected period, estimate, ${span(period, fmt)}.")
-        if (fertile.isNotEmpty()) append(" Fertile window ${span(fertile, fmt)}.")
+    return buildList {
+        add(Phrase(res = R.string.partner_lookahead_today, args = listOf(today.format(fmt))))
+        if (period.isNotEmpty()) add(spanPhrase(period, fmt, R.string.partner_lookahead_period_one, R.string.partner_lookahead_period_span))
+        if (fertile.isNotEmpty()) add(spanPhrase(fertile, fmt, R.string.partner_lookahead_fertile_one, R.string.partner_lookahead_fertile_span))
     }
 }
 
-private fun pregnancySummary(
-    today: LocalDate,
+private fun spanPhrase(
     days: List<LookaheadDay>,
-    week: Int,
-    trimester: Int,
-): String {
-    val fmt = dayFormat()
-    val rolls = days.filter { it.nextWeek }
-    val next = if (rolls.isEmpty()) {
-        ""
-    } else {
-        " Next pregnancy week on ${rolls.joinToString(" and ") { it.date.format(fmt) }}."
-    }
-    return "Week $week, ${trimesterPhrase(trimester)}, ${weeksLeftNote(week)}. Today is ${today.format(fmt)}.$next"
+    fmt: DateTimeFormatter,
+    one: Int,
+    span: Int,
+): Phrase {
+    val first = days.first().date.format(fmt)
+    val last = days.last().date.format(fmt)
+    return if (first == last) Phrase(res = one, args = listOf(first)) else Phrase(res = span, args = listOf(first, last))
 }
 
-private fun trimesterPhrase(trimester: Int) = when (trimester) {
-    1 -> "first trimester"
-    2 -> "second trimester"
-    3 -> "third trimester"
-    else -> "trimester $trimester"
+@StringRes
+internal fun trimesterRes(trimester: Int): Int = when (trimester) {
+    1 -> R.string.partner_trimester_first
+    2 -> R.string.partner_trimester_second
+    3 -> R.string.partner_trimester_third
+    else -> R.string.partner_trimester_n
 }
 
-private fun weeksLeftNote(week: Int) = when {
-    week > 40 -> "past the due week"
-    week == 40 -> "due this week"
+internal fun weeksLeftPhrase(week: Int): Phrase = when {
+    week > 40 -> Phrase(res = R.string.partner_past_due_week)
+    week == 40 -> Phrase(res = R.string.partner_due_this_week)
     else -> {
         val left = (40 - week).coerceAtLeast(0)
-        "about $left ${if (left == 1) "week" else "weeks"} left"
+        Phrase(plural = R.plurals.partner_weeks_left, quantity = left, args = listOf(left))
     }
+}
+
+@Composable
+private fun trimesterText(trimester: Int): String {
+    val res = trimesterRes(trimester)
+    return if (trimester in 1..3) stringResource(res) else stringResource(res, trimester)
+}
+
+@Composable
+private fun lookaheadSummary(lookahead: PartnerLookahead): String {
+    val week = lookahead.pregnancyWeek
+    val today = lookahead.days.first().date
+    if (week == null) {
+        var text = ""
+        for (phrase in cycleSummaryPhrases(today, lookahead.days)) text += phrase.resolve()
+        return text
+    }
+    val fmt = dayFormat()
+    val nextDates = lookahead.days.filter { it.nextWeek }.map { it.date.format(fmt) }
+    val next = if (nextDates.isEmpty()) {
+        ""
+    } else {
+        var joined = nextDates.first()
+        for (date in nextDates.drop(1)) joined = stringResource(R.string.partner_date_and, joined, date)
+        stringResource(R.string.partner_lookahead_next_week, joined)
+    }
+    return stringResource(
+        R.string.partner_lookahead_pregnancy,
+        week,
+        trimesterText(lookahead.trimester ?: 0),
+        weeksLeftPhrase(week).resolve(),
+        today.format(fmt),
+        next,
+    )
 }
 
 /** Compact two-week strip of upcoming shared dates. */
@@ -188,17 +213,19 @@ private fun weeksLeftNote(week: Int) = when {
 @Composable
 fun PartnerLookaheadCard(lookahead: PartnerLookahead, modifier: Modifier = Modifier) {
     val week = lookahead.pregnancyWeek
+    val summary = lookaheadSummary(lookahead)
     ExpressiveCard(
-        modifier = modifier.clearAndSetSemantics { contentDescription = lookahead.summary },
+        modifier = modifier.clearAndSetSemantics { contentDescription = summary },
         icon = Icons.Outlined.CalendarMonth,
         iconShape = MaterialShapes.Cookie6Sided.toShape(),
-        title = if (week != null) "Week $week" else "Coming up",
+        title = if (week != null) stringResource(R.string.partner_week_number, week) else stringResource(R.string.partner_coming_up),
     ) {
         val trimester = lookahead.trimester
         val left = lookahead.weeksLeft
         if (week != null && trimester != null && left != null) {
+            val trimesterName = trimesterText(trimester).replaceFirstChar { it.uppercaseChar() }
             Text(
-                text = "${trimesterPhrase(trimester).replaceFirstChar { it.uppercaseChar() }}, ${weeksLeftNote(week)}.",
+                text = stringResource(R.string.partner_trimester_line, trimesterName, weeksLeftPhrase(week).resolve()),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -276,10 +303,10 @@ private fun LookaheadLegend(lookahead: PartnerLookahead) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        LegendChip("Today", colors.primary, ring = true)
-        if (lookahead.days.any { it.expectedPeriod }) LegendChip("Expected period", colors.errorContainer)
-        if (lookahead.days.any { it.fertile }) LegendChip("Fertile window", colors.secondaryContainer)
-        if (lookahead.days.any { it.nextWeek }) LegendChip("Next pregnancy week", colors.tertiaryContainer)
+        LegendChip(stringResource(R.string.partner_legend_today), colors.primary, ring = true)
+        if (lookahead.days.any { it.expectedPeriod }) LegendChip(stringResource(R.string.partner_legend_period), colors.errorContainer)
+        if (lookahead.days.any { it.fertile }) LegendChip(stringResource(R.string.partner_legend_fertile), colors.secondaryContainer)
+        if (lookahead.days.any { it.nextWeek }) LegendChip(stringResource(R.string.partner_legend_next_week), colors.tertiaryContainer)
     }
 }
 

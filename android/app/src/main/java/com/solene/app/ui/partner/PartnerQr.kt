@@ -25,6 +25,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,12 +48,14 @@ import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import com.solene.app.R
 import com.solene.app.ui.components.SoleneButtonLarge
 import com.solene.app.ui.components.SoleneButtonMedium
 
 /** Black modules on white whatever the theme, since inverted codes scan badly. */
 @Composable
 fun QrCode(text: String, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.partner_qr_code)
     val matrix = remember(text) {
         QRCodeWriter().encode(
             text, BarcodeFormat.QR_CODE, 0, 0,
@@ -65,7 +68,7 @@ fun QrCode(text: String, modifier: Modifier = Modifier) {
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White)
             .padding(16.dp)
-            .semantics { contentDescription = "QR code" },
+            .semantics { contentDescription = description },
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val cell = size.width / matrix.width
@@ -128,9 +131,9 @@ fun CodeDialog(code: String, title: String, note: String, onDismiss: () -> Unit)
                 textAlign = TextAlign.Center,
             )
             SoleneButtonMedium(onClick = { shareText(context, code) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Send as text")
+                Text(stringResource(R.string.partner_send_as_text))
             }
-            SoleneButtonLarge(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            SoleneButtonLarge(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.partner_done)) }
         }
     }
 }

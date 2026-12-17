@@ -20,11 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.R
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.partner.PartnerTip
 import com.solene.app.data.partner.partnerTips
@@ -59,7 +61,11 @@ fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = h
         if (latest == null) {
             EmptyPartnerCard(paired = state.settings.paired, name = state.settings.partnerLabel, onOpenPartner = onOpenPartner)
         } else {
-            SharedCycleCard(state.settings.partnerName?.takeIf { it.isNotBlank() } ?: "Your partner", latest, today)
+            SharedCycleCard(
+                state.settings.partnerName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.partner_your_partner),
+                latest,
+                today,
+            )
             partnerLookahead(latest, today)?.let { PartnerLookaheadCard(it) }
             PartnerTipsCard(tipsFor(latest, today))
         }
@@ -72,18 +78,18 @@ private fun EmptyPartnerCard(paired: Boolean, name: String, onOpenPartner: () ->
     ExpressiveCard(
         icon = Icons.Outlined.PeopleAlt,
         iconShape = MaterialShapes.Flower.toShape(),
-        title = "Nothing shared yet",
+        title = stringResource(R.string.partner_nothing_shared),
     ) {
         Text(
             if (paired) {
-                "Ask $name to tap Share update in their Solene, then scan or paste the code they send."
+                stringResource(R.string.partner_ask_share, name)
             } else {
-                "Pair with your partner first. Each of you adds the other's pairing code, once."
+                stringResource(R.string.partner_pair_first_body)
             },
             style = MaterialTheme.typography.bodyMedium,
         )
         SoleneButtonLarge(onClick = onOpenPartner, modifier = Modifier.fillMaxWidth()) {
-            Text(if (paired) "Add an update" else "Set up pairing")
+            Text(if (paired) stringResource(R.string.partner_add_update) else stringResource(R.string.partner_set_up_pairing))
         }
     }
 }
@@ -104,28 +110,32 @@ private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: Loca
         icon = Icons.Outlined.FavoriteBorder,
         iconShape = MaterialShapes.Cookie9Sided.toShape(),
         overline = name,
-        title = snapshot.week?.let { "Week ${it + daysAgo / 7} of pregnancy" } ?: "Cycle day ${snapshot.day + daysAgo}",
+        title = snapshot.week?.let {
+            stringResource(R.string.partner_week_of_pregnancy, it + daysAgo / 7)
+        } ?: stringResource(R.string.partner_cycle_day, snapshot.day + daysAgo),
     ) {
-        snapshot.bleeding?.takeIf { it }?.let { Line(partnerBleedingLine(asOf, today)) }
-        snapshot.phase?.let { Line("Phase on $asOfText: ${phaseLabel(it)}") }
+        snapshot.bleeding?.takeIf { it }?.let { Line(partnerBleedingLine(asOf, today).resolve()) }
+        snapshot.phase?.let { Line(stringResource(R.string.partner_phase_on, asOfText, phaseLabel(it))) }
         snapshot.period?.let { raw ->
             val period = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return@let
             val days = ChronoUnit.DAYS.between(today, period)
             Line(
                 when {
-                    days > 1 -> "Next period in about $days days (${period.format(fmt)})"
-                    days == 1L -> "Next period expected tomorrow"
-                    days == 0L -> "Next period expected today"
-                    else -> "Period was expected ${period.format(fmt)}"
+                    days > 1 -> stringResource(R.string.partner_next_period_in_days, days, period.format(fmt))
+                    days == 1L -> stringResource(R.string.partner_next_period_tomorrow)
+                    days == 0L -> stringResource(R.string.partner_next_period_today)
+                    else -> stringResource(R.string.partner_period_was_expected, period.format(fmt))
                 },
             )
         }
         fertileRange(snapshot)?.let { (start, end) ->
-            Line("Fertile window ${start.format(fmt)} to ${end.format(fmt)}")
+            Line(stringResource(R.string.partner_fertile_window_range, start.format(fmt), end.format(fmt)))
         }
-        snapshot.symptoms?.takeIf { it.isNotEmpty() }?.let { Line("Logged on $asOfText: ${it.joinToString(", ")}") }
+        snapshot.symptoms?.takeIf { it.isNotEmpty() }?.let {
+            Line(stringResource(R.string.partner_logged_on, asOfText, it.joinToString(", ")))
+        }
         Text(
-            text = partnerAsOfCaption(asOf, today),
+            text = partnerAsOfCaption(asOf, today).resolve(),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 4.dp),
@@ -155,33 +165,40 @@ private fun Line(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge)
 }
 
+@Composable
 private fun phaseLabel(phase: Int) = when (phase) {
-    1 -> "early cycle, before the fertile days"
-    2 -> "fertile days"
-    else -> "after ovulation"
+    1 -> stringResource(R.string.partner_phase_early)
+    2 -> stringResource(R.string.partner_phase_fertile)
+    else -> stringResource(R.string.partner_phase_after)
 }
 
 /** How far the share has moved on, or 0 when this phone's clock is behind the tracker. */
 internal fun partnerDaysSinceShare(asOf: LocalDate, today: LocalDate): Long =
     ChronoUnit.DAYS.between(asOf, today).coerceAtLeast(0)
 
-internal fun partnerAsOfCaption(asOf: LocalDate, today: LocalDate): String {
+internal fun partnerAsOfCaption(asOf: LocalDate, today: LocalDate): Phrase {
     val days = ChronoUnit.DAYS.between(asOf, today)
     val date = asOf.format(DateTimeFormatter.ofPattern("d MMM"))
     return when {
-        days > 1 -> "As of $date, $days days ago"
-        days == 1L -> "As of $date, 1 day ago"
-        days == 0L -> "As of $date, today"
-        days == -1L -> "As of $date, 1 day ahead of this phone"
-        else -> "As of $date, ${-days} days ahead of this phone"
+        days > 0 -> Phrase(
+            plural = R.plurals.partner_as_of_days_ago,
+            quantity = days.toInt(),
+            args = listOf(date, days.toInt()),
+        )
+        days == 0L -> Phrase(res = R.string.partner_as_of_today, args = listOf(date))
+        else -> Phrase(
+            plural = R.plurals.partner_as_of_days_ahead,
+            quantity = (-days).toInt(),
+            args = listOf(date, (-days).toInt()),
+        )
     }
 }
 
-internal fun partnerBleedingLine(asOf: LocalDate, today: LocalDate): String {
+internal fun partnerBleedingLine(asOf: LocalDate, today: LocalDate): Phrase {
     val date = asOf.format(DateTimeFormatter.ofPattern("d MMM"))
     return when {
-        asOf == today -> "On their period today"
-        asOf.isAfter(today) -> "On their period on $date"
-        else -> "Was on their period on $date"
+        asOf == today -> Phrase(res = R.string.partner_on_period_today)
+        asOf.isAfter(today) -> Phrase(res = R.string.partner_on_period_on_date, args = listOf(date))
+        else -> Phrase(res = R.string.partner_was_on_period, args = listOf(date))
     }
 }

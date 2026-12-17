@@ -1,5 +1,6 @@
 package com.solene.app.ui.partner
 
+import com.solene.app.R
 import com.solene.app.data.partner.PartnerSnapshot
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -37,8 +38,9 @@ class PartnerLookaheadTest {
         assertFalse(day(lookahead, 26).fertile)
         assertFalse(lookahead.days.any { it.nextWeek })
         assertNull(lookahead.pregnancyWeek)
-        assertTrue(lookahead.summary.contains("estimate"))
-        assertTrue(lookahead.summary.contains("Fertile window"))
+        val phrases = cycleSummaryPhrases(today, lookahead.days).map { it.res }
+        assertTrue(phrases.contains(R.string.partner_lookahead_period_span))
+        assertTrue(phrases.contains(R.string.partner_lookahead_fertile_span))
     }
 
     @Test
@@ -48,8 +50,10 @@ class PartnerLookaheadTest {
         assertTrue(day(lookahead, 22).expectedPeriod)
         assertFalse(day(lookahead, 23).expectedPeriod)
         assertFalse(lookahead.days.any { it.fertile })
-        assertFalse(lookahead.summary.contains("Fertile"))
-        assertTrue(lookahead.summary.contains("estimate"))
+        val phrases = cycleSummaryPhrases(today, lookahead.days).map { it.res }
+        assertFalse(phrases.contains(R.string.partner_lookahead_fertile_span))
+        assertFalse(phrases.contains(R.string.partner_lookahead_fertile_one))
+        assertTrue(phrases.contains(R.string.partner_lookahead_period_span))
     }
 
     @Test
@@ -80,10 +84,10 @@ class PartnerLookaheadTest {
         assertTrue(day(lookahead, 16).today)
         assertFalse(day(lookahead, 16).nextWeek)
         assertFalse(lookahead.days.any { it.expectedPeriod || it.fertile })
-        assertTrue(lookahead.summary.contains("Week 12"))
-        assertTrue(lookahead.summary.contains("first trimester"))
-        assertTrue(lookahead.summary.contains("about 28 weeks left"))
-        assertTrue(lookahead.summary.contains("Next pregnancy week"))
+        assertEquals(R.string.partner_trimester_first, trimesterRes(lookahead.trimester!!))
+        assertEquals(R.plurals.partner_weeks_left, weeksLeftPhrase(lookahead.pregnancyWeek!!).plural)
+        assertEquals(28, weeksLeftPhrase(lookahead.pregnancyWeek!!).quantity)
+        assertTrue(lookahead.days.any { it.nextWeek })
     }
 
     @Test
@@ -122,9 +126,9 @@ class PartnerLookaheadTest {
         assertEquals(2, lookahead.trimester)
         assertFalse(lookahead.days.first().nextWeek)
         assertEquals(listOf(LocalDate.of(2026, 12, 23)), lookahead.days.filter { it.nextWeek }.map { it.date })
-        assertTrue(lookahead.summary.contains("Week 23"))
-        assertTrue(lookahead.summary.contains("about 17 weeks left"))
-        assertFalse(lookahead.summary.contains("16") && lookahead.summary.contains("Next pregnancy week on 16"))
+        assertEquals(R.plurals.partner_weeks_left, weeksLeftPhrase(lookahead.pregnancyWeek!!).plural)
+        assertEquals(17, weeksLeftPhrase(lookahead.pregnancyWeek!!).quantity)
+        assertFalse(lookahead.days.first().nextWeek)
     }
 
     @Test
@@ -133,8 +137,8 @@ class PartnerLookaheadTest {
         assertEquals(10, lookahead.pregnancyWeek)
         assertEquals(30, lookahead.weeksLeft)
         assertFalse(lookahead.days.any { it.nextWeek })
-        assertTrue(lookahead.summary.contains("Week 10"))
-        assertFalse(lookahead.summary.contains("Next pregnancy week"))
+        assertEquals(10, lookahead.pregnancyWeek)
+        assertFalse(lookahead.days.any { it.nextWeek })
     }
 
     @Test
@@ -143,14 +147,14 @@ class PartnerLookaheadTest {
         assertEquals(0, week(40).weeksLeft)
         assertEquals(0, week(41).weeksLeft)
         assertEquals(0, week(42).weeksLeft)
-        assertTrue(week(39).summary.contains("about 1 week left"))
-        assertTrue(week(40).summary.contains("due this week"))
-        assertTrue(week(40).summary.contains("third trimester"))
-        assertFalse(week(40).summary.contains("past the due week"))
-        assertFalse(week(40).summary.contains("0 week"))
-        assertTrue(week(41).summary.contains("past the due week"))
-        assertTrue(week(42).summary.contains("past the due week"))
-        assertFalse(week(42).summary.contains("due this week"))
+        assertEquals(R.plurals.partner_weeks_left, weeksLeftPhrase(39).plural)
+        assertEquals(1, weeksLeftPhrase(39).quantity)
+        assertEquals(R.string.partner_due_this_week, weeksLeftPhrase(40).res)
+        assertEquals(0, weeksLeftPhrase(40).plural)
+        assertEquals(R.string.partner_trimester_third, trimesterRes(week(40).trimester!!))
+        assertEquals(R.string.partner_past_due_week, weeksLeftPhrase(41).res)
+        assertEquals(R.string.partner_past_due_week, weeksLeftPhrase(42).res)
+        assertEquals(0, weeksLeftPhrase(42).plural)
         assertEquals(3, week(42).trimester)
     }
 
@@ -174,16 +178,18 @@ class PartnerLookaheadTest {
         assertEquals(0L, partnerDaysSinceShare(ahead, today))
         assertEquals(1L, partnerDaysSinceShare(today.minusDays(1), today))
         assertEquals(21L, partnerDaysSinceShare(stale, today))
-        assertTrue(partnerAsOfCaption(today, today).endsWith("today"))
-        assertTrue(partnerAsOfCaption(today.minusDays(1), today).contains("1 day ago"))
-        assertTrue(partnerAsOfCaption(stale, today).contains("21 days ago"))
+        assertEquals(R.string.partner_as_of_today, partnerAsOfCaption(today, today).res)
+        val yesterday = partnerAsOfCaption(today.minusDays(1), today)
+        assertEquals(R.plurals.partner_as_of_days_ago, yesterday.plural)
+        assertEquals(1, yesterday.quantity)
+        assertEquals(21, partnerAsOfCaption(stale, today).quantity)
         val futureCaption = partnerAsOfCaption(ahead, today)
-        assertTrue(futureCaption.contains("3 days ahead of this phone"))
-        assertFalse(futureCaption.endsWith("today"))
-        assertEquals("On their period today", partnerBleedingLine(today, today))
-        assertFalse(partnerBleedingLine(ahead, today).contains("today"))
-        assertFalse(partnerBleedingLine(ahead, today).contains("Was"))
-        assertTrue(partnerBleedingLine(stale, today).startsWith("Was"))
+        assertEquals(R.plurals.partner_as_of_days_ahead, futureCaption.plural)
+        assertEquals(3, futureCaption.quantity)
+        assertEquals(0, futureCaption.res)
+        assertEquals(R.string.partner_on_period_today, partnerBleedingLine(today, today).res)
+        assertEquals(R.string.partner_on_period_on_date, partnerBleedingLine(ahead, today).res)
+        assertEquals(R.string.partner_was_on_period, partnerBleedingLine(stale, today).res)
     }
 
     private fun day(lookahead: PartnerLookahead, dayOfMonth: Int) =

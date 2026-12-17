@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.partnerHeadsUpDiscreet
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
@@ -114,13 +115,13 @@ class PartnerViewModel @Inject constructor(
         viewModelScope.launch {
             val name = uiState.value.settings.partnerLabel
             message = when (sync.push()) {
-                SyncResult.WIFI -> "Sent over Wi-Fi."
-                SyncResult.BLUETOOTH -> "Sent over Bluetooth."
-                SyncResult.REJECTED -> "$name's phone couldn't accept this update. They may already have it, or you may need to pair again."
-                SyncResult.UNREACHABLE -> "Couldn't reach $name. Make sure Solene is open on their phone, or send a code instead."
+                SyncResult.WIFI -> context.getString(R.string.partner_sent_wifi)
+                SyncResult.BLUETOOTH -> context.getString(R.string.partner_sent_bluetooth)
+                SyncResult.REJECTED -> context.getString(R.string.partner_sync_rejected, name)
+                SyncResult.UNREACHABLE -> context.getString(R.string.partner_sync_unreachable, name)
                 SyncResult.NOTHING_TO_SEND -> nothingToShareMessage()
-                SyncResult.NOT_PAIRED -> "Pair with your partner first."
-                SyncResult.PREVIEW -> "Pregnancy preview is on, so nothing was sent."
+                SyncResult.NOT_PAIRED -> context.getString(R.string.partner_pair_first)
+                SyncResult.PREVIEW -> context.getString(R.string.partner_preview_blocked)
             }
             syncing = false
         }
@@ -157,7 +158,7 @@ class PartnerViewModel @Inject constructor(
 
     fun unpair() = viewModelScope.launch {
         store.unpair()
-        message = "Unpaired. Anything already shared stays on their phone until they remove it."
+        message = context.getString(R.string.partner_unpaired)
     }
 
     fun shareUpdate() = viewModelScope.launch {
@@ -168,40 +169,44 @@ class PartnerViewModel @Inject constructor(
             return@launch
         }
         shareCode = runCatching { store.seal(snapshot) }.getOrNull()
-        if (shareCode == null) message = "Pair with your partner first."
+        if (shareCode == null) message = context.getString(R.string.partner_pair_first)
     }
 
     private fun nothingToShareMessage(): String = if (uiState.value.isPregnant) {
-        "Turn on Pregnancy week above to share an update during pregnancy."
+        context.getString(R.string.partner_share_need_week_sentence)
     } else {
-        "Log a period first, so there's a cycle day to share."
+        context.getString(R.string.partner_share_need_period_sentence)
     }
 
     /** Takes any text holding a pairing code or an update, from the scanner, the clipboard or a picture. */
     fun handleCode(text: String?) = viewModelScope.launch {
         message = runCatching { read(text) }.getOrElse {
-            "This phone couldn't read its own keys. Unpair and pair again to fix it."
+            context.getString(R.string.partner_keys_unreadable)
         }
     }
 
     private suspend fun read(text: String?): String {
-        val code = text?.let(PartnerCrypto::findCode) ?: return "That isn't a Solene code."
+        val code = text?.let(PartnerCrypto::findCode) ?: return context.getString(R.string.partner_not_a_code)
         if (code.startsWith(PartnerCrypto.PAIRING_PREFIX)) {
-            val pairing = PartnerCrypto.parsePairingCode(code) ?: return "That pairing code looks cut off. Ask for it again."
-            if (!store.pair(pairing)) return "That's this phone's own code. Scan your partner's instead."
-            val name = pairing.name.ifBlank { "your partner" }
-            return "Paired with $name. Make sure they add your code too, then check you both see the same number."
+            val pairing = PartnerCrypto.parsePairingCode(code) ?: return context.getString(R.string.partner_code_cut_off)
+            if (!store.pair(pairing)) return context.getString(R.string.partner_own_code)
+            val name = pairing.name.ifBlank { context.getString(R.string.partner_fallback_name) }
+            return context.getString(R.string.partner_paired_message, name)
         }
         val settings = store.settings.first()
         if (settings.role != PartnerRole.PARTNER) {
-            return "This phone is set to track a cycle, not receive updates. Turn on Partner mode if this is your partner's phone."
+            return context.getString(R.string.partner_wrong_role)
         }
         return when (val opened = store.receive(code)) {
             is Opened.Ok -> {
                 val date = opened.snapshot.atTime().format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
-                "Updated. This is how things were on $date."
+                context.getString(R.string.partner_updated, date)
             }
-            Opened.Error.WRONG_KEY -> if (settings.paired) Opened.Error.WRONG_KEY.message else "Pair with your partner before adding their updates."
+            Opened.Error.WRONG_KEY -> if (settings.paired) {
+                Opened.Error.WRONG_KEY.message
+            } else {
+                context.getString(R.string.partner_pair_before_updates)
+            }
             is Opened.Error -> opened.message
         }
     }
