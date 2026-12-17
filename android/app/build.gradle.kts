@@ -71,6 +71,10 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     // Material 3 — includes M3 Expressive components
     implementation(libs.androidx.material3)
@@ -103,6 +107,9 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation(libs.androidx.biometric)
     implementation("androidx.datastore:datastore-preferences:1.1.4")
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
     implementation("androidx.health.connect:connect-client:1.1.0-alpha10")
 
     // QR codes for partner sharing: core draws and decodes, embedded wraps the camera. No Play Services.

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+ still copies apps with allowBackup="false" during device-to-device transfer. Cycle data never leaves the phone. -->
+<!-- Android 12+ still copies apps with allowBackup="false" during device-to-device transfer. Cycle data never leaves the phone, including solene_cycle_days.db and its wal and shm files. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />
