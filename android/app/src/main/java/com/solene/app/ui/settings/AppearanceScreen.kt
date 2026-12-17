@@ -65,9 +65,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.solene.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -111,11 +113,11 @@ class AppearanceViewModel @Inject constructor(
 }
 
 private val Styles = listOf(
-    PaletteStyle.TonalSpot to "Tonal spot",
-    PaletteStyle.Expressive to "Expressive",
-    PaletteStyle.Vibrant to "Vibrant",
-    PaletteStyle.Monochrome to "Monochrome",
-    PaletteStyle.FruitSalad to "Fruit salad",
+    PaletteStyle.TonalSpot to R.string.settings_style_tonal,
+    PaletteStyle.Expressive to R.string.settings_style_expressive,
+    PaletteStyle.Vibrant to R.string.settings_style_vibrant,
+    PaletteStyle.Monochrome to R.string.settings_style_monochrome,
+    PaletteStyle.FruitSalad to R.string.settings_style_fruit,
 )
 
 /** Changes save at once and the whole app recolours, so this screen is its own preview. */
@@ -135,8 +137,8 @@ fun AppearanceScreen(viewModel: AppearanceViewModel = hiltViewModel()) {
 
         SwitchRow(
             icon = Icons.Outlined.Palette,
-            title = "Named themes",
-            subtitle = "Multi-colour palettes like Catppuccin, Nord and Dracula",
+            title = stringResource(R.string.settings_named_themes),
+            subtitle = stringResource(R.string.settings_named_themes_subtitle),
             checked = appearance.preset != null,
         ) { on ->
             val preset = when {
@@ -164,30 +166,30 @@ private fun ShapeColorSection(appearance: Appearance, update: ((Appearance) -> A
     val c = MaterialTheme.colorScheme
     val custom = appearance.shapeCustom?.let(::Color)
     var picking by rememberSaveable { mutableStateOf(false) }
-    Section("Shape colour") {
+    Section(stringResource(R.string.settings_shape_colour)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Swatch(c.surfaceContainerHighest, "Mixed", appearance.shapeColor == ShapeColor.MIXED, Icons.Outlined.Interests) {
+            Swatch(c.surfaceContainerHighest, stringResource(R.string.settings_shape_mixed), appearance.shapeColor == ShapeColor.MIXED, Icons.Outlined.Interests) {
                 update { it.copy(shapeColor = ShapeColor.MIXED) }
             }
             listOf(
-                Triple(ShapeColor.PRIMARY, "Primary", c.primary),
-                Triple(ShapeColor.SECONDARY, "Secondary", c.secondary),
-                Triple(ShapeColor.TERTIARY, "Tertiary", c.tertiary),
+                Triple(ShapeColor.PRIMARY, stringResource(R.string.settings_shape_primary), c.primary),
+                Triple(ShapeColor.SECONDARY, stringResource(R.string.settings_shape_secondary), c.secondary),
+                Triple(ShapeColor.TERTIARY, stringResource(R.string.settings_shape_tertiary), c.tertiary),
             ).forEach { (choice, name, color) ->
                 Swatch(color, name, appearance.shapeColor == choice) { update { it.copy(shapeColor = choice) } }
             }
-            Swatch(custom ?: c.surfaceContainerHighest, "Custom", appearance.shapeColor == ShapeColor.CUSTOM, Icons.Outlined.Colorize) {
+            Swatch(custom ?: c.surfaceContainerHighest, stringResource(R.string.settings_shape_custom), appearance.shapeColor == ShapeColor.CUSTOM, Icons.Outlined.Colorize) {
                 picking = true
             }
         }
         Text(
             text = if (appearance.shapeColor == ShapeColor.MIXED) {
-                "Each badge keeps its own colour."
+                stringResource(R.string.settings_shape_mixed_note)
             } else {
-                "Badges, blobs and the Home cookie all use this colour."
+                stringResource(R.string.settings_shape_single_note)
             },
             style = MaterialTheme.typography.bodySmall,
             color = c.onSurfaceVariant,
@@ -196,7 +198,7 @@ private fun ShapeColorSection(appearance: Appearance, update: ((Appearance) -> A
     }
     if (picking) {
         ColorPickerDialog(
-            title = "Shape colour",
+            title = stringResource(R.string.settings_shape_colour),
             initial = custom ?: c.primary,
             onDismiss = { picking = false },
             onPick = { color ->
@@ -212,14 +214,14 @@ private fun ShapeColorSection(appearance: Appearance, update: ((Appearance) -> A
 @Composable
 private fun SeedSettings(appearance: Appearance, dark: Boolean, update: ((Appearance) -> Appearance) -> Unit) {
     val wallpaper = wallpaperSeed()
-    Section("Style") {
+    Section(stringResource(R.string.settings_style)) {
         val listState = rememberLazyListState(
             initialFirstVisibleItemIndex = Styles.indexOfFirst { it.first == appearance.style }.coerceAtLeast(0),
         )
         LazyRow(state = listState, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(Styles) { (style, name) ->
                 StyleTile(
-                    name = name,
+                    name = stringResource(name),
                     scheme = appearanceColorScheme(appearance.copy(style = style), dark),
                     selected = appearance.style == style,
                     onClick = { update { it.copy(style = style) } },
@@ -228,13 +230,13 @@ private fun SeedSettings(appearance: Appearance, dark: Boolean, update: ((Appear
         }
     }
 
-    Section("Colour") {
+    Section(stringResource(R.string.settings_colour)) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (wallpaper != null) {
-                Swatch(wallpaper, "Wallpaper", appearance.seed == null, Icons.Outlined.Wallpaper) {
+                Swatch(wallpaper, stringResource(R.string.settings_wallpaper), appearance.seed == null, Icons.Outlined.Wallpaper) {
                     update { it.copy(seed = null) }
                 }
             }
@@ -248,26 +250,30 @@ private fun SeedSettings(appearance: Appearance, dark: Boolean, update: ((Appear
         }
     }
 
-    Section("Mode") {
+    Section(stringResource(R.string.settings_mode)) {
         Choice(
-            options = listOf(ThemeMode.SYSTEM to "System", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark"),
+            options = listOf(
+                ThemeMode.SYSTEM to stringResource(R.string.settings_mode_system),
+                ThemeMode.LIGHT to stringResource(R.string.settings_mode_light),
+                ThemeMode.DARK to stringResource(R.string.settings_mode_dark),
+            ),
             selected = appearance.mode,
             onSelect = { mode -> update { it.copy(mode = mode) } },
         )
         SwitchRow(
             icon = Icons.Outlined.DarkMode,
-            title = "Pure black",
-            subtitle = "Black background in dark mode. Easier on OLED screens.",
+            title = stringResource(R.string.settings_pure_black),
+            subtitle = stringResource(R.string.settings_pure_black_subtitle),
             checked = appearance.pureBlack,
         ) { on -> update { it.copy(pureBlack = on) } }
     }
 
-    Section("Contrast") {
+    Section(stringResource(R.string.settings_contrast)) {
         Choice(
             options = listOf(
-                ThemeContrast.STANDARD to "Standard",
-                ThemeContrast.MEDIUM to "Medium",
-                ThemeContrast.HIGH to "High",
+                ThemeContrast.STANDARD to stringResource(R.string.settings_contrast_standard),
+                ThemeContrast.MEDIUM to stringResource(R.string.settings_contrast_medium),
+                ThemeContrast.HIGH to stringResource(R.string.settings_contrast_high),
             ),
             selected = appearance.contrast,
             onSelect = { contrast -> update { it.copy(contrast = contrast) } },
@@ -310,9 +316,9 @@ private fun PreviewCard() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
-                        FitText("Day", style = MaterialTheme.typography.labelMedium, color = onBlob)
+                        FitText(stringResource(R.string.settings_preview_day), style = MaterialTheme.typography.labelMedium, color = onBlob)
                         FitText(
-                            "14",
+                            stringResource(R.string.settings_preview_day_number),
                             style = MaterialTheme.typography.displaySmall,
                             modifier = Modifier.weight(1f, fill = false),
                             color = onBlob,
@@ -320,15 +326,15 @@ private fun PreviewCard() {
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Your cycle", style = MaterialTheme.typography.titleLarge, color = c.onSurface)
-                    Pill("Fertile window", c.secondaryContainer, c.onSecondaryContainer)
-                    Pill("Feeling good", c.tertiaryContainer, c.onTertiaryContainer)
+                    Text(stringResource(R.string.settings_preview_cycle), style = MaterialTheme.typography.titleLarge, color = c.onSurface)
+                    Pill(stringResource(R.string.settings_preview_fertile), c.secondaryContainer, c.onSecondaryContainer)
+                    Pill(stringResource(R.string.settings_preview_feeling), c.tertiaryContainer, c.onTertiaryContainer)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MiniCard(Icons.Outlined.WaterDrop, "Period", c.primaryContainer, c.onPrimaryContainer)
-                MiniCard(Icons.Outlined.Mood, "Mood", c.secondaryContainer, c.onSecondaryContainer)
-                MiniCard(Icons.Outlined.Bedtime, "Sleep", c.tertiaryContainer, c.onTertiaryContainer)
+                MiniCard(Icons.Outlined.WaterDrop, stringResource(R.string.settings_preview_period), c.primaryContainer, c.onPrimaryContainer)
+                MiniCard(Icons.Outlined.Mood, stringResource(R.string.settings_preview_mood), c.secondaryContainer, c.onSecondaryContainer)
+                MiniCard(Icons.Outlined.Bedtime, stringResource(R.string.settings_preview_sleep), c.tertiaryContainer, c.onTertiaryContainer)
             }
         }
     }

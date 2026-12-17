@@ -57,9 +57,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.solene.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,26 +71,27 @@ import com.solene.app.ui.theme.Palette
 import com.solene.app.ui.theme.ThemePreset
 
 private val Families = listOf(
-    "Catppuccin" to listOf(
+    R.string.settings_theme_catppuccin to listOf(
         ThemePreset.CatppuccinLatte, ThemePreset.CatppuccinFrappe, ThemePreset.CatppuccinMacchiato, ThemePreset.CatppuccinMocha,
     ),
-    "Nord" to listOf(ThemePreset.Nord, ThemePreset.NordDark),
-    "Gruvbox" to listOf(ThemePreset.GruvboxLight, ThemePreset.GruvboxDark),
-    "Rosé Pine" to listOf(ThemePreset.RosePineDawn, ThemePreset.RosePine),
-    "Solarized" to listOf(ThemePreset.SolarizedLight, ThemePreset.SolarizedDark),
-    "More" to listOf(ThemePreset.Dracula, ThemePreset.TokyoNight, ThemePreset.Everforest),
+    R.string.settings_theme_nord to listOf(ThemePreset.Nord, ThemePreset.NordDark),
+    R.string.settings_theme_gruvbox to listOf(ThemePreset.GruvboxLight, ThemePreset.GruvboxDark),
+    R.string.settings_theme_rose to listOf(ThemePreset.RosePineDawn, ThemePreset.RosePine),
+    R.string.settings_theme_solarized to listOf(ThemePreset.SolarizedLight, ThemePreset.SolarizedDark),
+    R.string.settings_theme_more to listOf(ThemePreset.Dracula, ThemePreset.TokyoNight, ThemePreset.Everforest),
 )
 
 /** Named themes grouped by family, two tiles a row, then the user's own palette. */
 @Composable
 internal fun PresetPicker(appearance: Appearance, update: ((Appearance) -> Appearance) -> Unit) {
     Families.forEach { (family, presets) ->
-        Section(family) {
+        val familyName = stringResource(family)
+        Section(familyName) {
             presets.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { preset ->
                         PresetTile(
-                            name = preset.label.removePrefix(family).trim().ifEmpty { preset.label },
+                            name = preset.label.removePrefix(familyName).trim().ifEmpty { preset.label },
                             label = preset.label,
                             palette = preset.palette,
                             selected = preset == appearance.preset,
@@ -104,10 +107,10 @@ internal fun PresetPicker(appearance: Appearance, update: ((Appearance) -> Appea
 
     // Until the user edits it, the custom palette starts as a copy of the theme they're on.
     val custom = appearance.custom ?: appearance.palette()?.toCustom() ?: return
-    Section("Custom") {
+    Section(stringResource(R.string.settings_theme_custom)) {
         PresetTile(
-            name = "Custom",
-            label = "Custom palette",
+            name = stringResource(R.string.settings_theme_custom),
+            label = stringResource(R.string.settings_theme_custom_palette),
             palette = custom.palette(),
             selected = appearance.preset == ThemePreset.Custom,
             onClick = { update { it.copy(preset = ThemePreset.Custom, custom = it.custom ?: it.palette()?.toCustom()) } },
@@ -124,7 +127,7 @@ internal fun PresetPicker(appearance: Appearance, update: ((Appearance) -> Appea
 @Composable
 private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette) -> Unit) {
     Choice(
-        options = listOf(false to "Light", true to "Dark"),
+        options = listOf(false to stringResource(R.string.settings_mode_light), true to stringResource(R.string.settings_mode_dark)),
         selected = custom.palette().dark,
         onSelect = { dark ->
             val base = if (dark) ThemePreset.CatppuccinMocha else ThemePreset.CatppuccinLatte
@@ -132,10 +135,10 @@ private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette)
         },
     )
     val colors = listOf<Triple<String, Int, (Int) -> CustomPalette>>(
-        Triple("Background", custom.background) { custom.copy(background = it) },
-        Triple("Primary", custom.primary) { custom.copy(primary = it) },
-        Triple("Secondary", custom.secondary) { custom.copy(secondary = it) },
-        Triple("Tertiary", custom.tertiary) { custom.copy(tertiary = it) },
+        Triple(stringResource(R.string.settings_colour_background), custom.background) { custom.copy(background = it) },
+        Triple(stringResource(R.string.settings_shape_primary), custom.primary) { custom.copy(primary = it) },
+        Triple(stringResource(R.string.settings_shape_secondary), custom.secondary) { custom.copy(secondary = it) },
+        Triple(stringResource(R.string.settings_shape_tertiary), custom.tertiary) { custom.copy(tertiary = it) },
     )
     var editing by rememberSaveable { mutableStateOf<Int?>(null) }
     // Flows onto a second line when a whole name won't fit, so big fonts never cut a label.
@@ -162,13 +165,16 @@ private fun CustomPaletteEditor(custom: CustomPalette, onChange: (CustomPalette)
 @Composable
 internal fun ColorButton(name: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
+    val colourDescription = stringResource(R.string.settings_colour_value, name, color.toHex())
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
-            .clickable(role = Role.Button, onClickLabel = "Change colour", onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "$name, #${color.toHex()}" }
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.settings_change_colour), onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = colourDescription
+            }
             .padding(6.dp),
     ) {
         Box(Modifier.size(44.dp).border(1.dp, c.outline, CircleShape).padding(3.dp).background(color, CircleShape))
@@ -209,8 +215,8 @@ internal fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> U
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        confirmButton = { TextButton(onClick = { onPick(color) }) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onPick(color) }) { Text(stringResource(R.string.settings_done)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -224,25 +230,25 @@ internal fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> U
                             hex = text.take(7)
                             parseHex(hex)?.let { setColor(it, keepHex = true) }
                         },
-                        label = { Text("Hex") },
+                        label = { Text(stringResource(R.string.settings_hex)) },
                         prefix = { Text("#") },
                         singleLine = true,
                         isError = parseHex(hex) == null,
                         supportingText = if (parseHex(hex) == null) {
-                            { Text("6 digits, like FF79C6") }
+                            { Text(stringResource(R.string.settings_hex_error)) }
                         } else {
                             null
                         },
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii),
                     )
                 }
-                GradientSlider("Hue", hue / 360f, Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f, 1f, 1f) })) {
+                GradientSlider(stringResource(R.string.settings_hue), hue / 360f, Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f, 1f, 1f) })) {
                     setHsv(h = it * 360f)
                 }
-                GradientSlider("Saturation", sat, Brush.horizontalGradient(listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)))) {
+                GradientSlider(stringResource(R.string.settings_saturation), sat, Brush.horizontalGradient(listOf(Color.hsv(hue, 0f, value), Color.hsv(hue, 1f, value)))) {
                     setHsv(s = it)
                 }
-                GradientSlider("Brightness", value, Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, sat, 1f)))) {
+                GradientSlider(stringResource(R.string.settings_brightness), value, Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue, sat, 1f)))) {
                     setHsv(v = it)
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
