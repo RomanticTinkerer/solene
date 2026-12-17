@@ -2,6 +2,7 @@ package com.solene.app.ui.pregnancy
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.R
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.UserPreferencesRepository
@@ -28,7 +29,7 @@ data class ContractionTimerUiState(
     val alertRule: ContractionAlertRule? = null,
     val alertRuleMatched: Boolean = false,
     val canStartNewSession: Boolean = false,
-    val announcement: String = "",
+    val announcement: Spoken = Spoken(),
     val zoneId: ZoneId = ZoneId.systemDefault(),
 )
 
@@ -39,7 +40,7 @@ class ContractionTimerViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val nowEpochMs = MutableStateFlow(clock.millis())
-    private val announcement = MutableStateFlow("")
+    private val announcement = MutableStateFlow(Spoken())
     private var lastAlertMatched = false
 
     private val _uiState = MutableStateFlow(ContractionTimerUiState(zoneId = clock.zone))
@@ -60,7 +61,7 @@ class ContractionTimerViewModel @Inject constructor(
                 val oneHour = ContractionStats.oneHourSummary(entries, now)
                 val matched = ContractionStats.matchesAlertRule(entries, rule, now)
                 val effectiveAnnouncement = if (matched && !lastAlertMatched) {
-                    "Custom contraction alert rule matched."
+                    Spoken(res = R.string.pregnancy_alert_matched_spoken)
                 } else {
                     note
                 }
@@ -97,10 +98,13 @@ class ContractionTimerViewModel @Inject constructor(
         viewModelScope.launch(NonCancellable) {
             if (wasActive) {
                 userPrefs.stopActiveContraction(now)
-                announcement.value = "Contraction stopped, duration ${ContractionStats.formatDurationSpoken(activeElapsed)}"
+                announcement.value = Spoken(
+                    res = R.string.pregnancy_contraction_stopped,
+                    args = listOf(ContractionStats.formatDurationSpoken(activeElapsed)),
+                )
             } else {
                 userPrefs.startContraction(now)
-                announcement.value = "Contraction started"
+                announcement.value = Spoken(res = R.string.pregnancy_contraction_started)
             }
         }
     }
@@ -110,7 +114,7 @@ class ContractionTimerViewModel @Inject constructor(
         nowEpochMs.value = now
         viewModelScope.launch(NonCancellable) {
             userPrefs.startNewContractionSession(now)
-            announcement.value = "Started a new contraction session"
+            announcement.value = Spoken(res = R.string.pregnancy_new_contraction_session)
         }
     }
 
@@ -122,14 +126,14 @@ class ContractionTimerViewModel @Inject constructor(
         )
         viewModelScope.launch(NonCancellable) {
             userPrefs.updateContractionAlertRule(rule)
-            announcement.value = "Alert rule saved"
+            announcement.value = Spoken(res = R.string.pregnancy_alert_rule_saved)
         }
     }
 
     fun clearAlertRule() {
         viewModelScope.launch(NonCancellable) {
             userPrefs.updateContractionAlertRule(null)
-            announcement.value = "Alert rule cleared"
+            announcement.value = Spoken(res = R.string.pregnancy_alert_rule_cleared)
         }
     }
 }

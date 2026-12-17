@@ -47,6 +47,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -61,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.R
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.ui.components.FitText
@@ -138,7 +141,7 @@ fun ContractionTimerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Current session",
+                    text = stringResource(R.string.pregnancy_current_session),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -149,7 +152,7 @@ fun ContractionTimerScreen(
                         onClick = viewModel::startNewSession,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     ) {
-                        Text("New session")
+                        Text(stringResource(R.string.pregnancy_new_session))
                     }
                 }
             }
@@ -158,7 +161,7 @@ fun ContractionTimerScreen(
         if (uiState.currentSessionEntries.isEmpty()) {
             item(key = "no_entries") {
                 Text(
-                    text = "No contractions logged in this session.",
+                    text = stringResource(R.string.pregnancy_no_contractions),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -181,7 +184,7 @@ fun ContractionTimerScreen(
             item(key = "past_sessions_header") {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Past sessions",
+                    text = stringResource(R.string.pregnancy_past_sessions),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -202,7 +205,7 @@ fun ContractionTimerScreen(
 
         item(key = "disclaimer") {
             Text(
-                text = "This is a personal log, not medical advice. Ask your midwife or doctor if you have questions.",
+                text = stringResource(R.string.pregnancy_contraction_disclaimer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -240,12 +243,17 @@ private fun AlertMatchedCard(rule: ContractionAlertRule) {
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = "Alert rule matched",
+                    text = stringResource(R.string.pregnancy_alert_matched),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "Contractions are ${rule.maxIntervalMinutes} min apart or less, lasting ${rule.minDurationSeconds} sec or more, for ${rule.sustainedMinutes} min. Contact your midwife or doctor.",
+                    text = stringResource(
+                        R.string.pregnancy_alert_matched_detail,
+                        rule.maxIntervalMinutes,
+                        rule.minDurationSeconds,
+                        rule.sustainedMinutes,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -258,7 +266,7 @@ private fun AlertMatchedCard(rule: ContractionAlertRule) {
 private fun HeroTimerCard(
     isActive: Boolean,
     elapsedMs: Long,
-    announcement: String,
+    announcement: Spoken,
     onToggle: () -> Unit,
 ) {
     val containerColor = if (isActive) {
@@ -272,8 +280,20 @@ private fun HeroTimerCard(
         MaterialTheme.colorScheme.onSurface
     }
     val formattedClock = ContractionStats.formatTimerClock(elapsedMs)
-    val statusText = announcement.ifEmpty {
-        if (isActive) "Screen stays on while timing" else "Tap below when a contraction starts"
+    val clockDescription = if (isActive) {
+        stringResource(R.string.pregnancy_elapsed, ContractionStats.formatDurationSpoken(elapsedMs))
+    } else {
+        stringResource(R.string.pregnancy_timer_ready)
+    }
+    val toggleDescription = if (isActive) {
+        stringResource(R.string.pregnancy_stop_contraction)
+    } else {
+        stringResource(R.string.pregnancy_start_contraction)
+    }
+    val statusText = if (announcement.isEmpty) {
+        if (isActive) stringResource(R.string.pregnancy_screen_stays_on) else stringResource(R.string.pregnancy_tap_to_start_contraction)
+    } else {
+        announcement.resolve()
     }
 
     Card(
@@ -293,7 +313,7 @@ private fun HeroTimerCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = if (isActive) "Contraction active" else "Ready",
+                text = if (isActive) stringResource(R.string.pregnancy_contraction_active) else stringResource(R.string.pregnancy_ready),
                 style = MaterialTheme.typography.labelLarge,
                 color = contentColor.copy(alpha = 0.8f),
             )
@@ -307,13 +327,7 @@ private fun HeroTimerCard(
                 ),
                 fontWeight = FontWeight.Bold,
                 color = contentColor,
-                modifier = Modifier.semantics {
-                    contentDescription = if (isActive) {
-                        "Elapsed time ${ContractionStats.formatDurationSpoken(elapsedMs)}"
-                    } else {
-                        "Timer ready"
-                    }
-                },
+                modifier = Modifier.semantics { contentDescription = clockDescription },
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -329,13 +343,7 @@ private fun HeroTimerCard(
                 polygon = if (isActive) MaterialShapes.SoftBurst else MaterialShapes.Cookie12Sided,
                 containerColor = if (isActive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                 contentColor = if (isActive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.semantics {
-                    contentDescription = if (isActive) {
-                        "Stop contraction"
-                    } else {
-                        "Start contraction"
-                    }
-                },
+                modifier = Modifier.semantics { contentDescription = toggleDescription },
             ) {
                 Icon(
                     imageVector = if (isActive) Icons.Filled.Stop else Icons.Filled.PlayArrow,
@@ -344,7 +352,7 @@ private fun HeroTimerCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 FitText(
-                    text = if (isActive) "Stop" else "Start",
+                    text = if (isActive) stringResource(R.string.pregnancy_stop) else stringResource(R.string.pregnancy_start),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -379,7 +387,7 @@ private fun OneHourSummaryCard(summary: ContractionStats.OneHourSummary) {
                     size = 38.dp,
                 )
                 Text(
-                    text = "Last hour",
+                    text = stringResource(R.string.pregnancy_last_hour),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -391,18 +399,20 @@ private fun OneHourSummaryCard(summary: ContractionStats.OneHourSummary) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MetricColumn(
-                    label = "Count",
+                    label = stringResource(R.string.pregnancy_count),
                     value = "${summary.count}",
                     modifier = Modifier.weight(1f),
                 )
                 MetricColumn(
-                    label = "Avg duration",
-                    value = summary.averageDurationMs?.let { ContractionStats.formatDurationWords(it) } ?: "--",
+                    label = stringResource(R.string.pregnancy_avg_duration),
+                    value = summary.averageDurationMs?.let { ContractionStats.formatDurationWords(it) }
+                        ?: stringResource(R.string.pregnancy_metric_empty),
                     modifier = Modifier.weight(1f),
                 )
                 MetricColumn(
-                    label = "Avg interval",
-                    value = summary.averageIntervalMs?.let { ContractionStats.formatDurationWords(it) } ?: "--",
+                    label = stringResource(R.string.pregnancy_avg_interval),
+                    value = summary.averageIntervalMs?.let { ContractionStats.formatDurationWords(it) }
+                        ?: stringResource(R.string.pregnancy_metric_empty),
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -468,7 +478,7 @@ private fun AlertRuleCard(
                     size = 38.dp,
                 )
                 Text(
-                    text = "Custom alert rule",
+                    text = stringResource(R.string.pregnancy_custom_alert),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() },
@@ -476,9 +486,14 @@ private fun AlertRuleCard(
             }
             Text(
                 text = if (rule != null) {
-                    "Alert me when contractions are ${rule.maxIntervalMinutes} min apart or less, lasting ${rule.minDurationSeconds} sec or more, for ${rule.sustainedMinutes} min."
+                    stringResource(
+                        R.string.pregnancy_alert_rule_set,
+                        rule.maxIntervalMinutes,
+                        rule.minDurationSeconds,
+                        rule.sustainedMinutes,
+                    )
                 } else {
-                    "Optional. Enter what your midwife or doctor advised."
+                    stringResource(R.string.pregnancy_alert_rule_empty)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -489,7 +504,7 @@ private fun AlertRuleCard(
                     shape = PregnancyPillShape,
                     modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                 ) {
-                    Text(if (rule != null) "Edit rule" else "Set alert rule")
+                    Text(if (rule != null) stringResource(R.string.pregnancy_edit_rule) else stringResource(R.string.pregnancy_set_alert_rule))
                 }
                 if (rule != null) {
                     TextButton(
@@ -497,7 +512,7 @@ private fun AlertRuleCard(
                         shape = PregnancyPillShape,
                         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                     ) {
-                        Text("Clear")
+                        Text(stringResource(R.string.pregnancy_clear))
                     }
                 }
             }
@@ -513,10 +528,11 @@ private fun ContractionRowCard(
     timeFormatter: DateTimeFormatter,
 ) {
     val startLabel = timeFormatter.format(Instant.ofEpochMilli(summary.entry.startEpochMs))
-    val durationLabel = summary.durationMs?.let { ContractionStats.formatDurationWords(it) } ?: "Active"
+    val durationLabel = summary.durationMs?.let { ContractionStats.formatDurationWords(it) }
+        ?: stringResource(R.string.pregnancy_contraction_active_word)
     val intervalLabel = summary.intervalFromPreviousMs?.let {
-        "Interval ${ContractionStats.formatDurationWords(it)}"
-    } ?: "First in session"
+        stringResource(R.string.pregnancy_interval, ContractionStats.formatDurationWords(it))
+    } ?: stringResource(R.string.pregnancy_first_in_session)
     val isActive = summary.durationMs == null
 
     Card(
@@ -545,7 +561,7 @@ private fun ContractionRowCard(
                 contentAlignment = Alignment.Center,
             ) {
                 FitText(
-                    text = "#$number",
+                    text = stringResource(R.string.pregnancy_contraction_number, number),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = if (isActive) MaterialTheme.colorScheme.onPrimary
@@ -588,7 +604,7 @@ private fun PastContractionSessionCard(
     count: Int,
     dateFormatter: DateTimeFormatter,
 ) {
-    val noun = if (count == 1) "contraction" else "contractions"
+    val countLabel = pluralStringResource(R.plurals.pregnancy_contraction_count, count, count)
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = PregnancyCardShape,
@@ -616,7 +632,7 @@ private fun PastContractionSessionCard(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = "$count $noun",
+                text = countLabel,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -642,18 +658,18 @@ private fun AlertRuleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Custom alert rule") },
+        title = { Text(stringResource(R.string.pregnancy_custom_alert)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Enter what your midwife or doctor advised. Solene doesn't come with a built-in clinical rule.",
+                    text = stringResource(R.string.pregnancy_alert_rule_help),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedTextField(
                     value = intervalText,
                     onValueChange = { intervalText = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Max interval (minutes apart)") },
+                    label = { Text(stringResource(R.string.pregnancy_max_interval)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.large,
@@ -662,7 +678,7 @@ private fun AlertRuleDialog(
                 OutlinedTextField(
                     value = durationText,
                     onValueChange = { durationText = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Min duration (seconds)") },
+                    label = { Text(stringResource(R.string.pregnancy_min_duration)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.large,
@@ -671,7 +687,7 @@ private fun AlertRuleDialog(
                 OutlinedTextField(
                     value = sustainedText,
                     onValueChange = { sustainedText = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Sustained for (minutes)") },
+                    label = { Text(stringResource(R.string.pregnancy_sustained_for)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     shape = MaterialTheme.shapes.large,
@@ -684,12 +700,12 @@ private fun AlertRuleDialog(
                 onClick = { if (valid) onSave(interval!!, duration!!, sustained!!) },
                 enabled = valid,
             ) {
-                Text("Save")
+                Text(stringResource(R.string.pregnancy_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.pregnancy_cancel))
             }
         },
     )
