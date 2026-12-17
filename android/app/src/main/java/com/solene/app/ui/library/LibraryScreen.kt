@@ -29,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -46,7 +48,7 @@ fun LibraryScreen(
     if (groups.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                text = "No articles available.",
+                text = stringResource(R.string.library_none),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -102,7 +104,7 @@ fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Topics",
+                    text = stringResource(R.string.library_topics),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -113,7 +115,7 @@ fun LibraryScreen(
                         shape = RoundedCornerShape(percent = 50),
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text("All topics")
+                        Text(stringResource(R.string.library_all_topics))
                     }
                 }
             }
@@ -163,7 +165,7 @@ fun LibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = "No matching articles",
+                            text = stringResource(R.string.library_no_match),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
@@ -175,7 +177,7 @@ fun LibraryScreen(
                             shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                            Text("Clear filters")
+                            Text(stringResource(R.string.library_clear_filters))
                         }
                     }
                 }

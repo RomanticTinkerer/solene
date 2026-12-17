@@ -55,6 +55,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -153,7 +156,7 @@ internal fun LibrarySearchPill(
             onValueChange = onQueryChange,
             placeholder = {
                 Text(
-                    text = "Search articles",
+                    text = stringResource(R.string.library_search),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -173,7 +176,7 @@ internal fun LibrarySearchPill(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear search",
+                            contentDescription = stringResource(R.string.library_clear_search),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -209,13 +212,18 @@ internal fun TopicTile(
 ) {
     val visual = topicVisual(topic)
     val tileShape = RoundedCornerShape(28.dp)
-    val countText = if (articleCount == 1) "1 article" else "$articleCount articles"
+    val countText = pluralStringResource(R.plurals.library_article_count, articleCount, articleCount)
+    val description = if (selected) {
+        stringResource(R.string.library_topic_selected, topic.title, countText)
+    } else {
+        stringResource(R.string.library_topic_unselected, topic.title, countText)
+    }
 
     Card(
         modifier = modifier
             .springyPress(shape = tileShape, onClick = onClick)
             .semantics(mergeDescendants = true) {
-                contentDescription = "${topic.title}, $countText${if (selected) ", selected" else ""}"
+                contentDescription = description
             },
         shape = tileShape,
         border = if (selected) BorderStroke(2.dp, visual.badgeContainerColor) else null,
