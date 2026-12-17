@@ -135,7 +135,7 @@ fun BellyScreen(
                         .heightIn(min = 48.dp),
                 ) {
                     Text(
-                        frame.label,
+                        androidx.compose.ui.res.stringResource(frame.label),
                         style = MaterialTheme.typography.labelLarge,
                         textAlign = TextAlign.Center,
                         maxLines = 1,

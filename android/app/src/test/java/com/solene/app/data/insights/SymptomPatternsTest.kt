@@ -1,6 +1,8 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
 import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.text.text
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
@@ -48,7 +50,7 @@ class SymptomPatternsTest {
         assertEquals("Cramps", pattern.label)
         assertEquals(3, pattern.cycleCount)
         assertEquals(4, pattern.totalCycles)
-        assertEquals("Cramps: usually 1 to 2 days before your period (3 of 4 cycles)", pattern.text)
+        assertEquals(text(R.string.insight_pattern, "Cramps", text(R.string.insight_day_span_before, 1, 2), 3, 4), pattern.text)
     }
 
     @Test
@@ -136,7 +138,7 @@ class SymptomPatternsTest {
 
         assertEquals(1, patterns.size)
         assertEquals(
-            "Cramps: usually during your period, days 1 to 2 (3 of 3 cycles)",
+            text(R.string.insight_pattern, "Cramps", text(R.string.insight_during_span, 1, 2), 3, 3),
             patterns.single().text,
         )
     }
@@ -217,8 +219,8 @@ class SymptomPatternsTest {
             starts,
         ).single().text
 
-        assertEquals("Cramps: usually during your period, day 3 (4 of 4 cycles)", cramps(longPeriods = 2))
-        assertEquals("Cramps: usually 26 days before your period (4 of 4 cycles)", cramps(longPeriods = 1))
+        assertEquals(text(R.string.insight_pattern, "Cramps", text(R.string.insight_during_day, 3), 4, 4), cramps(longPeriods = 2))
+        assertEquals(text(R.string.insight_pattern, "Cramps", text(R.string.insight_days_before, 26), 4, 4), cramps(longPeriods = 1))
     }
 
     @Test

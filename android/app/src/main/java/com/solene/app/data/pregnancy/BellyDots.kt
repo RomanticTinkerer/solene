@@ -11,10 +11,10 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Scales torso and belly width. A visual choice only, never a measurement. */
-enum class BodyFrame(val label: String, val widthScale: Float) {
-    NARROW("Narrow", 0.9f),
-    AVERAGE("Average", 1f),
-    BROAD("Broad", 1.1f),
+enum class BodyFrame(val label: Int, val widthScale: Float) {
+    NARROW(com.solene.app.R.string.frame_narrow, 0.9f),
+    AVERAGE(com.solene.app.R.string.frame_average, 1f),
+    BROAD(com.solene.app.R.string.frame_broad, 1.1f),
 }
 
 data class BodyParams(

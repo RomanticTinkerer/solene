@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.R
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.pregnancy.ContractionStats
+import com.solene.app.text.resText
 import com.solene.app.ui.components.FitText
 import java.time.Instant
 import java.time.ZoneId
@@ -280,8 +281,9 @@ private fun HeroTimerCard(
         MaterialTheme.colorScheme.onSurface
     }
     val formattedClock = ContractionStats.formatTimerClock(elapsedMs)
+    val spokenDuration = resText(ContractionStats.formatDurationSpoken(elapsedMs))
     val clockDescription = if (isActive) {
-        stringResource(R.string.pregnancy_elapsed, ContractionStats.formatDurationSpoken(elapsedMs))
+        stringResource(R.string.pregnancy_elapsed, spokenDuration)
     } else {
         stringResource(R.string.pregnancy_timer_ready)
     }
@@ -319,7 +321,7 @@ private fun HeroTimerCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             FitText(
-                text = formattedClock,
+                text = resText(formattedClock),
                 style = MaterialTheme.typography.displayLarge.copy(
                     fontSize = 56.sp,
                     lineHeight = 64.sp,
@@ -405,13 +407,13 @@ private fun OneHourSummaryCard(summary: ContractionStats.OneHourSummary) {
                 )
                 MetricColumn(
                     label = stringResource(R.string.pregnancy_avg_duration),
-                    value = summary.averageDurationMs?.let { ContractionStats.formatDurationWords(it) }
+                    value = summary.averageDurationMs?.let { resText(ContractionStats.formatDurationWords(it)) }
                         ?: stringResource(R.string.pregnancy_metric_empty),
                     modifier = Modifier.weight(1f),
                 )
                 MetricColumn(
                     label = stringResource(R.string.pregnancy_avg_interval),
-                    value = summary.averageIntervalMs?.let { ContractionStats.formatDurationWords(it) }
+                    value = summary.averageIntervalMs?.let { resText(ContractionStats.formatDurationWords(it)) }
                         ?: stringResource(R.string.pregnancy_metric_empty),
                     modifier = Modifier.weight(1f),
                 )
@@ -528,10 +530,10 @@ private fun ContractionRowCard(
     timeFormatter: DateTimeFormatter,
 ) {
     val startLabel = timeFormatter.format(Instant.ofEpochMilli(summary.entry.startEpochMs))
-    val durationLabel = summary.durationMs?.let { ContractionStats.formatDurationWords(it) }
+    val durationLabel = summary.durationMs?.let { resText(ContractionStats.formatDurationWords(it)) }
         ?: stringResource(R.string.pregnancy_contraction_active_word)
     val intervalLabel = summary.intervalFromPreviousMs?.let {
-        stringResource(R.string.pregnancy_interval, ContractionStats.formatDurationWords(it))
+        stringResource(R.string.pregnancy_interval, resText(ContractionStats.formatDurationWords(it)))
     } ?: stringResource(R.string.pregnancy_first_in_session)
     val isActive = summary.durationMs == null
 

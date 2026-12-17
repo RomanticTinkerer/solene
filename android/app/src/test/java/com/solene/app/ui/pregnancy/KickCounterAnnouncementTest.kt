@@ -2,6 +2,7 @@ package com.solene.app.ui.pregnancy
 
 import com.solene.app.R
 import com.solene.app.data.datastore.KickSession
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -33,7 +34,11 @@ class KickCounterAnnouncementTest {
         )
         val finishNote = nextKickAnnouncement(previous = three, current = finished, lastAnnouncement = threeNote)
         assertEquals(
-            Spoken(plural = R.plurals.pregnancy_kick_finished, quantity = 3, args = listOf(3, "1 min")),
+            Spoken(
+                plural = R.plurals.pregnancy_kick_finished,
+                quantity = 3,
+                args = listOf(3, text(R.string.contraction_spoken_min, 1L)),
+            ),
             finishNote,
         )
     }

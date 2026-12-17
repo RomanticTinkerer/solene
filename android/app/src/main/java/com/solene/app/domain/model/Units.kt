@@ -1,16 +1,21 @@
 package com.solene.app.domain.model
 
+import androidx.annotation.StringRes
+import com.solene.app.R
+import com.solene.app.text.ResText
+import com.solene.app.text.UserMessage
+import com.solene.app.text.text
 import java.util.Locale
 import kotlin.math.roundToInt
 
-enum class TemperatureUnit(val label: String, val symbol: String) {
-    CELSIUS("Celsius (°C)", "°C"),
-    FAHRENHEIT("Fahrenheit (°F)", "°F"),
+enum class TemperatureUnit(@StringRes val label: Int, val symbol: String) {
+    CELSIUS(R.string.units_celsius, "°C"),
+    FAHRENHEIT(R.string.units_fahrenheit, "°F"),
 }
 
-enum class BodyUnit(val label: String) {
-    METRIC("Metric (cm, kg)"),
-    IMPERIAL("Imperial (ft/in, lb)"),
+enum class BodyUnit(@StringRes val label: Int) {
+    METRIC(R.string.units_metric),
+    IMPERIAL(R.string.units_imperial),
 }
 
 private const val LBS_PER_KG = 1.0 / 0.45359237
@@ -30,8 +35,14 @@ fun formatTemperatureNumber(celsius: Double, unit: TemperatureUnit): String {
     return String.format(Locale.US, pattern, hundredths / 100.0)
 }
 
-fun formatTemperature(celsius: Double, unit: TemperatureUnit): String =
-    "${formatTemperatureNumber(celsius, unit)} ${unit.symbol}"
+fun formatTemperature(celsius: Double, unit: TemperatureUnit): ResText {
+    val number = formatTemperatureNumber(celsius, unit)
+    val id = when (unit) {
+        TemperatureUnit.CELSIUS -> R.string.units_temp_c
+        TemperatureUnit.FAHRENHEIT -> R.string.units_temp_f
+    }
+    return text(id, number)
+}
 
 /**
  * Blank input is a missing reading. Anything else has to fall in 35.0..42.0 °C,
@@ -41,12 +52,12 @@ fun parseTemperatureInput(text: String, unit: TemperatureUnit): Result<Double?> 
     val normalized = text.trim().replace(',', '.')
     if (normalized.isEmpty()) return Result.success(null)
     val value = normalized.toDoubleOrNull()
-    val (min, max, range) = when (unit) {
-        TemperatureUnit.CELSIUS -> Triple(35.0, 42.0, "35.0 and 42.0 °C")
-        TemperatureUnit.FAHRENHEIT -> Triple(95.0, 107.6, "95.0 and 107.6 °F")
+    val (min, max, message) = when (unit) {
+        TemperatureUnit.CELSIUS -> Triple(35.0, 42.0, R.string.units_temp_range_c)
+        TemperatureUnit.FAHRENHEIT -> Triple(95.0, 107.6, R.string.units_temp_range_f)
     }
     if (value == null || value !in min..max) {
-        return Result.failure(IllegalArgumentException("Enter a temperature between $range"))
+        return Result.failure(UserMessage(text(message)))
     }
     val celsius = when (unit) {
         TemperatureUnit.CELSIUS -> value
@@ -57,8 +68,8 @@ fun parseTemperatureInput(text: String, unit: TemperatureUnit): Result<Double?> 
 
 private const val MIN_HEIGHT_CM = 1
 private const val MAX_HEIGHT_CM = 300
-private const val HEIGHT_RANGE_MESSAGE = "Enter a height between 1 and 300 cm"
-private const val NUMBER_MESSAGE = "Enter height and weight as numbers"
+private val HEIGHT_RANGE_MESSAGE = text(R.string.units_height_range)
+private val NUMBER_MESSAGE = text(R.string.units_enter_numbers)
 
 /** Nearest inch, then split so the inch part is 0..11. */
 fun cmToFeetInches(cm: Int): Pair<Int, Int> {
@@ -87,21 +98,21 @@ fun parseImperialHeight(feetText: String, inchesText: String): Result<Int?> {
     if (feetRaw.isEmpty() && inchesRaw.isEmpty()) return Result.success(null)
     val feet = if (feetRaw.isEmpty()) 0 else feetRaw.toIntOrNull()
     val inches = if (inchesRaw.isEmpty()) 0 else inchesRaw.toIntOrNull()
-    if (feet == null || inches == null) return Result.failure(IllegalArgumentException(NUMBER_MESSAGE))
-    if (feet < 0 || inches < 0) return Result.failure(IllegalArgumentException(HEIGHT_RANGE_MESSAGE))
+    if (feet == null || inches == null) return Result.failure(UserMessage(NUMBER_MESSAGE))
+    if (feet < 0 || inches < 0) return Result.failure(UserMessage(HEIGHT_RANGE_MESSAGE))
     return parseHeightCm(feetInchesToCm(feet, inches))
 }
 
 private fun parseHeightCm(text: String): Result<Int?> {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return Result.success(null)
-    val cm = trimmed.toIntOrNull() ?: return Result.failure(IllegalArgumentException(NUMBER_MESSAGE))
+    val cm = trimmed.toIntOrNull() ?: return Result.failure(UserMessage(NUMBER_MESSAGE))
     return parseHeightCm(cm)
 }
 
 private fun parseHeightCm(cm: Int): Result<Int?> =
     if (cm in MIN_HEIGHT_CM..MAX_HEIGHT_CM) Result.success(cm)
-    else Result.failure(IllegalArgumentException(HEIGHT_RANGE_MESSAGE))
+    else Result.failure(UserMessage(HEIGHT_RANGE_MESSAGE))
 
 fun kgToLbs(kg: Float): Float = (kg * LBS_PER_KG).toFloat()
 
@@ -112,8 +123,8 @@ fun parseWeightInput(text: String, unit: BodyUnit): Result<Float?> {
     val trimmed = text.trim().replace(',', '.')
     if (trimmed.isEmpty()) return Result.success(null)
     val value = trimmed.toFloatOrNull()
-    if (value == null || !value.isFinite()) return Result.failure(IllegalArgumentException(NUMBER_MESSAGE))
-    if (value < 0f) return Result.failure(IllegalArgumentException("Enter a weight of 0 or more"))
+    if (value == null || !value.isFinite()) return Result.failure(UserMessage(NUMBER_MESSAGE))
+    if (value < 0f) return Result.failure(UserMessage(text(R.string.units_weight_non_negative)))
     val kg = when (unit) {
         BodyUnit.METRIC -> value
         BodyUnit.IMPERIAL -> lbsToKg(value)
@@ -121,11 +132,11 @@ fun parseWeightInput(text: String, unit: BodyUnit): Result<Float?> {
     return Result.success(kg)
 }
 
-fun formatHeight(cm: Int, unit: BodyUnit): String = when (unit) {
-    BodyUnit.METRIC -> "$cm cm"
+fun formatHeight(cm: Int, unit: BodyUnit): ResText = when (unit) {
+    BodyUnit.METRIC -> text(R.string.units_height_cm, cm)
     BodyUnit.IMPERIAL -> {
         val (feet, inches) = cmToFeetInches(cm)
-        "$feet' $inches\""
+        text(R.string.units_height_imperial, feet, inches)
     }
 }
 
@@ -134,10 +145,10 @@ fun formatWeightNumber(kg: Float, unit: BodyUnit): String = when (unit) {
     BodyUnit.IMPERIAL -> String.format(Locale.US, "%.1f", kgToLbs(kg))
 }
 
-fun formatWeight(kg: Float, unit: BodyUnit): String {
-    val suffix = when (unit) {
-        BodyUnit.METRIC -> "kg"
-        BodyUnit.IMPERIAL -> "lb"
+fun formatWeight(kg: Float, unit: BodyUnit): ResText {
+    val id = when (unit) {
+        BodyUnit.METRIC -> R.string.units_weight_kg
+        BodyUnit.IMPERIAL -> R.string.units_weight_lb
     }
-    return "${formatWeightNumber(kg, unit)} $suffix"
+    return text(id, formatWeightNumber(kg, unit))
 }

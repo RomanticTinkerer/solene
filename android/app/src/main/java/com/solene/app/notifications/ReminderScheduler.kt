@@ -4,6 +4,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
+import com.solene.app.R
 import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
@@ -315,7 +317,7 @@ class ReminderScheduler @Inject constructor(
                 method,
                 profile.implantReminderEnabled,
                 profile.implantReplaceDate,
-                "implant",
+                R.string.notif_device_implant,
             )
             BirthControlMethod.HORMONAL_IUD, BirthControlMethod.COPPER_IUD -> showReplacement(
                 profile,
@@ -323,7 +325,7 @@ class ReminderScheduler @Inject constructor(
                 method,
                 profile.iudReminderEnabled,
                 profile.iudReplaceDate,
-                "IUD",
+                R.string.notif_device_iud,
             )
         }
     }
@@ -334,7 +336,7 @@ class ReminderScheduler @Inject constructor(
         method: BirthControlMethod,
         enabled: Boolean,
         due: LocalDate?,
-        device: String,
+        @StringRes device: Int,
     ) {
         if (!enabled || due == null || today.isAfter(due)) return
         val days = ChronoUnit.DAYS.between(today, due).toInt()

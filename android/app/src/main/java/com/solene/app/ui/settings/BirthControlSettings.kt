@@ -93,7 +93,7 @@ internal fun BirthControlRows(
                         selected = selected,
                         onClick = { viewModel.setBirthControlMethod(choice) },
                         shape = RoundedCornerShape(percent = 50),
-                        label = { Text(choice.label(), maxLines = 1) },
+                        label = { Text(androidx.compose.ui.res.stringResource(choice.label()), maxLines = 1) },
                         leadingIcon = if (selected) {
                             { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                         } else {

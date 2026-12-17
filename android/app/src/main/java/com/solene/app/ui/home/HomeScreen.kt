@@ -35,6 +35,7 @@ import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.notifications.WellbeingNotificationCopy
+import com.solene.app.text.resText
 import com.solene.app.ui.components.CycleProgressRing
 import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.HeroBlob
@@ -204,7 +205,7 @@ fun HomeScreen(
                     title = fertilityTitle(fertility, "•"),
                 ) {
                     Text(
-                        text = fertility.statusText,
+                        text = resText(fertility.statusText),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -353,10 +354,10 @@ private fun EveningCheckInCard(
         badgeColor = MaterialTheme.colorScheme.secondary,
         onBadgeColor = MaterialTheme.colorScheme.onSecondary,
         overline = stringResource(R.string.home_evening_check_in),
-        title = copy.title,
+        title = resText(copy.title),
     ) {
         Text(
-            text = copy.text,
+            text = resText(copy.text),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

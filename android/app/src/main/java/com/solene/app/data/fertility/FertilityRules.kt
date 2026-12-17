@@ -1,6 +1,8 @@
 package com.solene.app.data.fertility
 
+import com.solene.app.R
 import com.solene.app.domain.model.CervixFirmness
+import com.solene.app.text.text
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.TestResult
@@ -13,6 +15,13 @@ enum class FertilitySigns(val label: String, val secondary: SecondarySymptom?) {
     CERVIX("Temperature + cervix", SecondarySymptom.CERVIX),
     OFF("Off, periods only", null);
 
+    /** Display text. [label] stays the stored settings value. */
+    fun labelRes(): Int = when (this) {
+        MUCUS -> com.solene.app.R.string.signs_mucus
+        CERVIX -> com.solene.app.R.string.signs_cervix
+        OFF -> com.solene.app.R.string.signs_off
+    }
+
     companion object {
         /** Earlier builds stored method names (Symptothermal, Sensiplan, …) that were never applied. */
         fun fromSetting(value: String): FertilitySigns =
@@ -21,12 +30,16 @@ enum class FertilitySigns(val label: String, val secondary: SecondarySymptom?) {
 }
 
 /** [phase] is 1 to 3, or 0 when there are no temperatures for the rules to work with. */
-data class DayFertility(val phase: Int, val level: FertilityLevel, val text: String)
+data class DayFertility(val phase: Int, val level: FertilityLevel, val text: com.solene.app.text.ResText)
 
 /** drip's adapter between logged days and [Sympto], with drip's status texts. */
 object FertilityRules {
 
-    private val RULE_NAMES = listOf("regular", "1st exception", "2nd exception")
+    private val RULE_NAMES = listOf(
+        com.solene.app.R.string.fertility_rule_regular,
+        com.solene.app.R.string.fertility_rule_first,
+        com.solene.app.R.string.fertility_rule_second,
+    )
 
     /** Null before the first known period start. */
     fun forDay(
@@ -143,49 +156,43 @@ object FertilityRules {
     private fun describe(date: LocalDate, status: SymptoStatus, cycle: List<SymptoDay>): DayFertility {
         val pre = status.preOvulatory
         val post = status.postOvulatory
-        val rule = status.temperatureShift?.let { RULE_NAMES[it.rule] }
+        val rule = status.temperatureShift?.let { text(RULE_NAMES[it.rule]) }
         return when {
             pre != null && pre.end != null && date <= pre.end -> {
                 val lastDay = ChronoUnit.DAYS.between(cycle.first().date, pre.end) + 1
                 DayFertility(
                     1,
                     FertilityLevel.INFERTILE,
-                    "By NFP rules, you may assume infertility through cycle day $lastDay, as long as " +
-                        "you don't notice any fertile cervical mucus or cervix signs.",
+                    text(R.string.fertility_infertile_until, lastDay),
                 )
             }
             post != null && date > post.start -> DayFertility(
                 3,
                 FertilityLevel.INFERTILE,
-                "NFP rules found a temperature shift ($rule temperature rule) and a cervical mucus " +
-                    "or cervix shift. You may assume infertility, but always double-check it yourself " +
-                    "and make sure the data makes sense to you.",
+                text(R.string.fertility_infertile_after, rule!!),
             )
             post != null && date == post.start -> DayFertility(
                 2,
                 FertilityLevel.FERTILE,
-                "Fertile phase ends in the evening. NFP rules found a temperature shift ($rule temperature " +
-                    "rule) and a cervical mucus or cervix shift. From this evening you may assume infertility, " +
-                    "but always double-check it yourself and make sure the data makes sense to you.",
+                text(R.string.fertility_shift_evening, rule!!),
             )
             // sympto falls back to the fertile phase from day 1 when it has nothing to go on. Without a
             // single temperature that's a default, not a finding, so don't label the day "Fertile".
             pre == null && cycle.none { it.temperature != null } -> DayFertility(
                 0,
                 FertilityLevel.UNKNOWN,
-                "No temperatures logged this cycle, so the NFP rules can't tell fertile from infertile " +
-                    "days yet. Until they can, treat every day as possibly fertile. Log your waking " +
-                    "temperature each morning, plus cervical mucus or cervix.",
+                text(R.string.fertility_no_temps),
             )
             else -> DayFertility(
                 2,
                 FertilityLevel.FERTILE,
-                "We couldn't detect both a temperature shift and a cervical mucus or cervix shift." +
+                text(
                     if (cycle.none { it.temperature != null }) {
-                        " Log your waking temperature each morning so the rules can find infertile days."
+                        R.string.fertility_no_shift_log
                     } else {
-                        ""
+                        R.string.fertility_no_shift
                     },
+                ),
             )
         }
     }

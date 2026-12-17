@@ -1,5 +1,7 @@
 package com.solene.app.domain.model
 
+import com.solene.app.R
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -14,10 +16,10 @@ class UnitsTest {
         assertEquals(36.5, fahrenheitToCelsius(97.7), 0.001)
         assertEquals(95.0, celsiusToFahrenheit(35.0), 0.001)
         assertEquals(107.6, celsiusToFahrenheit(42.0), 0.001)
-        assertEquals("36.5 °C", formatTemperature(36.5, TemperatureUnit.CELSIUS))
-        assertEquals("97.7 °F", formatTemperature(36.5, TemperatureUnit.FAHRENHEIT))
-        assertEquals("36.55 °C", formatTemperature(36.55, TemperatureUnit.CELSIUS))
-        assertEquals("97.79 °F", formatTemperature(36.55, TemperatureUnit.FAHRENHEIT))
+        assertEquals(text(R.string.units_temp_c, "36.5"), formatTemperature(36.5, TemperatureUnit.CELSIUS))
+        assertEquals(text(R.string.units_temp_f, "97.7"), formatTemperature(36.5, TemperatureUnit.FAHRENHEIT))
+        assertEquals(text(R.string.units_temp_c, "36.55"), formatTemperature(36.55, TemperatureUnit.CELSIUS))
+        assertEquals(text(R.string.units_temp_f, "97.79"), formatTemperature(36.55, TemperatureUnit.FAHRENHEIT))
     }
 
     @Test
@@ -53,8 +55,8 @@ class UnitsTest {
     @Test
     fun heightUsesWholeInchesAndTwelveInchesRollsOver() {
         assertEquals(5 to 5, cmToFeetInches(165))
-        assertEquals("165 cm", formatHeight(165, BodyUnit.METRIC))
-        assertEquals("5' 5\"", formatHeight(165, BodyUnit.IMPERIAL))
+        assertEquals(text(R.string.units_height_cm, 165), formatHeight(165, BodyUnit.METRIC))
+        assertEquals(text(R.string.units_height_imperial, 5, 5), formatHeight(165, BodyUnit.IMPERIAL))
         assertEquals(165, feetInchesToCm(5, 5))
         assertEquals(feetInchesToCm(6, 0), feetInchesToCm(5, 12))
         assertEquals(1 to 0, cmToFeetInches(30))
@@ -85,8 +87,8 @@ class UnitsTest {
 
     @Test
     fun weightConvertsAndRoundsBack() {
-        assertEquals("60.0 kg", formatWeight(60f, BodyUnit.METRIC))
-        assertEquals("132.3 lb", formatWeight(60f, BodyUnit.IMPERIAL))
+        assertEquals(text(R.string.units_weight_kg, "60.0"), formatWeight(60f, BodyUnit.METRIC))
+        assertEquals(text(R.string.units_weight_lb, "132.3"), formatWeight(60f, BodyUnit.IMPERIAL))
         assertTrue(abs(lbsToKg(kgToLbs(60f)) - 60f) < 0.05f)
         assertTrue(abs(kgToLbs(lbsToKg(132.3f)) - 132.3f) < 0.05f)
 

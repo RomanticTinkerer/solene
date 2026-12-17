@@ -81,6 +81,7 @@ import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.PeriodProduct
 import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
+import com.solene.app.text.resText
 import com.solene.app.domain.model.TestResult
 import com.solene.app.ui.components.ArticleBottomSheet
 import com.solene.app.ui.components.SoleneWavyLoader
@@ -226,7 +227,7 @@ fun DayLogScreen(
                     shape = RoundedCornerShape(18.dp),
                     isError = uiState.temperatureError != null,
                     supportingText = {
-                        Text(uiState.temperatureError ?: stringResource(R.string.log_bbt_hint))
+                        Text(uiState.temperatureError?.let { resText(it) } ?: stringResource(R.string.log_bbt_hint))
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),

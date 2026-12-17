@@ -30,7 +30,7 @@ import com.solene.app.ui.components.ExpressiveCard
 /** Home card for the "Trying to conceive" tracking goal. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun TryingToConceiveCard(lines: List<String>) {
+fun TryingToConceiveCard(lines: List<com.solene.app.text.ResText>) {
     var showArticle by rememberSaveable { mutableStateOf(false) }
     ExpressiveCard(
         modifier = Modifier.padding(top = 12.dp),
@@ -40,7 +40,7 @@ fun TryingToConceiveCard(lines: List<String>) {
         title = stringResource(R.string.home_trying_title),
     ) {
         lines.forEach {
-            Text(text = it, style = MaterialTheme.typography.bodyMedium)
+            Text(text = com.solene.app.text.resText(it), style = MaterialTheme.typography.bodyMedium)
         }
         TextButton(
             onClick = { showArticle = true },

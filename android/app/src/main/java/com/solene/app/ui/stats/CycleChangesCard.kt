@@ -40,7 +40,7 @@ import com.solene.app.ui.components.ArticleBottomSheet
 /** "Cycle changes" card; shows nothing when [notices] is empty. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CycleChangesCard(notices: List<String>) {
+fun CycleChangesCard(notices: List<com.solene.app.text.ResText>) {
     if (notices.isEmpty()) return
     var showArticle by rememberSaveable { mutableStateOf(false) }
     Card(
@@ -79,7 +79,7 @@ fun CycleChangesCard(notices: List<String>) {
             }
             notices.forEach {
                 Text(
-                    text = it,
+                    text = com.solene.app.text.resText(it),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
                 )

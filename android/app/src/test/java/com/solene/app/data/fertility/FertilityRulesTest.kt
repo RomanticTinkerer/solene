@@ -44,16 +44,16 @@ class FertilityRulesTest {
         assertEquals(FertilityLevel.INFERTILE, on(1).level)
         assertEquals(1, on(5).phase)
         assertEquals(FertilityLevel.FERTILE, on(6).level)
-        assertTrue(on(17).text.startsWith("Fertile phase ends in the evening"))
+        assertEquals(com.solene.app.R.string.fertility_shift_evening, on(17).text.id)
         assertEquals(3, on(18).phase)
-        assertTrue(on(18).text.contains("regular temperature rule"))
+        assertEquals(com.solene.app.R.string.fertility_rule_regular, (on(18).text.args.single() as com.solene.app.text.ResText).id)
     }
 
     @Test
     fun excludedTemperaturesAreLeftOutOfTheRules() {
         val excluded = logged.map { if (it.date >= currentStart) it.copy(temperatureExcluded = true) else it }
         assertEquals(2, on(18, excluded).phase)
-        assertTrue(on(18, excluded).text.contains("Log your waking temperature"))
+        assertEquals(com.solene.app.R.string.fertility_no_shift_log, on(18, excluded).text.id)
     }
 
     @Test

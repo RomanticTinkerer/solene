@@ -17,9 +17,9 @@ private const val WEEKLY_BUCKETS = 12
 private const val PREGNANCY_MATCH_WINDOW_DAYS = 14L
 private const val KG_TO_LB = 1.0 / 0.45359237
 
-enum class WeightUnit(val label: String, val kgFactor: Double) {
-    KG("kg", 1.0),
-    LB("lb", KG_TO_LB),
+enum class WeightUnit(val label: Int, val kgFactor: Double) {
+    KG(com.solene.app.R.string.units_kg, 1.0),
+    LB(com.solene.app.R.string.units_lb, KG_TO_LB),
 }
 
 fun weightUnitForLocale(locale: Locale = Locale.getDefault()): WeightUnit =
@@ -29,13 +29,17 @@ fun weightUnitForLocale(locale: Locale = Locale.getDefault()): WeightUnit =
         WeightUnit.KG
     }
 
-fun formatWeightValue(kg: Double, unit: WeightUnit, locale: Locale = Locale.getDefault()): String =
-    String.format(locale, "%.1f %s", kg * unit.kgFactor, unit.label)
+fun formatWeightValue(kg: Double, unit: WeightUnit, locale: Locale = Locale.getDefault()): com.solene.app.text.ResText =
+    com.solene.app.text.text(
+        if (unit == WeightUnit.KG) com.solene.app.R.string.units_weight_kg else com.solene.app.R.string.units_weight_lb,
+        String.format(locale, "%.1f", kg * unit.kgFactor),
+    )
 
-fun formatWeightDelta(deltaKg: Double, unit: WeightUnit, locale: Locale = Locale.getDefault()): String {
+fun formatWeightDelta(deltaKg: Double, unit: WeightUnit, locale: Locale = Locale.getDefault()): com.solene.app.text.ResText {
     val rounded = round(deltaKg * unit.kgFactor * 10.0) / 10.0
     val safe = if (rounded == 0.0) 0.0 else rounded
-    return String.format(locale, "%+.1f %s", safe, unit.label)
+    val id = if (unit == WeightUnit.KG) com.solene.app.R.string.units_weight_kg else com.solene.app.R.string.units_weight_lb
+    return com.solene.app.text.text(id, String.format(locale, "%+.1f", safe))
 }
 
 data class WeightTrend(

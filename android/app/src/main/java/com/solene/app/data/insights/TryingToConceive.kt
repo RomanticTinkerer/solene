@@ -1,6 +1,9 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
 import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.text.ResText
+import com.solene.app.text.text
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.repository.CycleRepository
 import java.time.LocalDate
@@ -34,27 +37,27 @@ fun tryingToConceiveLines(
     positiveTest: Boolean,
     signsSay: FertilityLevel = FertilityLevel.UNKNOWN,
     signsOff: Boolean = false,
-): List<String> = buildList {
+): List<ResText> = buildList {
     when {
-        onHormonalBirthControl -> add("Turn off hormonal birth control in Settings to see fertile days.")
-        signsOff -> add("Turn on fertility signs in Settings to see fertile days.")
+        onHormonalBirthControl -> add(text(R.string.insight_ttc_hormonal))
+        signsOff -> add(text(R.string.insight_ttc_signs))
         windowStart == null || windowEnd == null || ovulation == null ->
-            add("Log your last period to see your fertile days.")
+            add(text(R.string.insight_ttc_log_period))
         else -> {
-            add("Fertile window: ${windowStart.short()} to ${windowEnd.short()} (estimated)")
+            add(text(R.string.insight_ttc_window, windowStart.short(), windowEnd.short()))
             val mostFertileStart = ovulation.minusDays(MOST_FERTILE_DAYS_BEFORE_OVULATION)
-            add("Most fertile: ${mostFertileStart.short()} to ${ovulation.short()} (estimated ovulation ${ovulation.short()})")
+            add(text(R.string.insight_ttc_most, mostFertileStart.short(), ovulation.short(), ovulation.short()))
             val inWindow = !today.isBefore(windowStart) && !today.isAfter(windowEnd)
             if (signsSay == FertilityLevel.FERTILE || (inWindow && signsSay != FertilityLevel.INFERTILE)) {
-                add("Today is a fertile day.")
+                add(text(R.string.insight_ttc_today))
             }
         }
     }
     val testDate = nextPeriod ?: ovulation?.plusDays(TEST_DAYS_AFTER_OVULATION)
     when {
-        positiveTest -> add("You logged a positive test. You can start pregnancy mode in Settings.")
-        isLate -> add("Your period is late. You could take a pregnancy test.")
-        testDate != null -> add("Earliest reliable pregnancy test: ${testDate.short()}")
+        positiveTest -> add(text(R.string.insight_ttc_positive))
+        isLate -> add(text(R.string.insight_ttc_late))
+        testDate != null -> add(text(R.string.insight_ttc_test, testDate.short()))
     }
 }
 
@@ -64,7 +67,7 @@ fun tryingToConceiveLines(
     today: LocalDate,
     onHormonalBirthControl: Boolean,
     signsOff: Boolean,
-): List<String> {
+): List<ResText> {
     val status = repository.getFertilityStatus()
     val cycleStart = repository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) }
     val ovulation = predictedOvulation(repository, today)

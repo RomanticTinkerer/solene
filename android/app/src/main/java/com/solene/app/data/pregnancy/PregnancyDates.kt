@@ -20,8 +20,10 @@ object PregnancyDates {
         val weeks: Int,
         val days: Int,
     ) {
-        fun format(): String = "Week $weeks, day $days"
-        fun weekLabel(): String = "W$weeks"
+        fun format(): com.solene.app.text.ResText =
+            com.solene.app.text.text(com.solene.app.R.string.preg_week_day, weeks, days)
+        fun weekLabel(): com.solene.app.text.ResText =
+            com.solene.app.text.text(com.solene.app.R.string.preg_week_short, weeks)
     }
 
     /** Trimester (1, 2 or 3) for a gestational week: weeks 0 to 13, 14 to 27, then 28 on. */

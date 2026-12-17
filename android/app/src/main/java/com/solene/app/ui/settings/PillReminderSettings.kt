@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
+import com.solene.app.text.resText
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -57,7 +58,7 @@ internal fun PillReminderRows(
         title = stringResource(R.string.settings_pill_reminder),
         subtitle = when {
             uiState.activePregnancy != null -> stringResource(R.string.settings_paused_during_pregnancy)
-            uiState.pillReminderEnabled && uiState.pillStatus != null -> uiState.pillStatus
+            uiState.pillReminderEnabled && uiState.pillStatus != null -> resText(uiState.pillStatus!!)
             else -> stringResource(R.string.settings_pill_off)
         },
         badgeShape = MaterialShapes.Pill,

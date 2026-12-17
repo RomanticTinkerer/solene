@@ -1,6 +1,9 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
 import com.solene.app.data.prediction.CycleHistory
+import com.solene.app.text.ResText
+import com.solene.app.text.text
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
@@ -17,7 +20,7 @@ data class SymptomPattern(
     val label: String,
     val cycleCount: Int,
     val totalCycles: Int,
-    val text: String,
+    val text: ResText,
 )
 
 private data class Occurrence(
@@ -93,12 +96,12 @@ fun findSymptomPatterns(
         val high = percentileRounded(offsets, 0.75)
 
         val timing = if (duringPeriod) {
-            if (low == high) "during your period, day $low" else "during your period, days $low to $high"
+            if (low == high) text(R.string.insight_during_day, low) else text(R.string.insight_during_span, low, high)
         } else {
             when {
-                low == high && low == 1 -> "1 day before your period"
-                low == high -> "$low days before your period"
-                else -> "$low to $high days before your period"
+                low == high && low == 1 -> text(R.string.insight_one_day_before)
+                low == high -> text(R.string.insight_days_before, low)
+                else -> text(R.string.insight_day_span_before, low, high)
             }
         }
 
@@ -107,7 +110,7 @@ fun findSymptomPatterns(
             label = label,
             cycleCount = cycleCount,
             totalCycles = totalCycles,
-            text = "$label: usually $timing ($cycleCount of $totalCycles cycles)",
+            text = text(R.string.insight_pattern, label, timing, cycleCount, totalCycles),
         )
     }
         .sortedWith(compareByDescending<SymptomPattern> { it.cycleCount }.thenBy { it.label })

@@ -38,7 +38,7 @@ data class StatsUiState(
     /** Covers all logged cycles, whatever the time range. */
     val backtest: PredictionBacktest? = null,
     /** Notices about the latest cycles over all history; empty in pregnancy mode. */
-    val cycleChanges: List<String> = emptyList(),
+    val cycleChanges: List<com.solene.app.text.ResText> = emptyList(),
     /** Over all history, whatever the time range; null hides the card (pregnancy mode). */
     val patterns: List<SymptomPattern>? = null,
     /** Null in pregnancy, or when no cycle has a waking temperature. */
@@ -115,7 +115,7 @@ class StatsViewModel @Inject constructor(
         return findSymptomPatterns(cycleRepository.getLoggedDays(), cycleRepository.getCycleStats()?.cycles.orEmpty())
     }
 
-    private fun cycleChanges(): List<String> {
+    private fun cycleChanges(): List<com.solene.app.text.ResText> {
         if (cycleRepository.getActivePregnancy() != null) return emptyList()
         val all = cycleRepository.getCycleStats()
         return cycleChangeNotices(

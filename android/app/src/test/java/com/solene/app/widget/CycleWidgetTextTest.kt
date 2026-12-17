@@ -1,7 +1,10 @@
 package com.solene.app.widget
 
+import com.solene.app.R
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.pregnancy.PregnancyDates
+import com.solene.app.text.plural
+import com.solene.app.text.text as str
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -31,11 +34,11 @@ class CycleWidgetTextTest {
     @Test
     fun noCycleDataShowsOpenSolenePrompt() {
         assertEquals(
-            CycleWidgetText("Solene", "Open Solene to start"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_open_to_start)),
             buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Solene", "Open Solene to start"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_open_to_start)),
             buildCycleWidgetText(cycleDay = 0, daysUntilPeriod = 10, discreet = false),
         )
     }
@@ -43,23 +46,23 @@ class CycleWidgetTextTest {
     @Test
     fun nonDiscreetFormatsCycleDayAndPeriodEstimate() {
         assertEquals(
-            CycleWidgetText("Day 12 of your cycle", "Period in 5 days"),
+            CycleWidgetText(str(R.string.widget_day_of_cycle, 12), plural(R.plurals.widget_period_in_days, 5, 5)),
             buildCycleWidgetText(cycleDay = 12, daysUntilPeriod = 5, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Day 27 of your cycle", "Period tomorrow"),
+            CycleWidgetText(str(R.string.widget_day_of_cycle, 27), str(R.string.widget_period_tomorrow)),
             buildCycleWidgetText(cycleDay = 27, daysUntilPeriod = 1, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Day 28 of your cycle", "Period expected today"),
+            CycleWidgetText(str(R.string.widget_day_of_cycle, 28), str(R.string.widget_period_today)),
             buildCycleWidgetText(cycleDay = 28, daysUntilPeriod = 0, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Day 31 of your cycle", "Period may be late"),
+            CycleWidgetText(str(R.string.widget_day_of_cycle, 31), str(R.string.widget_period_late)),
             buildCycleWidgetText(cycleDay = 31, daysUntilPeriod = -3, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Day 4 of your cycle", "Tap to open"),
+            CycleWidgetText(str(R.string.widget_day_of_cycle, 4), str(R.string.widget_tap_to_open)),
             buildCycleWidgetText(cycleDay = 4, daysUntilPeriod = null, discreet = false),
         )
     }
@@ -67,11 +70,11 @@ class CycleWidgetTextTest {
     @Test
     fun pregnancyShowsPregnancyModeUnlessDiscreet() {
         assertEquals(
-            CycleWidgetText("Pregnancy mode", "Tap to open"),
+            CycleWidgetText(str(R.string.widget_pregnancy_mode), str(R.string.widget_tap_to_open)),
             buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = false, pregnant = true),
         )
         assertEquals(
-            CycleWidgetText("Solene", "Tap to open"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_tap_to_open)),
             buildCycleWidgetText(cycleDay = null, daysUntilPeriod = null, discreet = true, pregnant = true),
         )
     }
@@ -87,11 +90,11 @@ class CycleWidgetTextTest {
             daysUntilDue = daysUntilDue,
         )
 
-        assertEquals(CycleWidgetText("Week 20, day 3", "40 days to go"), text(20, 3, 40))
-        assertEquals(CycleWidgetText("Week 39, day 6", "1 day to go"), text(39, 6, 1))
-        assertEquals(CycleWidgetText("Week 40, day 0", "Due today"), text(40, 0, 0))
-        assertEquals(CycleWidgetText("Week 40, day 1", "1 day past due"), text(40, 1, -1))
-        assertEquals(CycleWidgetText("Week 41, day 2", "9 days past due"), text(41, 2, -9))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 20, 3), plural(R.plurals.widget_days_to_go, 40, 40)), text(20, 3, 40))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 39, 6), plural(R.plurals.widget_days_to_go, 1, 1)), text(39, 6, 1))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 40, 0), str(R.string.widget_due_today)), text(40, 0, 0))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 40, 1), plural(R.plurals.widget_days_past_due, 1, 1)), text(40, 1, -1))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 41, 2), plural(R.plurals.widget_days_past_due, 9, 9)), text(41, 2, -9))
     }
 
     @Test
@@ -105,7 +108,7 @@ class CycleWidgetTextTest {
             daysUntilDue = 40,
         )
 
-        assertEquals(CycleWidgetText("Solene", "Tap to open"), text)
+        assertEquals(CycleWidgetText(str(R.string.app_name), str(R.string.widget_tap_to_open)), text)
         val combined = "${text.title} ${text.subtitle}".lowercase()
         assertFalse("week" in combined)
         assertFalse("pregnan" in combined)
@@ -114,15 +117,15 @@ class CycleWidgetTextTest {
     @Test
     fun negativeCycleDayAndTwoDaysOut() {
         assertEquals(
-            CycleWidgetText("Solene", "Open Solene to start"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_open_to_start)),
             buildCycleWidgetText(cycleDay = -2, daysUntilPeriod = 3, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Day 26 of your cycle", "Period in 2 days"),
+            CycleWidgetText(str(R.string.widget_day_of_cycle, 26), plural(R.plurals.widget_period_in_days, 2, 2)),
             buildCycleWidgetText(cycleDay = 26, daysUntilPeriod = 2, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Pregnancy mode", "Tap to open"),
+            CycleWidgetText(str(R.string.widget_pregnancy_mode), str(R.string.widget_tap_to_open)),
             buildCycleWidgetText(cycleDay = 20, daysUntilPeriod = 1, discreet = false, pregnant = true),
         )
     }
@@ -156,20 +159,20 @@ class CycleWidgetTextTest {
         val today = LocalDate.of(2026, 12, 3)
 
         assertEquals(
-            CycleWidgetText("Solene", "Tap to open"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_tap_to_open)),
             buildPartnerWidgetText("Sam", snapshot, today, discreet = true),
         )
         assertEquals(
-            CycleWidgetText("Solene", "Tap to open"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_tap_to_open)),
             buildPartnerWidgetText("Sam", snapshot = null, today, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Sam · Day 12", "Period in 3 days"),
+            CycleWidgetText(str(R.string.widget_partner_day, "Sam", 12), plural(R.plurals.widget_period_in_days, 3, 3)),
             buildPartnerWidgetText("Sam", snapshot, today, discreet = false),
         )
         val pregnant = PartnerSnapshot(at = "2026-12-01T10:00:00Z", day = 141, week = 20)
         assertEquals(
-            CycleWidgetText("Your partner · Week 21", "Pregnancy"),
+            CycleWidgetText(str(R.string.widget_partner_week, str(R.string.widget_your_partner), 21), str(R.string.widget_pregnancy)),
             buildPartnerWidgetText(null, pregnant, LocalDate.of(2026, 12, 8), discreet = false),
         )
     }
@@ -189,18 +192,18 @@ class CycleWidgetTextTest {
             )
         }
 
-        assertEquals(CycleWidgetText("Week 0, day 0", "280 days to go"), textFor(today.plusDays(280).toString()))
-        assertEquals(CycleWidgetText("Before week 0", "300 days to go"), textFor(today.plusDays(300).toString()))
-        assertEquals(CycleWidgetText("Week 42, day 0", "14 days past due"), textFor(today.minusDays(14).toString()))
-        assertEquals(CycleWidgetText("Week 42, day 3", "17 days past due"), textFor(today.minusDays(17).toString()))
-        assertEquals(CycleWidgetText("Pregnancy mode", "Tap to open"), textFor("not-a-date"))
-        assertEquals(CycleWidgetText("Pregnancy mode", "Tap to open"), textFor(null))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 0, 0), plural(R.plurals.widget_days_to_go, 280, 280)), textFor(today.plusDays(280).toString()))
+        assertEquals(CycleWidgetText(str(R.string.widget_before_week_0), plural(R.plurals.widget_days_to_go, 300, 300)), textFor(today.plusDays(300).toString()))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 42, 0), plural(R.plurals.widget_days_past_due, 14, 14)), textFor(today.minusDays(14).toString()))
+        assertEquals(CycleWidgetText(str(R.string.preg_week_day, 42, 3), plural(R.plurals.widget_days_past_due, 17, 17)), textFor(today.minusDays(17).toString()))
+        assertEquals(CycleWidgetText(str(R.string.widget_pregnancy_mode), str(R.string.widget_tap_to_open)), textFor("not-a-date"))
+        assertEquals(CycleWidgetText(str(R.string.widget_pregnancy_mode), str(R.string.widget_tap_to_open)), textFor(null))
         assertEquals(
-            CycleWidgetText("Week 40, day 1", "1 day past due"),
+            CycleWidgetText(str(R.string.preg_week_day, 40, 1), plural(R.plurals.widget_days_past_due, 1, 1)),
             textFor(today.minusDays(1).toString()),
         )
         assertEquals(
-            CycleWidgetText("Solene", "Tap to open"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_tap_to_open)),
             buildCycleWidgetText(
                 cycleDay = 12,
                 daysUntilPeriod = 4,
@@ -222,33 +225,33 @@ class CycleWidgetTextTest {
             period = "2026-12-20",
         )
         assertEquals(
-            CycleWidgetText("Sam · Week 23", "Pregnancy"),
+            CycleWidgetText(str(R.string.widget_partner_week, "Sam", 23), str(R.string.widget_pregnancy)),
             buildPartnerWidgetText("Sam", stalePregnancy, today, discreet = false),
         )
         assertEquals(
-            CycleWidgetText("Solene", "Tap to open"),
+            CycleWidgetText(str(R.string.app_name), str(R.string.widget_tap_to_open)),
             buildPartnerWidgetText("Sam", stalePregnancy, today, discreet = true),
         )
 
         val staleCycle = PartnerSnapshot(at = "2026-11-25T10:00:00Z", day = 10, period = "2026-12-20")
         assertEquals(
-            CycleWidgetText("Sam · Day 31", "Period in 4 days"),
+            CycleWidgetText(str(R.string.widget_partner_day, "Sam", 31), plural(R.plurals.widget_period_in_days, 4, 4)),
             buildPartnerWidgetText("Sam", staleCycle, today, discreet = false),
         )
         val late = PartnerSnapshot(at = "2026-11-25T10:00:00Z", day = 10, period = "2026-12-01")
         assertEquals(
-            CycleWidgetText("Sam · Day 31", "Period may be late"),
+            CycleWidgetText(str(R.string.widget_partner_day, "Sam", 31), str(R.string.widget_period_late)),
             buildPartnerWidgetText("Sam", late, today, discreet = false),
         )
 
         val futurePregnancy = PartnerSnapshot(at = "2026-12-20T10:00:00Z", day = 210, week = 30, period = "2026-12-22")
         assertEquals(
-            CycleWidgetText("Sam · Week 30", "Pregnancy"),
+            CycleWidgetText(str(R.string.widget_partner_week, "Sam", 30), str(R.string.widget_pregnancy)),
             buildPartnerWidgetText("Sam", futurePregnancy, today, discreet = false),
         )
         val futureCycle = PartnerSnapshot(at = "2026-12-20T10:00:00Z", day = 10, period = "nope")
         assertEquals(
-            CycleWidgetText("Sam · Day 10", "Tap to open"),
+            CycleWidgetText(str(R.string.widget_partner_day, "Sam", 10), str(R.string.widget_tap_to_open)),
             buildPartnerWidgetText("Sam", futureCycle, today, discreet = false),
         )
     }

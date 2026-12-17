@@ -265,7 +265,11 @@ fun NotificationTester(
                                         method,
                                         discreet,
                                         leadDays = if (soon) days ?: 0 else 0,
-                                        device = if (method == BirthControlMethod.IMPLANT) "implant" else "IUD",
+                                        device = if (method == BirthControlMethod.IMPLANT) {
+                                            com.solene.app.R.string.notif_device_implant
+                                        } else {
+                                            com.solene.app.R.string.notif_device_iud
+                                        },
                                     )
                                     toast("Replacement reminder sent")
                                 }

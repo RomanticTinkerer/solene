@@ -1,16 +1,19 @@
 package com.solene.app.notifications
 
+import com.solene.app.R
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
+import com.solene.app.text.ResText
+import com.solene.app.text.text
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.Locale
 import kotlin.math.roundToInt
 
 data class WellbeingNotificationCopy(
-    val title: String,
-    val text: String,
+    val title: ResText,
+    val text: ResText,
 )
 
 /** Where today sits in the cycle, so goals can be eased or kept as they are. */
@@ -84,22 +87,29 @@ fun evaluateEveningCheck(
     val anyRead = (steps != null && stepsToday != null) || (calories != null && caloriesToday != null)
     if (!anyRead) {
         return WellbeingNotificationCopy(
-            title = "How was today?",
-            text = "Take a moment to check in or log how you feel.",
+            title = text(R.string.notif_how_was_today),
+            text = text(R.string.notif_check_in_body),
         )
     }
     if (!stepsShort && !caloriesShort) return null
-    val parts = listOfNotNull(
-        if (stepsShort) "%,d of %,d steps".format(Locale.US, stepsToday, steps) else null,
-        if (caloriesShort) "%,d of %,d active kcal".format(Locale.US, caloriesToday, calories) else null,
-    )
+    val stepsText = "%,d".format(Locale.US, stepsToday ?: 0)
+    val stepsGoal = "%,d".format(Locale.US, steps ?: 0)
+    val kcalText = "%,d".format(Locale.US, caloriesToday ?: 0)
+    val kcalGoal = "%,d".format(Locale.US, calories ?: 0)
+    val title = when {
+        stepsShort && caloriesShort -> text(
+            R.string.notif_steps_and_kcal_today,
+            stepsText,
+            stepsGoal,
+            kcalText,
+            kcalGoal,
+        )
+        stepsShort -> text(R.string.notif_steps_today, stepsText, stepsGoal)
+        else -> text(R.string.notif_kcal_today, kcalText, kcalGoal)
+    }
     return WellbeingNotificationCopy(
-        title = parts.joinToString(" and ") + " today",
-        text = if (stepsShort) {
-            "A short walk could help close the gap, if you feel up to it."
-        } else {
-            "A little gentle movement could help, if you feel up to it."
-        },
+        title = title,
+        text = text(if (stepsShort) R.string.notif_walk else R.string.notif_movement),
     )
 }
 

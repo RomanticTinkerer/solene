@@ -63,6 +63,7 @@ data class YouUiState(
     val isLoading: Boolean = true,
     val showDatePicker: Boolean = false,
     val snackbarMessage: String? = null,
+    val snackbarRes: com.solene.app.text.ResText? = null,
     // Health Connect
     val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.NOT_SUPPORTED,
     val healthPermissionsGranted: Boolean = false,
@@ -434,7 +435,9 @@ class YouViewModel @Inject constructor(
                 return@launch
             }
             val (heightCm, weightKg) = toBodyDraft(state).toStoredMeasures().getOrElse { error ->
-                _uiState.value = _uiState.value.copy(snackbarMessage = error.message)
+                _uiState.value = _uiState.value.copy(
+                    snackbarRes = (error as? com.solene.app.text.UserMessage)?.text,
+                )
                 return@launch
             }
             personalInfoDirty = false
@@ -474,7 +477,7 @@ class YouViewModel @Inject constructor(
     }
 
     fun clearSnackbar() {
-        _uiState.value = _uiState.value.copy(snackbarMessage = null)
+        _uiState.value = _uiState.value.copy(snackbarMessage = null, snackbarRes = null)
     }
 
     private fun toBodyDraft(state: YouUiState) = BodyMeasureDraft(

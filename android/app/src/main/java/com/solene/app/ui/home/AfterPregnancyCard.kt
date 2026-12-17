@@ -52,7 +52,7 @@ fun AfterPregnancyCard(
         title = info.week?.let { stringResource(R.string.home_week_after_birth, it) },
     ) {
         info.lines.forEach {
-            Text(text = it, style = MaterialTheme.typography.bodyMedium)
+            Text(text = com.solene.app.text.resText(it), style = MaterialTheme.typography.bodyMedium)
         }
         if (info.week != null) {
             Row(
@@ -70,7 +70,7 @@ fun AfterPregnancyCard(
             onClick = { showArticle = true },
             colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
         ) {
-            Text(info.articleLabel, fontWeight = FontWeight.SemiBold)
+            Text(androidx.compose.ui.res.stringResource(info.articleLabel), fontWeight = FontWeight.SemiBold)
         }
     }
     if (showArticle) {

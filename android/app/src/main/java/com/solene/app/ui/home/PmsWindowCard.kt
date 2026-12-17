@@ -20,7 +20,7 @@ import com.solene.app.ui.components.ReadMoreLink
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PmsWindowCard(
-    message: String,
+    message: com.solene.app.text.ResText,
     modifier: Modifier = Modifier,
 ) {
     ExpressiveCard(
@@ -33,7 +33,7 @@ fun PmsWindowCard(
         overline = stringResource(R.string.home_pms_window),
     ) {
         Text(
-            text = message,
+            text = com.solene.app.text.resText(message),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

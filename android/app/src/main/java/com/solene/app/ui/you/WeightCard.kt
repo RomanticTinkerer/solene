@@ -17,14 +17,15 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.solene.app.R
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.healthconnect.WeightTrend
 import com.solene.app.data.healthconnect.WeightUnit
 import com.solene.app.data.healthconnect.formatWeightDelta
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.formatWeight
 import com.solene.app.domain.model.kgToLbs
+import com.solene.app.text.resText
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -59,7 +60,7 @@ internal fun WeightCard(
             Text(
                 text = stringResource(
                     R.string.you_weight_latest,
-                    formatWeight(trend.latestKg.toFloat(), bodyUnit),
+                    resText(formatWeight(trend.latestKg.toFloat(), bodyUnit)),
                     trend.latestDate.format(dateFormat),
                 ),
                 style = MaterialTheme.typography.bodyMedium,
@@ -67,14 +68,14 @@ internal fun WeightCard(
             )
             trend.change30DaysKg?.let { delta ->
                 Text(
-                    text = stringResource(R.string.you_weight_30, formatWeightDelta(delta, unit, locale)),
+                    text = stringResource(R.string.you_weight_30, resText(formatWeightDelta(delta, unit, locale))),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
                 )
             }
             trend.change90DaysKg?.let { delta ->
                 Text(
-                    text = stringResource(R.string.you_weight_90, formatWeightDelta(delta, unit, locale)),
+                    text = stringResource(R.string.you_weight_90, resText(formatWeightDelta(delta, unit, locale))),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
                 )
@@ -82,7 +83,7 @@ internal fun WeightCard(
             if (showPregnancy) {
                 trend.changeSincePregnancyStartKg?.let { delta ->
                     Text(
-                        text = stringResource(R.string.you_weight_pregnancy, formatWeightDelta(delta, unit, locale)),
+                        text = stringResource(R.string.you_weight_pregnancy, resText(formatWeightDelta(delta, unit, locale))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
                     )
@@ -105,10 +106,10 @@ internal fun WeightCard(
                         xEndLabel = stringResource(R.string.you_weight_end),
                         description = stringResource(
                             R.string.you_weight_spoken,
-                            unit.label,
+                            stringResource(unit.label),
                             String.format(locale, "%.1f", nonNullWeeks.min()),
                             String.format(locale, "%.1f", nonNullWeeks.max()),
-                            unit.label,
+                            stringResource(unit.label),
                         ),
                         chartHeight = 110.dp,
                         strokeColor = MaterialTheme.colorScheme.tertiary,

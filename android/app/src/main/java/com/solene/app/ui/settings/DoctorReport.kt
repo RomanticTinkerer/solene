@@ -215,8 +215,9 @@ private fun pregnancyLines(pregnancies: List<PregnancyRecord>, from: LocalDate, 
         val lmp = PregnancyDates.parseDate(record.lastPeriodDate)
         val before = lines.size
         if (due != null) {
-            val age = PregnancyDates.gestationalAge(due, today)?.format()?.let(::rawPhrase)
-                ?: resPhrase(R.string.settings_report_before_week)
+            val age = PregnancyDates.gestationalAge(due, today)?.let {
+                rawPhrase("Week ${it.weeks}, day ${it.days}")
+            } ?: resPhrase(R.string.settings_report_before_week)
             lines += ReportLine.Text(age)
             lines += ReportLine.Text(resPhrase(R.string.settings_report_due, due.format(reportDate)))
         }
@@ -312,7 +313,7 @@ private fun contractionLines(sessions: List<ContractionSession>, from: LocalDate
 private fun kickDurationSuffix(session: KickSession): String {
     val end = session.endedAtEpochMs ?: return ""
     if (end < session.startedAtEpochMs) return ""
-    return ", ${ContractionStats.formatDurationWords(end - session.startedAtEpochMs)}"
+    return ", ${ContractionStats.formatDurationWordsEnglish(end - session.startedAtEpochMs)}"
 }
 
 private fun contractionSummary(session: ContractionSession): Phrase {
@@ -328,8 +329,8 @@ private fun contractionSummary(session: ContractionSession): Phrase {
     val interval = summaries.mapNotNull { it.intervalFromPreviousMs }.averageRounded()
     val parts = listOfNotNull(
         pluralPhrase(R.plurals.settings_report_contraction_count, count, date, count),
-        duration?.let { resPhrase(R.string.settings_report_avg_duration, ContractionStats.formatDurationWords(it)) },
-        interval?.let { resPhrase(R.string.settings_report_avg_interval, ContractionStats.formatDurationWords(it)) },
+        duration?.let { resPhrase(R.string.settings_report_avg_duration, ContractionStats.formatDurationWordsEnglish(it)) },
+        interval?.let { resPhrase(R.string.settings_report_avg_interval, ContractionStats.formatDurationWordsEnglish(it)) },
     )
     return if (parts.size == 1) parts.first() else Phrase(parts = parts, joiner = ", ")
 }

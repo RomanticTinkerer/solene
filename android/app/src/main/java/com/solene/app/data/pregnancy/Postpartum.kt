@@ -1,15 +1,18 @@
 package com.solene.app.data.pregnancy
 
+import com.solene.app.R
 import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.text.ResText
+import com.solene.app.text.text
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 /** What Home shows in the weeks after a pregnancy ends. [week] is null after a loss. */
 data class AfterPregnancyInfo(
     val week: Int?,
-    val lines: List<String>,
+    val lines: List<ResText>,
     val articleId: String,
-    val articleLabel: String,
+    @androidx.annotation.StringRes val articleLabel: Int,
     val breastfeeding: Boolean = false,
 )
 
@@ -44,28 +47,20 @@ object Postpartum {
     private fun afterBirth(week: Int, breastfeeding: Boolean) = AfterPregnancyInfo(
         week = week,
         lines = listOfNotNull(
-            "Bleeding after birth (lochia) is normal for up to about 6 weeks and gets lighter over time. " +
-                "Get help from a doctor or midwife urgently if you soak a pad in an hour, pass large clots, " +
-                "have a fever or notice bad-smelling discharge.",
-            if (breastfeeding) {
-                "Periods can take months to come back while breastfeeding. You can still get pregnant before your first period."
-            } else {
-                "Your first period often comes back 5 to 8 weeks after birth. You can still get pregnant before it."
-            },
-            if (week >= 6) "Your 6 week check is a good time to talk about contraception and how you feel." else null,
-            "Baby blues are common in the first two weeks. If low mood lasts longer, talk to your doctor or health visitor.",
+            text(R.string.post_lochia),
+            text(if (breastfeeding) R.string.post_breastfeeding else R.string.post_period_return),
+            if (week >= 6) text(R.string.post_six_week) else null,
+            text(R.string.post_blues),
         ),
         articleId = "after-birth",
-        articleLabel = "After birth: your body and periods",
+        articleLabel = R.string.post_article,
         breastfeeding = breastfeeding,
     )
 
     private fun afterLoss() = AfterPregnancyInfo(
         week = null,
-        lines = listOf(
-            "We're sorry for your loss. Bleeding can last a few weeks. Your period usually returns in 4 to 8 weeks.",
-        ),
+        lines = listOf(text(R.string.post_loss)),
         articleId = "pregnancy-loss",
-        articleLabel = "After a pregnancy loss",
+        articleLabel = R.string.post_loss_article,
     )
 }

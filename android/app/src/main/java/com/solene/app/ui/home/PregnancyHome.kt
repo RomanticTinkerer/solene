@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.data.pregnancy.PregnancyDates
+import com.solene.app.text.resText
 import com.solene.app.ui.components.HeroBlob
 import com.solene.app.ui.components.WavyProgressRing
 import com.solene.app.ui.pregnancy.BellyDotMatrix
@@ -110,7 +111,7 @@ internal fun PregnancyHero(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            text = age?.format() ?: stringResource(R.string.home_before_week_0),
+            text = age?.format()?.let { resText(it) } ?: stringResource(R.string.home_before_week_0),
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.ExtraBold,
             color = colors.onSurface,

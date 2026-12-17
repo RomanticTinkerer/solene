@@ -46,7 +46,7 @@ internal fun TrackingGoalRow(goal: TrackingGoal, onSelect: (TrackingGoal) -> Uni
     SettingsRow(
         icon = Icons.Outlined.Flag,
         title = stringResource(R.string.settings_tracking_goal),
-        subtitle = goal.label,
+        subtitle = stringResource(goal.label),
         badgeShape = MaterialShapes.Clover4Leaf,
         onClick = { showDialog = true },
     )
@@ -77,7 +77,7 @@ internal fun TrackingGoalRow(goal: TrackingGoal, onSelect: (TrackingGoal) -> Uni
                     ) {
                         RadioButton(selected = option == goal, onClick = null)
                         Column(modifier = Modifier.padding(start = 12.dp)) {
-                            Text(option.label, style = MaterialTheme.typography.bodyLarge)
+                            Text(androidx.compose.ui.res.stringResource(option.label), style = MaterialTheme.typography.bodyLarge)
                             Text(
                                 option.hint(),
                                 style = MaterialTheme.typography.bodySmall,

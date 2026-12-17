@@ -1,5 +1,6 @@
 package com.solene.app.data.pregnancy
 
+import com.solene.app.R
 import com.solene.app.data.datastore.PregnancyRecord
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -42,9 +43,9 @@ class PostpartumTest {
         val info = Postpartum.info(loss, ended.plusDays(10), breastfeeding = true)!!
         assertNull(info.week)
         assertEquals(1, info.lines.size)
-        assertTrue(info.lines.single().startsWith("We're sorry for your loss."))
+        assertEquals(R.string.post_loss, info.lines.single().id)
         assertEquals("pregnancy-loss", info.articleId)
-        assertFalse(info.lines.single().contains("baby", ignoreCase = true))
+        assertEquals(R.string.post_loss_article, info.articleLabel)
         assertTrue(Postpartum.info(loss, ended.plusDays(42), false) != null)
         assertNull(Postpartum.info(loss, ended.plusDays(43), false))
     }
@@ -62,11 +63,11 @@ class PostpartumTest {
     fun periodLineFollowsBreastfeedingAndCheckLineStartsAtWeekSix() {
         val notFeeding = birthOn(20)!!.lines
         val feeding = birthOn(20, breastfeeding = true)!!.lines
-        assertTrue(notFeeding.any { it.startsWith("Your first period often comes back 5 to 8 weeks") })
-        assertTrue(feeding.any { it.startsWith("Periods can take months to come back while breastfeeding") })
-        assertFalse(feeding.any { it.contains("5 to 8 weeks") })
-        assertFalse(notFeeding.any { it.contains("6 week check") })
-        assertTrue(birthOn(36)!!.lines.any { it.contains("6 week check") })
+        assertTrue(notFeeding.any { it.id == R.string.post_period_return })
+        assertTrue(feeding.any { it.id == R.string.post_breastfeeding })
+        assertFalse(feeding.any { it.id == R.string.post_period_return })
+        assertFalse(notFeeding.any { it.id == R.string.post_six_week })
+        assertTrue(birthOn(36)!!.lines.any { it.id == R.string.post_six_week })
         assertEquals("after-birth", birthOn(20)!!.articleId)
     }
 

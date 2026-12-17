@@ -65,6 +65,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.R
 import com.solene.app.data.pregnancy.BodyParams
+import com.solene.app.text.resText
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.onboarding.BottomActions
 import com.solene.app.ui.onboarding.GroupRow
@@ -277,7 +278,7 @@ private fun DatesPage(
             GroupRow(
                 shape = groupShape(1, 2),
                 icon = Icons.Outlined.ChildCare,
-                title = state.age?.format() ?: stringResource(R.string.pregnancy_not_started),
+                title = state.age?.format()?.let { resText(it) } ?: stringResource(R.string.pregnancy_not_started),
                 subtitle = if (state.useDueDate) {
                     stringResource(R.string.pregnancy_counted_from, state.lastPeriod.format(DateFormat))
                 } else {
@@ -424,7 +425,7 @@ private fun DonePage(state: PregnancyStartUiState) {
         GroupRow(
             shape = HeroShape,
             icon = Icons.Outlined.ChildCare,
-            title = state.age?.format() ?: stringResource(R.string.pregnancy_not_started),
+            title = state.age?.format()?.let { resText(it) } ?: stringResource(R.string.pregnancy_not_started),
             subtitle = stringResource(R.string.pregnancy_estimated_due, state.dueDate.format(DateFormat)),
             badgeShape = MaterialShapes.Heart.toShape(),
         )

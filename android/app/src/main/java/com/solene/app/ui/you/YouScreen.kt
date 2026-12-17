@@ -47,6 +47,7 @@ import com.solene.app.data.datastore.capDisplayName
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.formatTemperatureNumber
+import com.solene.app.text.resolve
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthVitals
 import com.solene.app.data.healthconnect.formatMenstruationImportSummary
@@ -85,8 +86,10 @@ fun YouScreen(
     }
     var editingProfile by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(uiState.snackbarMessage) {
-        uiState.snackbarMessage?.let {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(uiState.snackbarMessage, uiState.snackbarRes) {
+        val message = uiState.snackbarRes?.let { context.resolve(it) } ?: uiState.snackbarMessage
+        message?.let {
             snackbarHostState.showSnackbar(it, duration = SnackbarDuration.Short)
             viewModel.clearSnackbar()
         }

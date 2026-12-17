@@ -161,17 +161,6 @@
     <string name="contraction_words_min_sec">%1$dm %2$ds</string>
     <string name="contraction_words_min">%1$dm</string>
     <string name="contraction_words_sec">%1$ds</string>
-    <string name="contraction_stopped">Contraction stopped, duration %1$s</string>
-    <string name="contraction_elapsed">Elapsed time %1$s</string>
-    <string name="kick_started">Kick counting session started</string>
-    <plurals name="kick_recorded">
-        <item quantity="one">%1$d movement recorded</item>
-        <item quantity="other">%1$d movements recorded</item>
-    </plurals>
-    <plurals name="kick_finished">
-        <item quantity="one">Session finished: %1$d movement in %2$s</item>
-        <item quantity="other">Session finished: %1$d movements in %2$s</item>
-    </plurals>
 
     <string name="insight_cycle_shorter">Your last cycle was %1$d days, shorter than the usual 21 to 35.</string>
     <string name="insight_cycle_longer">Your last cycle was %1$d days, longer than the usual 21 to 35.</string>

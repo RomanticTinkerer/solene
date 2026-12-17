@@ -1,5 +1,8 @@
 package com.solene.app.notifications
 
+import com.solene.app.R
+import com.solene.app.text.text
+
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
@@ -45,7 +48,7 @@ class WellbeingCheckTest {
     fun fallsBackToNeutralPromptWhenBackgroundReadsUnavailable() {
         val copy = evaluateEveningCheck(enabled = true, stepGoal = 7000, today = null, stepsToday = null)
 
-        assertEquals("How was today?", copy?.title)
+        assertEquals(text(R.string.notif_how_was_today), copy?.title)
         assertNotNull(copy?.text)
     }
 
@@ -53,7 +56,7 @@ class WellbeingCheckTest {
     fun suggestsGentleWalkWhenBelowStepGoal() {
         val copy = evaluateEveningCheck(enabled = true, stepGoal = 7000, today = null, stepsToday = 4200)
 
-        assertEquals("4,200 of 7,000 steps today", copy?.title)
+        assertEquals(text(R.string.notif_steps_today, "4,200", "7,000"), copy?.title)
         assertNotNull(copy?.text)
     }
 
@@ -61,7 +64,7 @@ class WellbeingCheckTest {
     fun stepOnlyGoalIgnoresCalories() {
         assertNull(evaluateEveningCheck(enabled = true, stepGoal = 7000, today = null, stepsToday = 8000, caloriesToday = 10))
         assertEquals(
-            "4,200 of 7,000 steps today",
+            text(R.string.notif_steps_today, "4,200", "7,000"),
             evaluateEveningCheck(enabled = true, stepGoal = 7000, today = null, stepsToday = 4200, caloriesToday = 900)?.title,
         )
     }
@@ -70,9 +73,9 @@ class WellbeingCheckTest {
     fun calorieOnlyGoalIgnoresSteps() {
         assertNull(evaluateEveningCheck(enabled = true, stepGoal = null, today = null, stepsToday = 100, calorieGoal = 300, caloriesToday = 320))
         val copy = evaluateEveningCheck(enabled = true, stepGoal = null, today = null, stepsToday = 20000, calorieGoal = 300, caloriesToday = 180)
-        assertEquals("180 of 300 active kcal today", copy?.title)
+        assertEquals(text(R.string.notif_kcal_today, "180", "300"), copy?.title)
         assertEquals(
-            "How was today?",
+            text(R.string.notif_how_was_today),
             evaluateEveningCheck(enabled = true, stepGoal = null, today = null, stepsToday = 5000, calorieGoal = 300, caloriesToday = null)?.title,
         )
     }
@@ -83,12 +86,12 @@ class WellbeingCheckTest {
             evaluateEveningCheck(enabled = true, stepGoal = 7000, today = null, stepsToday = steps, calorieGoal = 300, caloriesToday = kcal)
 
         assertNull(check(7000, 300))
-        assertEquals("180 of 300 active kcal today", check(9000, 180)?.title)
-        assertEquals("4,200 of 7,000 steps today", check(4200, 400)?.title)
-        assertEquals("4,200 of 7,000 steps and 180 of 300 active kcal today", check(4200, 180)?.title)
+        assertEquals(text(R.string.notif_kcal_today, "180", "300"), check(9000, 180)?.title)
+        assertEquals(text(R.string.notif_steps_today, "4,200", "7,000"), check(4200, 400)?.title)
+        assertEquals(text(R.string.notif_steps_and_kcal_today, "4,200", "7,000", "180", "300"), check(4200, 180)?.title)
         // One reading missing: judge on the one we have.
         assertNull(check(8000, null))
-        assertEquals("How was today?", check(null, null)?.title)
+        assertEquals(text(R.string.notif_how_was_today), check(null, null)?.title)
     }
 
     @Test

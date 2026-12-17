@@ -1,5 +1,6 @@
 package com.solene.app.data.partner
 
+import com.solene.app.R
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -9,47 +10,48 @@ import org.junit.Test
 class PartnerTipsTest {
 
     // The practical tips, without the daily treat and fact at the end.
-    private fun titles(tips: List<PartnerTip>) = tips.dropLast(2).map { it.title }
+    private fun titles(tips: List<PartnerTip>) = tips.dropLast(2).map { it.title.id }
 
     @Test
     fun periodWithCramps() {
         val tips = partnerTips(true, 1, 1, null, setOf("Cramps"), null)
         assertEquals(
-            listOf("Help them get comfy", "Help with the aches", "Take something off their plate", "Don't take the mood personally"),
+            listOf(R.string.tip_help_them_get_comfy, R.string.tip_help_with_the_aches, R.string.tip_take_something_off_their_plate, R.string.tip_don_t_take_the_mood),
             titles(tips),
         )
-        assertTrue(tips[1].body.contains("doctor"))
+        assertEquals(R.string.tip_heat_on_the_belly_or, tips[1].body.id)
     }
 
     @Test
     fun daysBeforePeriod() {
         val tips = partnerTips(false, 25, 3, 3, emptySet(), null)
-        assertEquals(listOf("Their period is close", "Stock up"), titles(tips))
-        assertTrue(tips[0].body.startsWith("It's due in about 3 days."))
-        assertTrue(partnerTips(false, 27, 3, 1, emptySet(), null)[0].body.startsWith("It's due tomorrow."))
+        assertEquals(listOf(R.string.tip_their_period_is_close, R.string.tip_stock_up), titles(tips))
+        assertEquals(R.string.tip_due_in_days, tips[0].body.id)
+        assertEquals(listOf(3), tips[0].body.args)
+        assertEquals(R.string.tip_due_tomorrow, partnerTips(false, 27, 3, 1, emptySet(), null)[0].body.id)
         val dueToday = partnerTips(false, 28, 3, 0, emptySet(), null)
-        assertEquals(listOf("Their period is close", "Stock up"), titles(dueToday))
-        assertTrue(dueToday[0].body.startsWith("It's due today."))
+        assertEquals(listOf(R.string.tip_their_period_is_close, R.string.tip_stock_up), titles(dueToday))
+        assertEquals(R.string.tip_due_today, dueToday[0].body.id)
     }
 
     @Test
     fun pregnancyIgnoresCycleAndPointsPainToMidwife() {
         val tips = partnerTips(true, 2, 2, 3, setOf("cramps", "Nausea"), 8)
         assertEquals(
-            listOf("The early weeks", "Take pain seriously", "Settle their stomach", "Ask, don't guess"),
+            listOf(R.string.tip_the_early_weeks, R.string.tip_take_pain_seriously, R.string.tip_settle_their_stomach, R.string.tip_ask_don_t_guess),
             titles(tips),
         )
-        assertEquals("The last stretch", partnerTips(false, null, null, null, emptySet(), 30)[0].title)
+        assertEquals(R.string.tip_the_last_stretch, partnerTips(false, null, null, null, emptySet(), 30)[0].title.id)
     }
 
     @Test
     fun nothingKnownFallsBack() {
         assertEquals(
-            listOf("Just ask", "Little things count"),
+            listOf(R.string.tip_just_ask, R.string.tip_little_things_count),
             titles(partnerTips(false, null, null, null, emptySet(), null)),
         )
         assertEquals(
-            listOf("Fertile window", "Just ask"),
+            listOf(R.string.tip_fertile_window, R.string.tip_just_ask),
             titles(partnerTips(false, 14, 2, 14, emptySet(), null)),
         )
     }
@@ -76,18 +78,17 @@ class PartnerTipsTest {
             partnerTips(false, 25, 3, 3, emptySet(), null, day.plusDays(offset))
                 .last()
                 .body
-                .takeIf { "0.3" in it }
+                .takeIf { it.id == R.string.tip_progesterone_nudges_body_temperature_up }
         }
-        assertTrue(fact.contains("0.3 to 0.5 °C"))
-        assertTrue(fact.contains("0.5 to 0.9 °F"))
+        assertEquals(R.string.tip_progesterone_nudges_body_temperature_up, fact.id)
     }
 
     @Test
     fun treatAndFactComeLastAndLabelled() {
         stages.forEach { stage ->
             val tips = stage(day)
-            assertEquals(listOf("Treat idea", "Did you know?"), tips.takeLast(2).map { it.title })
-            assertTrue(tips.takeLast(2).all { it.body.isNotBlank() })
+            assertEquals(listOf(R.string.tip_treat_idea, R.string.tip_did_you_know), tips.takeLast(2).map { it.title.id })
+            assertTrue(tips.takeLast(2).all { it.body.id != 0 })
         }
     }
 
@@ -124,8 +125,8 @@ class PartnerTipsTest {
         )
         inputs.forEach { tips ->
             assertTrue(tips.size >= 2)
-            assertEquals(listOf("Treat idea", "Did you know?"), tips.takeLast(2).map { it.title })
-            assertTrue(tips.all { it.body.isNotEmpty() })
+            assertEquals(listOf(R.string.tip_treat_idea, R.string.tip_did_you_know), tips.takeLast(2).map { it.title.id })
+            assertTrue(tips.all { it.body.id != 0 })
         }
     }
 }

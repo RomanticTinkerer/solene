@@ -71,7 +71,7 @@ class DayLogStateTest {
         val prefilled = base.copy(temperature = "36.6", isTemperaturePrefilled = true)
         assertFalse(prefilled.hasUnsavedChangesFrom(base))
         assertTrue(prefilled.copy(moods = setOf(Mood.HAPPY)).hasUnsavedChangesFrom(base))
-        assertFalse(base.copy(temperatureError = "err", tagChoices = listOf("other"), tagDraft = " ; ").hasUnsavedChangesFrom(base))
+        assertFalse(base.copy(temperatureError = com.solene.app.text.text(com.solene.app.R.string.units_enter_numbers), tagChoices = listOf("other"), tagDraft = " ; ").hasUnsavedChangesFrom(base))
     }
 
     @Test

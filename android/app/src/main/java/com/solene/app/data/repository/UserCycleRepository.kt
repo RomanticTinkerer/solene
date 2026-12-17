@@ -211,7 +211,7 @@ class UserCycleRepository @Inject constructor(
             return FertilityStatus(
                 phase = 0,
                 status = FertilityLevel.UNKNOWN,
-                statusText = "Cycle predictions paused during pregnancy",
+                statusText = com.solene.app.text.text(com.solene.app.R.string.preg_predictions_paused),
                 predictedNextPeriod = null,
                 daysUntilNextPeriod = null,
                 fertilityTracked = false,
@@ -221,7 +221,7 @@ class UserCycleRepository @Inject constructor(
             return FertilityStatus(
                 phase = 0,
                 status = FertilityLevel.UNKNOWN,
-                statusText = "Log your next period to resume predictions",
+                statusText = com.solene.app.text.text(com.solene.app.R.string.preg_log_next_period),
                 predictedNextPeriod = null,
                 daysUntilNextPeriod = null,
                 fertilityTracked = false,
@@ -231,7 +231,7 @@ class UserCycleRepository @Inject constructor(
         val unknown = FertilityStatus(
             phase = 0,
             status = FertilityLevel.UNKNOWN,
-            statusText = "Add your last period to get predictions based on your cycle",
+            statusText = com.solene.app.text.text(com.solene.app.R.string.preg_add_last_period),
             predictedNextPeriod = prediction?.predictedNextPeriod,
             daysUntilNextPeriod = prediction?.let { ChronoUnit.DAYS.between(today, it.predictedNextPeriod).toInt() },
             usedOnDeviceModel = prediction?.usedOnDeviceModel == true,

@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.celsiusToFahrenheit
-import com.solene.app.domain.model.formatTemperature
 import com.solene.app.domain.model.formatTemperatureNumber
 import com.solene.app.ui.log.label
 import com.solene.app.ui.log.labelRes
@@ -140,7 +139,7 @@ private fun searchLines(
     words: SearchWords,
 ): List<String> = buildList {
     addAll(textLines(day, labelOf, words))
-    day.temperature?.let { add(formatTemperature(it, unit)) }
+    day.temperature?.let { add("${formatTemperatureNumber(it, unit)} ${unit.symbol}") }
 }
 
 private fun textLines(
@@ -189,7 +188,9 @@ private fun summaryFor(
 
 private fun lineMatches(day: CycleDay, line: String, query: String, unit: TemperatureUnit): Boolean {
     val temp = day.temperature
-    if (temp != null && line == formatTemperature(temp, unit)) return temperatureQueryMatches(temp, query, unit)
+    if (temp != null && line == "${formatTemperatureNumber(temp, unit)} ${unit.symbol}") {
+        return temperatureQueryMatches(temp, query, unit)
+    }
     return line.contains(query, ignoreCase = true)
 }
 

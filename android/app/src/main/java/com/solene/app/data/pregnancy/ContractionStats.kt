@@ -198,43 +198,55 @@ object ContractionStats {
         )
     }
 
-    fun formatTimerClock(ms: Long): String {
-        val totalSeconds = (ms / 1_000L).coerceAtLeast(0L)
-        val hours = totalSeconds / 3_600L
-        val minutes = (totalSeconds % 3_600L) / 60L
-        val seconds = totalSeconds % 60L
+    fun formatTimerClock(ms: Long): com.solene.app.text.ResText {
+        val (hours, minutes, seconds) = split(ms)
         return if (hours > 0L) {
-            "%d:%02d:%02d".format(hours, minutes, seconds)
+            com.solene.app.text.text(com.solene.app.R.string.contraction_clock_hms, hours, minutes, seconds)
         } else {
-            "%02d:%02d".format(minutes, seconds)
+            com.solene.app.text.text(com.solene.app.R.string.contraction_clock_ms, minutes, seconds)
         }
     }
 
     /** Like [formatDurationWords] but for screen readers, which can read "1m" as "1 metre". */
-    fun formatDurationSpoken(ms: Long): String {
-        val totalSeconds = (ms / 1_000L).coerceAtLeast(0L)
-        val hours = totalSeconds / 3_600L
-        val minutes = (totalSeconds % 3_600L) / 60L
-        val seconds = totalSeconds % 60L
+    fun formatDurationSpoken(ms: Long): com.solene.app.text.ResText {
+        val (hours, minutes, seconds) = split(ms)
         return when {
-            hours > 0L -> "$hours hr $minutes min"
-            minutes > 0L && seconds > 0L -> "$minutes min $seconds sec"
-            minutes > 0L -> "$minutes min"
-            else -> "$seconds sec"
+            hours > 0L -> com.solene.app.text.text(com.solene.app.R.string.contraction_spoken_hr, hours, minutes)
+            minutes > 0L && seconds > 0L ->
+                com.solene.app.text.text(com.solene.app.R.string.contraction_spoken_min_sec, minutes, seconds)
+            minutes > 0L -> com.solene.app.text.text(com.solene.app.R.string.contraction_spoken_min, minutes)
+            else -> com.solene.app.text.text(com.solene.app.R.string.contraction_spoken_sec, seconds)
         }
     }
 
-    fun formatDurationWords(ms: Long): String {
-        val totalSeconds = (ms / 1_000L).coerceAtLeast(0L)
-        val hours = totalSeconds / 3_600L
-        val minutes = (totalSeconds % 3_600L) / 60L
-        val seconds = totalSeconds % 60L
+    fun formatDurationWords(ms: Long): com.solene.app.text.ResText {
+        val (hours, minutes, seconds) = split(ms)
+        return when {
+            hours > 0L -> com.solene.app.text.text(com.solene.app.R.string.contraction_words_hr, hours, minutes)
+            minutes > 0L && seconds > 0L ->
+                com.solene.app.text.text(com.solene.app.R.string.contraction_words_min_sec, minutes, seconds)
+            minutes > 0L -> com.solene.app.text.text(com.solene.app.R.string.contraction_words_min, minutes)
+            else -> com.solene.app.text.text(com.solene.app.R.string.contraction_words_sec, seconds)
+        }
+    }
+
+    /** English abbreviations for the doctor report, which stays in English. */
+    fun formatDurationWordsEnglish(ms: Long): String {
+        val (hours, minutes, seconds) = split(ms)
         return when {
             hours > 0L -> "${hours}h ${minutes}m"
             minutes > 0L && seconds > 0L -> "${minutes}m ${seconds}s"
             minutes > 0L -> "${minutes}m"
             else -> "${seconds}s"
         }
+    }
+
+    private fun split(ms: Long): Triple<Long, Long, Long> {
+        val totalSeconds = (ms / 1_000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        return Triple(hours, minutes, seconds)
     }
 }
 

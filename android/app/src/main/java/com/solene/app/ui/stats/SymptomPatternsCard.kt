@@ -92,7 +92,7 @@ fun SymptomPatternsCard(
                             size = 34.dp,
                         )
                         Text(
-                            text = pattern.text,
+                            text = com.solene.app.text.resText(pattern.text),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.weight(1f),

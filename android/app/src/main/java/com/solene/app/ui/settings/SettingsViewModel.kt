@@ -164,7 +164,7 @@ data class SettingsUiState(
     val devTapFeedback: DevTapFeedback? = null,
     // Pregnancy mode
     val activePregnancy: PregnancyRecord? = null,
-    val activePregnancyAgeText: String? = null,
+    val activePregnancyAgeText: com.solene.app.text.ResText? = null,
     val activePregnancyDueDate: LocalDate? = null,
     val lastPeriodDateForStart: LocalDate? = null,
     val priorCycleLengths: List<Int> = emptyList(),
@@ -186,7 +186,7 @@ data class SettingsUiState(
     val pillActiveDays: Int = 21,
     val pillBreakDays: Int = 7,
     val pillPackStart: LocalDate? = null,
-    val pillStatus: String? = null,
+    val pillStatus: com.solene.app.text.ResText? = null,
     val patchReminderEnabled: Boolean = false,
     val patchReminderTime: LocalTime = ReminderTime.METHOD_DEFAULT,
     val patchStart: LocalDate? = null,

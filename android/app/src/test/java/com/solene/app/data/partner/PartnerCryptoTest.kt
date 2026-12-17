@@ -28,7 +28,7 @@ class PartnerCryptoTest {
     private fun snapshot(shared: Set<ShareField> = ShareField.entries.toSet()) = PartnerSnapshotBuilder.build(
         now = now,
         cycleDay = 12,
-        fertility = FertilityStatus(2, FertilityLevel.FERTILE, "", predictedNextPeriod = LocalDate.of(2026, 10, 25)),
+        fertility = FertilityStatus(2, FertilityLevel.FERTILE, com.solene.app.text.text(com.solene.app.R.string.preg_add_last_period), predictedNextPeriod = LocalDate.of(2026, 10, 25)),
         fertileWindow = LocalDate.of(2026, 10, 18)..LocalDate.of(2026, 10, 23),
         today = CycleDay(LocalDate.of(2026, 10, 9), bleeding = BleedingIntensity.LIGHT, pain = listOf(PainType.CRAMPS), note = "private"),
         pregnancyWeek = null,
@@ -194,7 +194,7 @@ class PartnerCryptoTest {
         val fertility = FertilityStatus(
             2,
             FertilityLevel.FERTILE,
-            "secret status",
+            com.solene.app.text.text(com.solene.app.R.string.preg_add_last_period),
             predictedNextPeriod = LocalDate.of(2026, 10, 25),
         )
         val window = LocalDate.of(2026, 10, 18)..LocalDate.of(2026, 10, 23)

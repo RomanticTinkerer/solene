@@ -1,5 +1,7 @@
 package com.solene.app.domain.model
 
+import androidx.annotation.StringRes
+import com.solene.app.R
 import java.time.LocalDate
 
 /**
@@ -22,15 +24,16 @@ enum class BirthControlMethod {
         PILL, PATCH, RING, SHOT, IMPLANT, HORMONAL_IUD -> true
     }
 
-    fun label(): String = when (this) {
-        NONE -> "None"
-        PILL -> "Pill"
-        PATCH -> "Patch"
-        RING -> "Ring"
-        SHOT -> "Shot"
-        IMPLANT -> "Implant"
-        HORMONAL_IUD -> "Hormonal IUD"
-        COPPER_IUD -> "Copper IUD"
+    @StringRes
+    fun label(): Int = when (this) {
+        NONE -> R.string.bc_none
+        PILL -> R.string.bc_pill
+        PATCH -> R.string.bc_patch
+        RING -> R.string.bc_ring
+        SHOT -> R.string.bc_shot
+        IMPLANT -> R.string.bc_implant
+        HORMONAL_IUD -> R.string.bc_hormonal_iud
+        COPPER_IUD -> R.string.bc_copper_iud
     }
 
     /** Years a replacement date can be built from, when the method has one. */

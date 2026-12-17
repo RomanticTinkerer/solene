@@ -42,7 +42,7 @@ fun PerimenopauseCard(summary: PerimenopauseSummary) {
     ) {
         summary.lines().forEach {
             Text(
-                text = it,
+                text = com.solene.app.text.resText(it),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

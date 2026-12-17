@@ -1,5 +1,6 @@
 package com.solene.app.data.pregnancy
 
+import com.solene.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -8,57 +9,48 @@ import java.io.File
 
 class PregnancyWeeksTest {
 
-    private val weeksFile: File by lazy {
+    private val stringsFile: File by lazy {
         listOf(
-            File("src/main/assets/pregnancy/weeks.json"),
-            File("android/app/src/main/assets/pregnancy/weeks.json"),
+            File("src/main/res/values/strings_content.xml"),
+            File("android/app/src/main/res/values/strings_content.xml"),
         ).firstOrNull(File::isFile)
-            ?: error("Could not find src/main/assets/pregnancy/weeks.json")
+            ?: error("Could not find strings_content.xml")
     }
 
-    private fun loadBundledGuide(): PregnancyWeekGuide =
-        PregnancyWeeks.parse(weeksFile.readText())
-
     @Test
-    fun bundledAssetParsesAllWeeks4To42WithRequiredFieldsAndSources() {
-        val guide = loadBundledGuide()
+    fun guideCoversWeeks4To42WithResourceIds() {
+        val guide = PregnancyWeeks.guide()
 
-        assertTrue("Expected sources to be listed", guide.sources.isNotEmpty())
         assertTrue(guide.sources.any { "nhs.uk" in it })
         assertTrue(guide.sources.any { "acog.org" in it })
         assertEquals((4..42).toList(), guide.weeks.map { it.week })
-
-        for (entry in guide.weeks) {
-            assertTrue("Week ${entry.week} size blank", entry.size.isNotBlank())
-            assertTrue("Week ${entry.week} size should include cm", "cm" in entry.size)
-            assertTrue("Week ${entry.week} baby blank", entry.baby.isNotBlank())
-            assertTrue("Week ${entry.week} you blank", entry.you.isNotBlank())
-            entry.tip?.let { assertTrue("Week ${entry.week} tip blank", it.isNotBlank()) }
+        guide.weeks.forEach { entry ->
+            assertTrue(entry.size != 0)
+            assertTrue(entry.baby != 0)
+            assertTrue(entry.you != 0)
         }
-
-        val week42 = guide.entryForWeek(42)
-        assertTrue(
-            "Week 42 should mention induction talk",
-            week42.tip?.contains("induc", ignoreCase = true) == true,
-        )
+        assertEquals(R.string.week_14_size, guide.entryForWeek(14).size)
+        assertEquals(R.string.week_42_tip, guide.entryForWeek(42).tip)
+        assertEquals(null, guide.entryForWeek(4).tip)
     }
 
     @Test
-    fun bundledAssetContainsNoEmDashesOrEnDashes() {
-        val raw = weeksFile.readText()
-        assertFalse("Found em dash in weeks.json", '\u2014' in raw)
-        assertFalse("Found en dash in weeks.json", '\u2013' in raw)
+    fun englishCopyKeepsTheOldWordingAndHasNoDashes() {
+        val raw = stringsFile.readText()
+        assertTrue(raw.contains("about the size of a lemon, around 8.5 cm"))
+        assertTrue(raw.contains("Talk with your midwife or doctor about inducing labour and extra monitoring."))
+        assertFalse("Found em dash", '\u2014' in raw)
+        assertFalse("Found en dash", '\u2013' in raw)
     }
 
     @Test
     fun entryForWeekClampsBelow4AndAbove42() {
-        val guide = loadBundledGuide()
+        val guide = PregnancyWeeks.guide()
 
         assertEquals(4, guide.entryForWeek(-1).week)
         assertEquals(4, guide.entryForWeek(0).week)
         assertEquals(4, guide.entryForWeek(3).week)
         assertEquals(14, guide.entryForWeek(14).week)
-        assertEquals("about the size of a lemon, around 8.5 cm", guide.entryForWeek(14).size)
         assertEquals(42, guide.entryForWeek(42).week)
         assertEquals(42, guide.entryForWeek(45).week)
     }

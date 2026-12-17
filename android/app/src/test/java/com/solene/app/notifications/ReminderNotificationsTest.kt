@@ -1,7 +1,10 @@
 package com.solene.app.notifications
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.text.plural
+import com.solene.app.text.text
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,44 +26,13 @@ class ReminderNotificationsTest {
     val tempFolder = TemporaryFolder()
 
     private val today = LocalDate.of(2026, 10, 10)
-    private val sensitiveTerms = listOf(
-        "period",
-        "pill",
-        "bleed",
-        "cycle",
-        "fertil",
-        "ovulation",
-        "symptom",
-        "cramp",
-        "step",
-        "tired",
-        "motivat",
-        "headache",
-        "backache",
-        "tenderness",
-        "bloat",
-        "nausea",
-        "acne",
-        "craving",
-        "constipat",
-        "diarrhea",
-        "dizz",
-        "insomnia",
-        "discharge",
-        "hot flash",
-        "night sweat",
-        "swelling",
-        "temperature",
-        "mucus",
-        "cervix",
-    )
 
     @Test
     fun dailyReminderUsesNeutralCopyWhenDiscreet() {
         val copy = selectNotificationCopy(ReminderNotificationSpec.Daily, discreet = true)
 
-        assertEquals("Solene", copy.title)
-        assertEquals("Time to check in", copy.text)
+        assertEquals(text(R.string.app_name), copy.title)
+        assertEquals(text(R.string.notif_check_in), copy.text)
         assertFalse(copy.includeWellbeingActions)
         assertNoSensitiveTerms(copy)
     }
@@ -69,8 +41,8 @@ class ReminderNotificationsTest {
     fun dailyReminderKeepsFullCopyWhenNotDiscreet() {
         val copy = selectNotificationCopy(ReminderNotificationSpec.Daily, discreet = false)
 
-        assertEquals("Time to log today", copy.title)
-        assertEquals("Log bleeding, temperature or how you feel. It only takes a moment.", copy.text)
+        assertEquals(text(R.string.notif_log_today_title), copy.title)
+        assertEquals(text(R.string.notif_log_today_text), copy.text)
         assertFalse(copy.includeWellbeingActions)
     }
 
@@ -81,8 +53,8 @@ class ReminderNotificationsTest {
             discreet = true,
         )
 
-        assertEquals("Solene", copy.title)
-        assertEquals("You have a reminder", copy.text)
+        assertEquals(text(R.string.app_name), copy.title)
+        assertEquals(text(R.string.notif_you_have_a_reminder), copy.text)
         assertFalse(copy.includeWellbeingActions)
         assertNoSensitiveTerms(copy)
     }
@@ -93,46 +65,46 @@ class ReminderNotificationsTest {
             ReminderNotificationSpec.Period(nextPeriod = today.plusDays(2), today = today),
             discreet = false,
         )
-        assertEquals("Your period may start in 2 days", twoDays.title)
-        assertEquals("Predicted for Oct 12. This is an estimate.", twoDays.text)
+        assertEquals(plural(R.plurals.notif_period_in_days, 2, 2), twoDays.title)
+        assertEquals(text(R.string.notif_period_predicted, "Oct 12"), twoDays.text)
         assertFalse(twoDays.includeWellbeingActions)
 
         val oneDay = selectNotificationCopy(
             ReminderNotificationSpec.Period(nextPeriod = today.plusDays(1), today = today),
             discreet = false,
         )
-        assertEquals("Your period may start tomorrow", oneDay.title)
+        assertEquals(text(R.string.notif_period_tomorrow), oneDay.title)
         assertFalse(oneDay.includeWellbeingActions)
 
         val sameDay = selectNotificationCopy(
             ReminderNotificationSpec.Period(nextPeriod = today, today = today),
             discreet = false,
         )
-        assertEquals("Your period may start today", sameDay.title)
+        assertEquals(text(R.string.notif_period_today), sameDay.title)
         assertFalse(sameDay.includeWellbeingActions)
 
         val overdue = selectNotificationCopy(
             ReminderNotificationSpec.Period(nextPeriod = today.minusDays(1), today = today),
             discreet = false,
         )
-        assertEquals("Your period may start today", overdue.title)
-        assertEquals("Predicted for Oct 9. This is an estimate.", overdue.text)
+        assertEquals(text(R.string.notif_period_today), overdue.title)
+        assertEquals(text(R.string.notif_period_predicted, "Oct 9"), overdue.text)
         assertFalse(overdue.includeWellbeingActions)
     }
 
     @Test
     fun wellbeingReminderDropsActionsAndUsesNeutralCopyWhenDiscreet() {
         val original = WellbeingNotificationCopy(
-            title = "4,200 of 7,000 steps today",
-            text = "A short walk could help close the gap, if you feel up to it.",
+            title = text(R.string.notif_steps_today, "4,200", "7,000"),
+            text = text(R.string.notif_walk),
         )
 
         val discreet = selectNotificationCopy(
             ReminderNotificationSpec.Wellbeing(original),
             discreet = true,
         )
-        assertEquals("Solene", discreet.title)
-        assertEquals("Time to check in", discreet.text)
+        assertEquals(text(R.string.app_name), discreet.title)
+        assertEquals(text(R.string.notif_check_in), discreet.text)
         assertFalse(discreet.includeWellbeingActions)
         assertNoSensitiveTerms(discreet)
 
@@ -145,15 +117,15 @@ class ReminderNotificationsTest {
         assertTrue(full.includeWellbeingActions)
 
         val fallback = WellbeingNotificationCopy(
-            title = "How was today?",
-            text = "Take a moment to check in or log how you feel.",
+            title = text(R.string.notif_how_was_today),
+            text = text(R.string.notif_check_in_body),
         )
         val discreetFallback = selectNotificationCopy(
             ReminderNotificationSpec.Wellbeing(fallback),
             discreet = true,
         )
-        assertEquals("Solene", discreetFallback.title)
-        assertEquals("Time to check in", discreetFallback.text)
+        assertEquals(text(R.string.app_name), discreetFallback.title)
+        assertEquals(text(R.string.notif_check_in), discreetFallback.text)
         assertFalse(discreetFallback.includeWellbeingActions)
         assertNoSensitiveTerms(discreetFallback)
 
@@ -189,27 +161,24 @@ class ReminderNotificationsTest {
     @Test
     fun pillReminderShowsPackDayUnlessDiscreet() {
         val packs = listOf(
-            PillPackDay(number = 1, activeDays = 1, breakDays = 0) to "Pill 1 of 1",
-            PillPackDay(number = 12, activeDays = 21, breakDays = 7) to "Pill 12 of 21",
-            PillPackDay(number = 24, activeDays = 24, breakDays = 4) to "Pill 24 of 24",
-            PillPackDay(number = 28, activeDays = 28, breakDays = 0) to "Pill 28 of 28",
+            PillPackDay(number = 1, activeDays = 1, breakDays = 0),
+            PillPackDay(number = 12, activeDays = 21, breakDays = 7),
+            PillPackDay(number = 24, activeDays = 24, breakDays = 4),
+            PillPackDay(number = 28, activeDays = 28, breakDays = 0),
         )
-        packs.forEach { (day, expectedText) ->
+        packs.forEach { day ->
             val full = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = false)
-            assertEquals("Time for your pill", full.title)
-            assertEquals(expectedText, full.text)
-            assertEquals("Taken", full.pillActionLabel)
+            assertEquals(text(R.string.notif_pill_title), full.title)
+            assertEquals(text(R.string.notif_pill_text, day.number, day.activeDays), full.text)
+            assertEquals(text(R.string.notif_taken), full.pillActionLabel)
             assertFalse(full.includeWellbeingActions)
 
             val discreet = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = true)
-            assertEquals("Solene", discreet.title)
-            assertEquals("Time to check in", discreet.text)
-            assertEquals("Done", discreet.pillActionLabel)
+            assertEquals(text(R.string.app_name), discreet.title)
+            assertEquals(text(R.string.notif_check_in), discreet.text)
+            assertEquals(text(R.string.notif_done), discreet.pillActionLabel)
             assertFalse(discreet.includeWellbeingActions)
             assertNoSensitiveTerms(discreet)
-            assertEquals("Done", discreet.pillActionLabel)
-            assertFalse("taken" in discreet.pillActionLabel!!.lowercase())
-            assertFalse("pill" in discreet.pillActionLabel!!.lowercase())
         }
     }
 
@@ -222,41 +191,47 @@ class ReminderNotificationsTest {
             ReminderNotificationSpec.Method(BirthControlNotice.RING_OUT),
             ReminderNotificationSpec.Method(BirthControlNotice.SHOT_SOON, leadDays = 3),
             ReminderNotificationSpec.Method(BirthControlNotice.SHOT_TODAY),
-            ReminderNotificationSpec.Method(BirthControlNotice.REPLACEMENT_SOON, leadDays = 30, device = "implant"),
-            ReminderNotificationSpec.Method(BirthControlNotice.REPLACEMENT_TODAY, device = "IUD"),
+            ReminderNotificationSpec.Method(BirthControlNotice.REPLACEMENT_SOON, leadDays = 30, device = R.string.notif_device_implant),
+            ReminderNotificationSpec.Method(BirthControlNotice.REPLACEMENT_TODAY, device = R.string.notif_device_iud),
             ReminderNotificationSpec.Temperature,
         )
         val banned = listOf("patch", "ring", "shot", "implant", "iud", "temperature", "contracept")
         specs.forEach { spec ->
             val discreet = selectNotificationCopy(spec, discreet = true)
-            assertEquals("Solene", discreet.title)
-            assertEquals("Time to check in", discreet.text)
+            assertEquals(text(R.string.app_name), discreet.title)
+            assertEquals(text(R.string.notif_check_in), discreet.text)
             assertNoSensitiveTerms(discreet)
-            val blob = "${discreet.title} ${discreet.text} ${discreet.pillActionLabel.orEmpty()}".lowercase()
-            banned.forEach { term -> assertFalse(blob.contains(term)) }
+            assertEquals(text(R.string.notif_done), discreet.pillActionLabel)
         }
         val full = selectNotificationCopy(ReminderNotificationSpec.Temperature, discreet = false)
-        assertTrue(full.text.isNotEmpty())
-        assertTrue("temperature" in "${full.title} ${full.text}".lowercase())
+        assertEquals(text(R.string.notif_temp_title), full.title)
+        assertEquals(text(R.string.notif_temp_text), full.text)
     }
 
     @Test
     fun discreetWellbeingDropsTheSymptomActions() {
         val discreet = selectNotificationCopy(
-            ReminderNotificationSpec.Wellbeing(WellbeingNotificationCopy("4,200 steps", "A short walk")),
+            ReminderNotificationSpec.Wellbeing(
+                WellbeingNotificationCopy(text(R.string.notif_steps_today, "4,200", "1"), text(R.string.notif_walk)),
+            ),
             discreet = true,
         )
         assertFalse(discreet.includeWellbeingActions)
-        assertEquals("Solene", discreet.title)
+        assertEquals(text(R.string.app_name), discreet.title)
         val partner = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp("Sam"), discreet = true)
-        assertFalse(partner.text.contains("Sam"))
-        assertFalse(partner.text.contains("period"))
+        assertEquals(text(R.string.notif_you_have_a_reminder), partner.text)
+        assertTrue(partner.text.args.isEmpty())
     }
 
     private fun assertNoSensitiveTerms(copy: NotificationCopy) {
-        val combined = "${copy.title} ${copy.text}".lowercase()
-        sensitiveTerms.forEach { term ->
-            assertFalse("Unexpected sensitive term '$term' in '$combined'", term in combined)
-        }
+        val neutral = setOf(
+            R.string.app_name,
+            R.string.notif_check_in,
+            R.string.notif_you_have_a_reminder,
+            R.string.notif_done,
+        )
+        assertTrue(copy.title.id in neutral)
+        assertTrue(copy.text.id in neutral)
+        copy.pillActionLabel?.let { assertTrue(it.id in neutral && it.args.isEmpty()) }
     }
 }

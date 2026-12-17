@@ -1,6 +1,8 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
 import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -9,8 +11,8 @@ class TryingToConceiveTest {
 
     private val ovulation = LocalDate.of(2026, 12, 8)
     private val nextPeriod = LocalDate.of(2026, 12, 20)
-    private val window = "Fertile window: Dec 3 to Dec 8 (estimated)"
-    private val mostFertile = "Most fertile: Dec 6 to Dec 8 (estimated ovulation Dec 8)"
+    private val window = text(R.string.insight_ttc_window, "Dec 3", "Dec 8")
+    private val mostFertile = text(R.string.insight_ttc_most, "Dec 6", "Dec 8", "Dec 8")
 
     private fun lines(
         today: LocalDate = LocalDate.of(2026, 11, 28),
@@ -34,36 +36,36 @@ class TryingToConceiveTest {
 
     @Test
     fun beforeWindowShowsWindowAndTestDate() {
-        assertEquals(listOf(window, mostFertile, "Earliest reliable pregnancy test: Dec 20"), lines())
+        assertEquals(listOf(window, mostFertile, text(R.string.insight_ttc_test, "Dec 20")), lines())
     }
 
     @Test
     fun todayInWindowIsFertileUnlessSignsConfirmedOvulation() {
         val today = LocalDate.of(2026, 12, 3)
-        assertEquals("Today is a fertile day.", lines(today = today)[2])
+        assertEquals(text(R.string.insight_ttc_today), lines(today = today)[2])
         assertEquals(3, lines(today = today, signsSay = FertilityLevel.INFERTILE).size)
         assertEquals(3, lines(today = LocalDate.of(2026, 12, 9)).size)
     }
 
     @Test
     fun signsSayFertileOutsidePredictedWindow() {
-        assertEquals("Today is a fertile day.", lines(signsSay = FertilityLevel.FERTILE)[2])
+        assertEquals(text(R.string.insight_ttc_today), lines(signsSay = FertilityLevel.FERTILE)[2])
     }
 
     @Test
     fun testDateFallsBackToOvulationPlus14() {
-        assertEquals("Earliest reliable pregnancy test: Dec 22", lines(nextPeriod = null).last())
+        assertEquals(text(R.string.insight_ttc_test, "Dec 22"), lines(nextPeriod = null).last())
     }
 
     @Test
     fun latePeriodSuggestsTest() {
-        assertEquals("Your period is late. You could take a pregnancy test.", lines(isLate = true).last())
+        assertEquals(text(R.string.insight_ttc_late), lines(isLate = true).last())
     }
 
     @Test
     fun positiveTestPointsToPregnancyMode() {
         assertEquals(
-            "You logged a positive test. You can start pregnancy mode in Settings.",
+            text(R.string.insight_ttc_positive),
             lines(isLate = true, positiveTest = true).last(),
         )
     }
@@ -72,8 +74,8 @@ class TryingToConceiveTest {
     fun birthControlReplacesWindow() {
         assertEquals(
             listOf(
-                "Turn off hormonal birth control in Settings to see fertile days.",
-                "Earliest reliable pregnancy test: Dec 20",
+                text(R.string.insight_ttc_hormonal),
+                text(R.string.insight_ttc_test, "Dec 20"),
             ),
             lines(birthControl = true, signsSay = FertilityLevel.FERTILE),
         )
@@ -83,8 +85,8 @@ class TryingToConceiveTest {
     fun signsOffReplacesWindow() {
         assertEquals(
             listOf(
-                "Turn on fertility signs in Settings to see fertile days.",
-                "Earliest reliable pregnancy test: Dec 20",
+                text(R.string.insight_ttc_signs),
+                text(R.string.insight_ttc_test, "Dec 20"),
             ),
             tryingToConceiveLines(
                 today = LocalDate.of(2026, 11, 28),

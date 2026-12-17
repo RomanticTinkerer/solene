@@ -1,7 +1,10 @@
 package com.solene.app.data.insights
 
 import com.solene.app.domain.model.CompletedCycle
+import com.solene.app.R
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.text.plural
+import com.solene.app.text.text
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.Symptom
@@ -117,10 +120,10 @@ class PmsWindowTest {
     fun oneDayLeadLatePeriodAndZeroLead() {
         val predicted = LocalDate.of(2026, 5, 15)
         assertEquals(
-            "PMS days: your symptoms usually start about 1 day before your period.",
+            plural(R.plurals.insight_pms_lead, 1, 1),
             pmsWindowMessage(LocalDate.of(2026, 5, 14), predicted, 1),
         )
-        assertEquals("PMS days may start around May 14", pmsWindowMessage(LocalDate.of(2026, 5, 11), predicted, 1))
+        assertEquals(text(R.string.insight_pms_around, "May 14"), pmsWindowMessage(LocalDate.of(2026, 5, 11), predicted, 1))
         // period is late: the window is over, nothing shown
         assertNull(pmsWindowMessage(LocalDate.of(2026, 5, 20), predicted, 5))
         assertNull(pmsWindowMessage(LocalDate.of(2026, 5, 14), predicted, 0))
@@ -136,16 +139,16 @@ class PmsWindowTest {
 
         // Within 3 days before window start -> upcoming notice
         assertEquals(
-            "PMS days may start around May 10",
+            text(R.string.insight_pms_around, "May 10"),
             pmsWindowMessage(LocalDate.of(2026, 5, 7), predictedStart, leadDays),
         )
         assertEquals(
-            "PMS days may start around May 10",
+            text(R.string.insight_pms_around, "May 10"),
             pmsWindowMessage(LocalDate.of(2026, 5, 9), predictedStart, leadDays),
         )
 
         // Inside [predictedStart - lead, predictedStart - 1]
-        val expectedWindowText = "PMS days: your symptoms usually start about 5 days before your period."
+        val expectedWindowText = plural(R.plurals.insight_pms_lead, 5, 5)
         assertEquals(expectedWindowText, pmsWindowMessage(LocalDate.of(2026, 5, 10), predictedStart, leadDays))
         assertEquals(expectedWindowText, pmsWindowMessage(LocalDate.of(2026, 5, 12), predictedStart, leadDays))
         assertEquals(expectedWindowText, pmsWindowMessage(LocalDate.of(2026, 5, 14), predictedStart, leadDays))

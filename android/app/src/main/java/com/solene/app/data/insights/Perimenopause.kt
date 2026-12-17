@@ -1,6 +1,10 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
 import com.solene.app.data.prediction.CycleHistory
+import com.solene.app.text.ResText
+import com.solene.app.text.plural
+import com.solene.app.text.text
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TrackingGoal
@@ -24,30 +28,37 @@ data class PerimenopauseSummary(
     /** 12 months in a row without a period is the usual definition of menopause. */
     val reachedTwelveMonths: Boolean get() = (monthsSinceLastPeriod ?: 0) >= 12
 
-    fun lines(): List<String> = buildList {
-        daysSinceLastPeriod?.let { add("It has been $it ${if (it == 1) "day" else "days"} since your last period started.") }
+    fun lines(): List<ResText> = buildList {
+        daysSinceLastPeriod?.let { add(plural(R.plurals.insight_days_since, it, it)) }
         if (shortestCycle != null && longestCycle != null) {
             add(
-                "Your last $cyclesCounted cycles were $shortestCycle to $longestCycle days long." +
-                    if (skippedCycles > 0) " $skippedCycles of them went over 60 days." else "",
+                if (skippedCycles > 0) {
+                    text(R.string.insight_cycles_span_skipped, cyclesCounted, shortestCycle, longestCycle, skippedCycles)
+                } else {
+                    text(R.string.insight_cycles_span, cyclesCounted, shortestCycle, longestCycle)
+                },
             )
         }
-        symptoms.take(3).forEach { add("${it.label}: ${it.count} ${if (it.count == 1) "day" else "days"} in the last 30, ${it.trend}.") }
+        symptoms.take(3).forEach {
+            val label = if (it.label == "Moods logged") text(R.string.insight_moods_logged) else it.label
+            add(text(R.string.insight_symptom_line, label, plural(R.plurals.insight_days, it.count, it.count), it.trendText()))
+        }
         if (reachedTwelveMonths) {
-            add("You have gone 12 months in a row without a period. That is the usual sign of menopause. Talk to your doctor to confirm.")
+            add(text(R.string.insight_twelve_months))
         } else {
-            add("You can still get pregnant until you have gone 12 months without a period.")
+            add(text(R.string.insight_can_still_conceive))
         }
     }
 }
 
 data class SymptomTrend(val label: String, val count: Int, val previousCount: Int) {
-    val trend: String
-        get() = when {
-            abs(count - previousCount) <= maxOf(1, previousCount / 5) -> "about the same as the 30 days before"
-            count > previousCount -> "more than the 30 days before"
-            else -> "fewer than the 30 days before"
-        }
+    fun trendText(): ResText = text(
+        when {
+            abs(count - previousCount) <= maxOf(1, previousCount / 5) -> R.string.insight_trend_same
+            count > previousCount -> R.string.insight_trend_more
+            else -> R.string.insight_trend_fewer
+        },
+    )
 }
 
 private val TRACKED = listOf(

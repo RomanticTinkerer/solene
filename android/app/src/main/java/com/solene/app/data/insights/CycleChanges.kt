@@ -1,6 +1,9 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
 import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.text.ResText
+import com.solene.app.text.text
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
@@ -26,35 +29,35 @@ fun cycleChangeNotices(
     daysSinceLastStart: Int?,
     goal: TrackingGoal = TrackingGoal.CYCLE,
     bleedingDates: List<LocalDate> = emptyList(),
-): List<String> = buildList {
+): List<ResText> = buildList {
     val perimenopause = goal == TrackingGoal.PERIMENOPAUSE
     val last = cycleLengths.lastOrNull()
     val previous = cycleLengths.dropLast(1)
     if (perimenopause) {
         // Irregular and missed cycles are expected here, so the range, swing and spread notices are skipped.
     } else if (last != null && (last < 21 || last > 35)) {
-        val side = if (last < 21) "shorter" else "longer"
-        add("Your last cycle was $last days, $side than the usual 21 to 35.")
+        val id = if (last < 21) R.string.insight_cycle_shorter else R.string.insight_cycle_longer
+        add(text(id, last))
     } else if (last != null && previous.size >= 4) {
         val usual = median(previous)
         val diff = last - usual
         if (abs(diff) >= 8) {
-            val side = if (diff > 0) "longer" else "shorter"
-            add("Your last cycle was ${abs(diff)} days $side than your usual $usual.")
+            val id = if (diff > 0) R.string.insight_cycle_longer_than_usual else R.string.insight_cycle_shorter_than_usual
+            add(text(id, abs(diff), usual))
         }
     }
     val recent = cycleLengths.takeLast(6)
     if (!perimenopause && recent.size >= 4 && recent.max() - recent.min() > 9) {
-        add("Your cycle length has varied by ${recent.max() - recent.min()} days over your last ${recent.size} cycles.")
+        add(text(R.string.insight_cycle_varied, recent.max() - recent.min(), recent.size))
     }
     if (lastPeriodLength != null && lastPeriodLength > 7) {
-        add("Your last period lasted $lastPeriodLength days. Periods usually last up to 7.")
+        add(text(R.string.insight_period_long, lastPeriodLength))
     }
     if (!perimenopause && daysSinceLastStart != null && daysSinceLastStart >= 90) {
-        add("It has been $daysSinceLastStart days since your last period started.")
+        add(text(R.string.insight_days_since_start, daysSinceLastStart))
     }
     if (perimenopause && bleedingAfterAYear(bleedingDates)) {
-        add("You logged bleeding after a year without periods. Please see a doctor about this.")
+        add(text(R.string.insight_bleeding_after_year))
     }
 }
 

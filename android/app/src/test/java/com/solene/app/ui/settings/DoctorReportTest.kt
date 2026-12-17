@@ -432,7 +432,8 @@ class DoctorReportTest {
         )
         val text = texts(lines)
         assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_both)), lines.first())
-        assertTrue(rawPhrase(PregnancyDates.gestationalAge(activeDue, today)!!.format()) in text)
+        val age = PregnancyDates.gestationalAge(activeDue, today)!!
+        assertTrue(rawPhrase("Week ${age.weeks}, day ${age.days}") in text)
         assertTrue(resPhrase(R.string.settings_report_before_week) in text)
         assertTrue(resPhrase(R.string.settings_report_dates_unreadable) in text)
         assertEquals(

@@ -18,9 +18,9 @@ fun pillPackDay(start: LocalDate, activeDays: Int, breakDays: Int, date: LocalDa
 }
 
 /** The short status shown in Settings, e.g. "Pill 12 of 21 today, taken". */
-fun pillStatusText(day: PillPackDay?, taken: Boolean): String = when {
-    day == null -> "Your pack starts later"
-    !day.isActive -> "Break day ${day.breakNumber} of ${day.breakDays} today"
-    taken -> "Pill ${day.number} of ${day.activeDays} today, taken"
-    else -> "Pill ${day.number} of ${day.activeDays} today"
+fun pillStatusText(day: PillPackDay?, taken: Boolean): com.solene.app.text.ResText = when {
+    day == null -> com.solene.app.text.text(com.solene.app.R.string.pill_starts_later)
+    !day.isActive -> com.solene.app.text.text(com.solene.app.R.string.pill_break_day, day.breakNumber, day.breakDays)
+    taken -> com.solene.app.text.text(com.solene.app.R.string.pill_taken_today, day.number, day.activeDays)
+    else -> com.solene.app.text.text(com.solene.app.R.string.pill_today, day.number, day.activeDays)
 }

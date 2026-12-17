@@ -11,7 +11,7 @@ import java.time.LocalDate
 data class FertilityStatus(
     val phase: Int,
     val status: FertilityLevel,
-    val statusText: String,
+    val statusText: com.solene.app.text.ResText,
     val predictedNextPeriod: LocalDate? = null,
     /** Negative once the predicted start has passed without a new period logged. */
     val daysUntilNextPeriod: Int? = null,

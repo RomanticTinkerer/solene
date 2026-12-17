@@ -1,5 +1,8 @@
 package com.solene.app.notifications
 
+import com.solene.app.R
+import com.solene.app.text.text
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -100,13 +103,13 @@ class PillPackTest {
 
     @Test
     fun statusText() {
-        assertEquals("Pill 12 of 21 today, taken", pillStatusText(day(11), taken = true))
-        assertEquals("Pill 12 of 21 today", pillStatusText(day(11), taken = false))
-        assertEquals("Break day 2 of 7 today", pillStatusText(day(22), taken = false))
-        assertEquals("Break day 2 of 7 today", pillStatusText(day(22), taken = true))
-        assertEquals("Pill 1 of 1 today", pillStatusText(day(0, active = 1, breakDays = 0), taken = false))
-        assertEquals("Your pack starts later", pillStatusText(null, taken = false))
-        assertEquals("Your pack starts later", pillStatusText(null, taken = true))
+        assertEquals(text(R.string.pill_taken_today, 12, 21), pillStatusText(day(11), taken = true))
+        assertEquals(text(R.string.pill_today, 12, 21), pillStatusText(day(11), taken = false))
+        assertEquals(text(R.string.pill_break_day, 2, 7), pillStatusText(day(22), taken = false))
+        assertEquals(text(R.string.pill_break_day, 2, 7), pillStatusText(day(22), taken = true))
+        assertEquals(text(R.string.pill_today, 1, 1), pillStatusText(day(0, active = 1, breakDays = 0), taken = false))
+        assertEquals(text(R.string.pill_starts_later), pillStatusText(null, taken = false))
+        assertEquals(text(R.string.pill_starts_later), pillStatusText(null, taken = true))
     }
 
     @Test

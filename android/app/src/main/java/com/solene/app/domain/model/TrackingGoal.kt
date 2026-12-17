@@ -1,7 +1,10 @@
 package com.solene.app.domain.model
 
-enum class TrackingGoal(val label: String) {
-    CYCLE("Track my cycle"),
-    TRYING_TO_CONCEIVE("Trying to conceive"),
-    PERIMENOPAUSE("Perimenopause"),
+import androidx.annotation.StringRes
+import com.solene.app.R
+
+enum class TrackingGoal(@StringRes val label: Int) {
+    CYCLE(R.string.goal_cycle),
+    TRYING_TO_CONCEIVE(R.string.goal_ttc),
+    PERIMENOPAUSE(R.string.goal_perimenopause),
 }

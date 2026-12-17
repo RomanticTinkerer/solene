@@ -43,11 +43,13 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.data.importers.appImportPrompt
 import com.solene.app.data.pregnancy.PregnancyDates
+import com.solene.app.text.resText
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.ui.settings.dev.NotificationTester
@@ -857,7 +859,9 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.Science,
                 title = stringResource(R.string.settings_fertility_signs),
-                subtitle = uiState.nfpMethod,
+                subtitle = stringResource(
+                    FertilitySigns.entries.first { it.label == uiState.nfpMethod }.labelRes(),
+                ),
                 trailing = {
                     SoleneSplitButton(
                         leadingText = stringResource(R.string.settings_change),
@@ -875,7 +879,15 @@ fun SettingsScreen(
                                     selected = isSelected,
                                     onClick = { viewModel.selectNfpMethod(method) },
                                     shape = RoundedCornerShape(percent = 50),
-                                    label = { Text(method) },
+                                    label = {
+                                        Text(
+                                            androidx.compose.ui.res.stringResource(
+                                                com.solene.app.data.fertility.FertilitySigns.entries
+                                                    .first { it.label == method }
+                                                    .labelRes(),
+                                            ),
+                                        )
+                                    },
                                     leadingIcon = if (isSelected) {
                                         { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                     } else {
@@ -1295,7 +1307,7 @@ private fun appNotificationSettingsIntent(context: Context): Intent =
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PregnancySettingsItem(
-    ageText: String?,
+    ageText: com.solene.app.text.ResText?,
     dueDate: LocalDate?,
     onToggle: (Boolean) -> Unit,
     onUpdateDueDate: () -> Unit,
@@ -1309,7 +1321,7 @@ private fun PregnancySettingsItem(
         subtitle = if (active) {
             stringResource(
                 R.string.settings_pregnancy_due,
-                ageText ?: stringResource(R.string.settings_pregnancy_active),
+                ageText?.let { resText(it) } ?: stringResource(R.string.settings_pregnancy_active),
                 dueDate!!.format(dateFormatter),
             )
         } else {

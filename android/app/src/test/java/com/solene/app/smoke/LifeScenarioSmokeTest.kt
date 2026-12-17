@@ -5,14 +5,16 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.findSymptomPatterns
 import com.solene.app.data.insights.personalPmsLeadDays
+import com.solene.app.R
 import com.solene.app.data.insights.pmsWindowMessage
+import com.solene.app.text.plural
+import com.solene.app.text.text
 import com.solene.app.data.prediction.PredictionSource
 import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.repository.UserCycleRepository
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.*
 import com.solene.app.ui.settings.BackupParseResult
-import com.solene.app.R
 import com.solene.app.ui.settings.ReportLine
 import com.solene.app.ui.settings.buildDoctorReport
 import com.solene.app.ui.settings.pluralPhrase
@@ -131,19 +133,19 @@ class LifeScenarioSmokeTest {
         assertEquals(3, lead)
         val next = fertility.predictedNextPeriod!!
         assertNull(pmsWindowMessage(today, next, lead))
-        assertEquals("PMS days may start around May 25", pmsWindowMessage(next.minusDays(5), next, lead))
+        assertEquals(text(R.string.insight_pms_around, "May 25"), pmsWindowMessage(next.minusDays(5), next, lead))
         assertEquals(
-            "PMS days: your symptoms usually start about 3 days before your period.",
+            plural(R.plurals.insight_pms_lead, 3, 3),
             pmsWindowMessage(next.minusDays(2), next, lead),
         )
 
         // Insomnia and the CD 8 moods were only logged in 2 of 4 cycles, so they are not patterns.
         assertEquals(
             listOf(
-                "Anxious: usually 1 to 3 days before your period (4 of 4 cycles)",
-                "Bloating: usually 1 to 3 days before your period (4 of 4 cycles)",
-                "Cramps: usually during your period, days 1 to 2 (4 of 4 cycles)",
-                "Irritable: usually 1 to 3 days before your period (4 of 4 cycles)",
+                text(R.string.insight_pattern, "Anxious", text(R.string.insight_day_span_before, 1, 3), 4, 4),
+                text(R.string.insight_pattern, "Bloating", text(R.string.insight_day_span_before, 1, 3), 4, 4),
+                text(R.string.insight_pattern, "Cramps", text(R.string.insight_during_span, 1, 2), 4, 4),
+                text(R.string.insight_pattern, "Irritable", text(R.string.insight_day_span_before, 1, 3), 4, 4),
             ),
             findSymptomPatterns(repo.getLoggedDays(), stats.cycles).map { it.text },
         )
@@ -216,7 +218,7 @@ class LifeScenarioSmokeTest {
         awaitUntil("pregnancy active") { pregnant.getActivePregnancy() != null && pregnant.getCycleDay(positiveDay)?.pregnancyTest != null }
 
         val paused = pregnant.getFertilityStatus()
-        assertEquals("Cycle predictions paused during pregnancy", paused.statusText)
+        assertEquals(text(R.string.preg_predictions_paused), paused.statusText)
         assertNull(paused.predictedNextPeriod)
         assertNull(paused.daysUntilNextPeriod)
         assertFalse(paused.fertilityTracked)
@@ -240,7 +242,7 @@ class LifeScenarioSmokeTest {
         prefs.endPregnancy(ended, hideAfterEnd = false, outcome = "birth")
         val awaiting = openRepo(prefs, ended.plusDays(17))
         assertTrue(awaiting.isAwaitingPostPregnancyPeriod())
-        assertEquals("Log your next period to resume predictions", awaiting.getFertilityStatus().statusText)
+        assertEquals(text(R.string.preg_log_next_period), awaiting.getFertilityStatus().statusText)
         assertNull(awaiting.getFertilityStatus().predictedNextPeriod)
         assertEquals(statsBefore, awaiting.getCycleStats())
 
@@ -393,7 +395,7 @@ class LifeScenarioSmokeTest {
         val cycleLength: Int,
         val phases: Map<Int, Map<LocalDate, Int>>,
         val pmsLead: Int?,
-        val patterns: List<String>,
+        val patterns: List<com.solene.app.text.ResText>,
     )
 
     private fun observe(repo: UserCycleRepository): Observed {

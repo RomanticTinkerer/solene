@@ -60,11 +60,11 @@ fun PregnancyWeekCard(
             displayedWeek < thisWeek -> stringResource(R.string.home_looking_back)
             else -> stringResource(R.string.home_coming_up)
         },
-        title = stringResource(R.string.home_week_size, entry.week, entry.size),
+        title = stringResource(R.string.home_week_size, entry.week, stringResource(entry.size)),
     ) {
-        WeekDetailLine(label = stringResource(R.string.home_baby), text = entry.baby)
-        WeekDetailLine(label = stringResource(R.string.home_you), text = entry.you)
-        entry.tip?.let { WeekDetailLine(label = stringResource(R.string.home_tip), text = it) }
+        WeekDetailLine(label = stringResource(R.string.home_baby), text = stringResource(entry.baby))
+        WeekDetailLine(label = stringResource(R.string.home_you), text = stringResource(entry.you))
+        entry.tip?.let { WeekDetailLine(label = stringResource(R.string.home_tip), text = stringResource(it)) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

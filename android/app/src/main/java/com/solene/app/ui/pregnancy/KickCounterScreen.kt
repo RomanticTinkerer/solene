@@ -52,6 +52,7 @@ import com.solene.app.R
 import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
+import com.solene.app.text.resText
 import com.solene.app.ui.components.FitText
 import java.time.Instant
 import java.time.format.DateTimeFormatter
@@ -254,7 +255,10 @@ private fun ActiveSessionCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = stringResource(R.string.pregnancy_active_session_clock, ContractionStats.formatTimerClock(durationMs)),
+                text = stringResource(
+                    R.string.pregnancy_active_session_clock,
+                    resText(ContractionStats.formatTimerClock(durationMs)),
+                ),
                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
             )
@@ -369,7 +373,7 @@ private fun KickSessionRowCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = stringResource(R.string.pregnancy_duration, durationText),
+                    text = stringResource(R.string.pregnancy_duration, resText(durationText)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

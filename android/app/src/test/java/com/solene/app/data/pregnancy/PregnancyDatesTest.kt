@@ -23,13 +23,13 @@ class PregnancyDatesTest {
             PregnancyDates.GestationalAge(0, 0),
             PregnancyDates.gestationalAge(defaultDue, lmp),
         )
-        assertEquals("Week 0, day 0", PregnancyDates.gestationalAge(defaultDue, lmp)?.format())
+        assertEquals(com.solene.app.text.text(com.solene.app.R.string.preg_week_day, 0, 0), PregnancyDates.gestationalAge(defaultDue, lmp)?.format())
 
         val midPregnancy = lmp.plusDays(14 * 7 + 3)
         val age = PregnancyDates.gestationalAge(defaultDue, midPregnancy)
         assertEquals(PregnancyDates.GestationalAge(14, 3), age)
-        assertEquals("Week 14, day 3", age?.format())
-        assertEquals("W14", age?.weekLabel())
+        assertEquals(com.solene.app.text.text(com.solene.app.R.string.preg_week_day, 14, 3), age?.format())
+        assertEquals(com.solene.app.text.text(com.solene.app.R.string.preg_week_short, 14), age?.weekLabel())
         assertNull(PregnancyDates.gestationalAge(defaultDue, lmp.minusDays(1)))
     }
 
@@ -39,7 +39,7 @@ class PregnancyDatesTest {
         val checkDate = lmp.plusDays(14 * 7) // Was Week 14, day 0 under defaultDue
         val age = PregnancyDates.gestationalAge(adjustedDue, checkDate)
         assertEquals(PregnancyDates.GestationalAge(15, 0), age)
-        assertEquals("Week 15, day 0", age?.format())
+        assertEquals(com.solene.app.text.text(com.solene.app.R.string.preg_week_day, 15, 0), age?.format())
     }
 
     @Test

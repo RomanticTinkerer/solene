@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -14,6 +15,10 @@ import androidx.core.content.ContextCompat
 import com.solene.app.MainActivity
 import com.solene.app.R
 import com.solene.app.domain.model.BirthControlMethod
+import com.solene.app.text.ResText
+import com.solene.app.text.plural
+import com.solene.app.text.resolve
+import com.solene.app.text.text
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -35,32 +40,32 @@ class ReminderNotifications @Inject constructor(
         manager.createNotificationChannelsCompat(
             listOf(
                 NotificationChannelCompat.Builder(CHANNEL_DAILY, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Daily log reminder")
-                    .setDescription("A daily nudge to log bleeding, temperature and symptoms")
+                    .setName(context.getString(R.string.notif_channel_daily))
+                    .setDescription(context.getString(R.string.notif_channel_daily_desc))
                     .build(),
                 NotificationChannelCompat.Builder(CHANNEL_PERIOD, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Period reminder")
-                    .setDescription("A heads-up a few days before your predicted period")
+                    .setName(context.getString(R.string.notif_channel_period))
+                    .setDescription(context.getString(R.string.notif_channel_period_desc))
                     .build(),
                 NotificationChannelCompat.Builder(CHANNEL_WELLBEING, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Evening well-being check")
-                    .setDescription("An optional evening nudge based on your daily step goal")
+                    .setName(context.getString(R.string.notif_channel_wellbeing))
+                    .setDescription(context.getString(R.string.notif_channel_wellbeing_desc))
                     .build(),
                 NotificationChannelCompat.Builder(CHANNEL_PILL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Pill reminder")
-                    .setDescription("A daily reminder on the active days of your pack")
+                    .setName(context.getString(R.string.notif_channel_pill))
+                    .setDescription(context.getString(R.string.notif_channel_pill_desc))
                     .build(),
                 NotificationChannelCompat.Builder(CHANNEL_METHOD, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Birth control reminder")
-                    .setDescription("A reminder for a patch, ring, shot, implant or IUD")
+                    .setName(context.getString(R.string.notif_channel_method))
+                    .setDescription(context.getString(R.string.notif_channel_method_desc))
                     .build(),
                 NotificationChannelCompat.Builder(CHANNEL_TEMPERATURE, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Temperature reminder")
-                    .setDescription("A morning reminder to take your temperature")
+                    .setName(context.getString(R.string.notif_channel_temperature))
+                    .setDescription(context.getString(R.string.notif_channel_temperature_desc))
                     .build(),
                 NotificationChannelCompat.Builder(CHANNEL_PARTNER, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                    .setName("Partner heads-up")
-                    .setDescription("A heads-up a few days before your partner's predicted period")
+                    .setName(context.getString(R.string.notif_channel_partner))
+                    .setDescription(context.getString(R.string.notif_channel_partner_desc))
                     .build(),
             ),
         )
@@ -74,8 +79,8 @@ class ReminderNotifications @Inject constructor(
         post(
             id = ID_DAILY,
             notification = builder(CHANNEL_DAILY, open)
-                .setContentTitle(copy.title)
-                .setContentText(copy.text)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
                 .build(),
         )
     }
@@ -87,8 +92,8 @@ class ReminderNotifications @Inject constructor(
         post(
             id = ID_PERIOD,
             notification = builder(CHANNEL_PERIOD, open)
-                .setContentTitle(copy.title)
-                .setContentText(copy.text)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
                 .build(),
         )
     }
@@ -99,13 +104,13 @@ class ReminderNotifications @Inject constructor(
             .setAction(ACTION_LOG_TODAY)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val notification = builder(CHANNEL_WELLBEING, open)
-            .setContentTitle(selected.title)
-            .setContentText(selected.text)
+            .setContentTitle(context.resolve(selected.title))
+            .setContentText(context.resolve(selected.text))
         if (selected.includeWellbeingActions) {
             notification
-                .addAction(0, "Cramps", quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS, date))
-                .addAction(0, "Tired", quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED, date))
-                .addAction(0, "Low motivation", quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED, date))
+                .addAction(0, context.getString(R.string.notif_action_cramps), quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS, date))
+                .addAction(0, context.getString(R.string.notif_action_tired), quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED, date))
+                .addAction(0, context.getString(R.string.notif_action_low_motivation), quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED, date))
         }
         post(
             id = ID_WELLBEING,
@@ -132,9 +137,9 @@ class ReminderNotifications @Inject constructor(
         post(
             id = ID_PILL,
             notification = builder(CHANNEL_PILL, open)
-                .setContentTitle(copy.title)
-                .setContentText(copy.text)
-                .addAction(0, copy.pillActionLabel ?: "Done", taken)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
+                .addAction(0, context.resolve(copy.pillActionLabel ?: text(R.string.notif_done)), taken)
                 .build(),
         )
     }
@@ -149,7 +154,7 @@ class ReminderNotifications @Inject constructor(
         method: BirthControlMethod,
         discreet: Boolean = true,
         leadDays: Int = 0,
-        device: String = "",
+        @StringRes device: Int = 0,
     ) {
         val copy = selectNotificationCopy(
             ReminderNotificationSpec.Method(notice, leadDays, device),
@@ -169,9 +174,9 @@ class ReminderNotifications @Inject constructor(
         post(
             id = ID_METHOD,
             notification = builder(CHANNEL_METHOD, open)
-                .setContentTitle(copy.title)
-                .setContentText(copy.text)
-                .addAction(0, copy.pillActionLabel ?: "Done", done)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
+                .addAction(0, context.resolve(copy.pillActionLabel ?: text(R.string.notif_done)), done)
                 .build(),
         )
     }
@@ -188,8 +193,8 @@ class ReminderNotifications @Inject constructor(
         post(
             id = ID_TEMPERATURE,
             notification = builder(CHANNEL_TEMPERATURE, open)
-                .setContentTitle(copy.title)
-                .setContentText(copy.text)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
                 .build(),
         )
     }
@@ -205,8 +210,8 @@ class ReminderNotifications @Inject constructor(
         post(
             id = ID_PARTNER,
             notification = builder(CHANNEL_PARTNER, open)
-                .setContentTitle(copy.title)
-                .setContentText(copy.text)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
                 .build(),
         )
     }
@@ -245,8 +250,8 @@ class ReminderNotifications @Inject constructor(
         )
         val publicVersion = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_solene)
-            .setContentTitle("Solene")
-            .setContentText("You have a reminder")
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.notif_you_have_a_reminder))
             .build()
         return NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_solene)
@@ -307,7 +312,7 @@ internal sealed interface ReminderNotificationSpec {
     data class Method(
         val notice: BirthControlNotice,
         val leadDays: Int = 0,
-        val device: String = "",
+        @StringRes val device: Int = 0,
     ) : ReminderNotificationSpec
     data object Temperature : ReminderNotificationSpec
     data class PartnerHeadsUp(val partnerName: String?) : ReminderNotificationSpec
@@ -325,11 +330,16 @@ enum class BirthControlNotice {
 }
 
 internal data class NotificationCopy(
-    val title: String,
-    val text: String,
+    val title: ResText,
+    val text: ResText,
     val includeWellbeingActions: Boolean = false,
-    val pillActionLabel: String? = null,
+    val pillActionLabel: ResText? = null,
 )
+
+private val neutralTitle = text(R.string.app_name)
+private val checkIn = text(R.string.notif_check_in)
+private val reminder = text(R.string.notif_you_have_a_reminder)
+private val done = text(R.string.notif_done)
 
 /** Selects neutral copy when [discreet] is on, or the full reminder text when off. */
 internal fun selectNotificationCopy(
@@ -337,29 +347,30 @@ internal fun selectNotificationCopy(
     discreet: Boolean,
 ): NotificationCopy = when (spec) {
     ReminderNotificationSpec.Daily -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "Time to check in")
+        NotificationCopy(title = neutralTitle, text = checkIn)
     } else {
         NotificationCopy(
-            title = "Time to log today",
-            text = "Log bleeding, temperature or how you feel. It only takes a moment.",
+            title = text(R.string.notif_log_today_title),
+            text = text(R.string.notif_log_today_text),
         )
     }
     is ReminderNotificationSpec.Period -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "You have a reminder")
+        NotificationCopy(title = neutralTitle, text = reminder)
     } else {
-        val days = ChronoUnit.DAYS.between(spec.today, spec.nextPeriod)
+        val days = ChronoUnit.DAYS.between(spec.today, spec.nextPeriod).toInt()
         val title = when {
-            days > 1 -> "Your period may start in $days days"
-            days == 1L -> "Your period may start tomorrow"
-            else -> "Your period may start today"
+            days > 1 -> plural(R.plurals.notif_period_in_days, days, days)
+            days == 1 -> text(R.string.notif_period_tomorrow)
+            else -> text(R.string.notif_period_today)
         }
+        val predicted = spec.nextPeriod.format(DateTimeFormatter.ofPattern("MMM d"))
         NotificationCopy(
             title = title,
-            text = "Predicted for ${spec.nextPeriod.format(DateTimeFormatter.ofPattern("MMM d"))}. This is an estimate.",
+            text = text(R.string.notif_period_predicted, predicted),
         )
     }
     is ReminderNotificationSpec.Wellbeing -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "Time to check in", includeWellbeingActions = false)
+        NotificationCopy(title = neutralTitle, text = checkIn, includeWellbeingActions = false)
     } else {
         NotificationCopy(
             title = spec.copy.title,
@@ -368,76 +379,77 @@ internal fun selectNotificationCopy(
         )
     }
     is ReminderNotificationSpec.Pill -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "Time to check in", pillActionLabel = "Done")
+        NotificationCopy(title = neutralTitle, text = checkIn, pillActionLabel = done)
     } else {
         NotificationCopy(
-            title = "Time for your pill",
-            text = "Pill ${spec.day.number} of ${spec.day.activeDays}",
-            pillActionLabel = "Taken",
+            title = text(R.string.notif_pill_title),
+            text = text(R.string.notif_pill_text, spec.day.number, spec.day.activeDays),
+            pillActionLabel = text(R.string.notif_taken),
         )
     }
     is ReminderNotificationSpec.Method -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "Time to check in", pillActionLabel = "Done")
+        NotificationCopy(title = neutralTitle, text = checkIn, pillActionLabel = done)
     } else {
         methodCopy(spec)
     }
     ReminderNotificationSpec.Temperature -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "Time to check in")
+        NotificationCopy(title = neutralTitle, text = checkIn)
     } else {
-        NotificationCopy(title = "Time to take your temperature", text = "Do it before you get up")
+        NotificationCopy(title = text(R.string.notif_temp_title), text = text(R.string.notif_temp_text))
     }
     is ReminderNotificationSpec.PartnerHeadsUp -> if (discreet) {
-        NotificationCopy(title = "Solene", text = "You have a reminder")
+        NotificationCopy(title = neutralTitle, text = reminder)
     } else {
-        val name = spec.partnerName?.trim()?.takeIf { it.isNotEmpty() } ?: "Your partner"
-        NotificationCopy(title = "Heads up", text = "$name's period is likely to start in about 3 days.")
+        val name = spec.partnerName?.trim()?.takeIf { it.isNotEmpty() }
+        NotificationCopy(
+            title = text(R.string.notif_heads_up),
+            text = if (name == null) text(R.string.notif_partner_default) else text(R.string.notif_partner_named, name),
+        )
     }
 }
 
 private fun methodCopy(spec: ReminderNotificationSpec.Method): NotificationCopy {
-    val action = "Done"
+    val action = done
     return when (spec.notice) {
         BirthControlNotice.PATCH_CHANGE -> NotificationCopy(
-            title = "Time for a new patch",
-            text = "Put a new one on today",
+            title = text(R.string.notif_patch_change_title),
+            text = text(R.string.notif_patch_change_text),
             pillActionLabel = action,
         )
         BirthControlNotice.PATCH_OUT -> NotificationCopy(
-            title = "Time to take your patch off",
-            text = "Leave it off for 7 days",
+            title = text(R.string.notif_patch_out_title),
+            text = text(R.string.notif_patch_out_text),
             pillActionLabel = action,
         )
         BirthControlNotice.RING_IN -> NotificationCopy(
-            title = "Time to put your ring in",
-            text = "Wear it for the next 3 weeks",
+            title = text(R.string.notif_ring_in_title),
+            text = text(R.string.notif_ring_in_text),
             pillActionLabel = action,
         )
         BirthControlNotice.RING_OUT -> NotificationCopy(
-            title = "Time to take your ring out",
-            text = "Leave it out for 7 days",
+            title = text(R.string.notif_ring_out_title),
+            text = text(R.string.notif_ring_out_text),
             pillActionLabel = action,
         )
         BirthControlNotice.SHOT_SOON -> NotificationCopy(
-            title = "Shot reminder",
-            text = dueIn(spec.leadDays),
+            title = text(R.string.notif_shot_title),
+            text = plural(R.plurals.notif_due_in, spec.leadDays, spec.leadDays),
             pillActionLabel = action,
         )
         BirthControlNotice.SHOT_TODAY -> NotificationCopy(
-            title = "Shot due today",
-            text = "Today is the day",
+            title = text(R.string.notif_shot_today_title),
+            text = text(R.string.notif_shot_today_text),
             pillActionLabel = action,
         )
         BirthControlNotice.REPLACEMENT_SOON -> NotificationCopy(
-            title = "Replacement reminder",
-            text = "Your ${spec.device} is ${dueIn(spec.leadDays).replaceFirstChar { it.lowercase() }}",
+            title = text(R.string.notif_replacement_title),
+            text = plural(R.plurals.notif_replacement_due, spec.leadDays, text(spec.device), spec.leadDays),
             pillActionLabel = action,
         )
         BirthControlNotice.REPLACEMENT_TODAY -> NotificationCopy(
-            title = "Replacement due today",
-            text = "The date you set for your ${spec.device} is today",
+            title = text(R.string.notif_replacement_today_title),
+            text = text(R.string.notif_replacement_today, text(spec.device)),
             pillActionLabel = action,
         )
     }
 }
-
-private fun dueIn(days: Int) = if (days == 1) "Due in 1 day" else "Due in $days days"

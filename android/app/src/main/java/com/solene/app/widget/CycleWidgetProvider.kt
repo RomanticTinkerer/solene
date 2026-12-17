@@ -10,6 +10,10 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.solene.app.MainActivity
 import com.solene.app.R
+import com.solene.app.text.ResText
+import com.solene.app.text.plural
+import com.solene.app.text.resolve
+import com.solene.app.text.text
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerSnapshot
@@ -31,8 +35,8 @@ import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 
 data class CycleWidgetText(
-    val title: String,
-    val subtitle: String,
+    val title: ResText,
+    val subtitle: ResText,
 )
 
 /**
@@ -49,45 +53,43 @@ fun buildCycleWidgetText(
 ): CycleWidgetText {
     if (discreet) {
         return CycleWidgetText(
-            title = "Solene",
-            subtitle = "Tap to open",
+            title = text(R.string.app_name),
+            subtitle = text(R.string.widget_tap_to_open),
         )
     }
     if (pregnant) {
         // A due date more than 280 days out is real, but gestational age is null until week 0.
         val title = when {
-            gestationalAge != null -> gestationalAge.format()
-            daysUntilDue != null -> "Before week 0"
-            else -> "Pregnancy mode"
+            gestationalAge != null -> text(R.string.preg_week_day, gestationalAge.weeks, gestationalAge.days)
+            daysUntilDue != null -> text(R.string.widget_before_week_0)
+            else -> text(R.string.widget_pregnancy_mode)
         }
         return CycleWidgetText(title = title, subtitle = pregnancyDaysText(daysUntilDue))
     }
     if (cycleDay == null || cycleDay <= 0) {
         return CycleWidgetText(
-            title = "Solene",
-            subtitle = "Open Solene to start",
+            title = text(R.string.app_name),
+            subtitle = text(R.string.widget_open_to_start),
         )
     }
     val subtitle = when {
-        daysUntilPeriod == null -> "Tap to open"
-        daysUntilPeriod > 1 -> "Period in $daysUntilPeriod days"
-        daysUntilPeriod == 1 -> "Period tomorrow"
-        daysUntilPeriod == 0 -> "Period expected today"
-        else -> "Period may be late"
+        daysUntilPeriod == null -> text(R.string.widget_tap_to_open)
+        daysUntilPeriod > 1 -> plural(R.plurals.widget_period_in_days, daysUntilPeriod, daysUntilPeriod)
+        daysUntilPeriod == 1 -> text(R.string.widget_period_tomorrow)
+        daysUntilPeriod == 0 -> text(R.string.widget_period_today)
+        else -> text(R.string.widget_period_late)
     }
     return CycleWidgetText(
-        title = "Day $cycleDay of your cycle",
+        title = text(R.string.widget_day_of_cycle, cycleDay),
         subtitle = subtitle,
     )
 }
 
-private fun pregnancyDaysText(daysUntilDue: Int?): String = when {
-    daysUntilDue == null -> "Tap to open"
-    daysUntilDue > 1 -> "$daysUntilDue days to go"
-    daysUntilDue == 1 -> "1 day to go"
-    daysUntilDue == 0 -> "Due today"
-    daysUntilDue == -1 -> "1 day past due"
-    else -> "${-daysUntilDue} days past due"
+private fun pregnancyDaysText(daysUntilDue: Int?): ResText = when {
+    daysUntilDue == null -> text(R.string.widget_tap_to_open)
+    daysUntilDue > 0 -> plural(R.plurals.widget_days_to_go, daysUntilDue, daysUntilDue)
+    daysUntilDue == 0 -> text(R.string.widget_due_today)
+    else -> plural(R.plurals.widget_days_past_due, -daysUntilDue, -daysUntilDue)
 }
 
 /** Pure text builder for the home screen widget in partner mode. Neutral when [discreet] is true. */
@@ -98,29 +100,34 @@ fun buildPartnerWidgetText(
     discreet: Boolean,
 ): CycleWidgetText {
     if (discreet || snapshot == null) {
-        return CycleWidgetText(title = "Solene", subtitle = "Tap to open")
+        return CycleWidgetText(title = text(R.string.app_name), subtitle = text(R.string.widget_tap_to_open))
     }
-    val label = partnerName?.trim()?.takeIf { it.isNotEmpty() } ?: "Your partner"
-    val daysAgo = ChronoUnit.DAYS.between(snapshot.atTime().toLocalDate(), today).coerceAtLeast(0)
+    val label = partnerName?.trim()?.takeIf { it.isNotEmpty() }
+    val name = label ?: ""
+    val daysAgo = ChronoUnit.DAYS.between(snapshot.atTime().toLocalDate(), today).coerceAtLeast(0).toInt()
     snapshot.week?.let { week ->
-        return CycleWidgetText(
-            title = "$label · Week ${week + daysAgo / 7}",
-            subtitle = "Pregnancy",
-        )
+        val title = if (label == null) {
+            text(R.string.widget_partner_week, text(R.string.widget_your_partner), week + daysAgo / 7)
+        } else {
+            text(R.string.widget_partner_week, name, week + daysAgo / 7)
+        }
+        return CycleWidgetText(title = title, subtitle = text(R.string.widget_pregnancy))
     }
     val daysUntilPeriod = snapshot.period
         ?.let { runCatching { ChronoUnit.DAYS.between(today, LocalDate.parse(it)).toInt() }.getOrNull() }
     val subtitle = when {
-        daysUntilPeriod == null -> "Tap to open"
-        daysUntilPeriod > 1 -> "Period in $daysUntilPeriod days"
-        daysUntilPeriod == 1 -> "Period tomorrow"
-        daysUntilPeriod == 0 -> "Period expected today"
-        else -> "Period may be late"
+        daysUntilPeriod == null -> text(R.string.widget_tap_to_open)
+        daysUntilPeriod > 1 -> plural(R.plurals.widget_period_in_days, daysUntilPeriod, daysUntilPeriod)
+        daysUntilPeriod == 1 -> text(R.string.widget_period_tomorrow)
+        daysUntilPeriod == 0 -> text(R.string.widget_period_today)
+        else -> text(R.string.widget_period_late)
     }
-    return CycleWidgetText(
-        title = "$label · Day ${snapshot.day + daysAgo}",
-        subtitle = subtitle,
-    )
+    val title = if (label == null) {
+        text(R.string.widget_partner_day, text(R.string.widget_your_partner), snapshot.day + daysAgo)
+    } else {
+        text(R.string.widget_partner_day, name, snapshot.day + daysAgo)
+    }
+    return CycleWidgetText(title = title, subtitle = subtitle)
 }
 
 /** One minute after the next local midnight, so the cycle day has rolled over. */
@@ -228,8 +235,8 @@ class CycleWidgetProvider : AppWidgetProvider() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         return RemoteViews(context.packageName, R.layout.widget_cycle).apply {
-            setTextViewText(R.id.widget_title, text.title)
-            setTextViewText(R.id.widget_subtitle, text.subtitle)
+            setTextViewText(R.id.widget_title, context.resolve(text.title))
+            setTextViewText(R.id.widget_subtitle, context.resolve(text.subtitle))
             setOnClickPendingIntent(R.id.widget_root, pendingIntent)
         }
     }

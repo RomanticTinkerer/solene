@@ -1,6 +1,10 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
 import com.solene.app.domain.model.CompletedCycle
+import com.solene.app.text.ResText
+import com.solene.app.text.plural
+import com.solene.app.text.text
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
@@ -87,19 +91,16 @@ fun pmsWindowMessage(
     predictedNextPeriod: LocalDate?,
     leadDays: Int?,
     isPregnant: Boolean = false,
-): String? {
+): ResText? {
     if (isPregnant || predictedNextPeriod == null || leadDays == null || leadDays <= 0) return null
     val windowStart = predictedNextPeriod.minusDays(leadDays.toLong())
     val windowEnd = predictedNextPeriod.minusDays(1)
     return when {
-        !today.isBefore(windowStart) && !today.isAfter(windowEnd) -> {
-            val unit = if (leadDays == 1) "day" else "days"
-            "PMS days: your symptoms usually start about $leadDays $unit before your period."
-        }
+        !today.isBefore(windowStart) && !today.isAfter(windowEnd) ->
+            plural(R.plurals.insight_pms_lead, leadDays, leadDays)
         today.isBefore(windowStart) &&
-            ChronoUnit.DAYS.between(today, windowStart) <= PMS_UPCOMING_DAYS -> {
-            "PMS days may start around ${windowStart.format(pmsDateFormatter)}"
-        }
+            ChronoUnit.DAYS.between(today, windowStart) <= PMS_UPCOMING_DAYS ->
+            text(R.string.insight_pms_around, windowStart.format(pmsDateFormatter))
         else -> null
     }
 }

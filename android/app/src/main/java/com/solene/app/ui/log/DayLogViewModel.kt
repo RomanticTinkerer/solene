@@ -56,7 +56,7 @@ data class DayLogUiState(
     val showBleedingExclude: Boolean = false,
     val temperature: String = "",
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
-    val temperatureError: String? = null,
+    val temperatureError: com.solene.app.text.ResText? = null,
     val isTemperaturePrefilled: Boolean = false,
     val temperatureExcluded: Boolean = false,
     val mucus: MucusQuality? = null,
@@ -301,7 +301,7 @@ class DayLogViewModel @Inject constructor(
         val current = _uiState.value
         if (current.isDone || current.isLoading) return
         val day = current.toCycleDay().getOrElse { error ->
-            update { copy(temperatureError = error.message) }
+            update { copy(temperatureError = (error as? com.solene.app.text.UserMessage)?.text) }
             return
         }
         cycleRepository.saveCycleDay(day)
