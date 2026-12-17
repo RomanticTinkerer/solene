@@ -44,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.R
 import com.solene.app.data.datastore.Appointment
 import com.solene.app.data.pregnancy.APPOINTMENT_NOTE_MAX
 import com.solene.app.data.pregnancy.APPOINTMENT_QUESTION_MAX
@@ -61,9 +64,6 @@ import com.solene.app.ui.components.SoleneDatePickerDialog
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-
-private const val CALENDAR_HANDOFF =
-    "Add to calendar app opens your calendar and passes it the visit. The reminder is set there."
 
 /** Next visit on pregnancy home. Hidden when there isn't one. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -85,23 +85,23 @@ fun NextAppointmentCard(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             icon = Icons.Outlined.Event,
             iconShape = MaterialShapes.Cookie4Sided.toShape(),
-            overline = "Next appointment",
+            overline = stringResource(R.string.pregnancy_next_appointment),
             title = next.title,
             onClick = onOpen,
         ) {
             Text(appointmentWhen(next), style = MaterialTheme.typography.bodyLarge)
             next.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (state.openQuestionCount > 0) {
-                Text(openQuestionLabel(state.openQuestionCount), style = MaterialTheme.typography.bodyMedium)
+                Text(openQuestionText(state.openQuestionCount), style = MaterialTheme.typography.bodyMedium)
             }
         }
         TextButton(onClick = {
             viewModel.noteCalendarResult(addAppointmentToCalendar(context, next, state.zoneId))
         }) {
-            Text("Add to calendar app")
+            Text(stringResource(R.string.pregnancy_add_to_calendar))
         }
         Text(
-            text = state.calendarMessage ?: "Your calendar app sets the reminder.",
+            text = state.calendarMessage ?: stringResource(R.string.pregnancy_calendar_sets_reminder),
             style = MaterialTheme.typography.bodySmall,
             color = if (state.calendarMessage != null) {
                 MaterialTheme.colorScheme.error
@@ -135,7 +135,7 @@ fun AppointmentsScreen(
     if (editing != null && pickingDate) {
         SoleneDatePickerDialog(
             initialDate = editing.date,
-            confirmLabel = "Save",
+            confirmLabel = stringResource(R.string.pregnancy_save),
             onDateSelected = {
                 draft = editing.copy(date = it)
                 pickingDate = false
@@ -166,19 +166,20 @@ fun AppointmentsScreen(
     }
 
     pendingDelete?.let { id ->
-        val title = (state.upcoming + state.past).firstOrNull { it.id == id }?.title ?: "This appointment"
+        val title = (state.upcoming + state.past).firstOrNull { it.id == id }?.title
+            ?: stringResource(R.string.pregnancy_this_appointment)
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete this appointment?") },
+            title = { Text(stringResource(R.string.pregnancy_delete_appointment)) },
             text = { Text(title) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteAppointment(id)
                     pendingDelete = null
-                }) { Text("Delete") }
+                }) { Text(stringResource(R.string.pregnancy_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.pregnancy_cancel)) }
             },
         )
     }
@@ -190,7 +191,7 @@ fun AppointmentsScreen(
     ) {
         item(key = "intro") {
             Text(
-                text = CALENDAR_HANDOFF,
+                text = stringResource(R.string.pregnancy_calendar_handoff),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -204,12 +205,12 @@ fun AppointmentsScreen(
             FilledTonalButton(onClick = {
                 draft = Draft(id = null, date = state.today, timeMinutes = null, title = "", note = "")
             }) {
-                Text("Add an appointment")
+                Text(stringResource(R.string.pregnancy_add_appointment))
             }
         }
-        item(key = "upcoming_heading") { SectionHeading("Upcoming") }
+        item(key = "upcoming_heading") { SectionHeading(stringResource(R.string.pregnancy_upcoming)) }
         if (state.upcoming.isEmpty()) {
-            item(key = "upcoming_empty") { EmptyLine("No upcoming appointments.") }
+            item(key = "upcoming_empty") { EmptyLine(stringResource(R.string.pregnancy_no_upcoming)) }
         } else {
             items(state.upcoming, key = { "visit-${it.id}" }) { appointment ->
                 AppointmentCard(
@@ -222,9 +223,9 @@ fun AppointmentsScreen(
                 )
             }
         }
-        item(key = "past_heading") { SectionHeading("Past") }
+        item(key = "past_heading") { SectionHeading(stringResource(R.string.pregnancy_past)) }
         if (state.past.isEmpty()) {
-            item(key = "past_empty") { EmptyLine("Nothing past yet.") }
+            item(key = "past_empty") { EmptyLine(stringResource(R.string.pregnancy_nothing_past)) }
         } else {
             items(state.past, key = { "visit-${it.id}" }) { appointment ->
                 AppointmentCard(
@@ -238,9 +239,13 @@ fun AppointmentsScreen(
             }
         }
         item(key = "questions_heading") {
-            SectionHeading("Questions to ask")
+            SectionHeading(stringResource(R.string.pregnancy_questions_heading))
             Text(
-                text = if (state.questions.isEmpty()) "Add one before you go." else openQuestionLabel(state.openQuestionCount),
+                text = if (state.questions.isEmpty()) {
+                    stringResource(R.string.pregnancy_questions_add_one)
+                } else {
+                    openQuestionText(state.openQuestionCount)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -250,7 +255,7 @@ fun AppointmentsScreen(
                 OutlinedTextField(
                     value = questionText,
                     onValueChange = { questionText = it.take(APPOINTMENT_QUESTION_MAX) },
-                    label = { Text("Question") },
+                    label = { Text(stringResource(R.string.pregnancy_question)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
@@ -260,7 +265,7 @@ fun AppointmentsScreen(
                         questionText = ""
                     },
                     enabled = questionText.isNotBlank(),
-                ) { Text("Add") }
+                ) { Text(stringResource(R.string.pregnancy_add)) }
             }
         }
         items(state.questions, key = { "question-${it.id}" }) { question ->
@@ -281,7 +286,7 @@ fun AppointmentsScreen(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { viewModel.deleteQuestion(question.id) }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete question")
+                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.pregnancy_delete_question))
                 }
             }
         }
@@ -324,9 +329,9 @@ private fun AppointmentCard(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onEdit) { Text("Edit") }
-                TextButton(onClick = onDelete) { Text("Delete") }
-                TextButton(onClick = onCalendar) { Text("Add to calendar app") }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.pregnancy_edit)) }
+                TextButton(onClick = onDelete) { Text(stringResource(R.string.pregnancy_delete)) }
+                TextButton(onClick = onCalendar) { Text(stringResource(R.string.pregnancy_add_to_calendar)) }
             }
         }
     }
@@ -347,11 +352,19 @@ private fun AppointmentDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (draft.id == null) "New appointment" else "Edit appointment") },
-        confirmButton = {
-            TextButton(onClick = onSave, enabled = draft.title.isNotBlank()) { Text("Save") }
+        title = {
+            Text(
+                if (draft.id == null) {
+                    stringResource(R.string.pregnancy_new_appointment)
+                } else {
+                    stringResource(R.string.pregnancy_edit_appointment)
+                },
+            )
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {
+            TextButton(onClick = onSave, enabled = draft.title.isNotBlank()) { Text(stringResource(R.string.pregnancy_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pregnancy_cancel)) } },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -360,22 +373,22 @@ private fun AppointmentDialog(
                 OutlinedTextField(
                     value = draft.title,
                     onValueChange = { onChange(draft.copy(title = it.take(APPOINTMENT_TITLE_MAX))) },
-                    label = { Text("Title") },
-                    placeholder = { Text("Midwife or scan") },
+                    label = { Text(stringResource(R.string.pregnancy_title)) },
+                    placeholder = { Text(stringResource(R.string.pregnancy_title_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(onClick = onPickDate) { Text(dateText) }
                 Row {
-                    TextButton(onClick = onPickTime) { Text(timeText ?: "Add a time") }
+                    TextButton(onClick = onPickTime) { Text(timeText ?: stringResource(R.string.pregnancy_add_time)) }
                     if (timeText != null) {
-                        TextButton(onClick = { onChange(draft.copy(timeMinutes = null)) }) { Text("No time") }
+                        TextButton(onClick = { onChange(draft.copy(timeMinutes = null)) }) { Text(stringResource(R.string.pregnancy_no_time)) }
                     }
                 }
                 OutlinedTextField(
                     value = draft.note,
                     onValueChange = { onChange(draft.copy(note = it.take(APPOINTMENT_NOTE_MAX))) },
-                    label = { Text("Note") },
+                    label = { Text(stringResource(R.string.pregnancy_note)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                 )
@@ -391,12 +404,12 @@ private fun TimeDialog(initialMinutes: Int?, onTime: (Int) -> Unit, onDismiss: (
     val picker = rememberTimePickerState(initialHour = start / 60, initialMinute = start % 60)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Time") },
+        title = { Text(stringResource(R.string.pregnancy_time)) },
         text = { TimePicker(state = picker) },
         confirmButton = {
-            TextButton(onClick = { onTime(picker.hour * 60 + picker.minute) }) { Text("Save") }
+            TextButton(onClick = { onTime(picker.hour * 60 + picker.minute) }) { Text(stringResource(R.string.pregnancy_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pregnancy_cancel)) } },
     )
 }
 
@@ -407,6 +420,12 @@ private data class Draft(
     val title: String,
     val note: String,
 )
+
+@Composable
+private fun openQuestionText(count: Int): String = when (count) {
+    0 -> stringResource(R.string.pregnancy_questions_all_asked)
+    else -> pluralStringResource(R.plurals.pregnancy_questions_left, count, count)
+}
 
 private fun Appointment.toDraft() = Draft(
     id = id,

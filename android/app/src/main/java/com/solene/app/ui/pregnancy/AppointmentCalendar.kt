@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
+import com.solene.app.R
 import com.solene.app.data.datastore.Appointment
 import com.solene.app.data.pregnancy.Appointments
 import java.time.LocalDate
@@ -48,15 +49,8 @@ fun addAppointmentToCalendar(context: Context, appointment: Appointment, zone: Z
         context.startActivity(appointmentCalendarIntent(appointment, zone))
         null
     } catch (_: ActivityNotFoundException) {
-        "No calendar app on this phone."
+        context.getString(R.string.pregnancy_no_calendar)
     }
-
-/** "2 questions still to ask", or a quiet line when they are all ticked. */
-fun openQuestionLabel(count: Int): String = when (count) {
-    0 -> "All questions asked"
-    1 -> "1 question still to ask"
-    else -> "$count questions still to ask"
-}
 
 /** Date line used on the cards. Kept here so the screen and the home card match. */
 fun appointmentWhen(appointment: Appointment): String = Appointments.scheduleLabel(appointment)
