@@ -11,7 +11,14 @@ import com.solene.app.data.pregnancy.BodyFrame
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
 import com.solene.app.domain.model.BodyUnit
+import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.SHOT_DEFAULT_WEEKS
+import com.solene.app.domain.model.SHOT_WEEK_RANGE
+import com.solene.app.domain.model.birthControlDoneToken
+import com.solene.app.domain.model.hidesFertilityEstimates
+import com.solene.app.domain.model.resolvedBirthControlMethod
+import com.solene.app.domain.model.storedBirthControlMethod
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
 import com.solene.app.domain.model.CervixPosition
@@ -86,6 +93,27 @@ data class UserProfile(
     val pillPackStart: LocalDate? = null,
     /** ISO dates the pill was marked taken. Kept apart from the day log. */
     val pillTakenDates: Set<String> = emptySet(),
+    val patchReminderEnabled: Boolean = false,
+    val patchReminderTime: String = "09:00 AM",
+    val patchStart: LocalDate? = null,
+    val ringReminderEnabled: Boolean = false,
+    val ringReminderTime: String = "09:00 AM",
+    val ringStart: LocalDate? = null,
+    val shotReminderEnabled: Boolean = false,
+    val shotReminderTime: String = "09:00 AM",
+    /** A due date. Later shots are [shotIntervalWeeks] apart. */
+    val shotAnchor: LocalDate? = null,
+    val shotIntervalWeeks: Int = SHOT_DEFAULT_WEEKS,
+    val implantReminderEnabled: Boolean = false,
+    val implantReminderTime: String = "09:00 AM",
+    val implantReplaceDate: LocalDate? = null,
+    val iudReminderEnabled: Boolean = false,
+    val iudReminderTime: String = "09:00 AM",
+    val iudReplaceDate: LocalDate? = null,
+    /** "METHOD:yyyy-MM-dd" days a birth-control reminder was marked done. */
+    val birthControlDone: Set<String> = emptySet(),
+    val temperatureReminderEnabled: Boolean = false,
+    val temperatureReminderTime: String = "07:00 AM",
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: String = "07:00 PM",
     val discreetNotifications: Boolean = true,
@@ -113,7 +141,12 @@ data class UserProfile(
     val plainAppIcon: Boolean = true,
     /** Day log sections the user turned off in Settings, by DayLogSection name. */
     val hiddenDayLogSections: Set<String> = emptySet(),
-    /** Pill, patch, ring, implant or hormonal IUD: fertility estimates are hidden. */
+    /**
+     * Chosen method. Null only when the old hormonal switch is still on and no method
+     * has been saved, so fertility estimates stay hidden and nothing is guessed.
+     */
+    val birthControlMethod: BirthControlMethod? = BirthControlMethod.NONE,
+    /** True when fertility estimates are hidden for the method, or for that old switch. */
     val hormonalBirthControl: Boolean = false,
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
     /** Changes the after-birth period text on Home. */
@@ -253,6 +286,26 @@ object PreferenceKeys {
     val PLAIN_APP_ICON = booleanPreferencesKey("plain_app_icon")
     val HIDDEN_DAY_LOG_SECTIONS = stringSetPreferencesKey("hidden_day_log_sections")
     val HORMONAL_BIRTH_CONTROL = booleanPreferencesKey("hormonal_birth_control")
+    val BIRTH_CONTROL_METHOD = stringPreferencesKey("birth_control_method")
+    val PATCH_REMINDER_ENABLED = booleanPreferencesKey("patch_reminder_enabled")
+    val PATCH_REMINDER_TIME = stringPreferencesKey("patch_reminder_time")
+    val PATCH_START = stringPreferencesKey("patch_start")
+    val RING_REMINDER_ENABLED = booleanPreferencesKey("ring_reminder_enabled")
+    val RING_REMINDER_TIME = stringPreferencesKey("ring_reminder_time")
+    val RING_START = stringPreferencesKey("ring_start")
+    val SHOT_REMINDER_ENABLED = booleanPreferencesKey("shot_reminder_enabled")
+    val SHOT_REMINDER_TIME = stringPreferencesKey("shot_reminder_time")
+    val SHOT_ANCHOR = stringPreferencesKey("shot_anchor")
+    val SHOT_INTERVAL_WEEKS = intPreferencesKey("shot_interval_weeks")
+    val IMPLANT_REMINDER_ENABLED = booleanPreferencesKey("implant_reminder_enabled")
+    val IMPLANT_REMINDER_TIME = stringPreferencesKey("implant_reminder_time")
+    val IMPLANT_REPLACE_DATE = stringPreferencesKey("implant_replace_date")
+    val IUD_REMINDER_ENABLED = booleanPreferencesKey("iud_reminder_enabled")
+    val IUD_REMINDER_TIME = stringPreferencesKey("iud_reminder_time")
+    val IUD_REPLACE_DATE = stringPreferencesKey("iud_replace_date")
+    val BIRTH_CONTROL_DONE = stringSetPreferencesKey("birth_control_done")
+    val TEMPERATURE_REMINDER_ENABLED = booleanPreferencesKey("temperature_reminder_enabled")
+    val TEMPERATURE_REMINDER_TIME = stringPreferencesKey("temperature_reminder_time")
     val TRACKING_GOAL = stringPreferencesKey("tracking_goal")
     val BREASTFEEDING = booleanPreferencesKey("breastfeeding")
     val BODY_FRAME = stringPreferencesKey("body_frame")
@@ -272,6 +325,9 @@ object PreferenceKeys {
 }
 
 private val dateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
+
+private fun Preferences.localDate(key: Preferences.Key<String>): LocalDate? =
+    this[key]?.let { runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull() }
 
 const val DISPLAY_NAME_MAX = 40
 
@@ -409,6 +465,8 @@ class UserPreferencesRepository(
     private val appointmentSandbox = MutableStateFlow(readAppointmentSandbox())
 
     val userProfile: Flow<UserProfile> = dataStore.data.map { prefs ->
+        val storedMethod = storedBirthControlMethod(prefs[PreferenceKeys.BIRTH_CONTROL_METHOD])
+        val oldHormonalSwitch = prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] ?: false
         UserProfile(
             onboardingCompleted = prefs[PreferenceKeys.ONBOARDING_COMPLETED] ?: false,
             displayName = prefs[PreferenceKeys.DISPLAY_NAME],
@@ -437,6 +495,26 @@ class UserPreferencesRepository(
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
             pillTakenDates = prefs[PreferenceKeys.PILL_TAKEN_DATES].orEmpty(),
+            patchReminderEnabled = prefs[PreferenceKeys.PATCH_REMINDER_ENABLED] ?: false,
+            patchReminderTime = prefs[PreferenceKeys.PATCH_REMINDER_TIME] ?: "09:00 AM",
+            patchStart = prefs.localDate(PreferenceKeys.PATCH_START),
+            ringReminderEnabled = prefs[PreferenceKeys.RING_REMINDER_ENABLED] ?: false,
+            ringReminderTime = prefs[PreferenceKeys.RING_REMINDER_TIME] ?: "09:00 AM",
+            ringStart = prefs.localDate(PreferenceKeys.RING_START),
+            shotReminderEnabled = prefs[PreferenceKeys.SHOT_REMINDER_ENABLED] ?: false,
+            shotReminderTime = prefs[PreferenceKeys.SHOT_REMINDER_TIME] ?: "09:00 AM",
+            shotAnchor = prefs.localDate(PreferenceKeys.SHOT_ANCHOR),
+            shotIntervalWeeks = (prefs[PreferenceKeys.SHOT_INTERVAL_WEEKS] ?: SHOT_DEFAULT_WEEKS)
+                .coerceIn(SHOT_WEEK_RANGE),
+            implantReminderEnabled = prefs[PreferenceKeys.IMPLANT_REMINDER_ENABLED] ?: false,
+            implantReminderTime = prefs[PreferenceKeys.IMPLANT_REMINDER_TIME] ?: "09:00 AM",
+            implantReplaceDate = prefs.localDate(PreferenceKeys.IMPLANT_REPLACE_DATE),
+            iudReminderEnabled = prefs[PreferenceKeys.IUD_REMINDER_ENABLED] ?: false,
+            iudReminderTime = prefs[PreferenceKeys.IUD_REMINDER_TIME] ?: "09:00 AM",
+            iudReplaceDate = prefs.localDate(PreferenceKeys.IUD_REPLACE_DATE),
+            birthControlDone = prefs[PreferenceKeys.BIRTH_CONTROL_DONE].orEmpty(),
+            temperatureReminderEnabled = prefs[PreferenceKeys.TEMPERATURE_REMINDER_ENABLED] ?: false,
+            temperatureReminderTime = prefs[PreferenceKeys.TEMPERATURE_REMINDER_TIME] ?: "07:00 AM",
             wellbeingCheckEnabled = prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] ?: false,
             wellbeingCheckTime = prefs[PreferenceKeys.WELLBEING_CHECK_TIME] ?: "07:00 PM",
             discreetNotifications = prefs[PreferenceKeys.DISCREET_NOTIFICATIONS] ?: true,
@@ -472,7 +550,8 @@ class UserPreferencesRepository(
                 ?: PredictionPolicy.AUTO,
             plainAppIcon = prefs[PreferenceKeys.PLAIN_APP_ICON] ?: true,
             hiddenDayLogSections = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty(),
-            hormonalBirthControl = prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] ?: false,
+            birthControlMethod = resolvedBirthControlMethod(storedMethod, oldHormonalSwitch),
+            hormonalBirthControl = hidesFertilityEstimates(storedMethod, oldHormonalSwitch),
             trackingGoal = prefs[PreferenceKeys.TRACKING_GOAL]?.let { runCatching { TrackingGoal.valueOf(it) }.getOrNull() } ?: TrackingGoal.CYCLE,
             breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,
             bodyFrame = prefs[PreferenceKeys.BODY_FRAME].toEnumOrNull<BodyFrame>() ?: BodyFrame.AVERAGE,
@@ -865,6 +944,70 @@ class UserPreferencesRepository(
     suspend fun updateHormonalBirthControl(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = enabled
+        }
+    }
+
+    /** Saves the method and the fertility flag together, so the old switch can't disagree with it. */
+    suspend fun updateBirthControlMethod(method: BirthControlMethod) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.BIRTH_CONTROL_METHOD] = method.name
+            prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = method.hidesFertility()
+        }
+    }
+
+    suspend fun updatePatchReminder(enabled: Boolean, time: String, start: LocalDate?) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.PATCH_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.PATCH_REMINDER_TIME] = time
+            prefs.setOrRemove(PreferenceKeys.PATCH_START, start?.format(dateFormatter))
+        }
+    }
+
+    suspend fun updateRingReminder(enabled: Boolean, time: String, start: LocalDate?) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.RING_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.RING_REMINDER_TIME] = time
+            prefs.setOrRemove(PreferenceKeys.RING_START, start?.format(dateFormatter))
+        }
+    }
+
+    suspend fun updateShotReminder(enabled: Boolean, time: String, anchor: LocalDate?, weeks: Int) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.SHOT_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.SHOT_REMINDER_TIME] = time
+            prefs.setOrRemove(PreferenceKeys.SHOT_ANCHOR, anchor?.format(dateFormatter))
+            prefs[PreferenceKeys.SHOT_INTERVAL_WEEKS] = weeks.coerceIn(SHOT_WEEK_RANGE)
+        }
+    }
+
+    suspend fun updateImplantReminder(enabled: Boolean, time: String, replaceDate: LocalDate?) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.IMPLANT_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.IMPLANT_REMINDER_TIME] = time
+            prefs.setOrRemove(PreferenceKeys.IMPLANT_REPLACE_DATE, replaceDate?.format(dateFormatter))
+        }
+    }
+
+    suspend fun updateIudReminder(enabled: Boolean, time: String, replaceDate: LocalDate?) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.IUD_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.IUD_REMINDER_TIME] = time
+            prefs.setOrRemove(PreferenceKeys.IUD_REPLACE_DATE, replaceDate?.format(dateFormatter))
+        }
+    }
+
+    suspend fun updateTemperatureReminder(enabled: Boolean, time: String) {
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.TEMPERATURE_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.TEMPERATURE_REMINDER_TIME] = time
+        }
+    }
+
+    suspend fun markBirthControlDone(method: BirthControlMethod, date: LocalDate) {
+        val token = birthControlDoneToken(method, date)
+        dataStore.edit { prefs ->
+            prefs[PreferenceKeys.BIRTH_CONTROL_DONE] =
+                prefs[PreferenceKeys.BIRTH_CONTROL_DONE].orEmpty() + token
         }
     }
 

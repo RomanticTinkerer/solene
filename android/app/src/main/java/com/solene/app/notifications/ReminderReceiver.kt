@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerRole
+import com.solene.app.domain.model.storedBirthControlMethod
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
@@ -62,6 +63,15 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderNotifications.ACTION_PILL_TAKEN -> {
                         if (!isPartner) date?.let { entryPoint.userPreferences().markPillTaken(it) }
                         entryPoint.reminderNotifications().cancelPillReminder()
+                    }
+                    ReminderNotifications.ACTION_METHOD_DONE -> {
+                        val method = storedBirthControlMethod(
+                            intent.getStringExtra(ReminderNotifications.EXTRA_METHOD),
+                        )
+                        if (!isPartner && method != null) {
+                            date?.let { entryPoint.userPreferences().markBirthControlDone(method, it) }
+                        }
+                        entryPoint.reminderNotifications().cancelMethodReminder()
                     }
                     else -> {
                         val scheduler = entryPoint.reminderScheduler()

@@ -302,11 +302,7 @@ fun SettingsScreen(
 
     // Time Picker dialog
     uiState.timePickerTarget?.let { target ->
-        val initial = when (target) {
-            TimePickerTarget.WELLBEING -> uiState.wellbeingCheckTime
-            TimePickerTarget.PILL -> uiState.pillReminderTime
-            TimePickerTarget.REMINDER -> uiState.reminderTime
-        }
+        val initial = uiState.timeFor(target)
         val timePickerState = rememberTimePickerState(
             initialHour = initial.hour,
             initialMinute = initial.minute,
@@ -323,13 +319,7 @@ fun SettingsScreen(
                 TextButton(onClick = { viewModel.dismissTimePicker() }) { Text("Cancel") }
             },
             title = {
-                Text(
-                    when (target) {
-                        TimePickerTarget.WELLBEING -> "Set check time"
-                        TimePickerTarget.PILL -> "Set pill time"
-                        TimePickerTarget.REMINDER -> "Set reminder time"
-                    },
-                )
+                Text(timePickerTitle(target))
             },
             text = {
                 Box(
@@ -779,9 +769,15 @@ fun SettingsScreen(
                 },
             )
 
-            PillReminderRows(uiState, viewModel, enableReminder)
+            TemperatureReminderRows(uiState, viewModel, enableReminder)
 
             val wantsReminders = uiState.pillReminderEnabled ||
+                uiState.patchReminderEnabled ||
+                uiState.ringReminderEnabled ||
+                uiState.shotReminderEnabled ||
+                uiState.implantReminderEnabled ||
+                uiState.iudReminderEnabled ||
+                uiState.temperatureReminderEnabled ||
                 uiState.dailyReminderEnabled ||
                 uiState.periodReminderEnabled ||
                 uiState.wellbeingCheckEnabled ||
@@ -895,19 +891,7 @@ fun SettingsScreen(
                 },
             )
             TrackingGoalRow(uiState.trackingGoal, viewModel::setTrackingGoal)
-            SettingsRow(
-                icon = Icons.Outlined.Medication,
-                title = "Using hormonal birth control",
-                subtitle = "Solene stops showing fertile days and ovulation estimates. Bleeding and symptom logging keep working.",
-                badgeShape = MaterialShapes.Pill,
-                trailing = {
-                    SettingsSwitch(
-                        checked = uiState.hormonalBirthControl,
-                        onCheckedChange = { viewModel.setHormonalBirthControl(it) },
-                        modifier = Modifier.semantics { contentDescription = "Using hormonal birth control" },
-                    )
-                },
-            )
+            BirthControlRows(uiState, viewModel, enableReminder)
             SettingsRow(
                 icon = Icons.Outlined.Checklist,
                 title = "Day log sections",

@@ -214,6 +214,32 @@ class ReminderNotificationsTest {
     }
 
     @Test
+    fun methodAndTemperatureRemindersStayNeutralWhenDiscreet() {
+        val specs = listOf(
+            ReminderNotificationSpec.Method(BirthControlNotice.PATCH_CHANGE),
+            ReminderNotificationSpec.Method(BirthControlNotice.RING_IN),
+            ReminderNotificationSpec.Method(BirthControlNotice.RING_OUT),
+            ReminderNotificationSpec.Method(BirthControlNotice.SHOT_SOON, leadDays = 3),
+            ReminderNotificationSpec.Method(BirthControlNotice.SHOT_TODAY),
+            ReminderNotificationSpec.Method(BirthControlNotice.REPLACEMENT_SOON, leadDays = 30, device = "implant"),
+            ReminderNotificationSpec.Method(BirthControlNotice.REPLACEMENT_TODAY, device = "IUD"),
+            ReminderNotificationSpec.Temperature,
+        )
+        val banned = listOf("patch", "ring", "shot", "implant", "iud", "temperature", "contracept")
+        specs.forEach { spec ->
+            val discreet = selectNotificationCopy(spec, discreet = true)
+            assertEquals("Solene", discreet.title)
+            assertEquals("Time to check in", discreet.text)
+            assertNoSensitiveTerms(discreet)
+            val blob = "${discreet.title} ${discreet.text} ${discreet.pillActionLabel.orEmpty()}".lowercase()
+            banned.forEach { term -> assertFalse(blob.contains(term)) }
+        }
+        val full = selectNotificationCopy(ReminderNotificationSpec.Temperature, discreet = false)
+        assertTrue(full.text.isNotEmpty())
+        assertTrue("temperature" in "${full.title} ${full.text}".lowercase())
+    }
+
+    @Test
     fun discreetWellbeingDropsTheSymptomActions() {
         val discreet = selectNotificationCopy(
             ReminderNotificationSpec.Wellbeing(WellbeingNotificationCopy("4,200 steps", "A short walk")),

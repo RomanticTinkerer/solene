@@ -43,7 +43,10 @@ import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.Appointments
 import com.solene.app.data.pregnancy.PregnancyDates
+import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.BodyUnit
+import com.solene.app.domain.model.SHOT_WEEK_RANGE
+import com.solene.app.domain.model.storedBirthControlMethod
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -111,6 +114,12 @@ enum class TimePickerTarget {
     REMINDER,
     WELLBEING,
     PILL,
+    PATCH,
+    RING,
+    SHOT,
+    IMPLANT,
+    IUD,
+    TEMPERATURE,
 }
 
 data class SettingsUiState(
@@ -135,6 +144,7 @@ data class SettingsUiState(
     val allowScreenshots: Boolean = true,
     val healthConnectWritePeriods: Boolean = false,
     val hiddenDayLogSections: Set<String> = emptySet(),
+    val birthControlMethod: BirthControlMethod? = BirthControlMethod.NONE,
     val hormonalBirthControl: Boolean = false,
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
     val appVersion: String = "1.0.0",
@@ -171,6 +181,24 @@ data class SettingsUiState(
     val pillBreakDays: Int = 7,
     val pillPackStart: LocalDate? = null,
     val pillStatus: String? = null,
+    val patchReminderEnabled: Boolean = false,
+    val patchReminderTime: LocalTime = ReminderTime.METHOD_DEFAULT,
+    val patchStart: LocalDate? = null,
+    val ringReminderEnabled: Boolean = false,
+    val ringReminderTime: LocalTime = ReminderTime.METHOD_DEFAULT,
+    val ringStart: LocalDate? = null,
+    val shotReminderEnabled: Boolean = false,
+    val shotReminderTime: LocalTime = ReminderTime.METHOD_DEFAULT,
+    val shotAnchor: LocalDate? = null,
+    val shotIntervalWeeks: Int = 13,
+    val implantReminderEnabled: Boolean = false,
+    val implantReminderTime: LocalTime = ReminderTime.METHOD_DEFAULT,
+    val implantReplaceDate: LocalDate? = null,
+    val iudReminderEnabled: Boolean = false,
+    val iudReminderTime: LocalTime = ReminderTime.METHOD_DEFAULT,
+    val iudReplaceDate: LocalDate? = null,
+    val temperatureReminderEnabled: Boolean = false,
+    val temperatureReminderTime: LocalTime = ReminderTime.TEMPERATURE_DEFAULT,
 )
 
 data class DevTapFeedback(
@@ -299,6 +327,7 @@ class SettingsViewModel @Inject constructor(
                     allowScreenshots = profile.allowScreenshots,
                     healthConnectWritePeriods = profile.healthConnectWritePeriods,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
+                    birthControlMethod = profile.birthControlMethod,
                     hormonalBirthControl = profile.hormonalBirthControl,
                     trackingGoal = profile.trackingGoal,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
@@ -320,6 +349,27 @@ class SettingsViewModel @Inject constructor(
                             taken = today.toString() in profile.pillTakenDates,
                         )
                     },
+                    patchReminderEnabled = profile.patchReminderEnabled,
+                    patchReminderTime = ReminderTime.parse(profile.patchReminderTime, ReminderTime.METHOD_DEFAULT),
+                    patchStart = profile.patchStart,
+                    ringReminderEnabled = profile.ringReminderEnabled,
+                    ringReminderTime = ReminderTime.parse(profile.ringReminderTime, ReminderTime.METHOD_DEFAULT),
+                    ringStart = profile.ringStart,
+                    shotReminderEnabled = profile.shotReminderEnabled,
+                    shotReminderTime = ReminderTime.parse(profile.shotReminderTime, ReminderTime.METHOD_DEFAULT),
+                    shotAnchor = profile.shotAnchor,
+                    shotIntervalWeeks = profile.shotIntervalWeeks,
+                    implantReminderEnabled = profile.implantReminderEnabled,
+                    implantReminderTime = ReminderTime.parse(profile.implantReminderTime, ReminderTime.METHOD_DEFAULT),
+                    implantReplaceDate = profile.implantReplaceDate,
+                    iudReminderEnabled = profile.iudReminderEnabled,
+                    iudReminderTime = ReminderTime.parse(profile.iudReminderTime, ReminderTime.METHOD_DEFAULT),
+                    iudReplaceDate = profile.iudReplaceDate,
+                    temperatureReminderEnabled = profile.temperatureReminderEnabled,
+                    temperatureReminderTime = ReminderTime.parse(
+                        profile.temperatureReminderTime,
+                        ReminderTime.TEMPERATURE_DEFAULT,
+                    ),
                 )
             }
         }
@@ -533,6 +583,14 @@ class SettingsViewModel @Inject constructor(
                 }
             }
             TimePickerTarget.PILL -> savePill(_uiState.value.copy(pillReminderTime = time, timePickerTarget = null))
+            TimePickerTarget.PATCH -> savePatch(_uiState.value.copy(patchReminderTime = time, timePickerTarget = null))
+            TimePickerTarget.RING -> saveRing(_uiState.value.copy(ringReminderTime = time, timePickerTarget = null))
+            TimePickerTarget.SHOT -> saveShot(_uiState.value.copy(shotReminderTime = time, timePickerTarget = null))
+            TimePickerTarget.IMPLANT -> saveImplant(_uiState.value.copy(implantReminderTime = time, timePickerTarget = null))
+            TimePickerTarget.IUD -> saveIud(_uiState.value.copy(iudReminderTime = time, timePickerTarget = null))
+            TimePickerTarget.TEMPERATURE -> saveTemperature(
+                _uiState.value.copy(temperatureReminderTime = time, timePickerTarget = null),
+            )
         }
     }
 
@@ -575,10 +633,116 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setHormonalBirthControl(enabled: Boolean) {
-        _uiState.value = _uiState.value.copy(hormonalBirthControl = enabled)
+    fun setBirthControlMethod(method: BirthControlMethod) {
+        _uiState.value = _uiState.value.copy(
+            birthControlMethod = method,
+            hormonalBirthControl = method.hidesFertility(),
+        )
+        if (method != BirthControlMethod.PILL) reminderNotifications.cancelPillReminder()
+        reminderNotifications.cancelMethodReminder()
+        viewModelScope.launch { userPrefs.updateBirthControlMethod(method) }
+    }
+
+    fun setPatchReminder(enabled: Boolean) {
+        val state = _uiState.value
+        if (!enabled) reminderNotifications.cancelMethodReminder()
+        savePatch(state.copy(patchReminderEnabled = enabled, patchStart = state.patchStart ?: LocalDate.now(clock)))
+    }
+
+    fun setPatchStart(date: LocalDate) = savePatch(_uiState.value.copy(patchStart = date))
+
+    private fun savePatch(state: SettingsUiState) {
+        _uiState.value = state
         viewModelScope.launch {
-            userPrefs.updateHormonalBirthControl(enabled)
+            userPrefs.updatePatchReminder(state.patchReminderEnabled, ReminderTime.format(state.patchReminderTime), state.patchStart)
+        }
+    }
+
+    fun setRingReminder(enabled: Boolean) {
+        val state = _uiState.value
+        if (!enabled) reminderNotifications.cancelMethodReminder()
+        saveRing(state.copy(ringReminderEnabled = enabled, ringStart = state.ringStart ?: LocalDate.now(clock)))
+    }
+
+    fun setRingStart(date: LocalDate) = saveRing(_uiState.value.copy(ringStart = date))
+
+    private fun saveRing(state: SettingsUiState) {
+        _uiState.value = state
+        viewModelScope.launch {
+            userPrefs.updateRingReminder(state.ringReminderEnabled, ReminderTime.format(state.ringReminderTime), state.ringStart)
+        }
+    }
+
+    fun setShotReminder(enabled: Boolean) {
+        val state = _uiState.value
+        if (!enabled) reminderNotifications.cancelMethodReminder()
+        saveShot(state.copy(shotReminderEnabled = enabled, shotAnchor = state.shotAnchor ?: LocalDate.now(clock)))
+    }
+
+    fun setShotAnchor(date: LocalDate) = saveShot(_uiState.value.copy(shotAnchor = date))
+
+    fun setShotWeeks(weeks: Int) {
+        if (weeks !in SHOT_WEEK_RANGE) return
+        saveShot(_uiState.value.copy(shotIntervalWeeks = weeks))
+    }
+
+    private fun saveShot(state: SettingsUiState) {
+        _uiState.value = state
+        viewModelScope.launch {
+            userPrefs.updateShotReminder(
+                state.shotReminderEnabled,
+                ReminderTime.format(state.shotReminderTime),
+                state.shotAnchor,
+                state.shotIntervalWeeks,
+            )
+        }
+    }
+
+    fun setImplantReminder(enabled: Boolean) {
+        if (!enabled) reminderNotifications.cancelMethodReminder()
+        saveImplant(_uiState.value.copy(implantReminderEnabled = enabled))
+    }
+
+    fun setImplantReplaceDate(date: LocalDate) = saveImplant(_uiState.value.copy(implantReplaceDate = date))
+
+    private fun saveImplant(state: SettingsUiState) {
+        _uiState.value = state
+        viewModelScope.launch {
+            userPrefs.updateImplantReminder(
+                state.implantReminderEnabled,
+                ReminderTime.format(state.implantReminderTime),
+                state.implantReplaceDate,
+            )
+        }
+    }
+
+    fun setIudReminder(enabled: Boolean) {
+        if (!enabled) reminderNotifications.cancelMethodReminder()
+        saveIud(_uiState.value.copy(iudReminderEnabled = enabled))
+    }
+
+    fun setIudReplaceDate(date: LocalDate) = saveIud(_uiState.value.copy(iudReplaceDate = date))
+
+    private fun saveIud(state: SettingsUiState) {
+        _uiState.value = state
+        viewModelScope.launch {
+            userPrefs.updateIudReminder(
+                state.iudReminderEnabled,
+                ReminderTime.format(state.iudReminderTime),
+                state.iudReplaceDate,
+            )
+        }
+    }
+
+    fun setTemperatureReminder(enabled: Boolean) {
+        if (!enabled) reminderNotifications.cancelTemperatureReminder()
+        saveTemperature(_uiState.value.copy(temperatureReminderEnabled = enabled))
+    }
+
+    private fun saveTemperature(state: SettingsUiState) {
+        _uiState.value = state
+        viewModelScope.launch {
+            userPrefs.updateTemperatureReminder(state.temperatureReminderEnabled, ReminderTime.format(state.temperatureReminderTime))
         }
     }
 
@@ -1176,7 +1340,51 @@ data class BackupSettings(
     val role: String? = null,
     val temperatureUnit: String? = null,
     val bodyUnit: String? = null,
+    val birthControlMethod: String? = null,
+    val patchReminderEnabled: Boolean? = null,
+    val patchReminderTime: String? = null,
+    val patchStart: String? = null,
+    val ringReminderEnabled: Boolean? = null,
+    val ringReminderTime: String? = null,
+    val ringStart: String? = null,
+    val shotReminderEnabled: Boolean? = null,
+    val shotReminderTime: String? = null,
+    val shotAnchor: String? = null,
+    val shotIntervalWeeks: Int? = null,
+    val implantReminderEnabled: Boolean? = null,
+    val implantReminderTime: String? = null,
+    val implantReplaceDate: String? = null,
+    val iudReminderEnabled: Boolean? = null,
+    val iudReminderTime: String? = null,
+    val iudReplaceDate: String? = null,
+    val birthControlDone: List<String>? = null,
+    val temperatureReminderEnabled: Boolean? = null,
+    val temperatureReminderTime: String? = null,
 )
+
+internal fun SettingsUiState.timeFor(target: TimePickerTarget): LocalTime = when (target) {
+    TimePickerTarget.REMINDER -> reminderTime
+    TimePickerTarget.WELLBEING -> wellbeingCheckTime
+    TimePickerTarget.PILL -> pillReminderTime
+    TimePickerTarget.PATCH -> patchReminderTime
+    TimePickerTarget.RING -> ringReminderTime
+    TimePickerTarget.SHOT -> shotReminderTime
+    TimePickerTarget.IMPLANT -> implantReminderTime
+    TimePickerTarget.IUD -> iudReminderTime
+    TimePickerTarget.TEMPERATURE -> temperatureReminderTime
+}
+
+internal fun timePickerTitle(target: TimePickerTarget): String = when (target) {
+    TimePickerTarget.REMINDER -> "Set reminder time"
+    TimePickerTarget.WELLBEING -> "Set check time"
+    TimePickerTarget.PILL -> "Set pill time"
+    TimePickerTarget.PATCH -> "Set patch time"
+    TimePickerTarget.RING -> "Set ring time"
+    TimePickerTarget.SHOT -> "Set shot time"
+    TimePickerTarget.IMPLANT -> "Set implant time"
+    TimePickerTarget.IUD -> "Set IUD time"
+    TimePickerTarget.TEMPERATURE -> "Set temperature time"
+}
 
 internal fun buildBackupSettings(
     profile: UserProfile,
@@ -1199,6 +1407,7 @@ internal fun buildBackupSettings(
     weightKg = profile.weightKg,
     nfpMethod = profile.nfpMethod,
     hormonalBirthControl = profile.hormonalBirthControl,
+    birthControlMethod = profile.birthControlMethod?.name,
     trackingGoal = profile.trackingGoal.name,
     breastfeeding = profile.breastfeeding,
     predictionPolicy = profile.predictionPolicy.name,
@@ -1249,6 +1458,25 @@ internal fun buildBackupSettings(
     role = role.name,
     temperatureUnit = profile.temperatureUnit.name,
     bodyUnit = profile.bodyUnit.name,
+    patchReminderEnabled = profile.patchReminderEnabled,
+    patchReminderTime = profile.patchReminderTime,
+    patchStart = profile.patchStart?.toString(),
+    ringReminderEnabled = profile.ringReminderEnabled,
+    ringReminderTime = profile.ringReminderTime,
+    ringStart = profile.ringStart?.toString(),
+    shotReminderEnabled = profile.shotReminderEnabled,
+    shotReminderTime = profile.shotReminderTime,
+    shotAnchor = profile.shotAnchor?.toString(),
+    shotIntervalWeeks = profile.shotIntervalWeeks,
+    implantReminderEnabled = profile.implantReminderEnabled,
+    implantReminderTime = profile.implantReminderTime,
+    implantReplaceDate = profile.implantReplaceDate?.toString(),
+    iudReminderEnabled = profile.iudReminderEnabled,
+    iudReminderTime = profile.iudReminderTime,
+    iudReplaceDate = profile.iudReplaceDate?.toString(),
+    birthControlDone = profile.birthControlDone.sorted(),
+    temperatureReminderEnabled = profile.temperatureReminderEnabled,
+    temperatureReminderTime = profile.temperatureReminderTime,
 )
 
 /** Writes only the settings present in [settings], leaving anything missing untouched on the phone. */
@@ -1270,7 +1498,13 @@ internal suspend fun restoreBackupSettings(
         settings.heightCm?.let { prefs[PreferenceKeys.HEIGHT_CM] = it }
         settings.weightKg?.let { prefs[PreferenceKeys.WEIGHT_KG] = it }
         settings.nfpMethod?.let { prefs[PreferenceKeys.NFP_METHOD] = it }
-        settings.hormonalBirthControl?.let { prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = it }
+        val restoredMethod = storedBirthControlMethod(settings.birthControlMethod)
+        if (restoredMethod != null) {
+            prefs[PreferenceKeys.BIRTH_CONTROL_METHOD] = restoredMethod.name
+            prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = restoredMethod.hidesFertility()
+        } else if (settings.birthControlMethod == null) {
+            settings.hormonalBirthControl?.let { prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = it }
+        }
         settings.trackingGoal?.toEnumIgnoreCase<TrackingGoal>()?.let { prefs[PreferenceKeys.TRACKING_GOAL] = it.name }
         settings.breastfeeding?.let { prefs[PreferenceKeys.BREASTFEEDING] = it }
         settings.predictionPolicy?.toEnumIgnoreCase<PredictionPolicy>()?.let {
@@ -1296,6 +1530,29 @@ internal suspend fun restoreBackupSettings(
         settings.pillTakenDates?.let {
             prefs[PreferenceKeys.PILL_TAKEN_DATES] = prefs[PreferenceKeys.PILL_TAKEN_DATES].orEmpty() + it
         }
+        settings.patchReminderEnabled?.let { prefs[PreferenceKeys.PATCH_REMINDER_ENABLED] = it }
+        settings.patchReminderTime?.let { prefs[PreferenceKeys.PATCH_REMINDER_TIME] = it }
+        settings.patchStart?.let { prefs[PreferenceKeys.PATCH_START] = it }
+        settings.ringReminderEnabled?.let { prefs[PreferenceKeys.RING_REMINDER_ENABLED] = it }
+        settings.ringReminderTime?.let { prefs[PreferenceKeys.RING_REMINDER_TIME] = it }
+        settings.ringStart?.let { prefs[PreferenceKeys.RING_START] = it }
+        settings.shotReminderEnabled?.let { prefs[PreferenceKeys.SHOT_REMINDER_ENABLED] = it }
+        settings.shotReminderTime?.let { prefs[PreferenceKeys.SHOT_REMINDER_TIME] = it }
+        settings.shotAnchor?.let { prefs[PreferenceKeys.SHOT_ANCHOR] = it }
+        settings.shotIntervalWeeks?.takeIf { it in SHOT_WEEK_RANGE }?.let {
+            prefs[PreferenceKeys.SHOT_INTERVAL_WEEKS] = it
+        }
+        settings.implantReminderEnabled?.let { prefs[PreferenceKeys.IMPLANT_REMINDER_ENABLED] = it }
+        settings.implantReminderTime?.let { prefs[PreferenceKeys.IMPLANT_REMINDER_TIME] = it }
+        settings.implantReplaceDate?.let { prefs[PreferenceKeys.IMPLANT_REPLACE_DATE] = it }
+        settings.iudReminderEnabled?.let { prefs[PreferenceKeys.IUD_REMINDER_ENABLED] = it }
+        settings.iudReminderTime?.let { prefs[PreferenceKeys.IUD_REMINDER_TIME] = it }
+        settings.iudReplaceDate?.let { prefs[PreferenceKeys.IUD_REPLACE_DATE] = it }
+        settings.birthControlDone?.let {
+            prefs[PreferenceKeys.BIRTH_CONTROL_DONE] = prefs[PreferenceKeys.BIRTH_CONTROL_DONE].orEmpty() + it
+        }
+        settings.temperatureReminderEnabled?.let { prefs[PreferenceKeys.TEMPERATURE_REMINDER_ENABLED] = it }
+        settings.temperatureReminderTime?.let { prefs[PreferenceKeys.TEMPERATURE_REMINDER_TIME] = it }
         settings.reminderEnabled?.let { prefs[PreferenceKeys.REMINDER_ENABLED] = it }
         settings.reminderTime?.let { prefs[PreferenceKeys.REMINDER_TIME] = it }
         settings.periodReminderEnabled?.let { prefs[PreferenceKeys.PERIOD_REMINDER_ENABLED] = it }

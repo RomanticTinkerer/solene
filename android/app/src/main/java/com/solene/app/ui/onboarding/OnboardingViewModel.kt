@@ -142,6 +142,12 @@ class OnboardingViewModel @Inject constructor(
             val remindersOn = profile.reminderEnabled ||
                 profile.periodReminderEnabled ||
                 profile.pillReminderEnabled ||
+                profile.patchReminderEnabled ||
+                profile.ringReminderEnabled ||
+                profile.shotReminderEnabled ||
+                profile.implantReminderEnabled ||
+                profile.iudReminderEnabled ||
+                profile.temperatureReminderEnabled ||
                 profile.wellbeingCheckEnabled
             _uiState.update {
                 it.copy(

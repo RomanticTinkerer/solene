@@ -242,7 +242,7 @@ class UserCycleRepository @Inject constructor(
         return unknown.copy(phase = day.phase, status = day.level, statusText = day.text)
     }
 
-    /** The one gate for fertility estimates: null when signs are off or the user is on hormonal birth control. */
+    /** The one gate for fertility estimates: null when signs are off or the birth control method hides them. */
     private fun fertilitySigns() =
         if (profile().hormonalBirthControl) null else FertilitySigns.fromSetting(profile().nfpMethod).secondary
 
