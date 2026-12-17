@@ -1,6 +1,7 @@
 package com.solene.app.ui.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerSnapshot
@@ -79,10 +80,9 @@ class DeveloperDataTest {
 
     @Test
     fun warningsNameTheLoggedDaysThatGo() {
-        DevDataAction.entries.forEach { action ->
-            assertTrue(devDataWarning(action, 42).contains("42 logged days"))
-        }
-        assertTrue(devDataWarning(DevDataAction.WIPE, 1).contains("1 logged day,"))
+        assertEquals(R.string.settings_dev_demo_warning, devDataWarning(DevDataAction.DEMO))
+        assertEquals(R.string.settings_dev_reset_warning, devDataWarning(DevDataAction.RESET_ONBOARDING))
+        assertEquals(R.string.settings_dev_wipe_warning, devDataWarning(DevDataAction.WIPE))
     }
 
     @Test

@@ -25,16 +25,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.domain.model.TrackingGoal
 
-private val TrackingGoal.hint: String
-    get() = when (this) {
-        TrackingGoal.CYCLE -> "Periods, predictions and symptoms."
-        TrackingGoal.TRYING_TO_CONCEIVE -> "Highlights your fertile days and when to test."
-        TrackingGoal.PERIMENOPAUSE -> "Follows irregular cycles and symptoms like hot flashes."
-    }
+@Composable
+private fun TrackingGoal.hint(): String = when (this) {
+    TrackingGoal.CYCLE -> stringResource(R.string.settings_goal_cycle_hint)
+    TrackingGoal.TRYING_TO_CONCEIVE -> stringResource(R.string.settings_goal_ttc_hint)
+    TrackingGoal.PERIMENOPAUSE -> stringResource(R.string.settings_goal_peri_hint)
+}
 
 /** "Tracking goal" row that opens a single-choice dialog. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -43,7 +45,7 @@ internal fun TrackingGoalRow(goal: TrackingGoal, onSelect: (TrackingGoal) -> Uni
     var showDialog by rememberSaveable { mutableStateOf(false) }
     SettingsRow(
         icon = Icons.Outlined.Flag,
-        title = "Tracking goal",
+        title = stringResource(R.string.settings_tracking_goal),
         subtitle = goal.label,
         badgeShape = MaterialShapes.Clover4Leaf,
         onClick = { showDialog = true },
@@ -52,9 +54,9 @@ internal fun TrackingGoalRow(goal: TrackingGoal, onSelect: (TrackingGoal) -> Uni
     AlertDialog(
         onDismissRequest = { showDialog = false },
         confirmButton = {
-            TextButton(onClick = { showDialog = false }) { Text("Cancel") }
+            TextButton(onClick = { showDialog = false }) { Text(stringResource(R.string.settings_cancel)) }
         },
-        title = { Text("Tracking goal") },
+        title = { Text(stringResource(R.string.settings_tracking_goal)) },
         text = {
             Column(modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                 TrackingGoal.entries.forEach { option ->
@@ -77,7 +79,7 @@ internal fun TrackingGoalRow(goal: TrackingGoal, onSelect: (TrackingGoal) -> Uni
                         Column(modifier = Modifier.padding(start = 12.dp)) {
                             Text(option.label, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                option.hint,
+                                option.hint(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

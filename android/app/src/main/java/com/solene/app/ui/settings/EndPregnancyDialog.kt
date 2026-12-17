@@ -27,38 +27,40 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.pregnancy.Postpartum
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** Choices in the end-pregnancy dialog. "Prefer not to say" stores no outcome, same as no choice. */
-val pregnancyOutcomeChoices = listOf(
-    "Baby was born" to Postpartum.BIRTH,
-    "Pregnancy loss" to Postpartum.LOSS,
-    "Prefer not to say" to null,
+/** "Prefer not to say" stores no outcome, same as no choice. */
+private val outcomeChoices = listOf(
+    R.string.settings_outcome_birth to Postpartum.BIRTH,
+    R.string.settings_outcome_loss to Postpartum.LOSS,
+    R.string.settings_outcome_unstated to null,
 )
 
 @Composable
-fun PregnancyOutcomePicker(selected: String?, onSelect: (String) -> Unit) {
+fun PregnancyOutcomePicker(selected: String?, onSelect: (String?) -> Unit) {
     Column(Modifier.selectableGroup()) {
         Text(
-            text = "How did the pregnancy end? (optional)",
+            text = stringResource(R.string.settings_outcome_prompt),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        pregnancyOutcomeChoices.forEach { (label, _) ->
+        outcomeChoices.forEach { (label, value) ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
-                    .selectable(selected = label == selected, role = Role.RadioButton, onClick = { onSelect(label) }),
+                    .selectable(selected = value == selected, role = Role.RadioButton, onClick = { onSelect(value) }),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(selected = label == selected, onClick = null)
-                Text(text = label, style = MaterialTheme.typography.bodyMedium)
+                RadioButton(selected = value == selected, onClick = null)
+                Text(text = stringResource(label), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -79,13 +81,13 @@ fun EndPregnancyDialog(
     val endedDate = LocalDate.parse(endedDateIso)
     // A future end date would keep predictions paused, and one before the start makes no sense.
     val dateError = when {
-        endedDate.isAfter(today) -> "The end date can't be in the future."
+        endedDate.isAfter(today) -> stringResource(R.string.settings_end_future)
         startDate != null && !startDate.isAfter(today) && endedDate.isBefore(startDate) ->
-            "The end date can't be before the pregnancy started."
+            stringResource(R.string.settings_end_before_start)
         else -> null
     }
     var hideAfterEnd by rememberSaveable { mutableStateOf(false) }
-    var outcomeLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    var outcome by rememberSaveable { mutableStateOf<String?>(null) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
@@ -102,14 +104,14 @@ fun EndPregnancyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("End pregnancy mode") },
+        title = { Text(stringResource(R.string.settings_end_pregnancy_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "Choose the date the pregnancy ended. Cycle predictions will resume from your next logged period.",
+                    text = stringResource(R.string.settings_end_pregnancy_body),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -126,7 +128,7 @@ fun EndPregnancyDialog(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = "End date",
+                                text = stringResource(R.string.settings_end_date),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -141,7 +143,7 @@ fun EndPregnancyDialog(
                 dateError?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
-                PregnancyOutcomePicker(selected = outcomeLabel, onSelect = { outcomeLabel = it })
+                PregnancyOutcomePicker(selected = outcome, onSelect = { outcome = it })
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -155,7 +157,7 @@ fun EndPregnancyDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Hide pregnancy cards and history",
+                        text = stringResource(R.string.settings_hide_pregnancy),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
@@ -169,13 +171,13 @@ fun EndPregnancyDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(endedDate, hideAfterEnd, pregnancyOutcomeChoices.firstOrNull { it.first == outcomeLabel }?.second)
+                    onConfirm(endedDate, hideAfterEnd, outcome)
                 },
                 enabled = dateError == null,
-            ) { Text("Confirm") }
+            ) { Text(stringResource(R.string.settings_confirm)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
         },
     )
 }

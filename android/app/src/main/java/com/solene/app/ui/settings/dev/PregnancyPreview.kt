@@ -44,7 +44,6 @@ import com.solene.app.data.pregnancy.recordsForWeek
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.settings.PregnancyOutcomePicker
 import com.solene.app.ui.settings.SettingsRow
-import com.solene.app.ui.settings.pregnancyOutcomeChoices
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -157,9 +156,8 @@ internal fun PregnancyPreviewRow(
     var week by rememberSaveable { mutableIntStateOf(12) }
     var day by rememberSaveable { mutableIntStateOf(0) }
     var daysSince by rememberSaveable { mutableIntStateOf(0) }
-    var outcomeLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    var outcome by rememberSaveable { mutableStateOf<String?>(null) }
     var pending by remember { mutableStateOf<PreviewRequest?>(null) }
-    val outcome = pregnancyOutcomeChoices.firstOrNull { it.first == outcomeLabel }?.second
     val birthDays = 0..Postpartum.BIRTH_DAYS.toInt()
 
     val subtitle = when {
@@ -229,7 +227,7 @@ internal fun PregnancyPreviewRow(
                             Text("Show this week")
                         }
                     }
-                    PregnancyOutcomePicker(selected = outcomeLabel, onSelect = { outcomeLabel = it })
+                    PregnancyOutcomePicker(selected = outcome, onSelect = { outcome = it })
                     if (outcome == Postpartum.BIRTH) {
                         CountSlider(
                             label = "Days since the birth: $daysSince",

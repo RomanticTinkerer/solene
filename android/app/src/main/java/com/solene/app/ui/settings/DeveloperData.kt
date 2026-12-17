@@ -23,8 +23,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.annotation.StringRes
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.MucusQuality
@@ -44,10 +48,10 @@ internal fun parseCycleLengths(text: String): List<Int>? {
 }
 
 /** Why the onboarding history can't be saved, or null when it can. */
-internal fun cycleHistoryError(lastPeriod: LocalDate, lengthsText: String, today: LocalDate): String? = when {
-    lastPeriod.isAfter(today) -> "The last period can't start in the future"
-    parseCycleLengths(lengthsText) == null ->
-        "Cycle lengths must be whole days between ${DEV_CYCLE_LENGTH_RANGE.first} and ${DEV_CYCLE_LENGTH_RANGE.last}"
+@StringRes
+internal fun cycleHistoryError(lastPeriod: LocalDate, lengthsText: String, today: LocalDate): Int? = when {
+    lastPeriod.isAfter(today) -> R.string.settings_dev_period_future
+    parseCycleLengths(lengthsText) == null -> R.string.settings_dev_cycle_lengths
     else -> null
 }
 
@@ -106,22 +110,25 @@ internal object DemoCycles {
 internal enum class DevDataAction { DEMO, RESET_ONBOARDING, WIPE }
 
 /** Exactly what each action deletes, so the confirm dialog never undersells it. */
-internal fun devDataWarning(action: DevDataAction, loggedDays: Int): String {
-    val days = "$loggedDays logged ${if (loggedDays == 1) "day" else "days"}"
+@StringRes
+internal fun devDataWarning(action: DevDataAction): Int = when (action) {
+    DevDataAction.DEMO -> R.string.settings_dev_demo_warning
+    DevDataAction.RESET_ONBOARDING -> R.string.settings_dev_reset_warning
+    DevDataAction.WIPE -> R.string.settings_dev_wipe_warning
+}
+
+@Composable
+private fun devDataWarningText(action: DevDataAction, loggedDays: Int): String {
+    val days = pluralStringResource(R.plurals.settings_logged_days, loggedDays, loggedDays)
     return when (action) {
-        DevDataAction.DEMO ->
-            "This deletes your $days, your onboarding last period date and your prior cycle lengths. " +
-                "${DemoCycles.LENGTHS.size + 1} made-up cycles take their place, each day tagged \"${DemoCycles.TAG}\". " +
-                "Pregnancy records and settings stay."
-        DevDataAction.RESET_ONBOARDING ->
-            "Onboarding opens again. Nothing is deleted until you finish it, but then your answers replace " +
-                "your $days, your last period date and your prior cycle lengths. " +
-                "Pregnancy records and settings stay."
-        DevDataAction.WIPE ->
-            "This permanently deletes everything Solene keeps on this phone: your $days, your profile and photo, " +
-                "cycle history, pregnancy records, contraction and kick sessions, the pill log, " +
-                "partner pairing keys and updates, reminders, appearance and the app lock PIN. " +
-                "This is permanent and can't be undone."
+        DevDataAction.DEMO -> stringResource(
+            R.string.settings_dev_demo_warning,
+            days,
+            DemoCycles.LENGTHS.size + 1,
+            DemoCycles.TAG,
+        )
+        DevDataAction.RESET_ONBOARDING -> stringResource(R.string.settings_dev_reset_warning, days)
+        DevDataAction.WIPE -> stringResource(R.string.settings_dev_wipe_warning, days)
     }
 }
 
@@ -136,9 +143,9 @@ internal fun DevDataConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val (title, confirm) = when (action) {
-        DevDataAction.DEMO -> "Replace with demo cycles?" to "Replace"
-        DevDataAction.RESET_ONBOARDING -> "Reset onboarding?" to "Reset"
-        DevDataAction.WIPE -> "Wipe all data?" to "Wipe"
+        DevDataAction.DEMO -> stringResource(R.string.settings_dev_demo_title) to stringResource(R.string.settings_dev_demo_confirm)
+        DevDataAction.RESET_ONBOARDING -> stringResource(R.string.settings_dev_reset_title) to stringResource(R.string.settings_dev_reset_confirm)
+        DevDataAction.WIPE -> stringResource(R.string.settings_dev_wipe_title) to stringResource(R.string.settings_dev_wipe_confirm)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -149,8 +156,8 @@ internal fun DevDataConfirmDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(devDataWarning(action, loggedDays))
-                Text("Export a backup first if you might want this data back.")
+                Text(devDataWarningText(action, loggedDays))
+                Text(stringResource(R.string.settings_dev_export_first_body))
             }
         },
         confirmButton = {
@@ -161,8 +168,8 @@ internal fun DevDataConfirmDialog(
         },
         dismissButton = {
             FlowRow {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                TextButton(onClick = onExportFirst) { Text("Export first") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
+                TextButton(onClick = onExportFirst) { Text(stringResource(R.string.settings_dev_export_first)) }
             }
         },
     )
@@ -181,7 +188,16 @@ internal fun EditCycleHistoryDialog(
     val date = LocalDate.parse(dateIso)
     var lengthsText by rememberSaveable { mutableStateOf(priorLengths.joinToString(", ")) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
-    val error = cycleHistoryError(date, lengthsText, today)
+    val errorRes = cycleHistoryError(date, lengthsText, today)
+    val error = when (errorRes) {
+        null -> null
+        R.string.settings_dev_cycle_lengths -> stringResource(
+            errorRes,
+            DEV_CYCLE_LENGTH_RANGE.first,
+            DEV_CYCLE_LENGTH_RANGE.last,
+        )
+        else -> stringResource(errorRes)
+    }
 
     if (pickingDate) {
         SoleneDatePickerDialog(
@@ -193,21 +209,21 @@ internal fun EditCycleHistoryDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.EditCalendar, contentDescription = null) },
-        title = { Text("Onboarding cycle history") },
+        title = { Text(stringResource(R.string.settings_dev_history_title)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Last period started", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.settings_dev_last_period), style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = { pickingDate = true }) {
                     Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
                 }
                 OutlinedTextField(
                     value = lengthsText,
                     onValueChange = { lengthsText = it },
-                    label = { Text("Prior cycle lengths") },
-                    supportingText = { Text(error ?: "Oldest first, in days, split by commas. Leave empty for none.") },
+                    label = { Text(stringResource(R.string.settings_dev_prior_lengths)) },
+                    supportingText = { Text(error ?: stringResource(R.string.settings_dev_prior_hint)) },
                     isError = error != null,
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -218,8 +234,8 @@ internal fun EditCycleHistoryDialog(
             TextButton(
                 onClick = { parseCycleLengths(lengthsText)?.let { onSave(date, it) } },
                 enabled = error == null,
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.settings_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
 }
