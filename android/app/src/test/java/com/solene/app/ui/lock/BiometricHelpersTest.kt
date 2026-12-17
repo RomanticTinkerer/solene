@@ -2,6 +2,7 @@ package com.solene.app.ui.lock
 
 import android.os.Build
 import android.provider.Settings
+import com.solene.app.R
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import org.junit.Assert.assertEquals
@@ -29,10 +30,19 @@ class BiometricHelpersTest {
 
     @Test
     fun `uses fingerprint label only when fingerprint is the only biometric`() {
-        assertEquals("fingerprint", biometricLabel(hasFingerprint = true, hasOtherBiometric = false))
-        assertEquals("fingerprint or face", biometricLabel(hasFingerprint = true, hasOtherBiometric = true))
-        assertEquals("fingerprint or face", biometricLabel(hasFingerprint = false, hasOtherBiometric = true))
-        assertEquals("fingerprint or face", biometricLabel(hasFingerprint = false, hasOtherBiometric = false))
+        assertEquals(R.string.lock_biometric_fingerprint, biometricLabelRes(hasFingerprint = true, hasOtherBiometric = false))
+        assertEquals(
+            R.string.lock_biometric_fingerprint_or_face,
+            biometricLabelRes(hasFingerprint = true, hasOtherBiometric = true),
+        )
+        assertEquals(
+            R.string.lock_biometric_fingerprint_or_face,
+            biometricLabelRes(hasFingerprint = false, hasOtherBiometric = true),
+        )
+        assertEquals(
+            R.string.lock_biometric_fingerprint_or_face,
+            biometricLabelRes(hasFingerprint = false, hasOtherBiometric = false),
+        )
     }
 
     @Test
