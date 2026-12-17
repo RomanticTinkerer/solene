@@ -18,6 +18,7 @@ import com.solene.app.domain.model.SexActivity
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
+import com.solene.app.domain.model.formatTemperatureNumber
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -160,6 +161,43 @@ class DayLogStateTest {
         val message = base.copy(temperature = "94.9", temperatureUnit = TemperatureUnit.FAHRENHEIT)
             .toCycleDay().exceptionOrNull()!!.message!!
         assertTrue(message.contains("95.0") && message.contains("°F"))
+
+        assertEquals(36.5, base.copy(temperature = "97,7", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().getOrThrow().temperature!!, 0.0)
+        assertEquals(36.5, base.copy(temperature = " 97.7 ", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().getOrThrow().temperature!!, 0.0)
+        listOf("90", "110", "36.5").forEach { text ->
+            val failed = base.copy(temperature = text, temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay()
+            assertTrue(failed.isFailure)
+            assertTrue(failed.exceptionOrNull()!!.message!!.contains("°F"))
+        }
+    }
+
+    @Test
+    fun openTemperatureFollowsAUnitChangeWithoutDrifting() {
+        val fahrenheit = base.copy(temperature = "97.7", temperatureUnit = TemperatureUnit.FAHRENHEIT)
+        val celsius = fahrenheit.withTemperatureUnit(TemperatureUnit.CELSIUS)
+        assertEquals("36.5", celsius.temperature)
+        assertEquals("97.7", celsius.withTemperatureUnit(TemperatureUnit.FAHRENHEIT).temperature)
+        assertEquals("90", fahrenheit.copy(temperature = "90").withTemperatureUnit(TemperatureUnit.CELSIUS).temperature)
+
+        val loaded = base.copy(temperature = "36.5")
+        val edited = loaded.copy(temperature = "36.6", note = "woke late")
+        val raw = encodeDayLogDraft(
+            DayLogDraft(
+                date = date.toString(),
+                base = loaded.toDraftFields(),
+                current = edited.toDraftFields(),
+                temperatureUnit = TemperatureUnit.CELSIUS,
+            ),
+        )
+        val reopened = base.copy(
+            temperature = formatTemperatureNumber(36.5, TemperatureUnit.FAHRENHEIT),
+            temperatureUnit = TemperatureUnit.FAHRENHEIT,
+        )
+        val (restored, usedDraft) = reopened.restoreDraftIfFresh(raw, emptySet(), false)
+        assertTrue(usedDraft)
+        assertEquals("woke late", restored.note)
+        assertEquals(formatTemperatureNumber(36.6, TemperatureUnit.FAHRENHEIT), restored.temperature)
+        assertEquals(36.6, restored.toCycleDay().getOrThrow().temperature!!, 0.0)
     }
 
     @Test

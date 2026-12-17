@@ -114,8 +114,16 @@ class DayLogViewModel @Inject constructor(
 
     /** What was stored when the screen opened, to tell whether leaving would drop edits. */
     private var loaded: DayLogUiState? = null
+    private var formReady = false
 
     init {
+        viewModelScope.launch {
+            userPrefs.userProfile.collect { profile ->
+                if (!formReady || _uiState.value.isDone) return@collect
+                if (_uiState.value.temperatureUnit == profile.temperatureUnit) return@collect
+                applyTemperatureUnit(profile.temperatureUnit)
+            }
+        }
         viewModelScope.launch {
             cycleRepository.updates.first()
             val day = cycleRepository.getCycleDay(date)
@@ -188,7 +196,19 @@ class DayLogViewModel @Inject constructor(
                     state
                 }
             }
+            formReady = true
+            val latestUnit = userPrefs.userProfile.first().temperatureUnit
+            if (latestUnit != _uiState.value.temperatureUnit) applyTemperatureUnit(latestUnit)
         }
+    }
+
+    private fun applyTemperatureUnit(unit: TemperatureUnit) {
+        val current = _uiState.value
+        if (current.temperatureUnit == unit || current.isDone) return
+        loaded = loaded?.withTemperatureUnit(unit)
+        val updated = current.withTemperatureUnit(unit)
+        _uiState.value = updated
+        syncDraft(updated)
     }
 
     fun hasUnsavedChanges(): Boolean = _uiState.value.hasUnsavedChangesFrom(loaded)
@@ -210,6 +230,7 @@ class DayLogViewModel @Inject constructor(
                 date = date.toString(),
                 base = baseState.toDraftFields(),
                 current = state.toDraftFields(),
+                temperatureUnit = state.temperatureUnit,
             ),
         )
     }
@@ -423,6 +444,7 @@ internal data class DayLogDraft(
     val date: String,
     val base: DayLogDraftFields,
     val current: DayLogDraftFields,
+    val temperatureUnit: TemperatureUnit? = null,
 )
 
 private val draftJson = Json { ignoreUnknownKeys = true }
@@ -483,6 +505,27 @@ internal fun DayLogUiState.withDraft(draft: DayLogDraftFields): DayLogUiState = 
     tagChoices = distinctSortedTags(tagChoices + draft.tags),
 )
 
+internal fun DayLogUiState.withTemperatureUnit(unit: TemperatureUnit): DayLogUiState {
+    if (unit == temperatureUnit) return this
+    return copy(
+        temperature = temperature.convertTemperatureText(temperatureUnit, unit),
+        temperatureUnit = unit,
+        temperatureError = null,
+    )
+}
+
+/** Keeps a typed reading when the setting changes, so 97.7 °F doesn't get saved as 97.7 °C. */
+internal fun String.convertTemperatureText(from: TemperatureUnit, to: TemperatureUnit): String {
+    if (from == to || isBlank()) return this
+    val parsed = parseTemperatureInput(this, from)
+    if (parsed.isFailure) return this
+    val celsius = parsed.getOrNull() ?: return this
+    return formatTemperatureNumber(celsius, to)
+}
+
+private fun DayLogDraftFields.convertTemperature(from: TemperatureUnit, to: TemperatureUnit): DayLogDraftFields =
+    if (from == to) this else copy(temperature = temperature.convertTemperatureText(from, to))
+
 internal fun DayLogUiState.restoreDraftIfFresh(
     rawDraft: String?,
     hiddenSections: Set<String>,
@@ -491,10 +534,11 @@ internal fun DayLogUiState.restoreDraftIfFresh(
     if (rawDraft.isNullOrBlank()) return this to false
     val draft = runCatching { draftJson.decodeFromString<DayLogDraft>(rawDraft) }.getOrNull()
         ?: return this to false
-    if (draft.date != date.toString() || draft.base != toDraftFields()) {
-        return this to false
-    }
-    val restored = withDraft(draft.current)
+    if (draft.date != date.toString()) return this to false
+    val fromUnit = draft.temperatureUnit ?: temperatureUnit
+    val base = draft.base.convertTemperature(fromUnit, temperatureUnit)
+    if (base != toDraftFields()) return this to false
+    val restored = withDraft(draft.current.convertTemperature(fromUnit, temperatureUnit))
     return restored.copy(
         showPregnancySymptoms = pregnancyActive || restored.pregnancySymptoms.isNotEmpty(),
         shownSections = DayLogSection.entries.filter { it.isShown(hiddenSections, restored) }.toSet(),
