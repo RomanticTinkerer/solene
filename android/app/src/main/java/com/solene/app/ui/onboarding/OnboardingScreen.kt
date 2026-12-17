@@ -32,6 +32,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -228,27 +230,27 @@ fun OnboardingScreen(
                 }
             }
 
-            ValidationBanner(uiState.validationMessage)
+            ValidationBanner(uiState.validationMessage?.let { stringResource(it) })
 
             val isLast = uiState.currentPage == uiState.totalPages - 1
             val pairing = currentStep == OnboardingStep.PAIR_WITH_PARTNER
             BottomActions(
                 showBack = uiState.currentPage > 0,
                 primaryLabel = when {
-                    pairing -> "Open pairing"
-                    isLast -> "Done"
-                    uiState.currentPage == 0 -> "Get started"
-                    else -> "Next"
+                    pairing -> stringResource(R.string.onboarding_open_pairing)
+                    isLast -> stringResource(R.string.onboarding_done)
+                    uiState.currentPage == 0 -> stringResource(R.string.onboarding_get_started)
+                    else -> stringResource(R.string.onboarding_next)
                 },
                 primaryIcon = if (isLast && !pairing) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
                 onBack = { viewModel.previousPage() },
                 onPrimary = { if (isLast) viewModel.completeOnboarding() else viewModel.nextPage() },
                 skipLabel = when (currentStep) {
-                    OnboardingStep.PRIVACY -> "Not now"
+                    OnboardingStep.PRIVACY -> stringResource(R.string.onboarding_not_now)
                     OnboardingStep.OVULATION_TIMING,
                     OnboardingStep.SHARE_WITH_PARTNER,
                     OnboardingStep.PAIR_WITH_PARTNER,
-                    -> "Skip"
+                    -> stringResource(R.string.onboarding_skip)
                     else -> null
                 },
                 onSkip = {
@@ -308,14 +310,14 @@ internal fun StepProgress(page: Int, total: Int, isOptional: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                text = "Step ${page + 1} of $total",
+                text = stringResource(R.string.onboarding_step, page + 1, total),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
             if (isOptional) {
                 Text(
-                    text = "Optional",
+                    text = stringResource(R.string.onboarding_optional),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
@@ -439,7 +441,7 @@ internal fun BottomActions(
                 shapes = IconButtonDefaults.shapes(),
                 modifier = Modifier.size(height),
             ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.onboarding_back))
             }
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -632,7 +634,7 @@ private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit)
             Spacer(modifier = Modifier.height(40.dp))
 
             Text(
-                text = "Welcome to Solene",
+                text = stringResource(R.string.onboarding_welcome_title),
                 style = MaterialTheme.typography.displayMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center,
@@ -642,8 +644,7 @@ private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit)
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = "Solene predicts your cycle on your phone with an XGBoost model trained on NFP cycle data. " +
-                    "It only uses what you enter and never fills in made-up cycles.",
+                text = stringResource(R.string.onboarding_welcome_body),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -658,22 +659,22 @@ private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit)
                 SelectableOptionCard(
                     shape = groupShape(0, 2),
                     icon = Icons.Outlined.WaterDrop,
-                    title = "I track my cycle",
-                    subtitle = "Log your periods and see your predictions",
+                    title = stringResource(R.string.onboarding_role_tracker),
+                    subtitle = stringResource(R.string.onboarding_role_tracker_sub),
                     selected = role == PartnerRole.TRACKER,
                     onClick = { onRoleChange(PartnerRole.TRACKER) },
                 )
                 SelectableOptionCard(
                     shape = groupShape(1, 2),
                     icon = Icons.Outlined.VolunteerActivism,
-                    title = "I'm supporting my partner",
-                    subtitle = "See what your partner shares with you from their Solene",
+                    title = stringResource(R.string.onboarding_role_partner),
+                    subtitle = stringResource(R.string.onboarding_role_partner_sub),
                     selected = role == PartnerRole.PARTNER,
                     onClick = { onRoleChange(PartnerRole.PARTNER) },
                 )
             }
             Text(
-                text = "You can change this later in Settings.",
+                text = stringResource(R.string.onboarding_change_later),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp),
@@ -751,10 +752,10 @@ private fun PeriodDatePage(
                             .toLocalDate()
                         onDateSelected(date)
                     }
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.onboarding_ok)) }
             },
             dismissButton = {
-                TextButton(onClick = onToggleDatePicker) { Text("Cancel") }
+                TextButton(onClick = onToggleDatePicker) { Text(stringResource(R.string.onboarding_cancel)) }
             },
         ) {
             DatePicker(state = datePickerState)
@@ -765,8 +766,8 @@ private fun PeriodDatePage(
         PageHeader(
             icon = Icons.Outlined.CalendarMonth,
             shape = MaterialShapes.Cookie4Sided.toShape(),
-            title = "When did your last period start?",
-            subtitle = "There's no default date. Pick the day it actually started.",
+            title = stringResource(R.string.onboarding_period_date_title),
+            subtitle = stringResource(R.string.onboarding_period_date_sub),
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -811,10 +812,10 @@ private fun PeriodDatePage(
                     else MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Start date", style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.onboarding_start_date), style = MaterialTheme.typography.labelLarge)
                     Text(
-                        text = selectedDate?.format(DateTimeFormatter.ofPattern("MMMM d, yyyy"))
-                            ?: "Tap to choose a date",
+                        text = selectedDate?.format(DateTimeFormatter.ofPattern(stringResource(R.string.onboarding_date_pattern)))
+                            ?: stringResource(R.string.onboarding_tap_date),
                         style = MaterialTheme.typography.headlineSmall,
                     )
                 }
@@ -833,22 +834,22 @@ private fun PeriodIntensityPage(
         PageHeader(
             icon = Icons.Outlined.WaterDrop,
             shape = MaterialShapes.Sunny.toShape(),
-            title = "How was each day of that period?",
-            subtitle = "The on-device model uses how heavy each day was. Leave days you didn't bleed as None.",
+            title = stringResource(R.string.onboarding_intensity_title),
+            subtitle = stringResource(R.string.onboarding_intensity_sub),
             container = MaterialTheme.colorScheme.errorContainer,
             tint = MaterialTheme.colorScheme.onErrorContainer,
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            scores.forEachIndexed { index, score ->
+            for ((index, score) in scores.withIndex()) {
                 val day = index + 1
                 GroupRow(
                     shape = groupShape(index, scores.size),
-                    title = "Day $day",
+                    title = stringResource(R.string.onboarding_day, day),
                     trailing = {
                         if (score > 0) {
                             Text(
-                                text = BleedingScore.entries.first { it.score == score }.label,
+                                text = stringResource(BleedingScore.entries.first { it.score == score }.labelRes),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -860,7 +861,9 @@ private fun PeriodIntensityPage(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        BleedingScore.entries.forEach { option ->
+                        for (option in BleedingScore.entries) {
+                            val flowLabel = stringResource(option.labelRes)
+                            val dayFlow = stringResource(R.string.onboarding_day_flow, day, flowLabel)
                             ToggleButton(
                                 checked = score == option.score,
                                 onCheckedChange = { onScoreChange(index, option.score) },
@@ -873,11 +876,11 @@ private fun PeriodIntensityPage(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .semantics {
-                                        contentDescription = "Day $day, ${option.label}"
+                                        contentDescription = dayFlow
                                     },
                             ) {
                                 Text(
-                                    option.label,
+                                    flowLabel,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     softWrap = false,
@@ -903,8 +906,8 @@ private fun CycleInfoPage(
         PageHeader(
             icon = Icons.Outlined.Loop,
             shape = MaterialShapes.Cookie6Sided.toShape(),
-            title = "Your cycle length",
-            subtitle = "Solene won't fill in a standard 28-day cycle for you. Enter what you know.",
+            title = stringResource(R.string.onboarding_cycle_title),
+            subtitle = stringResource(R.string.onboarding_cycle_sub),
             container = MaterialTheme.colorScheme.tertiaryContainer,
             tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
@@ -913,8 +916,8 @@ private fun CycleInfoPage(
             GroupRow(
                 shape = groupShape(0, 2),
                 icon = Icons.Outlined.Timelapse,
-                title = "Usual cycle length",
-                subtitle = "Required unless you list prior cycle lengths below",
+                title = stringResource(R.string.onboarding_usual_title),
+                subtitle = stringResource(R.string.onboarding_usual_sub),
                 badgeShape = MaterialShapes.Cookie6Sided.toShape(),
                 badgeContainer = MaterialTheme.colorScheme.tertiaryContainer,
                 badgeTint = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -925,8 +928,8 @@ private fun CycleInfoPage(
                         if (text.isBlank()) onCycleLengthChange(null)
                         else text.toIntOrNull()?.let(onCycleLengthChange)
                     },
-                    label = { Text("Usual cycle length (days)") },
-                    placeholder = { Text("e.g. 30") },
+                    label = { Text(stringResource(R.string.onboarding_usual_label)) },
+                    placeholder = { Text(stringResource(R.string.onboarding_usual_placeholder)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
@@ -945,16 +948,17 @@ private fun CycleInfoPage(
                     if (cycleLength != null) last = cycleLength
                     Column(modifier = Modifier.padding(top = 16.dp)) {
                         Text(
-                            text = "$last days",
+                            text = stringResource(R.string.onboarding_last_days, last),
                             style = MaterialTheme.typography.displaySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        val usualCycleLabel = stringResource(R.string.onboarding_usual_cd)
                         Slider(
                             value = last.toFloat(),
                             onValueChange = { onCycleLengthChange(it.toInt()) },
                             valueRange = 18f..60f,
                             steps = 41,
-                            modifier = Modifier.semantics { contentDescription = "Usual cycle length" },
+                            modifier = Modifier.semantics { contentDescription = usualCycleLabel },
                         )
                     }
                 }
@@ -963,8 +967,8 @@ private fun CycleInfoPage(
             GroupRow(
                 shape = groupShape(1, 2),
                 icon = Icons.Outlined.History,
-                title = "Prior cycle lengths",
-                subtitle = "Optional",
+                title = stringResource(R.string.onboarding_prior_title),
+                subtitle = stringResource(R.string.onboarding_optional),
                 badgeShape = MaterialShapes.Cookie4Sided.toShape(),
                 badgeContainer = MaterialTheme.colorScheme.tertiaryContainer,
                 badgeTint = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -972,10 +976,10 @@ private fun CycleInfoPage(
                 OutlinedTextField(
                     value = priorCycleLengthsText,
                     onValueChange = onPriorLengthsChange,
-                    label = { Text("Prior completed cycle lengths") },
-                    placeholder = { Text("e.g. 27, 29, 28") },
+                    label = { Text(stringResource(R.string.onboarding_prior_label)) },
+                    placeholder = { Text(stringResource(R.string.onboarding_prior_placeholder)) },
                     supportingText = {
-                        Text("Oldest first, and only the ones you actually remember. With 1 or 2, the on-device model fills in the rest. With 3 or more, Solene uses the median of your recent cycles.")
+                        Text(stringResource(R.string.onboarding_prior_help))
                     },
                     shape = MaterialTheme.shapes.large,
                     modifier = Modifier.fillMaxWidth(),
@@ -997,8 +1001,8 @@ private fun OvulationTimingPage(
         PageHeader(
             icon = Icons.Outlined.Science,
             shape = MaterialShapes.Clover4Leaf.toShape(),
-            title = "Ovulation timing",
-            subtitle = "Both are optional. Solene only uses them until you've logged 3 cycles.",
+            title = stringResource(R.string.onboarding_ovulation_title),
+            subtitle = stringResource(R.string.onboarding_ovulation_sub),
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -1007,8 +1011,8 @@ private fun OvulationTimingPage(
             GroupRow(
                 shape = groupShape(0, 2),
                 icon = Icons.Outlined.Egg,
-                title = "Typical ovulation day",
-                subtitle = "The cycle day you usually ovulate",
+                title = stringResource(R.string.onboarding_ovulation_day_title),
+                subtitle = stringResource(R.string.onboarding_ovulation_day_sub),
                 badgeShape = MaterialShapes.Clover4Leaf.toShape(),
                 badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
                 badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1016,7 +1020,7 @@ private fun OvulationTimingPage(
                 OutlinedTextField(
                     value = ovulationDay?.toString().orEmpty(),
                     onValueChange = { onOvulationChange(it.toIntOrNull()) },
-                    label = { Text("Typical ovulation day (cycle day)") },
+                    label = { Text(stringResource(R.string.onboarding_ovulation_day_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
@@ -1026,8 +1030,8 @@ private fun OvulationTimingPage(
             GroupRow(
                 shape = groupShape(1, 2),
                 icon = Icons.Outlined.HourglassBottom,
-                title = "Typical luteal length",
-                subtitle = "Days from ovulation to your next period",
+                title = stringResource(R.string.onboarding_luteal_title),
+                subtitle = stringResource(R.string.onboarding_luteal_sub),
                 badgeShape = MaterialShapes.Sunny.toShape(),
                 badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
                 badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1035,7 +1039,7 @@ private fun OvulationTimingPage(
                 OutlinedTextField(
                     value = lutealLength?.toString().orEmpty(),
                     onValueChange = { onLutealChange(it.toIntOrNull()) },
-                    label = { Text("Typical luteal length (days)") },
+                    label = { Text(stringResource(R.string.onboarding_luteal_label)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
@@ -1047,35 +1051,36 @@ private fun OvulationTimingPage(
 }
 
 private data class PermissionExplanation(
-    val title: String,
-    val summary: String,
+    @androidx.annotation.StringRes val titleRes: Int,
+    @androidx.annotation.StringRes val summaryRes: Int,
     val icon: ImageVector,
+    val titleArg: String? = null,
 )
 
 private val PERMISSION_EXPLANATIONS = listOf(
     PermissionExplanation(
-        title = "Notifications",
-        summary = "So we can remind you about your period, pill, or temperature, and keep alarms after a phone restart. Only asked if you turn reminders on.",
+        titleRes = R.string.onboarding_perm_notifications,
+        summaryRes = R.string.onboarding_perm_notifications_body,
         icon = Icons.Outlined.Notifications,
     ),
     PermissionExplanation(
-        title = "Health Connect",
-        summary = "Only if you want to bring in sleep, steps, heart rate, temperature, or cycle data from your watch or other apps, or copy your periods there. Asked only when you turn it on.",
+        titleRes = R.string.onboarding_perm_health,
+        summaryRes = R.string.onboarding_perm_health_body,
         icon = Icons.Outlined.FavoriteBorder,
     ),
     PermissionExplanation(
-        title = "Bluetooth",
-        summary = "Only for partner sharing, to send updates to the one phone you paired. We only ask if you turn sharing on. On Android 11 and older, Android groups Bluetooth scanning under location.",
+        titleRes = R.string.onboarding_perm_bluetooth,
+        summaryRes = R.string.onboarding_perm_bluetooth_body,
         icon = Icons.Outlined.Bluetooth,
     ),
     PermissionExplanation(
-        title = "Local network and Wi-Fi",
-        summary = "Only for partner sharing over your home Wi-Fi. Android grants this when you install the app, but Solene never connects to anything unless you pair a phone, and even then it only talks to that phone on your local network.",
+        titleRes = R.string.onboarding_perm_network,
+        summaryRes = R.string.onboarding_perm_network_body,
         icon = Icons.Outlined.Wifi,
     ),
     PermissionExplanation(
-        title = "Camera",
-        summary = "Only to scan your partner's code. We only ask when you tap Scan.",
+        titleRes = R.string.onboarding_perm_camera,
+        summaryRes = R.string.onboarding_perm_camera_body,
         icon = Icons.Outlined.PhotoCamera,
     ),
 )
@@ -1088,13 +1093,12 @@ private fun PermissionsPage(
     onAllowNotifications: () -> Unit,
     onDismissNotificationPrompt: () -> Unit,
 ) {
-    val explanations = remember(biometricLabel) {
-        PERMISSION_EXPLANATIONS + PermissionExplanation(
-            title = "${biometricLabel.replaceFirstChar(Char::uppercase)} unlock",
-            summary = "Only if you turn on App lock.",
-            icon = Icons.Outlined.Fingerprint,
-        )
-    }
+    val explanations = PERMISSION_EXPLANATIONS + PermissionExplanation(
+        titleRes = R.string.onboarding_perm_biometric,
+        summaryRes = R.string.onboarding_perm_biometric_body,
+        icon = Icons.Outlined.Fingerprint,
+        titleArg = biometricLabel.replaceFirstChar(Char::uppercase),
+    )
     val badgeShapes = remember {
         listOf(
             MaterialShapes.Cookie9Sided,
@@ -1110,8 +1114,8 @@ private fun PermissionsPage(
         PageHeader(
             icon = Icons.Outlined.VerifiedUser,
             shape = MaterialShapes.Puffy.toShape(),
-            title = "Permissions",
-            subtitle = "Solene keeps your data on this phone. Here is every permission the app declares and when we ask.",
+            title = stringResource(R.string.onboarding_permissions_title),
+            subtitle = stringResource(R.string.onboarding_permissions_sub),
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -1135,9 +1139,9 @@ private fun PermissionsPage(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Allow notifications?", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.onboarding_allow_notifications_title), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Your reminders are turned on. Allow notifications so they can show up.",
+                        stringResource(R.string.onboarding_allow_notifications_body),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     FlowRow(
@@ -1145,10 +1149,10 @@ private fun PermissionsPage(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Button(onClick = onAllowNotifications) {
-                            Text("Allow notifications", textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.onboarding_allow_notifications), textAlign = TextAlign.Center)
                         }
                         TextButton(onClick = onDismissNotificationPrompt) {
-                            Text("Not now", textAlign = TextAlign.Center)
+                            Text(stringResource(R.string.onboarding_not_now), textAlign = TextAlign.Center)
                         }
                     }
                 }
@@ -1156,12 +1160,17 @@ private fun PermissionsPage(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            explanations.forEachIndexed { index, item ->
+            for ((index, item) in explanations.withIndex()) {
+                val title = if (item.titleArg == null) {
+                    stringResource(item.titleRes)
+                } else {
+                    stringResource(item.titleRes, item.titleArg)
+                }
                 GroupRow(
                     shape = groupShape(index, explanations.size),
                     icon = item.icon,
-                    title = item.title,
-                    subtitle = item.summary,
+                    title = title,
+                    subtitle = stringResource(item.summaryRes),
                     badgeShape = badgeShapes[index % badgeShapes.size].toShape(),
                     badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
                     badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1191,13 +1200,16 @@ private fun PrivacyPage(
     val appLockEnabled = appLockSettings?.enabled == true
     val showBiometricRow = appLockEnabled && biometricStatus != BiometricStatus.UNAVAILABLE
     val rowCount = if (showBiometricRow) 3 else 2
+    val blockScreenshotsLabel = stringResource(R.string.onboarding_block_screenshots)
+    val lockPinLabel = stringResource(R.string.onboarding_lock_pin)
+    val unlockWithLabel = stringResource(R.string.lock_unlock_with, biometricLabel)
 
     PageColumn {
         PageHeader(
             icon = Icons.Outlined.Lock,
             shape = MaterialShapes.Pentagon.toShape(),
-            title = "Keep Solene private",
-            subtitle = "Choose how Solene hides your screen and locks the app. You can change these anytime in Settings.",
+            title = stringResource(R.string.onboarding_privacy_title),
+            subtitle = stringResource(R.string.onboarding_privacy_sub),
             container = MaterialTheme.colorScheme.primaryContainer,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
         )
@@ -1206,8 +1218,8 @@ private fun PrivacyPage(
             GroupRow(
                 shape = groupShape(0, rowCount),
                 icon = Icons.Outlined.VisibilityOff,
-                title = "Block screenshots, screen recording and screen sharing",
-                subtitle = "Other apps and people watching your screen see a blank window, and Recents shows no preview.",
+                title = stringResource(R.string.onboarding_block_screenshots),
+                subtitle = stringResource(R.string.onboarding_block_screenshots_sub),
                 badgeShape = MaterialShapes.Ghostish.toShape(),
                 trailing = {
                     SettingsSwitch(
@@ -1216,7 +1228,7 @@ private fun PrivacyPage(
                         modifier = Modifier
                             .padding(start = 12.dp)
                             .semantics {
-                                contentDescription = "Block screenshots, screen recording and screen sharing"
+                                contentDescription = blockScreenshotsLabel
                             },
                     )
                 },
@@ -1224,11 +1236,11 @@ private fun PrivacyPage(
             GroupRow(
                 shape = groupShape(1, rowCount),
                 icon = Icons.Outlined.Lock,
-                title = "Lock Solene with a PIN",
+                title = stringResource(R.string.onboarding_lock_pin),
                 subtitle = if (appLockEnabled) {
-                    "PIN set. Solene locks after 30 seconds in the background."
+                    stringResource(R.string.onboarding_pin_set)
                 } else {
-                    "Optional. Ask for a PIN when you open Solene."
+                    stringResource(R.string.onboarding_pin_optional)
                 },
                 badgeShape = MaterialShapes.Cookie6Sided.toShape(),
                 trailing = {
@@ -1248,7 +1260,7 @@ private fun PrivacyPage(
                         },
                         modifier = Modifier
                             .padding(start = 12.dp)
-                            .semantics { contentDescription = "Lock Solene with a PIN" },
+                            .semantics { contentDescription = lockPinLabel },
                     )
                 },
             )
@@ -1257,8 +1269,8 @@ private fun PrivacyPage(
                     BiometricStatus.READY -> GroupRow(
                         shape = groupShape(2, rowCount),
                         icon = Icons.Outlined.Fingerprint,
-                        title = "Unlock with $biometricLabel",
-                        subtitle = biometricError ?: "Unlock without typing your PIN. Your PIN stays as a backup.",
+                        title = stringResource(R.string.lock_unlock_with, biometricLabel),
+                        subtitle = biometricError ?: stringResource(R.string.lock_unlock_without_typing),
                         badgeShape = MaterialShapes.Clover4Leaf.toShape(),
                         trailing = {
                             SettingsSwitch(
@@ -1278,19 +1290,19 @@ private fun PrivacyPage(
                                 },
                                 modifier = Modifier
                                     .padding(start = 12.dp)
-                                    .semantics { contentDescription = "Unlock with $biometricLabel" },
+                                    .semantics { contentDescription = unlockWithLabel },
                             )
                         },
                     )
                     BiometricStatus.NONE_ENROLLED -> GroupRow(
                         shape = groupShape(2, rowCount),
                         icon = Icons.Outlined.Fingerprint,
-                        title = "Unlock with $biometricLabel",
-                        subtitle = "Add a $biometricLabel in your phone's settings first.",
+                        title = unlockWithLabel,
+                        subtitle = stringResource(R.string.lock_add_biometric_first, biometricLabel),
                         badgeShape = MaterialShapes.Clover4Leaf.toShape(),
                     ) {
                         SoleneButtonSmall(onClick = { openBiometricEnrollSettings(context) }) {
-                            Text("Open settings")
+                            Text(stringResource(R.string.lock_open_settings))
                         }
                     }
                     BiometricStatus.UNAVAILABLE -> Unit
@@ -1319,8 +1331,8 @@ private fun ShareWithPartnerPage(
         PageHeader(
             icon = Icons.Outlined.PeopleAlt,
             shape = MaterialShapes.Flower.toShape(),
-            title = "Share with a partner?",
-            subtitle = "Send encrypted updates to one paired phone over local Wi-Fi, Bluetooth, or a code.",
+            title = stringResource(R.string.onboarding_share_title),
+            subtitle = stringResource(R.string.onboarding_share_sub),
             container = MaterialTheme.colorScheme.tertiaryContainer,
             tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
@@ -1332,23 +1344,23 @@ private fun ShareWithPartnerPage(
             SelectableOptionCard(
                 shape = groupShape(0, 2),
                 icon = Icons.Outlined.Schedule,
-                title = "Maybe later",
-                subtitle = "Leave sharing off for now",
+                title = stringResource(R.string.onboarding_maybe_later),
+                subtitle = stringResource(R.string.onboarding_maybe_later_sub),
                 selected = !shareNow,
                 onClick = { onShareNowChange(false) },
             )
             SelectableOptionCard(
                 shape = groupShape(1, 2),
                 icon = Icons.Outlined.PeopleAlt,
-                title = "Set it up now",
-                subtitle = "Open Partner sharing after setup finishes",
+                title = stringResource(R.string.onboarding_setup_now),
+                subtitle = stringResource(R.string.onboarding_setup_now_sub),
                 selected = shareNow,
                 onClick = { onShareNowChange(true) },
             )
         }
 
         Text(
-            text = "You can turn this on anytime from the You tab or Settings.",
+            text = stringResource(R.string.onboarding_share_later_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 10.dp),
@@ -1363,8 +1375,8 @@ private fun PartnerPairPage() {
         PageHeader(
             icon = Icons.Outlined.QrCodeScanner,
             shape = MaterialShapes.Flower.toShape(),
-            title = "Pair with your partner",
-            subtitle = "Pair once before you can see what they share with you.",
+            title = stringResource(R.string.onboarding_pair_title),
+            subtitle = stringResource(R.string.onboarding_pair_sub),
             container = MaterialTheme.colorScheme.primaryContainer,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
         )
@@ -1372,8 +1384,8 @@ private fun PartnerPairPage() {
         GroupRow(
             shape = HeroShape,
             icon = Icons.Outlined.QrCode2,
-            title = "How to pair",
-            subtitle = "Ask them to open Solene, go to Partner sharing and show you their code.",
+            title = stringResource(R.string.onboarding_how_to_pair),
+            subtitle = stringResource(R.string.onboarding_how_to_pair_sub),
             badgeShape = MaterialShapes.Cookie9Sided.toShape(),
         )
     }

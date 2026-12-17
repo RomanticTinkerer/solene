@@ -1,6 +1,8 @@
 package com.solene.app.ui.onboarding
 
 import android.content.Context
+import androidx.annotation.StringRes
+import com.solene.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.blockScreenshots
@@ -21,12 +23,12 @@ import java.time.LocalDate
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
-enum class BleedingScore(val score: Int, val label: String) {
-    NONE(0, "None"),
-    SPOTTING(1, "Spotting"),
-    LIGHT(2, "Light"),
-    MEDIUM(3, "Medium"),
-    HEAVY(4, "Heavy"),
+enum class BleedingScore(val score: Int, @StringRes val labelRes: Int) {
+    NONE(0, R.string.onboarding_bleeding_none),
+    SPOTTING(1, R.string.onboarding_bleeding_spotting),
+    LIGHT(2, R.string.onboarding_bleeding_light),
+    MEDIUM(3, R.string.onboarding_bleeding_medium),
+    HEAVY(4, R.string.onboarding_bleeding_heavy),
 }
 
 enum class OnboardingStep {
@@ -86,7 +88,7 @@ data class OnboardingUiState(
     val anyReminderEnabled: Boolean = false,
     val isCompleted: Boolean = false,
     val openPartnerAfterCompletion: Boolean = false,
-    val validationMessage: String? = null,
+    @StringRes val validationMessage: Int? = null,
 ) {
     val steps: List<OnboardingStep>
         get() = stepsForRole(role)
@@ -350,30 +352,30 @@ internal fun validationForStep(
     step: OnboardingStep,
     state: OnboardingUiState,
     today: LocalDate,
-): String? = when (step) {
-    OnboardingStep.WELCOME -> if (state.role == null) "Pick who's using Solene to get started" else null
+): Int? = when (step) {
+    OnboardingStep.WELCOME -> if (state.role == null) R.string.onboarding_err_role else null
     OnboardingStep.PERIOD_DATE -> when {
-        state.lastPeriodDate == null -> "Pick the real start date of your last period"
-        state.lastPeriodDate.isAfter(today) -> "Your period can't start in the future"
+        state.lastPeriodDate == null -> R.string.onboarding_err_period_date
+        state.lastPeriodDate.isAfter(today) -> R.string.onboarding_err_period_future
         else -> null
     }
     OnboardingStep.PERIOD_INTENSITY -> if (state.periodDayScores.none { it > 0 }) {
-        "Mark the flow for at least one day of your last period"
+        R.string.onboarding_err_flow
     } else null
     OnboardingStep.CYCLE_INFO -> when {
         state.averageCycleLength == null && state.priorCycleLengths.isEmpty() ->
-            "Enter your usual cycle length or at least one prior cycle length"
+            R.string.onboarding_err_cycle
         state.averageCycleLength != null && state.averageCycleLength !in CYCLE_LENGTH_RANGE ->
-            "Cycle length must be between 18 and 60 days"
+            R.string.onboarding_err_cycle_range
         state.hasInvalidPriorCycleLengths ->
-            "Prior cycle lengths must be whole numbers between 18 and 60"
+            R.string.onboarding_err_prior
         else -> null
     }
     OnboardingStep.OVULATION_TIMING -> when {
         state.typicalOvulationDay != null && state.typicalOvulationDay !in OVULATION_DAY_RANGE ->
-            "Typical ovulation day must be between cycle day 8 and 40"
+            R.string.onboarding_err_ovulation
         state.typicalLutealLength != null && state.typicalLutealLength !in LUTEAL_LENGTH_RANGE ->
-            "Typical luteal length must be between 8 and 20 days"
+            R.string.onboarding_err_luteal
         else -> null
     }
     OnboardingStep.PERMISSIONS,
@@ -383,7 +385,7 @@ internal fun validationForStep(
     -> null
 }
 
-internal fun validationForCompletion(state: OnboardingUiState, today: LocalDate): String? =
+internal fun validationForCompletion(state: OnboardingUiState, today: LocalDate): Int? =
     state.steps.firstNotNullOfOrNull { step -> validationForStep(step, state, today) }
 
 private fun List<Int>.averageOrNull(): Double? =
