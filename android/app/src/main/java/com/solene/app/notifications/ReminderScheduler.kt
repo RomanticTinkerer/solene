@@ -279,8 +279,12 @@ class ReminderScheduler @Inject constructor(
                 if (!profile.patchReminderEnabled) return
                 val start = profile.patchStart ?: return
                 val day = pillPackDay(start, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, today) ?: return
-                if (!isPatchChangeDay(day)) return
-                notifications.showMethodReminder(BirthControlNotice.PATCH_CHANGE, today, method, discreet)
+                val notice = when {
+                    isPatchRemovalDay(day) -> BirthControlNotice.PATCH_OUT
+                    isPatchChangeDay(day) -> BirthControlNotice.PATCH_CHANGE
+                    else -> return
+                }
+                notifications.showMethodReminder(notice, today, method, discreet)
             }
             BirthControlMethod.RING -> {
                 if (!profile.ringReminderEnabled) return

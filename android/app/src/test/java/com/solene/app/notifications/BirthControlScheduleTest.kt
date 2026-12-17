@@ -62,6 +62,8 @@ class BirthControlScheduleTest {
     fun alarmsLandOnTheNextChangeRemovalOrInsertion() {
         assertEquals(at("2026-11-01T09:00"), nextPatchAlarm(at("2026-11-01T08:00"), start, nine))
         assertEquals(at("2026-11-08T09:00"), nextPatchAlarm(at("2026-11-01T10:00"), start, nine))
+        assertEquals(at("2026-11-22T09:00"), nextPatchAlarm(at("2026-11-15T10:00"), start, nine))
+        assertEquals(at("2026-11-22T09:00"), nextPatchAlarm(at("2026-11-22T08:00"), start, nine))
         assertEquals(at("2026-11-29T09:00"), nextPatchAlarm(at("2026-11-22T10:00"), start, nine))
         assertEquals(at("2026-11-01T09:00"), nextRingAlarm(at("2026-11-01T08:00"), start, nine))
         assertEquals(at("2026-11-22T09:00"), nextRingAlarm(at("2026-11-01T10:00"), start, nine))

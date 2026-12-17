@@ -49,6 +49,7 @@ import com.solene.app.notifications.PATCH_BREAK_DAYS
 import com.solene.app.notifications.RING_ACTIVE_DAYS
 import com.solene.app.notifications.RING_BREAK_DAYS
 import com.solene.app.notifications.isPatchChangeDay
+import com.solene.app.notifications.isPatchRemovalDay
 import com.solene.app.notifications.isRingInsertionDay
 import com.solene.app.notifications.isRingRemovalDay
 import com.solene.app.notifications.nextShotDue
@@ -107,7 +108,7 @@ internal fun BirthControlRows(
         BirthControlMethod.PILL -> PillReminderRows(uiState, viewModel, enableReminder)
         BirthControlMethod.PATCH -> CycleReminder(
             title = "Patch reminder",
-            offText = "On change days, and when the patch-free week ends",
+            offText = "On change days, the day it comes off, and when the free week ends",
             contentDescription = "Patch reminder",
             icon = Icons.Outlined.Healing,
             enabled = uiState.patchReminderEnabled,
@@ -441,6 +442,7 @@ private fun patchStatus(start: LocalDate?, today: LocalDate): String {
     return when {
         day == null -> "Your patch cycle starts later"
         isPatchChangeDay(day) -> "New patch today, week ${(day.number - 1) / 7 + 1} of 3"
+        isPatchRemovalDay(day) -> "Take your patch off today"
         day.isActive -> "Week ${(day.number - 1) / 7 + 1} of 3"
         else -> "Patch-free day ${day.breakNumber} of ${day.breakDays}"
     }

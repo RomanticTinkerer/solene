@@ -217,6 +217,7 @@ class ReminderNotificationsTest {
     fun methodAndTemperatureRemindersStayNeutralWhenDiscreet() {
         val specs = listOf(
             ReminderNotificationSpec.Method(BirthControlNotice.PATCH_CHANGE),
+            ReminderNotificationSpec.Method(BirthControlNotice.PATCH_OUT),
             ReminderNotificationSpec.Method(BirthControlNotice.RING_IN),
             ReminderNotificationSpec.Method(BirthControlNotice.RING_OUT),
             ReminderNotificationSpec.Method(BirthControlNotice.SHOT_SOON, leadDays = 3),

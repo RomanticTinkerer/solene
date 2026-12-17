@@ -17,6 +17,9 @@ const val DEVICE_LEAD_DAYS = 30L
 /** Day 1, 8 and 15. The patch-free week ends on the next day 1, which is the next change. */
 fun isPatchChangeDay(day: PillPackDay): Boolean = day.isActive && (day.number - 1) % 7 == 0
 
+/** First day of the patch-free week, when the patch comes off. */
+fun isPatchRemovalDay(day: PillPackDay): Boolean = !day.isActive && day.breakNumber == 1
+
 fun isRingInsertionDay(day: PillPackDay): Boolean = day.number == 1
 
 /** First day of the ring-free week. */
@@ -64,7 +67,9 @@ fun dueReminder(now: ZonedDateTime, due: LocalDate, leadDays: Long, time: LocalT
 }
 
 fun nextPatchAlarm(now: ZonedDateTime, start: LocalDate, time: LocalTime): ZonedDateTime? =
-    nextMatchedAlarm(now, start, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, time, ::isPatchChangeDay)
+    nextMatchedAlarm(now, start, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, time) { day ->
+        isPatchChangeDay(day) || isPatchRemovalDay(day)
+    }
 
 fun nextRingAlarm(now: ZonedDateTime, start: LocalDate, time: LocalTime): ZonedDateTime? =
     nextMatchedAlarm(now, start, RING_ACTIVE_DAYS, RING_BREAK_DAYS, time) { day ->

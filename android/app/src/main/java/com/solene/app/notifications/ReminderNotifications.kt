@@ -315,6 +315,7 @@ internal sealed interface ReminderNotificationSpec {
 
 enum class BirthControlNotice {
     PATCH_CHANGE,
+    PATCH_OUT,
     RING_IN,
     RING_OUT,
     SHOT_SOON,
@@ -399,6 +400,11 @@ private fun methodCopy(spec: ReminderNotificationSpec.Method): NotificationCopy 
         BirthControlNotice.PATCH_CHANGE -> NotificationCopy(
             title = "Time for a new patch",
             text = "Put a new one on today",
+            pillActionLabel = action,
+        )
+        BirthControlNotice.PATCH_OUT -> NotificationCopy(
+            title = "Time to take your patch off",
+            text = "Leave it off for 7 days",
             pillActionLabel = action,
         )
         BirthControlNotice.RING_IN -> NotificationCopy(
