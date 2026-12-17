@@ -90,6 +90,19 @@ class NfpCycleChartMathTest {
             assertTrue(spoken.contains("°F"))
             assertTrue(describeChart(cycle).contains("°C"))
             assertTrue(describeChart(cycle).contains("36.5"))
+
+            val flatDays = List(3) { offset -> day().copy(cycleDay = offset + 1, temperature = 36.5) }
+            val flat = chart(SecondarySymptom.MUCUS, flatDays).copy(coverline = 36.5)
+                .inTemperatureUnit(TemperatureUnit.FAHRENHEIT)
+            assertCharted(flat)
+
+            val tinyDays = listOf(
+                day().copy(temperature = 36.50),
+                day().copy(cycleDay = 2, temperature = 36.51),
+            )
+            val tiny = chart(SecondarySymptom.MUCUS, tinyDays).copy(coverline = 36.50)
+                .inTemperatureUnit(TemperatureUnit.FAHRENHEIT)
+            assertCharted(tiny)
         } finally {
             Locale.setDefault(previous)
         }
@@ -120,6 +133,22 @@ class NfpCycleChartMathTest {
 
         val emptyCervix = chart(SecondarySymptom.CERVIX, listOf(day()))
         assertEquals(listOf("Bleed", "Cervix"), chartRows(emptyCervix))
+    }
+
+    private fun assertCharted(cycle: NfpChartCycle) {
+        val temps = cycle.days.mapNotNull { it.temperature }
+        val cover = cycle.coverline
+        val bounds = temperatureBounds(temps, cover)
+        assertTrue(bounds.second > bounds.first)
+        temps.forEach { assertTrue(it in bounds.first..bounds.second) }
+        cover?.let { assertTrue(it in bounds.first..bounds.second) }
+        val ticks = temperatureTicks(bounds.first, bounds.second)
+        assertTrue(ticks.size in 2..20)
+        assertTrue(ticks.all { it.isFinite() && it in bounds.first - 0.05..bounds.second + 0.05 })
+        temps.forEach { assertFinite(yOnChart(it, bounds.first, bounds.second, 400f, 24f)) }
+        val spoken = describeChart(cycle, TemperatureUnit.FAHRENHEIT)
+        assertTrue(spoken.contains("°F"))
+        cover?.let { assertTrue(spoken.contains(formatTemp(it))) }
     }
 
     private fun assertSpread(bounds: Pair<Double, Double>) {

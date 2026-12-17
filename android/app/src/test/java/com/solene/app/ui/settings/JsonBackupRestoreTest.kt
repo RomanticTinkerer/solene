@@ -619,6 +619,35 @@ class JsonBackupRestoreTest {
             assertEquals(BodyUnit.IMPERIAL, target.userProfile.first().bodyUnit)
         }
     }
+
+    @Test
+    fun missingAndUnknownUnitsKeepTheCurrentChoice() = withStore("units-keep") { prefs, partner, _ ->
+        prefs.updateTemperatureUnit(TemperatureUnit.FAHRENHEIT)
+        prefs.updateBodyUnit(BodyUnit.IMPERIAL)
+        val old = """
+            {"export_date":"2026-01-01","app":"Solene","version":"1.0.0","settings":{"version":1},"cycle_days":[]}
+        """.trimIndent()
+        val parsedOld = parseJsonBackup(old) as BackupParseResult.Success
+        restoreBackupSettings(parsedOld.settings!!, prefs, partner)
+        assertEquals(TemperatureUnit.FAHRENHEIT, prefs.userProfile.first().temperatureUnit)
+        assertEquals(BodyUnit.IMPERIAL, prefs.userProfile.first().bodyUnit)
+
+        restoreBackupSettings(
+            BackupSettings(temperatureUnit = "kelvin", bodyUnit = "stone"),
+            prefs,
+            partner,
+        )
+        assertEquals(TemperatureUnit.FAHRENHEIT, prefs.userProfile.first().temperatureUnit)
+        assertEquals(BodyUnit.IMPERIAL, prefs.userProfile.first().bodyUnit)
+
+        restoreBackupSettings(
+            BackupSettings(temperatureUnit = "celsius", bodyUnit = "metric"),
+            prefs,
+            partner,
+        )
+        assertEquals(TemperatureUnit.CELSIUS, prefs.userProfile.first().temperatureUnit)
+        assertEquals(BodyUnit.METRIC, prefs.userProfile.first().bodyUnit)
+    }
 }
 
 internal fun allEnumCycleDays(): List<CycleDay> {
