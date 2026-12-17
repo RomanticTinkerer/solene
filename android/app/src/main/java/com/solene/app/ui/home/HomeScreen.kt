@@ -20,12 +20,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.R
 import com.solene.app.data.pregnancy.PregnancyWeekGuide
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.FertilityStatus
@@ -81,7 +84,7 @@ fun HomeScreen(
         uiState.activePregnancyDueDate?.let { currentDue ->
             SoleneDatePickerDialog(
                 initialDate = currentDue,
-                confirmLabel = "Save",
+                confirmLabel = stringResource(R.string.home_save),
                 onDateSelected = { picked ->
                     viewModel.updateDueDate(picked)
                     showDueDatePicker = false
@@ -134,7 +137,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.height(8.dp))
             AssistChip(
                 onClick = onOpenPartner,
-                label = { Text("Shared with $sharedWith") },
+                label = { Text(stringResource(R.string.home_shared_with, sharedWith)) },
                 leadingIcon = { Icon(Icons.Outlined.PeopleAlt, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
                 shape = RoundedCornerShape(percent = 50),
             )
@@ -168,14 +171,14 @@ fun HomeScreen(
                     cycleDayNumber = uiState.cycleDayNumber,
                     totalDays = uiState.cycleLength,
                     phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertilityTitle(it, "·") },
-                    nextPeriodText = uiState.daysUntilNextPeriod?.let(::nextPeriodText),
+                    nextPeriodText = uiState.daysUntilNextPeriod?.let { nextPeriodText(it) },
                 )
             } else {
                 Text(
                     text = if (uiState.awaitingPostPregnancyPeriod) {
-                        "Pregnancy ended. Log your next period to start tracking your cycle again."
+                        stringResource(R.string.home_pregnancy_ended)
                     } else {
-                        "Finish setup to see your cycle here"
+                        stringResource(R.string.home_finish_setup)
                     },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -197,7 +200,7 @@ fun HomeScreen(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     icon = fertilityIcon,
                     iconShape = MaterialShapes.Clover4Leaf.toShape(),
-                    overline = "Fertility",
+                    overline = stringResource(R.string.home_fertility),
                     title = fertilityTitle(fertility, "•"),
                 ) {
                     Text(
@@ -215,10 +218,10 @@ fun HomeScreen(
                     iconShape = MaterialShapes.Pill.toShape(),
                     badgeColor = MaterialTheme.colorScheme.secondary,
                     onBadgeColor = MaterialTheme.colorScheme.onSecondary,
-                    overline = "Birth control",
+                    overline = stringResource(R.string.home_birth_control),
                 ) {
                     Text(
-                        text = "Fertility estimates are off while you're on hormonal birth control",
+                        text = stringResource(R.string.home_birth_control_paused),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -232,22 +235,21 @@ fun HomeScreen(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     icon = Icons.Outlined.Event,
                     iconShape = MaterialShapes.Cookie7Sided.toShape(),
-                    overline = "Next period",
+                    overline = stringResource(R.string.home_next_period),
                     title = nextPeriodText(days),
                 ) {
-                    Text(
-                        text = buildString {
-                            uiState.fertilityStatus?.predictedNextPeriod?.let {
-                                append("Predicted: ${it.monthValue}/${it.dayOfMonth}")
-                            }
-                            append(
-                                if (uiState.fertilityStatus?.usedOnDeviceModel == true) {
-                                    " · on-device model"
-                                } else {
-                                    " · from your cycle history"
-                                }
-                            )
+                    val predicted = uiState.fertilityStatus?.predictedNextPeriod?.let {
+                        stringResource(R.string.home_predicted_date, it.monthValue, it.dayOfMonth)
+                    }.orEmpty()
+                    val source = stringResource(
+                        if (uiState.fertilityStatus?.usedOnDeviceModel == true) {
+                            R.string.home_on_device_model
+                        } else {
+                            R.string.home_from_cycle_history
                         },
+                    )
+                    Text(
+                        text = predicted + source,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -274,10 +276,9 @@ fun HomeScreen(
 
             Text(
                 text = if (uiState.fertilityStatus?.pausedForBirthControl == true) {
-                    "Period dates are estimates and not medical advice."
+                    stringResource(R.string.home_dates_estimate_birth_control)
                 } else {
-                    "Period dates are estimates. Fertility status uses NFP (Sensiplan) rules on " +
-                        "what you log. It isn't medical advice, so double-check it yourself."
+                    stringResource(R.string.home_dates_estimate_nfp)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -298,7 +299,11 @@ fun HomeScreen(
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = if (uiState.todayLogged) "Edit today's log" else "Log today",
+                text = if (uiState.todayLogged) {
+                    stringResource(R.string.home_edit_today)
+                } else {
+                    stringResource(R.string.home_log_today)
+                },
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -314,7 +319,7 @@ fun HomeScreen(
                     modifier = Modifier.size(ButtonDefaults.IconSize),
                 )
                 Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                Text("I'm pregnant")
+                Text(stringResource(R.string.home_im_pregnant))
             }
         }
 
@@ -347,7 +352,7 @@ private fun EveningCheckInCard(
         iconShape = MaterialShapes.Cookie6Sided.toShape(),
         badgeColor = MaterialTheme.colorScheme.secondary,
         onBadgeColor = MaterialTheme.colorScheme.onSecondary,
-        overline = "Evening check-in",
+        overline = stringResource(R.string.home_evening_check_in),
         title = copy.title,
     ) {
         Text(
@@ -358,9 +363,9 @@ private fun EveningCheckInCard(
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AssistChip(onClick = onQuickLogCramps, label = { Text("Cramps") })
-            AssistChip(onClick = onQuickLogTired, label = { Text("Tired") })
-            AssistChip(onClick = onQuickLogUnmotivated, label = { Text("Low motivation") })
+            AssistChip(onClick = onQuickLogCramps, label = { Text(stringResource(R.string.home_cramps)) })
+            AssistChip(onClick = onQuickLogTired, label = { Text(stringResource(R.string.home_tired)) })
+            AssistChip(onClick = onQuickLogUnmotivated, label = { Text(stringResource(R.string.home_low_motivation)) })
         }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -369,32 +374,33 @@ private fun EveningCheckInCard(
             ReadMoreLink("exercise")
             Spacer(modifier = Modifier.weight(1f))
             TextButton(onClick = onDismiss) {
-                Text("Dismiss")
+                Text(stringResource(R.string.home_dismiss))
             }
             TextButton(onClick = onLogToday) {
-                Text("Log day")
+                Text(stringResource(R.string.home_log_day))
             }
         }
     }
 }
 
 /** Phase 0 means the rules had nothing to go on, so there is no phase to name. */
+@Composable
 private fun fertilityTitle(status: FertilityStatus, dot: String): String {
-    if (status.phase == 0) return "Fertility unknown"
+    if (status.phase == 0) return stringResource(R.string.home_fertility_unknown)
     val label = when (status.status) {
-        FertilityLevel.FERTILE -> "Fertile"
-        FertilityLevel.INFERTILE -> "Infertile"
-        FertilityLevel.UNKNOWN -> "Unknown"
+        FertilityLevel.FERTILE -> stringResource(R.string.home_fertile)
+        FertilityLevel.INFERTILE -> stringResource(R.string.home_infertile)
+        FertilityLevel.UNKNOWN -> stringResource(R.string.home_unknown)
     }
-    return "Phase ${status.phase} $dot $label"
+    return stringResource(R.string.home_phase_title, status.phase, dot, label)
 }
 
+@Composable
 private fun nextPeriodText(days: Int): String = when {
-    days > 1 -> "in $days days"
-    days == 1 -> "Tomorrow"
-    days == 0 -> "Expected today"
-    days == -1 -> "1 day late"
-    else -> "${-days} days late"
+    days > 1 -> stringResource(R.string.home_in_days, days)
+    days == 1 -> stringResource(R.string.home_tomorrow)
+    days == 0 -> stringResource(R.string.home_expected_today)
+    else -> pluralStringResource(R.plurals.home_days_late, -days, -days)
 }
 
 /** Cycle ring on a slowly turning blob, with the phase and a next period chip under it. */
@@ -443,7 +449,7 @@ private fun CycleHero(
                     Icon(Icons.Filled.WaterDrop, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Next period: $it",
+                        text = stringResource(R.string.home_next_period_chip, it),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                     )

@@ -25,12 +25,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import com.solene.app.R
 import com.solene.app.data.pregnancy.PregnancyWeekGuide
 import com.solene.app.data.pregnancy.PregnancyWeeks
 import com.solene.app.ui.components.ExpressiveCard
@@ -54,15 +56,15 @@ fun PregnancyWeekCard(
         icon = Icons.Outlined.Eco,
         iconShape = MaterialShapes.Sunny.toShape(),
         overline = when {
-            displayedWeek == thisWeek -> "This week"
-            displayedWeek < thisWeek -> "Looking back"
-            else -> "Coming up"
+            displayedWeek == thisWeek -> stringResource(R.string.home_this_week)
+            displayedWeek < thisWeek -> stringResource(R.string.home_looking_back)
+            else -> stringResource(R.string.home_coming_up)
         },
-        title = "Week ${entry.week}: ${entry.size}",
+        title = stringResource(R.string.home_week_size, entry.week, entry.size),
     ) {
-        WeekDetailLine(label = "Baby", text = entry.baby)
-        WeekDetailLine(label = "You", text = entry.you)
-        entry.tip?.let { WeekDetailLine(label = "Tip", text = it) }
+        WeekDetailLine(label = stringResource(R.string.home_baby), text = entry.baby)
+        WeekDetailLine(label = stringResource(R.string.home_you), text = entry.you)
+        entry.tip?.let { WeekDetailLine(label = stringResource(R.string.home_tip), text = it) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -71,7 +73,7 @@ fun PregnancyWeekCard(
                 onClick = { displayedWeek = (displayedWeek - 1).coerceAtLeast(PregnancyWeekGuide.MIN_WEEK) },
                 enabled = displayedWeek > PregnancyWeekGuide.MIN_WEEK,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous week")
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = stringResource(R.string.home_previous_week))
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 if (displayedWeek != thisWeek) {
@@ -79,7 +81,7 @@ fun PregnancyWeekCard(
                         onClick = { displayedWeek = thisWeek },
                         colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
                     ) {
-                        Text("Back to this week", textAlign = TextAlign.Center)
+                        Text(stringResource(R.string.home_back_to_this_week), textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -87,7 +89,7 @@ fun PregnancyWeekCard(
                 onClick = { displayedWeek = (displayedWeek + 1).coerceAtMost(PregnancyWeekGuide.MAX_WEEK) },
                 enabled = displayedWeek < PregnancyWeekGuide.MAX_WEEK,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next week")
+                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = stringResource(R.string.home_next_week))
             }
         }
     }
@@ -95,10 +97,11 @@ fun PregnancyWeekCard(
 
 @Composable
 private fun WeekDetailLine(label: String, text: String) {
+    val prefix = stringResource(R.string.home_detail_label, label)
     Text(
         text = buildAnnotatedString {
             withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-                append("$label: ")
+                append(prefix)
             }
             append(text)
         },

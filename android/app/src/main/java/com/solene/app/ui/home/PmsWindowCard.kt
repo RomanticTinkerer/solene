@@ -10,7 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.ReadMoreLink
 
@@ -28,7 +30,7 @@ fun PmsWindowCard(
         iconShape = MaterialShapes.SoftBurst.toShape(),
         badgeColor = MaterialTheme.colorScheme.primary,
         onBadgeColor = MaterialTheme.colorScheme.onPrimary,
-        overline = "PMS window",
+        overline = stringResource(R.string.home_pms_window),
     ) {
         Text(
             text = message,

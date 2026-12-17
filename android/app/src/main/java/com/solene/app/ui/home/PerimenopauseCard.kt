@@ -17,8 +17,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.data.insights.PerimenopauseSummary
 import com.solene.app.ui.components.ArticleBottomSheet
@@ -36,7 +38,7 @@ fun PerimenopauseCard(summary: PerimenopauseSummary) {
         iconShape = MaterialShapes.Clover8Leaf.toShape(),
         badgeColor = MaterialTheme.colorScheme.tertiary,
         onBadgeColor = MaterialTheme.colorScheme.onTertiary,
-        title = "Perimenopause",
+        title = stringResource(R.string.home_perimenopause),
     ) {
         summary.lines().forEach {
             Text(
@@ -46,7 +48,7 @@ fun PerimenopauseCard(summary: PerimenopauseSummary) {
             )
         }
         TextButton(onClick = { showArticle = true }) {
-            Text("Perimenopause: what to expect", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.home_perimenopause_article), fontWeight = FontWeight.SemiBold)
         }
     }
     if (showArticle) {

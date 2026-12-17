@@ -24,10 +24,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.data.pregnancy.AfterPregnancyInfo
 import com.solene.app.ui.components.ArticleBottomSheet
@@ -46,8 +48,8 @@ fun AfterPregnancyCard(
         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
         icon = Icons.Outlined.ChildCare,
         iconShape = MaterialShapes.Flower.toShape(),
-        overline = info.week?.let { "After birth" },
-        title = info.week?.let { "Week $it after birth" },
+        overline = info.week?.let { stringResource(R.string.home_after_birth) },
+        title = info.week?.let { stringResource(R.string.home_week_after_birth, it) },
     ) {
         info.lines.forEach {
             Text(text = it, style = MaterialTheme.typography.bodyMedium)
@@ -60,7 +62,7 @@ fun AfterPregnancyCard(
                     .toggleable(value = info.breastfeeding, role = Role.Switch, onValueChange = onBreastfeedingChange),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Breastfeeding", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.home_breastfeeding), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = info.breastfeeding, onCheckedChange = null)
             }
         }

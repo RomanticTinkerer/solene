@@ -36,6 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.ui.components.HeroBlob
@@ -92,7 +95,7 @@ internal fun PregnancyHero(
                 modifier = Modifier.fillMaxSize(0.86f),
                 color = ink,
                 trackColor = onBlob.copy(alpha = 0.24f),
-                stateDescription = "Week $week of 40",
+                stateDescription = stringResource(R.string.home_week_of_40, week),
             ) {
                 BellyDotMatrix(
                     week = week,
@@ -101,13 +104,13 @@ internal fun PregnancyHero(
                     modifier = Modifier
                         .fillMaxSize(0.8f)
                         .clip(CircleShape)
-                        .clickable(onClickLabel = "Open your bump", role = Role.Button, onClick = onOpenBelly),
+                        .clickable(onClickLabel = stringResource(R.string.home_open_bump), role = Role.Button, onClick = onOpenBelly),
                 )
             }
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            text = age?.format() ?: "Before week 0",
+            text = age?.format() ?: stringResource(R.string.home_before_week_0),
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.ExtraBold,
             color = colors.onSurface,
@@ -142,18 +145,18 @@ private fun HeroChip(text: String, container: Color, content: Color, icon: Image
     }
 }
 
+@Composable
 private fun trimesterText(trimester: Int) = when (trimester) {
-    1 -> "First trimester"
-    2 -> "Second trimester"
-    else -> "Third trimester"
+    1 -> stringResource(R.string.home_trimester_first)
+    2 -> stringResource(R.string.home_trimester_second)
+    else -> stringResource(R.string.home_trimester_third)
 }
 
+@Composable
 private fun daysToGoText(days: Int) = when {
-    days > 1 -> "$days days to go"
-    days == 1 -> "1 day to go"
-    days == 0 -> "Due today"
-    days == -1 -> "1 day past your due date"
-    else -> "${-days} days past your due date"
+    days > 0 -> pluralStringResource(R.plurals.home_days_to_go, days, days)
+    days == 0 -> stringResource(R.string.home_due_today)
+    else -> pluralStringResource(R.plurals.home_days_past_due, -days, -days)
 }
 
 /** Kick counter, contraction timer, appointments and the bump view as one connected group. */
@@ -165,35 +168,35 @@ internal fun PregnancyTools(
     onOpenBelly: () -> Unit,
     onOpenAppointments: () -> Unit,
 ) {
-    SettingsSection(title = "Tools", tone = Tone.Cycle, modifier = Modifier.fillMaxWidth()) {
+    SettingsSection(title = stringResource(R.string.home_tools), tone = Tone.Cycle, modifier = Modifier.fillMaxWidth()) {
         SettingsRow(
             icon = Icons.Outlined.CalendarMonth,
-            title = "Appointments",
-            subtitle = "Visits, notes and questions to ask",
+            title = stringResource(R.string.home_appointments),
+            subtitle = stringResource(R.string.home_appointments_subtitle),
             badgeShape = MaterialShapes.Cookie4Sided,
             onClick = onOpenAppointments,
             trailing = { RowChevron() },
         )
         SettingsRow(
             icon = Icons.Outlined.ChildCare,
-            title = "Kick counter",
-            subtitle = "Count your baby's movements",
+            title = stringResource(R.string.home_kick_counter),
+            subtitle = stringResource(R.string.home_kick_counter_subtitle),
             badgeShape = MaterialShapes.Cookie9Sided,
             onClick = onOpenKickCounter,
             trailing = { RowChevron() },
         )
         SettingsRow(
             icon = Icons.Outlined.Timer,
-            title = "Contraction timer",
-            subtitle = "Time them and see how far apart they are",
+            title = stringResource(R.string.home_contraction_timer),
+            subtitle = stringResource(R.string.home_contraction_timer_subtitle),
             badgeShape = MaterialShapes.Pill,
             onClick = onOpenContractions,
             trailing = { RowChevron() },
         )
         SettingsRow(
             icon = Icons.Outlined.PregnantWoman,
-            title = "Your bump",
-            subtitle = "See how it grows, week by week",
+            title = stringResource(R.string.home_your_bump),
+            subtitle = stringResource(R.string.home_your_bump_subtitle),
             badgeShape = MaterialShapes.Flower,
             onClick = onOpenBelly,
             trailing = { RowChevron() },
@@ -205,22 +208,22 @@ internal fun PregnancyTools(
 @Composable
 internal fun PregnancyDueDate(dueDate: LocalDate, onUpdateDueDate: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SettingsSection(title = "Due date", tone = Tone.Tertiary, modifier = Modifier.fillMaxWidth()) {
+        SettingsSection(title = stringResource(R.string.home_due_date), tone = Tone.Tertiary, modifier = Modifier.fillMaxWidth()) {
             SettingsRow(
                 icon = Icons.Outlined.Event,
                 title = dueDate.format(DateTimeFormatter.ofPattern("MMM d, yyyy")),
-                subtitle = "Estimated due date",
+                subtitle = stringResource(R.string.home_estimated_due_date),
             )
             SettingsRow(
                 icon = Icons.Outlined.EditCalendar,
-                title = "Update due date",
-                subtitle = "If a scan or your midwife gave you a new date",
+                title = stringResource(R.string.home_update_due_date),
+                subtitle = stringResource(R.string.home_update_due_date_subtitle),
                 onClick = onUpdateDueDate,
                 trailing = { RowChevron() },
             )
         }
         Text(
-            text = "Due dates are estimates, not medical advice.",
+            text = stringResource(R.string.home_due_date_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 8.dp),
@@ -231,11 +234,11 @@ internal fun PregnancyDueDate(dueDate: LocalDate, onUpdateDueDate: () -> Unit) {
 /** Quiet way out of pregnancy mode, kept at the very bottom of Home. */
 @Composable
 internal fun EndPregnancySection(onEnd: () -> Unit) {
-    SettingsSection(title = "Pregnancy mode", tone = Tone.Neutral, modifier = Modifier.fillMaxWidth()) {
+    SettingsSection(title = stringResource(R.string.home_pregnancy_mode), tone = Tone.Neutral, modifier = Modifier.fillMaxWidth()) {
         SettingsRow(
             icon = Icons.AutoMirrored.Outlined.Logout,
-            title = "End pregnancy mode",
-            subtitle = "When your pregnancy has ended, for any reason. Cycle tracking picks up again after.",
+            title = stringResource(R.string.home_end_pregnancy),
+            subtitle = stringResource(R.string.home_end_pregnancy_subtitle),
             onClick = onEnd,
             trailing = { RowChevron() },
         )

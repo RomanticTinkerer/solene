@@ -19,8 +19,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.ui.components.ArticleBottomSheet
 import com.solene.app.ui.components.ExpressiveCard
@@ -35,7 +37,7 @@ fun TryingToConceiveCard(lines: List<String>) {
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         icon = Icons.Outlined.ChildFriendly,
         iconShape = MaterialShapes.Heart.toShape(),
-        title = "Trying to conceive",
+        title = stringResource(R.string.home_trying_title),
     ) {
         lines.forEach {
             Text(text = it, style = MaterialTheme.typography.bodyMedium)
@@ -44,7 +46,7 @@ fun TryingToConceiveCard(lines: List<String>) {
             onClick = { showArticle = true },
             colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
         ) {
-            Text("Trying to conceive: the basics", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.home_trying_article), fontWeight = FontWeight.SemiBold)
         }
     }
     if (showArticle) {
