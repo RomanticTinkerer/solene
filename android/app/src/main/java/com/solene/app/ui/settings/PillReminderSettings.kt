@@ -28,15 +28,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private val pillPacks = listOf("21 + 7" to (21 to 7), "24 + 4" to (24 to 4), "28, no break" to (28 to 0))
+private val pillPacks = listOf(
+    R.string.settings_pack_21 to (21 to 7),
+    R.string.settings_pack_24 to (24 to 4),
+    R.string.settings_pack_28 to (28 to 0),
+)
 
 /** The "Pill reminder" switch plus its time, pack type and pack start rows. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -48,20 +54,21 @@ internal fun PillReminderRows(
 ) {
     SettingsRow(
         icon = Icons.Outlined.Medication,
-        title = "Pill reminder",
+        title = stringResource(R.string.settings_pill_reminder),
         subtitle = when {
-            uiState.activePregnancy != null -> "Paused during pregnancy"
+            uiState.activePregnancy != null -> stringResource(R.string.settings_paused_during_pregnancy)
             uiState.pillReminderEnabled && uiState.pillStatus != null -> uiState.pillStatus
-            else -> "A daily reminder on the active days of your pack"
+            else -> stringResource(R.string.settings_pill_off)
         },
         badgeShape = MaterialShapes.Pill,
         trailing = {
+            val describedBy = stringResource(R.string.settings_pill_reminder)
             SettingsSwitch(
                 checked = uiState.pillReminderEnabled,
                 onCheckedChange = { checked ->
                     if (checked) enableReminder { viewModel.setPillReminder(true) } else viewModel.setPillReminder(false)
                 },
-                modifier = Modifier.semantics { contentDescription = "Pill reminder" },
+                modifier = Modifier.semantics { contentDescription = describedBy },
             )
         },
     )
@@ -70,12 +77,12 @@ internal fun PillReminderRows(
     val timeText = uiState.pillReminderTime.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     SettingsRow(
         icon = Icons.Outlined.Schedule,
-        title = "Pill time",
+        title = stringResource(R.string.settings_pill_time),
         subtitle = timeText,
         badgeShape = MaterialShapes.Cookie6Sided,
         onClick = { viewModel.openTimePicker(TimePickerTarget.PILL) },
         trailing = {
-            TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.PILL) }) { Text("Change") }
+            TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.PILL) }) { Text(stringResource(R.string.settings_change)) }
         },
     )
 
@@ -83,8 +90,8 @@ internal fun PillReminderRows(
     var custom by rememberSaveable { mutableStateOf(pillPacks.none { it.second == current }) }
     SettingsRow(
         icon = Icons.Outlined.Medication,
-        title = "Pack type",
-        subtitle = "${uiState.pillActiveDays} active days, ${uiState.pillBreakDays} break days",
+        title = stringResource(R.string.settings_pack_type),
+        subtitle = stringResource(R.string.settings_pack_summary, uiState.pillActiveDays, uiState.pillBreakDays),
         badgeShape = MaterialShapes.Clover4Leaf,
         below = {
             FlowRow(
@@ -92,22 +99,22 @@ internal fun PillReminderRows(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 pillPacks.forEach { (label, pack) ->
-                    PackChip(label, selected = !custom && current == pack) {
+                    PackChip(stringResource(label), selected = !custom && current == pack) {
                         custom = false
                         viewModel.setPillPack(pack.first, pack.second)
                     }
                 }
-                PackChip("Custom", selected = custom) { custom = true }
+                PackChip(stringResource(R.string.settings_pack_custom), selected = custom) { custom = true }
             }
             if (custom) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    DaysField("Active days", uiState.pillActiveDays, Modifier.weight(1f)) {
+                    DaysField(stringResource(R.string.settings_active_days), uiState.pillActiveDays, Modifier.weight(1f)) {
                         viewModel.setPillPack(it, uiState.pillBreakDays)
                     }
-                    DaysField("Break days", uiState.pillBreakDays, Modifier.weight(1f)) {
+                    DaysField(stringResource(R.string.settings_break_days), uiState.pillBreakDays, Modifier.weight(1f)) {
                         viewModel.setPillPack(uiState.pillActiveDays, it)
                     }
                 }
@@ -119,11 +126,11 @@ internal fun PillReminderRows(
     val start = uiState.pillPackStart ?: uiState.today
     SettingsRow(
         icon = Icons.Outlined.Event,
-        title = "Pack start",
+        title = stringResource(R.string.settings_pack_start),
         subtitle = start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
         badgeShape = MaterialShapes.Cookie4Sided,
         onClick = { showStartPicker = true },
-        trailing = { TextButton(onClick = { showStartPicker = true }) { Text("Change") } },
+        trailing = { TextButton(onClick = { showStartPicker = true }) { Text(stringResource(R.string.settings_change)) } },
     )
     if (showStartPicker) {
         SoleneDatePickerDialog(

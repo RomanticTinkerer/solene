@@ -37,10 +37,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import androidx.graphics.shapes.RoundedPolygon
 import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.REPLACEMENT_YEAR_RANGE
@@ -72,11 +74,11 @@ internal fun BirthControlRows(
     val method = uiState.birthControlMethod
     SettingsRow(
         icon = Icons.Outlined.Medication,
-        title = "Birth control",
+        title = stringResource(R.string.settings_birth_control),
         subtitle = when {
-            method == null -> "Fertility estimates stay hidden. Pick the method you use."
-            method.hidesFertility() -> "Fertility estimates are hidden. Period predictions stay."
-            else -> "Fertility estimates stay on."
+            method == null -> stringResource(R.string.settings_birth_control_pick)
+            method.hidesFertility() -> stringResource(R.string.settings_birth_control_hidden)
+            else -> stringResource(R.string.settings_birth_control_on)
         },
         badgeShape = MaterialShapes.Pill,
         below = {
@@ -107,9 +109,9 @@ internal fun BirthControlRows(
         BirthControlMethod.NONE -> Unit
         BirthControlMethod.PILL -> PillReminderRows(uiState, viewModel, enableReminder)
         BirthControlMethod.PATCH -> CycleReminder(
-            title = "Patch reminder",
-            offText = "On change days, the day it comes off, and when the free week ends",
-            contentDescription = "Patch reminder",
+            title = stringResource(R.string.settings_patch_reminder),
+            offText = stringResource(R.string.settings_patch_off),
+            contentDescription = stringResource(R.string.settings_patch_reminder),
             icon = Icons.Outlined.Healing,
             enabled = uiState.patchReminderEnabled,
             pregnant = uiState.activePregnancy != null,
@@ -118,16 +120,16 @@ internal fun BirthControlRows(
             timeTarget = TimePickerTarget.PATCH,
             start = uiState.patchStart,
             today = uiState.today,
-            dateTitle = "Cycle start",
+            dateTitle = stringResource(R.string.settings_cycle_start),
             onEnabled = viewModel::setPatchReminder,
             onStart = viewModel::setPatchStart,
             enableReminder = enableReminder,
             viewModel = viewModel,
         )
         BirthControlMethod.RING -> CycleReminder(
-            title = "Ring reminder",
-            offText = "On the day it comes out, and the day it goes back in",
-            contentDescription = "Ring reminder",
+            title = stringResource(R.string.settings_ring_reminder),
+            offText = stringResource(R.string.settings_ring_off),
+            contentDescription = stringResource(R.string.settings_ring_reminder),
             icon = Icons.Outlined.RadioButtonUnchecked,
             enabled = uiState.ringReminderEnabled,
             pregnant = uiState.activePregnancy != null,
@@ -136,7 +138,7 @@ internal fun BirthControlRows(
             timeTarget = TimePickerTarget.RING,
             start = uiState.ringStart,
             today = uiState.today,
-            dateTitle = "Cycle start",
+            dateTitle = stringResource(R.string.settings_cycle_start),
             onEnabled = viewModel::setRingReminder,
             onStart = viewModel::setRingStart,
             enableReminder = enableReminder,
@@ -180,21 +182,21 @@ internal fun TemperatureReminderRows(
 ) {
     ReminderToggle(
         icon = Icons.Outlined.DeviceThermostat,
-        title = "Temperature reminder",
+        title = stringResource(R.string.settings_temperature_reminder),
         subtitle = reminderSubtitle(
             pregnant = uiState.activePregnancy != null,
             enabled = uiState.temperatureReminderEnabled,
             status = null,
-            offText = "Each morning, before you get up. Skipped once you've logged it.",
+            offText = stringResource(R.string.settings_temperature_off),
         ),
         checked = uiState.temperatureReminderEnabled,
-        contentDescription = "Temperature reminder",
+        contentDescription = stringResource(R.string.settings_temperature_reminder),
         shape = MaterialShapes.Pill,
         onChecked = viewModel::setTemperatureReminder,
         enableReminder = enableReminder,
     )
     if (!uiState.temperatureReminderEnabled) return
-    TimeChangeRow("Temperature time", uiState.temperatureReminderTime, TimePickerTarget.TEMPERATURE, viewModel)
+    TimeChangeRow(stringResource(R.string.settings_temperature_time), uiState.temperatureReminderTime, TimePickerTarget.TEMPERATURE, viewModel)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -228,7 +230,7 @@ private fun CycleReminder(
         enableReminder = enableReminder,
     )
     if (!enabled) return
-    TimeChangeRow("Reminder time", time, timeTarget, viewModel)
+    TimeChangeRow(stringResource(R.string.settings_reminder_time), time, timeTarget, viewModel)
     DateChangeRow(dateTitle, start ?: today, onStart)
 }
 
@@ -242,33 +244,33 @@ private fun ShotReminder(
     val next = uiState.shotAnchor?.let { nextShotDue(it, uiState.shotIntervalWeeks, uiState.today) }
     val status = when {
         next == null -> null
-        next == uiState.today -> "Due today, then every ${uiState.shotIntervalWeeks} weeks"
-        else -> "Next one ${next.format(mediumDate)}, every ${uiState.shotIntervalWeeks} weeks"
+        next == uiState.today -> stringResource(R.string.settings_shot_due_today, uiState.shotIntervalWeeks)
+        else -> stringResource(R.string.settings_shot_next, next.format(mediumDate), uiState.shotIntervalWeeks)
     }
     ReminderToggle(
         icon = Icons.Outlined.Vaccines,
-        title = "Shot reminder",
+        title = stringResource(R.string.settings_shot_reminder),
         subtitle = reminderSubtitle(
             pregnant = uiState.activePregnancy != null,
             enabled = uiState.shotReminderEnabled,
             status = status,
-            offText = "3 days before it's due, and on the day",
+            offText = stringResource(R.string.settings_shot_off),
         ),
         checked = uiState.shotReminderEnabled,
-        contentDescription = "Shot reminder",
+        contentDescription = stringResource(R.string.settings_shot_reminder),
         shape = MaterialShapes.Pill,
         onChecked = viewModel::setShotReminder,
         enableReminder = enableReminder,
     )
     if (!uiState.shotReminderEnabled) return
-    TimeChangeRow("Reminder time", uiState.shotReminderTime, TimePickerTarget.SHOT, viewModel)
-    DateChangeRow("Next due date", uiState.shotAnchor ?: uiState.today, viewModel::setShotAnchor)
+    TimeChangeRow(stringResource(R.string.settings_reminder_time), uiState.shotReminderTime, TimePickerTarget.SHOT, viewModel)
+    DateChangeRow(stringResource(R.string.settings_shot_next_date), uiState.shotAnchor ?: uiState.today, viewModel::setShotAnchor)
     SettingsRow(
         icon = Icons.Outlined.Vaccines,
-        title = "Weeks between shots",
-        subtitle = "13 is the usual gap. You can change it.",
+        title = stringResource(R.string.settings_shot_weeks),
+        subtitle = stringResource(R.string.settings_shot_weeks_hint),
         badgeShape = MaterialShapes.Clover4Leaf,
-        below = { CountField("Weeks", uiState.shotIntervalWeeks, viewModel::setShotWeeks) },
+        below = { CountField(stringResource(R.string.settings_weeks), uiState.shotIntervalWeeks, viewModel::setShotWeeks) },
     )
 }
 
@@ -288,24 +290,24 @@ private fun DeviceReminder(
     viewModel: SettingsViewModel,
 ) {
     val status = when {
-        replaceDate == null -> "Set a replacement date"
-        replaceDate.isBefore(today) -> "That date has passed. Set the next one."
-        replaceDate == today -> "Replacement is today"
-        else -> "Replacement on ${replaceDate.format(mediumDate)}"
+        replaceDate == null -> stringResource(R.string.settings_replace_unset)
+        replaceDate.isBefore(today) -> stringResource(R.string.settings_replace_passed)
+        replaceDate == today -> stringResource(R.string.settings_replace_today)
+        else -> stringResource(R.string.settings_replace_on, replaceDate.format(mediumDate))
     }
     ReminderToggle(
         icon = Icons.Outlined.CalendarMonth,
-        title = "Replacement reminder",
-        subtitle = reminderSubtitle(pregnant, enabled, status, "30 days before the date, and on the day"),
+        title = stringResource(R.string.settings_replace_reminder),
+        subtitle = reminderSubtitle(pregnant, enabled, status, stringResource(R.string.settings_replace_off)),
         checked = enabled,
-        contentDescription = "Replacement reminder",
+        contentDescription = stringResource(R.string.settings_replace_reminder),
         shape = MaterialShapes.Pill,
         onChecked = onEnabled,
         enableReminder = enableReminder,
     )
     if (!enabled) return
-    TimeChangeRow("Reminder time", time, timeTarget, viewModel)
-    DateChangeRow("Replacement date", replaceDate ?: today, onDate)
+    TimeChangeRow(stringResource(R.string.settings_reminder_time), time, timeTarget, viewModel)
+    DateChangeRow(stringResource(R.string.settings_replace_date), replaceDate ?: today, onDate)
     PlacementRow(years, today, onDate)
 }
 
@@ -320,13 +322,13 @@ private fun PlacementRow(defaultYears: Int, today: LocalDate, onDate: (LocalDate
     }
     SettingsRow(
         icon = Icons.Outlined.Event,
-        title = "Set from placement",
-        subtitle = "The replacement date becomes the day it was placed, plus the years",
+        title = stringResource(R.string.settings_set_from_placement),
+        subtitle = stringResource(R.string.settings_set_from_placement_subtitle),
         badgeShape = MaterialShapes.Cookie4Sided,
         onClick = { open = true },
-        trailing = { TextButton(onClick = { open = true }) { Text("Placed") } },
+        trailing = { TextButton(onClick = { open = true }) { Text(stringResource(R.string.settings_placed)) } },
         below = {
-            CountField("Years", years) { next ->
+            CountField(stringResource(R.string.settings_years), years) { next ->
                 if (next in REPLACEMENT_YEAR_RANGE) {
                     years = next
                     apply(next, placed?.let { LocalDate.parse(it) })
@@ -386,7 +388,7 @@ private fun TimeChangeRow(title: String, time: LocalTime, target: TimePickerTarg
         subtitle = text,
         badgeShape = MaterialShapes.Cookie6Sided,
         onClick = { viewModel.openTimePicker(target) },
-        trailing = { TextButton(onClick = { viewModel.openTimePicker(target) }) { Text("Change") } },
+        trailing = { TextButton(onClick = { viewModel.openTimePicker(target) }) { Text(stringResource(R.string.settings_change)) } },
     )
 }
 
@@ -400,7 +402,7 @@ private fun DateChangeRow(title: String, date: LocalDate, onDate: (LocalDate) ->
         subtitle = date.format(mediumDate),
         badgeShape = MaterialShapes.Cookie4Sided,
         onClick = { open = true },
-        trailing = { TextButton(onClick = { open = true }) { Text("Change") } },
+        trailing = { TextButton(onClick = { open = true }) { Text(stringResource(R.string.settings_change)) } },
     )
     if (open) {
         SoleneDatePickerDialog(
@@ -431,31 +433,34 @@ private fun CountField(label: String, value: Int, onValue: (Int) -> Unit) {
     )
 }
 
+@Composable
 private fun reminderSubtitle(pregnant: Boolean, enabled: Boolean, status: String?, offText: String): String = when {
-    pregnant -> "Paused during pregnancy"
+    pregnant -> stringResource(R.string.settings_paused_during_pregnancy)
     enabled && status != null -> status
     else -> offText
 }
 
+@Composable
 private fun patchStatus(start: LocalDate?, today: LocalDate): String {
     val day = start?.let { pillPackDay(it, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, today) }
     return when {
-        day == null -> "Your patch cycle starts later"
-        isPatchChangeDay(day) -> "New patch today, week ${(day.number - 1) / 7 + 1} of 3"
-        isPatchRemovalDay(day) -> "Take your patch off today"
-        day.isActive -> "Week ${(day.number - 1) / 7 + 1} of 3"
-        else -> "Patch-free day ${day.breakNumber} of ${day.breakDays}"
+        day == null -> stringResource(R.string.settings_patch_starts_later)
+        isPatchChangeDay(day) -> stringResource(R.string.settings_patch_change, (day.number - 1) / 7 + 1)
+        isPatchRemovalDay(day) -> stringResource(R.string.settings_patch_off_today)
+        day.isActive -> stringResource(R.string.settings_patch_week, (day.number - 1) / 7 + 1)
+        else -> stringResource(R.string.settings_patch_free, day.breakNumber, day.breakDays)
     }
 }
 
+@Composable
 private fun ringStatus(start: LocalDate?, today: LocalDate): String {
     val day = start?.let { pillPackDay(it, RING_ACTIVE_DAYS, RING_BREAK_DAYS, today) }
     return when {
-        day == null -> "Your ring cycle starts later"
-        isRingInsertionDay(day) -> "Put your ring in today"
-        isRingRemovalDay(day) -> "Take your ring out today"
-        day.isActive -> "Ring in, day ${day.number} of ${day.activeDays}"
-        else -> "Ring-free day ${day.breakNumber} of ${day.breakDays}"
+        day == null -> stringResource(R.string.settings_ring_starts_later)
+        isRingInsertionDay(day) -> stringResource(R.string.settings_ring_in_today)
+        isRingRemovalDay(day) -> stringResource(R.string.settings_ring_out_today)
+        day.isActive -> stringResource(R.string.settings_ring_in, day.number, day.activeDays)
+        else -> stringResource(R.string.settings_ring_free, day.breakNumber, day.breakDays)
     }
 }
 
