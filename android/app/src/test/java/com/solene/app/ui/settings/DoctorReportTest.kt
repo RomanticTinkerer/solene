@@ -1,5 +1,7 @@
 package com.solene.app.ui.settings
 
+import androidx.annotation.StringRes
+import com.solene.app.R
 import com.solene.app.data.datastore.Appointment
 import com.solene.app.data.datastore.AppointmentQuestion
 import com.solene.app.data.datastore.ContractionEntry
@@ -36,13 +38,32 @@ class DoctorReportTest {
 
     private fun texts(lines: List<ReportLine>) = lines.filterIsInstance<ReportLine.Text>().map { it.text }
 
+    private fun Phrase.bits(): List<String> = buildList {
+        raw?.let(::add)
+        args.forEach { arg ->
+            when (arg) {
+                is Phrase -> addAll(arg.bits())
+                else -> add(arg.toString())
+            }
+        }
+        parts.forEach { addAll(it.bits()) }
+    }
+
+    private fun Phrase.mentions(@StringRes res: Int): Boolean =
+        this.res == res || args.any { it is Phrase && it.mentions(res) } || parts.any { it.mentions(res) }
+
+    private fun Phrase.lead(): String? =
+        parts.firstOrNull()?.lead() ?: args.firstOrNull()?.toString() ?: raw
+
+    private fun joined(vararg parts: Phrase) = Phrase(parts = parts.toList(), joiner = ", ")
+
     @Test
     fun emptyRangeSaysNoDaysLogged() {
         val oldDays = period(LocalDate.of(2025, 1, 1))
         val lines = buildDoctorReport(oldDays, emptyList(), from, today, nextPeriod = null)
 
-        assertEquals(ReportLine.Title("Cycle report"), lines.first())
-        assertEquals(NO_DAYS_IN_RANGE, texts(lines).last())
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_cycle)), lines.first())
+        assertEquals(resPhrase(R.string.settings_report_no_days), texts(lines).last())
         assertFalse(lines.any { it is ReportLine.Heading })
     }
 
@@ -57,18 +78,40 @@ class DoctorReportTest {
 
         assertEquals(
             listOf(
-                ReportLine.Row(listOf("Start", "Cycle length", "Period length", "Heaviest flow"), header = true),
-                ReportLine.Row(listOf("Sep 5, 2026", "28 days", "4 days", "Heavy")),
-                ReportLine.Row(listOf("Oct 3, 2026", "29 days", "4 days", "Medium")),
+                ReportLine.Row(
+                    listOf(
+                        resPhrase(R.string.settings_report_col_start),
+                        resPhrase(R.string.settings_report_col_cycle),
+                        resPhrase(R.string.settings_report_col_period),
+                        resPhrase(R.string.settings_report_col_flow),
+                    ),
+                    header = true,
+                ),
+                ReportLine.Row(
+                    listOf(
+                        rawPhrase("Sep 5, 2026"),
+                        pluralPhrase(R.plurals.settings_day_count, 28, 28),
+                        pluralPhrase(R.plurals.settings_day_count, 4, 4),
+                        rawPhrase("Heavy"),
+                    ),
+                ),
+                ReportLine.Row(
+                    listOf(
+                        rawPhrase("Oct 3, 2026"),
+                        pluralPhrase(R.plurals.settings_day_count, 29, 29),
+                        pluralPhrase(R.plurals.settings_day_count, 4, 4),
+                        rawPhrase("Medium"),
+                    ),
+                ),
             ),
             rows,
         )
         val summary = texts(lines)
-        assertTrue("Finished cycles: 2" in summary)
-        assertTrue("Average cycle length: 28.5 days (28 to 29)" in summary)
-        assertTrue("Average period length: 4 days" in summary)
-        assertTrue("Last period start: Nov 1, 2026" in summary)
-        assertTrue("Next period estimate: Nov 30, 2026 (1 day late)" in summary)
+        assertTrue(resPhrase(R.string.settings_report_finished_cycles, 2) in summary)
+        assertTrue(resPhrase(R.string.settings_report_avg_cycle, "28.5", 28, 29) in summary)
+        assertTrue(resPhrase(R.string.settings_report_avg_period, "4") in summary)
+        assertTrue(resPhrase(R.string.settings_report_last_period, "Nov 1, 2026") in summary)
+        assertTrue(pluralPhrase(R.plurals.settings_report_next_late, 1, "Nov 30, 2026", 1) in summary)
     }
 
     @Test
@@ -81,11 +124,11 @@ class DoctorReportTest {
         val lines = buildDoctorReport(period(starts[0]) + period(starts[1]), cycles, from, today, nextPeriod = LocalDate.of(2026, 12, 2))
         val rows = lines.filterIsInstance<ReportLine.Row>()
 
-        assertEquals(listOf("Oct 1, 2026"), rows.drop(1).map { it.cells.first() })
+        assertEquals(listOf(rawPhrase("Oct 1, 2026")), rows.drop(1).map { it.cells.first() })
         val summary = texts(lines)
-        assertTrue("Finished cycles: 1" in summary)
-        assertTrue("Average cycle length: 31 days (31 to 31)" in summary)
-        assertTrue("Next period estimate: Dec 2, 2026" in summary)
+        assertTrue(resPhrase(R.string.settings_report_finished_cycles, 1) in summary)
+        assertTrue(resPhrase(R.string.settings_report_avg_cycle, "31", 31, 31) in summary)
+        assertTrue(resPhrase(R.string.settings_report_next_period, "Dec 2, 2026") in summary)
     }
 
     @Test
@@ -101,9 +144,9 @@ class DoctorReportTest {
             val lines = buildDoctorReport(days, cycles, start, today, nextPeriod = null)
             val text = texts(lines)
 
-            assertTrue("$months months", "Cramps: 2 days" in text)
-            assertFalse("$months months", text.any { it.startsWith("Headache") })
-            assertTrue("$months months", "Finished cycles: 1" in text)
+            assertTrue("$months months", pluralPhrase(R.plurals.settings_report_named_days, 2, "Cramps", 2) in text)
+            assertFalse("$months months", text.any { it.args.firstOrNull() == "Headache" })
+            assertTrue("$months months", resPhrase(R.string.settings_report_finished_cycles, 1) in text)
         }
     }
 
@@ -111,10 +154,10 @@ class DoctorReportTest {
     fun lateWording() {
         val days = listOf(CycleDay(today, moods = listOf(Mood.SAD)))
         fun estimate(next: LocalDate) = texts(buildDoctorReport(days, emptyList(), from, today, next))
-            .single { it.startsWith("Next period estimate") }
+            .single { it.res == R.string.settings_report_next_period || it.plural == R.plurals.settings_report_next_late }
 
-        assertEquals("Next period estimate: Dec 1, 2026", estimate(today))
-        assertEquals("Next period estimate: Nov 26, 2026 (5 days late)", estimate(today.minusDays(5)))
+        assertEquals(resPhrase(R.string.settings_report_next_period, "Dec 1, 2026"), estimate(today))
+        assertEquals(pluralPhrase(R.plurals.settings_report_next_late, 5, "Nov 26, 2026", 5), estimate(today.minusDays(5)))
     }
 
     @Test
@@ -124,11 +167,11 @@ class DoctorReportTest {
         ).last()
 
         val hundred = "a".repeat(100)
-        assertEquals("Dec 1, 2026: $hundred", note(hundred))
-        assertEquals("Dec 1, 2026: $hundred...", note(hundred + "b"))
-        assertEquals("Dec 1, 2026: first", note("\n  first  \n"))
+        assertEquals(resPhrase(R.string.settings_report_note, "Dec 1, 2026", hundred), note(hundred))
+        assertEquals(resPhrase(R.string.settings_report_note, "Dec 1, 2026", "$hundred..."), note(hundred + "b"))
+        assertEquals(resPhrase(R.string.settings_report_note, "Dec 1, 2026", "first"), note("\n  first  \n"))
         val blank = buildDoctorReport(listOf(CycleDay(today, note = "   ")), emptyList(), from, today, null)
-        assertFalse(ReportLine.Heading("Notes") in blank)
+        assertFalse(ReportLine.Heading(resPhrase(R.string.settings_report_notes)) in blank)
     }
 
     @Test
@@ -139,14 +182,14 @@ class DoctorReportTest {
             symptoms.drop(1).mapIndexed { i, s -> CycleDay(today.minusDays(i.toLong()), symptoms = listOf(s)) }
         val lines = buildDoctorReport(days, emptyList(), from, today, null)
         val section = lines
-            .dropWhile { it != ReportLine.Heading("Symptoms, pain and moods") }.drop(1)
+            .dropWhile { it != ReportLine.Heading(resPhrase(R.string.settings_report_symptoms)) }.drop(1)
             .takeWhile { it !is ReportLine.Heading }
             .map { (it as ReportLine.Text).text }
 
         assertEquals(8, section.size)
-        assertEquals("Acne: 3 days", section.first())
+        assertEquals(pluralPhrase(R.plurals.settings_report_named_days, 3, "Acne", 3), section.first())
         // ties sort by name, so the last one alphabetically is cut
-        assertFalse(section.any { it.startsWith("Unusual discharge") })
+        assertFalse(section.any { it.args.firstOrNull() == "Unusual discharge" })
     }
 
     @Test
@@ -161,13 +204,20 @@ class DoctorReportTest {
         val lines = buildDoctorReport(days, emptyList(), from, today, nextPeriod = null)
         val text = texts(lines)
 
-        val symptoms = text.dropWhile { !it.startsWith("Cramps") }.take(3)
-        assertEquals(listOf("Cramps: 3 days", "Headache: 1 day", "Tired: 1 day"), symptoms)
-        assertFalse(text.any { it.startsWith("Sad") })
-        assertTrue("Pain relief: 1 day" in text)
-        assertTrue("Oct 4, 2026: pregnancy test negative" in text)
-        assertTrue("Oct 4, 2026: Felt dizzy..." in text)
-        assertTrue("No finished cycles in this range" in text)
+        val symptoms = text.dropWhile { it.args.firstOrNull() != "Cramps" }.take(3)
+        assertEquals(
+            listOf(
+                pluralPhrase(R.plurals.settings_report_named_days, 3, "Cramps", 3),
+                pluralPhrase(R.plurals.settings_report_named_days, 1, "Headache", 1),
+                pluralPhrase(R.plurals.settings_report_named_days, 1, "Tired", 1),
+            ),
+            symptoms,
+        )
+        assertFalse(text.any { it.args.firstOrNull() == "Sad" })
+        assertTrue(pluralPhrase(R.plurals.settings_report_named_days, 1, "Pain relief", 1) in text)
+        assertTrue(resPhrase(R.string.settings_report_pregnancy_test, "Oct 4, 2026", "negative") in text)
+        assertTrue(resPhrase(R.string.settings_report_note, "Oct 4, 2026", "Felt dizzy...") in text)
+        assertTrue(resPhrase(R.string.settings_report_no_finished) in text)
     }
 
     @Test
@@ -192,13 +242,13 @@ class DoctorReportTest {
         )
         val text = texts(lines)
 
-        assertEquals(ReportLine.Title("Pregnancy and cycle report"), lines.first())
-        assertTrue(ReportLine.Heading("Pregnancy") in lines)
-        assertTrue("Week 38, day 0" in text)
-        assertTrue("Estimated due date: Dec 15, 2026" in text)
-        assertTrue("Last period start: Mar 10, 2026" in text)
-        assertFalse(text.any { it.contains("2024") || it.contains("Pregnancy loss") })
-        assertTrue("Finished cycles: 0" in text)
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_both)), lines.first())
+        assertTrue(ReportLine.Heading(resPhrase(R.string.settings_report_pregnancy_heading)) in lines)
+        assertTrue(rawPhrase("Week 38, day 0") in text)
+        assertTrue(resPhrase(R.string.settings_report_due, "Dec 15, 2026") in text)
+        assertTrue(resPhrase(R.string.settings_report_last_period, "Mar 10, 2026") in text)
+        assertFalse(text.any { phrase -> phrase.bits().any { "2024" in it } || phrase.mentions(R.string.settings_outcome_loss) })
+        assertTrue(resPhrase(R.string.settings_report_finished_cycles, 0) in text)
     }
 
     @Test
@@ -226,15 +276,20 @@ class DoctorReportTest {
         )
         val text = texts(lines)
 
-        assertEquals(ReportLine.Title("Pregnancy report"), lines.first())
-        assertFalse(NO_DAYS_IN_RANGE in text)
-        assertFalse(lines.any { it == ReportLine.Heading("Summary") })
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_pregnancy)), lines.first())
+        assertFalse(resPhrase(R.string.settings_report_no_days) in text)
+        assertFalse(lines.any { it == ReportLine.Heading(resPhrase(R.string.settings_report_summary)) })
         assertEquals(
             listOf(
-                "Last period start: Jan 5, 2026, ended Sep 20, 2026, Baby was born",
-                "Last period start: Feb 1, 2026, ended Sep 2, 2026",
+                resPhrase(
+                    R.string.settings_report_ended_outcome,
+                    "Jan 5, 2026",
+                    "Sep 20, 2026",
+                    resPhrase(R.string.settings_outcome_birth),
+                ),
+                resPhrase(R.string.settings_report_ended, "Feb 1, 2026", "Sep 2, 2026"),
             ),
-            text.filter { it.startsWith("Last period start") },
+            text.filter { it.res == R.string.settings_report_ended || it.res == R.string.settings_report_ended_outcome },
         )
     }
 
@@ -286,17 +341,28 @@ class DoctorReportTest {
             contractionSessions = contractions,
         )
         val text = texts(lines)
-        val kickSection = lines.dropWhile { it != ReportLine.Heading("Kick counter") }.drop(1)
+        val kickSection = lines.dropWhile { it != ReportLine.Heading(resPhrase(R.string.settings_report_kicks)) }.drop(1)
             .takeWhile { it !is ReportLine.Heading }
 
         assertEquals(12, kickSection.size)
-        assertTrue("Nov 20, 2026: 10 movements, 32m" in text)
-        assertTrue("Nov 21, 2026: 1 movement, 1m 30s" in text)
-        assertFalse(text.any { it.contains("7 movements") || it.contains("8 movements") })
-        assertFalse(text.any { it.startsWith("Jan 2, 2026") })
-        assertTrue("Nov 18, 2026: 3 contractions, average duration 45s, average interval 5m" in text)
-        assertTrue("Nov 19, 2026: 1 contraction, average duration 30s" in text)
-        assertFalse(NO_DAYS_IN_RANGE in text)
+        assertTrue(pluralPhrase(R.plurals.settings_report_kicks_line, 10, "Nov 20, 2026", 10, ", 32m") in text)
+        assertTrue(pluralPhrase(R.plurals.settings_report_kicks_line, 1, "Nov 21, 2026", 1, ", 1m 30s") in text)
+        assertFalse(text.any { it.quantity == 7 || it.quantity == 8 })
+        assertFalse(text.any { it.lead()?.startsWith("Jan 2, 2026") == true })
+        assertTrue(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 3, "Nov 18, 2026", 3),
+                resPhrase(R.string.settings_report_avg_duration, "45s"),
+                resPhrase(R.string.settings_report_avg_interval, "5m"),
+            ) in text,
+        )
+        assertTrue(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 1, "Nov 19, 2026", 1),
+                resPhrase(R.string.settings_report_avg_duration, "30s"),
+            ) in text,
+        )
+        assertFalse(resPhrase(R.string.settings_report_no_days) in text)
     }
 
     private fun epoch(date: LocalDate) =
@@ -365,18 +431,28 @@ class DoctorReportTest {
             pregnancies = pregnancies,
         )
         val text = texts(lines)
-        assertEquals(ReportLine.Title("Pregnancy and cycle report"), lines.first())
-        assertTrue(PregnancyDates.gestationalAge(activeDue, today)!!.format() in text)
-        assertTrue("Before week 0" in text)
-        assertTrue("Pregnancy dates could not be read" in text)
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_both)), lines.first())
+        assertTrue(rawPhrase(PregnancyDates.gestationalAge(activeDue, today)!!.format()) in text)
+        assertTrue(resPhrase(R.string.settings_report_before_week) in text)
+        assertTrue(resPhrase(R.string.settings_report_dates_unreadable) in text)
         assertEquals(
             listOf(
-                "Last period start: not-a-date, ended Oct 20, 2026, Pregnancy loss",
-                "Last period start: Jun 1, 2026, ended Oct 15, 2026, Baby was born",
+                resPhrase(
+                    R.string.settings_report_ended_outcome,
+                    "not-a-date",
+                    "Oct 20, 2026",
+                    resPhrase(R.string.settings_outcome_loss),
+                ),
+                resPhrase(
+                    R.string.settings_report_ended_outcome,
+                    "Jun 1, 2026",
+                    "Oct 15, 2026",
+                    resPhrase(R.string.settings_outcome_birth),
+                ),
             ),
-            text.filter { it.contains(", ended ") },
+            text.filter { it.res == R.string.settings_report_ended || it.res == R.string.settings_report_ended_outcome },
         )
-        assertFalse(text.any { it.contains("should-stay-out") || it.contains("nope") || it.contains("Aug 1, 2026") })
+        assertFalse(text.any { phrase -> phrase.bits().any { bit -> "should-stay-out" in bit || bit == "nope" || "Aug 1, 2026" in bit } })
 
         val pregnancyOnly = buildDoctorReport(
             emptyList(),
@@ -386,8 +462,8 @@ class DoctorReportTest {
             nextPeriod = null,
             pregnancies = listOf(unreadable),
         )
-        assertEquals(ReportLine.Title("Pregnancy report"), pregnancyOnly.first())
-        assertFalse(NO_DAYS_IN_RANGE in texts(pregnancyOnly))
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_pregnancy)), pregnancyOnly.first())
+        assertFalse(resPhrase(R.string.settings_report_no_days) in texts(pregnancyOnly))
     }
 
     @Test
@@ -412,20 +488,20 @@ class DoctorReportTest {
         sessions += KickSession("open", epoch(today), endedAtEpochMs = null, count = 999)
 
         val lines = buildDoctorReport(emptyList(), emptyList(), from, today, null, kickSessions = sessions)
-        val kicks = lines.dropWhile { it != ReportLine.Heading("Kick counter") }.drop(1)
+        val kicks = lines.dropWhile { it != ReportLine.Heading(resPhrase(R.string.settings_report_kicks)) }.drop(1)
             .takeWhile { it !is ReportLine.Heading }
             .map { (it as ReportLine.Text).text }
 
-        assertEquals(ReportLine.Title("Pregnancy report"), lines.first())
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_pregnancy)), lines.first())
         assertEquals(12, kicks.size)
-        assertEquals("Dec 1, 2026: 100 movements, 1m", kicks.first())
-        assertTrue("Nov 29, 2026: 0 movements, 1m" in kicks)
-        assertTrue("Nov 28, 2026: 103 movements" in kicks)
-        assertFalse(kicks.any { it.contains("103 movements,") })
-        assertTrue("Nov 27, 2026: 104 movements, 0s" in kicks)
-        assertTrue(kicks.any { it.contains("111 movements") })
-        assertFalse(kicks.any { it.contains("112 movements") || it.contains("77 movements") || it.contains("999") })
-        assertFalse(kicks.any { it.contains("500 movements") || it.contains("511 movements") })
+        assertEquals(pluralPhrase(R.plurals.settings_report_kicks_line, 100, "Dec 1, 2026", 100, ", 1m"), kicks.first())
+        assertTrue(pluralPhrase(R.plurals.settings_report_kicks_line, 0, "Nov 29, 2026", 0, ", 1m") in kicks)
+        assertTrue(pluralPhrase(R.plurals.settings_report_kicks_line, 103, "Nov 28, 2026", 103, "") in kicks)
+        assertFalse(kicks.any { it.lead() == "Nov 28, 2026" && it.args.getOrNull(2)?.toString()?.startsWith(",") == true })
+        assertTrue(pluralPhrase(R.plurals.settings_report_kicks_line, 104, "Nov 27, 2026", 104, ", 0s") in kicks)
+        assertTrue(kicks.any { it.quantity == 111 })
+        assertFalse(kicks.any { it.quantity == 112 || it.quantity == 77 || it.quantity == 999 })
+        assertFalse(kicks.any { it.quantity == 500 || it.quantity == 511 })
     }
 
     @Test
@@ -437,9 +513,9 @@ class DoctorReportTest {
             KickSession("before", epoch(from.minusDays(1)), epoch(from.minusDays(1)) + 1_000, count = 5),
         )
         val text = texts(buildDoctorReport(emptyList(), emptyList(), from, today, null, kickSessions = kicks))
-        assertTrue("Sep 1, 2026: 2 movements, 1s" in text)
-        assertTrue("Dec 1, 2026: 3 movements, 1s" in text)
-        assertFalse(text.any { it.contains("4 movements") || it.contains("5 movements") })
+        assertTrue(pluralPhrase(R.plurals.settings_report_kicks_line, 2, "Sep 1, 2026", 2, ", 1s") in text)
+        assertTrue(pluralPhrase(R.plurals.settings_report_kicks_line, 3, "Dec 1, 2026", 3, ", 1s") in text)
+        assertFalse(text.any { it.quantity == 4 || it.quantity == 5 })
     }
 
     @Test
@@ -505,22 +581,57 @@ class DoctorReportTest {
             null,
             contractionSessions = sessions,
         )
-        val section = lines.dropWhile { it != ReportLine.Heading("Contractions") }.drop(1)
+        val section = lines.dropWhile { it != ReportLine.Heading(resPhrase(R.string.settings_report_contractions)) }.drop(1)
             .takeWhile { it !is ReportLine.Heading }
             .map { (it as ReportLine.Text).text }
 
         assertEquals(22, section.size)
-        assertEquals("Dec 1, 2026: 1 contraction, average duration 15s", section.first())
-        assertEquals("Sep 1, 2026: 1 contraction, average duration 25s", section.last())
-        assertTrue("Nov 23, 2026: timer still open" in section)
-        assertTrue("Nov 24, 2026: 1 contraction, average duration 30s" in section)
-        assertFalse(section.any { it.startsWith("Nov 24, 2026:") && it.contains("interval") })
-        assertTrue("Nov 20, 2026: 2 contractions, average duration 45s, average interval 1m" in section)
-        assertTrue("Nov 21, 2026: 2 contractions, average duration 35s, average interval 0s" in section)
-        assertTrue("Nov 22, 2026: 2 contractions, average duration 10s, average interval 1m 40s" in section)
-        assertTrue(section.any { it.startsWith("Nov 15, 2026:") })
-        assertTrue(section.any { it.startsWith("Nov 1, 2026:") })
-        assertFalse(section.any { it.startsWith("Aug 31, 2026") })
+        assertEquals(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 1, "Dec 1, 2026", 1),
+                resPhrase(R.string.settings_report_avg_duration, "15s"),
+            ),
+            section.first(),
+        )
+        assertEquals(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 1, "Sep 1, 2026", 1),
+                resPhrase(R.string.settings_report_avg_duration, "25s"),
+            ),
+            section.last(),
+        )
+        assertTrue(resPhrase(R.string.settings_report_timer_open, "Nov 23, 2026") in section)
+        assertTrue(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 1, "Nov 24, 2026", 1),
+                resPhrase(R.string.settings_report_avg_duration, "30s"),
+            ) in section,
+        )
+        assertFalse(section.any { it.lead() == "Nov 24, 2026" && it.mentions(R.string.settings_report_avg_interval) })
+        assertTrue(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 2, "Nov 20, 2026", 2),
+                resPhrase(R.string.settings_report_avg_duration, "45s"),
+                resPhrase(R.string.settings_report_avg_interval, "1m"),
+            ) in section,
+        )
+        assertTrue(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 2, "Nov 21, 2026", 2),
+                resPhrase(R.string.settings_report_avg_duration, "35s"),
+                resPhrase(R.string.settings_report_avg_interval, "0s"),
+            ) in section,
+        )
+        assertTrue(
+            joined(
+                pluralPhrase(R.plurals.settings_report_contraction_count, 2, "Nov 22, 2026", 2),
+                resPhrase(R.string.settings_report_avg_duration, "10s"),
+                resPhrase(R.string.settings_report_avg_interval, "1m 40s"),
+            ) in section,
+        )
+        assertTrue(section.any { it.lead() == "Nov 15, 2026" })
+        assertTrue(section.any { it.lead() == "Nov 1, 2026" })
+        assertFalse(section.any { it.lead() == "Aug 31, 2026" })
     }
 
     @Test
@@ -542,10 +653,15 @@ class DoctorReportTest {
             ),
         )
         val text = texts(lines)
-        assertEquals(ReportLine.Title("Pregnancy report"), lines.first())
-        assertTrue(text.any { it.startsWith("Dec 1, 2026") && "Midwife" in it && "Bring the folder" in it })
-        assertTrue("Dec 20, 2026: Scan" in text)
-        assertTrue("Is the heartbeat steady?" in text)
-        assertFalse(text.any { it.contains("Old scan") || it.contains("Ask about iron") })
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_pregnancy)), lines.first())
+        assertTrue(text.any { phrase ->
+            phrase.res == R.string.settings_report_appointment_note &&
+                phrase.args[0].toString().startsWith("Dec 1, 2026") &&
+                phrase.args[1] == "Midwife" &&
+                phrase.args[2] == "Bring the folder"
+        })
+        assertTrue(resPhrase(R.string.settings_report_appointment, "Dec 20, 2026", "Scan") in text)
+        assertTrue(rawPhrase("Is the heartbeat steady?") in text)
+        assertFalse(text.any { phrase -> phrase.bits().any { bit -> "Old scan" in bit || "Ask about iron" in bit } })
     }
 }

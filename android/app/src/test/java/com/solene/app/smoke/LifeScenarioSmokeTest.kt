@@ -12,8 +12,12 @@ import com.solene.app.data.repository.UserCycleRepository
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.*
 import com.solene.app.ui.settings.BackupParseResult
+import com.solene.app.R
 import com.solene.app.ui.settings.ReportLine
 import com.solene.app.ui.settings.buildDoctorReport
+import com.solene.app.ui.settings.pluralPhrase
+import com.solene.app.ui.settings.rawPhrase
+import com.solene.app.ui.settings.resPhrase
 import com.solene.app.ui.settings.buildJsonExport
 import com.solene.app.ui.settings.parseJsonBackup
 import kotlinx.coroutines.CoroutineScope
@@ -277,33 +281,39 @@ class LifeScenarioSmokeTest {
         )
         val texts = lines.filterIsInstance<ReportLine.Text>().map { it.text }
 
-        assertEquals(ReportLine.Title("Cycle report"), lines.first())
-        assertTrue(texts.contains("Dec 1, 2025 to Jun 1, 2026"))
-        assertTrue(texts.contains("Finished cycles: 4"))
-        assertTrue(texts.contains("Average cycle length: 28.5 days (27 to 30)"))
-        assertTrue(texts.contains("Average period length: 5 days"))
-        assertTrue(texts.contains("Last period start: Apr 29, 2026"))
-        assertTrue(texts.contains("Next period estimate: May 28, 2026 (4 days late)"))
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_cycle)), lines.first())
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_range, "Dec 1, 2025", "Jun 1, 2026")))
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_finished_cycles, 4)))
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_avg_cycle, "28.5", 27, 30)))
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_avg_period, "5")))
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_last_period, "Apr 29, 2026")))
+        assertTrue(texts.contains(pluralPhrase(R.plurals.settings_report_next_late, 4, "May 28, 2026", 4)))
 
         // Setup cycles (one starts Dec 9, 2025, inside the range) are counted back, not logged, so they are left out.
         val rows = lines.filterIsInstance<ReportLine.Row>()
+        fun days(n: Int) = pluralPhrase(R.plurals.settings_day_count, n, n)
         assertEquals(
             listOf(
-                listOf("Start", "Cycle length", "Period length", "Heaviest flow"),
-                listOf("Jan 5, 2026", "28 days", "5 days", "Heavy"),
-                listOf("Feb 2, 2026", "30 days", "5 days", "Heavy"),
-                listOf("Mar 4, 2026", "27 days", "5 days", "Heavy"),
-                listOf("Mar 31, 2026", "29 days", "5 days", "Heavy"),
+                listOf(
+                    resPhrase(R.string.settings_report_col_start),
+                    resPhrase(R.string.settings_report_col_cycle),
+                    resPhrase(R.string.settings_report_col_period),
+                    resPhrase(R.string.settings_report_col_flow),
+                ),
+                listOf(rawPhrase("Jan 5, 2026"), days(28), days(5), rawPhrase("Heavy")),
+                listOf(rawPhrase("Feb 2, 2026"), days(30), days(5), rawPhrase("Heavy")),
+                listOf(rawPhrase("Mar 4, 2026"), days(27), days(5), rawPhrase("Heavy")),
+                listOf(rawPhrase("Mar 31, 2026"), days(29), days(5), rawPhrase("Heavy")),
             ),
             rows.map { it.cells },
         )
         assertTrue(rows.first().header)
 
-        assertTrue(texts.contains("Cramps: 10 days"))
-        assertTrue(texts.contains("Pain relief: 5 days"))
-        assertTrue(texts.contains("Mar 30, 2026: pregnancy test negative"))
-        assertTrue(texts.contains("May 11, 2026: ovulation test positive"))
-        assertTrue(texts.contains("Jan 5, 2026: Heavy start, \"ok\" by noon..."))
+        assertTrue(texts.contains(pluralPhrase(R.plurals.settings_report_named_days, 10, "Cramps", 10)))
+        assertTrue(texts.contains(pluralPhrase(R.plurals.settings_report_named_days, 5, "Pain relief", 5)))
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_pregnancy_test, "Mar 30, 2026", "negative")))
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_ovulation_test, "May 11, 2026", "positive")))
+        assertTrue(texts.contains(resPhrase(R.string.settings_report_note, "Jan 5, 2026", "Heavy start, \"ok\" by noon...")))
     }
 
     // --- the user's life ---

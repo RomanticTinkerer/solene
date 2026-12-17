@@ -1,6 +1,8 @@
 package com.solene.app.ui.settings
 
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -27,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,19 +47,26 @@ import kotlinx.coroutines.withContext
 import java.io.OutputStream
 import java.time.Clock
 import java.time.LocalDate
+import java.util.Locale
 import javax.inject.Inject
 
 // A4 in PDF points.
 private const val PAGE_WIDTH = 595
 private const val PAGE_HEIGHT = 842
 private const val MARGIN = 48f
-private const val FOOTER = "Made with Solene. Data logged by the user, not a medical record."
+
+/** Default strings, so the shared PDF stays English until the report wording is translated. */
+internal fun englishResources(context: Context): Resources {
+    val config = Configuration(context.resources.configuration)
+    config.setLocale(Locale.ROOT)
+    return context.createConfigurationContext(config).resources
+}
 
 internal fun fitPdfText(text: String, fit: Int): String =
     if (fit < text.length) text.take((fit - 3).coerceAtLeast(0)) + "..." else text
 
 /** Draws [lines] onto A4 pages, adding pages as needed, with the footer and page number on each. */
-internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream) {
+internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream, resources: Resources) {
     val doc = PdfDocument()
     val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 10f }
     val bold = Paint(body).apply { typeface = Typeface.DEFAULT_BOLD }
@@ -70,8 +81,8 @@ internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream) {
     fun finishPage() {
         val current = page ?: return
         val footerY = PAGE_HEIGHT - 24f
-        val number = "Page ${current.info.pageNumber}"
-        current.canvas.drawText(FOOTER, MARGIN, footerY, small)
+        val number = resources.getString(R.string.settings_report_page, current.info.pageNumber)
+        current.canvas.drawText(resources.getString(R.string.settings_report_footer), MARGIN, footerY, small)
         current.canvas.drawText(number, PAGE_WIDTH - MARGIN - small.measureText(number), footerY, small)
         doc.finishPage(current)
     }
@@ -95,13 +106,13 @@ internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream) {
     try {
         lines.forEach { line ->
             when (line) {
-                is ReportLine.Title -> nextLine(28f).drawFitted(line.text, MARGIN, width, title)
-                is ReportLine.Heading -> nextLine(30f).drawFitted(line.text, MARGIN, width, heading)
-                is ReportLine.Text -> nextLine(15f).drawFitted(line.text, MARGIN, width, body)
+                is ReportLine.Title -> nextLine(28f).drawFitted(line.text.resolve(resources), MARGIN, width, title)
+                is ReportLine.Heading -> nextLine(30f).drawFitted(line.text.resolve(resources), MARGIN, width, heading)
+                is ReportLine.Text -> nextLine(15f).drawFitted(line.text.resolve(resources), MARGIN, width, body)
                 is ReportLine.Row -> {
                     val canvas = nextLine(15f)
                     line.cells.forEachIndexed { i, cell ->
-                        canvas.drawFitted(cell, MARGIN + i * columnWidth, columnWidth - 8f, if (line.header) bold else body)
+                        canvas.drawFitted(cell.resolve(resources), MARGIN + i * columnWidth, columnWidth - 8f, if (line.header) bold else body)
                     }
                 }
             }
@@ -144,10 +155,14 @@ class DoctorReportViewModel @Inject constructor(
             val saved = runCatching {
                 withContext(Dispatchers.IO) {
                     val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
-                    out.use { writeDoctorReportPdf(lines, it) }
+                    // Doctor report stays in English until the wording is translated.
+                    out.use { writeDoctorReportPdf(lines, it, englishResources(context)) }
                 }
             }.isSuccess
-            message.value = if (saved) "Report saved" else "Could not save the report"
+            val resources = englishResources(context)
+            message.value = resources.getString(
+                if (saved) R.string.settings_report_saved else R.string.settings_report_save_failed,
+            )
         }
     }
 }
@@ -171,8 +186,8 @@ fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
 
     SettingsRow(
         icon = Icons.Outlined.Description,
-        title = "Doctor report (PDF)",
-        subtitle = "A summary of your cycles, symptoms and notes to share with a doctor",
+        title = stringResource(R.string.settings_report_title),
+        subtitle = stringResource(R.string.settings_report_subtitle),
         badgeShape = MaterialShapes.Bun,
         onClick = { choosingRange = true },
     )
@@ -180,7 +195,7 @@ fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
     if (choosingRange) {
         AlertDialog(
             onDismissRequest = { choosingRange = false },
-            title = { Text("Doctor report") },
+            title = { Text(stringResource(R.string.settings_report_dialog)) },
             text = {
                 Column {
                     listOf(3, 6, 12).forEach { n ->
@@ -188,12 +203,12 @@ fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
                             choosingRange = false
                             months = n
                             launcher.launch("solene-report-${viewModel.today()}.pdf")
-                        }) { Text("Last $n months") }
+                        }) { Text(stringResource(R.string.settings_report_last_months, n)) }
                     }
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = { choosingRange = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { choosingRange = false }) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }
 }
