@@ -37,12 +37,23 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.partnerHeadsUpTarget
+import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.notifications.BirthControlNotice
+import com.solene.app.notifications.DEVICE_LEAD_DAYS
+import com.solene.app.notifications.PATCH_ACTIVE_DAYS
+import com.solene.app.notifications.PATCH_BREAK_DAYS
 import com.solene.app.notifications.PillPackDay
+import com.solene.app.notifications.RING_ACTIVE_DAYS
+import com.solene.app.notifications.RING_BREAK_DAYS
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderScheduler
+import com.solene.app.notifications.SHOT_LEAD_DAYS
 import com.solene.app.notifications.evaluateEveningCheck
+import com.solene.app.notifications.isPatchRemovalDay
+import com.solene.app.notifications.isRingRemovalDay
+import com.solene.app.notifications.nextShotDue
 import com.solene.app.notifications.pillPackDay
 import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
@@ -56,6 +67,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** Everything the tester needs, without threading it through the settings screen. */
 @EntryPoint
@@ -176,6 +188,92 @@ fun NotificationTester(
                                     notifications.showPillReminder(day, today, discreet = discreet)
                                     toast("Pill reminder sent")
                                 }
+                            }
+                            TesterChip("Patch") {
+                                scope.launch {
+                                    val profile = entryPoint.userPreferences().userProfile.first()
+                                    val today = LocalDate.now(clock)
+                                    val day = profile.patchStart?.let {
+                                        pillPackDay(it, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, today)
+                                    }
+                                    val notice = if (day != null && isPatchRemovalDay(day)) {
+                                        BirthControlNotice.PATCH_OUT
+                                    } else {
+                                        BirthControlNotice.PATCH_CHANGE
+                                    }
+                                    notifications.createChannels()
+                                    notifications.showMethodReminder(notice, today, BirthControlMethod.PATCH, discreet)
+                                    toast("Patch reminder sent")
+                                }
+                            }
+                            TesterChip("Ring") {
+                                scope.launch {
+                                    val profile = entryPoint.userPreferences().userProfile.first()
+                                    val today = LocalDate.now(clock)
+                                    val day = profile.ringStart?.let {
+                                        pillPackDay(it, RING_ACTIVE_DAYS, RING_BREAK_DAYS, today)
+                                    }
+                                    val notice = if (day != null && isRingRemovalDay(day)) {
+                                        BirthControlNotice.RING_OUT
+                                    } else {
+                                        BirthControlNotice.RING_IN
+                                    }
+                                    notifications.createChannels()
+                                    notifications.showMethodReminder(notice, today, BirthControlMethod.RING, discreet)
+                                    toast("Ring reminder sent")
+                                }
+                            }
+                            TesterChip("Shot") {
+                                scope.launch {
+                                    val profile = entryPoint.userPreferences().userProfile.first()
+                                    val today = LocalDate.now(clock)
+                                    val due = profile.shotAnchor?.let {
+                                        nextShotDue(it, profile.shotIntervalWeeks, today)
+                                    }
+                                    val days = due?.let { ChronoUnit.DAYS.between(today, it).toInt() } ?: 0
+                                    val soon = days == SHOT_LEAD_DAYS.toInt()
+                                    notifications.createChannels()
+                                    notifications.showMethodReminder(
+                                        if (soon) BirthControlNotice.SHOT_SOON else BirthControlNotice.SHOT_TODAY,
+                                        today,
+                                        BirthControlMethod.SHOT,
+                                        discreet,
+                                        leadDays = if (soon) days else 0,
+                                    )
+                                    toast("Shot reminder sent")
+                                }
+                            }
+                            TesterChip("Replacement") {
+                                scope.launch {
+                                    val profile = entryPoint.userPreferences().userProfile.first()
+                                    val today = LocalDate.now(clock)
+                                    val method = when (val chosen = profile.birthControlMethod) {
+                                        BirthControlMethod.HORMONAL_IUD, BirthControlMethod.COPPER_IUD -> chosen
+                                        else -> BirthControlMethod.IMPLANT
+                                    }
+                                    val due = if (method == BirthControlMethod.IMPLANT) {
+                                        profile.implantReplaceDate
+                                    } else {
+                                        profile.iudReplaceDate
+                                    }
+                                    val days = due?.let { ChronoUnit.DAYS.between(today, it).toInt() }?.takeIf { it >= 0 }
+                                    val soon = days == DEVICE_LEAD_DAYS.toInt()
+                                    notifications.createChannels()
+                                    notifications.showMethodReminder(
+                                        if (soon) BirthControlNotice.REPLACEMENT_SOON else BirthControlNotice.REPLACEMENT_TODAY,
+                                        today,
+                                        method,
+                                        discreet,
+                                        leadDays = if (soon) days ?: 0 else 0,
+                                        device = if (method == BirthControlMethod.IMPLANT) "implant" else "IUD",
+                                    )
+                                    toast("Replacement reminder sent")
+                                }
+                            }
+                            TesterChip("Temperature") {
+                                notifications.createChannels()
+                                notifications.showTemperatureReminder(discreet)
+                                toast("Temperature reminder sent")
                             }
                         }
                     }
