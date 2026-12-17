@@ -137,6 +137,9 @@ class DoctorReportViewModel @Inject constructor(
                 pregnancies = userPreferencesRepository.realPregnancyRecords(),
                 kickSessions = userPreferencesRepository.kickSessions.first(),
                 contractionSessions = userPreferencesRepository.contractionSessions.first(),
+                // Stored lists, not the pregnancy preview copy.
+                appointments = userPreferencesRepository.appointments.first(),
+                appointmentQuestions = userPreferencesRepository.appointmentQuestions.first(),
             )
             val saved = runCatching {
                 withContext(Dispatchers.IO) {

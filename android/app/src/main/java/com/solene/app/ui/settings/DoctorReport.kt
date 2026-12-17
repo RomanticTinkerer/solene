@@ -1,8 +1,11 @@
 package com.solene.app.ui.settings
 
+import com.solene.app.data.datastore.Appointment
+import com.solene.app.data.datastore.AppointmentQuestion
 import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.pregnancy.Appointments
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
@@ -50,11 +53,14 @@ fun buildDoctorReport(
     pregnancies: List<PregnancyRecord> = emptyList(),
     kickSessions: List<KickSession> = emptyList(),
     contractionSessions: List<ContractionSession> = emptyList(),
+    appointments: List<Appointment> = emptyList(),
+    appointmentQuestions: List<AppointmentQuestion> = emptyList(),
 ): List<ReportLine> {
     fun inRange(date: LocalDate) = !date.isBefore(from) && !date.isAfter(today)
     val rangeDays = days.filter { inRange(it.date) }.sortedBy { it.date }
     val pregnancy = pregnancyLines(pregnancies, from, today)
     val extra = pregnancy +
+        appointmentLines(appointments, appointmentQuestions, today) +
         kickLines(kickSessions, from, today) +
         contractionLines(contractionSessions, from, today)
     val title = when {
@@ -181,6 +187,30 @@ private fun outcomeLabel(outcome: String?): String? = when (outcome) {
     Postpartum.LOSS -> "Pregnancy loss"
     null, "" -> null
     else -> outcome
+}
+
+/** Upcoming visits, including the rest of today, and questions that are still open. */
+private fun appointmentLines(
+    appointments: List<Appointment>,
+    questions: List<AppointmentQuestion>,
+    today: LocalDate,
+): List<ReportLine> {
+    val upcoming = Appointments.upcoming(appointments, today, nowMinutes = 0)
+    val open = questions.filter { !it.asked }
+    if (upcoming.isEmpty() && open.isEmpty()) return emptyList()
+    val lines = mutableListOf<ReportLine>()
+    if (upcoming.isNotEmpty()) {
+        lines += ReportLine.Heading("Appointments")
+        upcoming.forEach { appointment ->
+            val note = appointment.note?.takeIf { it.isNotBlank() }?.let { " (${oneLine(it)})" }.orEmpty()
+            lines += ReportLine.Text("${Appointments.scheduleLabel(appointment, Locale.US)}: ${appointment.title}$note")
+        }
+    }
+    if (open.isNotEmpty()) {
+        lines += ReportLine.Heading("Questions to ask")
+        open.forEach { lines += ReportLine.Text(it.text) }
+    }
+    return lines
 }
 
 private fun kickLines(sessions: List<KickSession>, from: LocalDate, today: LocalDate): List<ReportLine> {

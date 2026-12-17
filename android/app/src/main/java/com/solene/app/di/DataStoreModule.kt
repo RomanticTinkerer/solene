@@ -3,6 +3,7 @@ package com.solene.app.di
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.appointmentPreviewFile
 import com.solene.app.data.datastore.pregnancyPreviewSnapshotFile
 import com.solene.app.data.datastore.profilePhotoFile
 import com.solene.app.data.datastore.soleneDataStore
@@ -36,6 +37,7 @@ object DataStoreModule {
                 NotificationManagerCompat.from(context).cancelAll()
             },
             pregnancyPreviewSnapshot = pregnancyPreviewSnapshotFile(context),
+            appointmentPreviewFile = appointmentPreviewFile(context),
         )
     }
 }

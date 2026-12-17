@@ -1,5 +1,7 @@
 package com.solene.app.ui.settings
 
+import com.solene.app.data.datastore.Appointment
+import com.solene.app.data.datastore.AppointmentQuestion
 import com.solene.app.data.datastore.ContractionEntry
 import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.KickSession
@@ -519,5 +521,31 @@ class DoctorReportTest {
         assertTrue(section.any { it.startsWith("Nov 15, 2026:") })
         assertTrue(section.any { it.startsWith("Nov 1, 2026:") })
         assertFalse(section.any { it.startsWith("Aug 31, 2026") })
+    }
+
+    @Test
+    fun reportListsUpcomingAppointmentsAndOpenQuestions() {
+        val lines = buildDoctorReport(
+            emptyList(),
+            emptyList(),
+            from,
+            today,
+            null,
+            appointments = listOf(
+                Appointment("past", "2026-11-30", null, "Old scan"),
+                Appointment("today", today.toString(), 15 * 60, "Midwife", "Bring the folder"),
+                Appointment("next", "2026-12-20", null, "Scan"),
+            ),
+            appointmentQuestions = listOf(
+                AppointmentQuestion("open", "Is the heartbeat steady?"),
+                AppointmentQuestion("done", "Ask about iron", asked = true),
+            ),
+        )
+        val text = texts(lines)
+        assertEquals(ReportLine.Title("Pregnancy report"), lines.first())
+        assertTrue(text.any { it.startsWith("Dec 1, 2026") && "Midwife" in it && "Bring the folder" in it })
+        assertTrue("Dec 20, 2026: Scan" in text)
+        assertTrue("Is the heartbeat steady?" in text)
+        assertFalse(text.any { it.contains("Old scan") || it.contains("Ask about iron") })
     }
 }

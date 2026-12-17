@@ -10,6 +10,8 @@ import com.solene.app.data.backup.BackupCrypto
 import com.solene.app.privacyFlagsAfterAllowToggle
 import com.solene.app.privacyFlagsAfterHideToggle
 import com.solene.app.data.datastore.ColorPacks
+import com.solene.app.data.datastore.Appointment
+import com.solene.app.data.datastore.AppointmentQuestion
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.CustomPalette
@@ -39,6 +41,7 @@ import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.partner.PartnerSyncLog
 import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.data.prediction.PredictionPolicy
+import com.solene.app.data.pregnancy.Appointments
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.BleedingIntensity
@@ -460,6 +463,8 @@ class SettingsViewModel @Inject constructor(
             val pregnancies = userPrefs.realPregnancyRecords()
             val contractions = userPrefs.contractionSessions.first()
             val kicks = userPrefs.kickSessions.first()
+            val appointments = userPrefs.appointments.first()
+            val questions = userPrefs.appointmentQuestions.first()
             val alertRule = userPrefs.contractionAlertRule.first()
             val partnerHeadsUp = appContext.partnerPeriodHeadsUp.first()
             val partnerHeadsUpDiscreet = appContext.partnerHeadsUpDiscreet.first()
@@ -476,6 +481,8 @@ class SettingsViewModel @Inject constructor(
                     appVersion = _uiState.value.appVersion,
                     contractionSessions = contractions,
                     kickSessions = kicks,
+                    appointments = appointments,
+                    appointmentQuestions = questions,
                     displayName = profile.displayName,
                     settings = buildBackupSettings(
                         profile = profile,
@@ -770,7 +777,13 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             backup.settings?.let { restoreBackupSettings(it, userPrefs, partnerStore) }
-            userPrefs.restorePregnancyData(backup.pregnancies, backup.contractionSessions, backup.kickSessions)
+            userPrefs.restorePregnancyData(
+                backup.pregnancies,
+                backup.contractionSessions,
+                backup.kickSessions,
+                backup.appointments,
+                backup.appointmentQuestions,
+            )
             backup.displayName?.let { userPrefs.updateDisplayName(it) }
             val saved = cycleRepository.restoreCycleDays(backup.days)
             if (backup.settings != null) {
@@ -952,6 +965,8 @@ internal fun buildJsonExport(
     appVersion: String,
     contractionSessions: List<ContractionSession> = emptyList(),
     kickSessions: List<KickSession> = emptyList(),
+    appointments: List<Appointment> = emptyList(),
+    appointmentQuestions: List<AppointmentQuestion> = emptyList(),
     displayName: String? = null,
     settings: BackupSettings? = null,
 ): String {
@@ -1053,6 +1068,30 @@ internal fun buildJsonExport(
                 }
             }
         }
+        if (appointments.isNotEmpty()) {
+            putJsonArray("appointments") {
+                appointments.forEach { appointment ->
+                    addJsonObject {
+                        put("id", appointment.id)
+                        put("date", appointment.date)
+                        appointment.timeMinutes?.let { put("time_minutes", it) }
+                        put("title", appointment.title)
+                        appointment.note?.let { put("note", it) }
+                    }
+                }
+            }
+        }
+        if (appointmentQuestions.isNotEmpty()) {
+            putJsonArray("appointment_questions") {
+                appointmentQuestions.forEach { question ->
+                    addJsonObject {
+                        put("id", question.id)
+                        put("text", question.text)
+                        put("asked", question.asked)
+                    }
+                }
+            }
+        }
     }
     return prettyExportJson.encodeToString(JsonObject.serializer(), export)
 }
@@ -1084,7 +1123,7 @@ data class BackupContractionAlertRule(
  * - app lock PIN hash, biometric flag, and attempt counters (a backup file shouldn't unlock the app)
  * - partner keys, pairing, share toggles, heads-up target, and snapshots (tied to this phone's keystore)
  * - simulated date, developer options, and partner preview state (device-local debug state)
- * - pregnancy preview undo copy (device-local undo file)
+ * - pregnancy preview undo copy, and the appointment preview file (device-local undo files)
  * - one-time seen/dismissed flags such as period_reminder_sent_for, wellbeing_dismissed_date, and partner_bluetooth_asked
  * - Health Connect import timestamps (hc_last_import_epoch_ms)
  * - profile photo (stays out of backups on purpose)
@@ -1375,6 +1414,8 @@ sealed interface BackupParseResult {
         val kickSessions: List<KickSession> = emptyList(),
         val displayName: String? = null,
         val settings: BackupSettings? = null,
+        val appointments: List<Appointment> = emptyList(),
+        val appointmentQuestions: List<AppointmentQuestion> = emptyList(),
     ) : BackupParseResult
     data class Error(val message: String) : BackupParseResult
 }
@@ -1394,6 +1435,8 @@ private data class JsonBackupRoot(
     val pregnancies: List<PregnancyRecord> = emptyList(),
     @SerialName("contraction_sessions") val contractionSessions: List<ContractionSession> = emptyList(),
     @SerialName("kick_sessions") val kickSessions: List<KickSession> = emptyList(),
+    val appointments: List<Appointment> = emptyList(),
+    @SerialName("appointment_questions") val appointmentQuestions: List<AppointmentQuestion> = emptyList(),
     @SerialName("display_name") val displayName: String? = null,
     val settings: BackupSettings? = null,
 )
@@ -1483,6 +1526,11 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
             }
         }
     }
+    root.appointments.forEach { appointment ->
+        if (runCatching { LocalDate.parse(appointment.date) }.isFailure) {
+            return BackupParseResult.Error("Invalid date in backup: ${appointment.date}")
+        }
+    }
     root.settings?.let { settings ->
         listOfNotNull(settings.lastPeriodDate, settings.birthDate, settings.pillPackStart)
             .plus(settings.pillTakenDates.orEmpty())
@@ -1502,6 +1550,8 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
         root.kickSessions,
         cleanDisplayName(root.displayName),
         root.settings,
+        root.appointments.mapNotNull { Appointments.normalize(it) },
+        root.appointmentQuestions.mapNotNull { Appointments.normalize(it) },
     )
 }
 
