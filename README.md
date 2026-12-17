@@ -30,7 +30,7 @@ On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Sol
 ### Cycles and fertility
 
 - **Fertility status:** A Kotlin port of drip's symptothermal (Sensiplan) rules. It finds the temperature shift, the mucus or cervix shift, and the infertile days at the start and end of your cycle. In Settings, you can pick temperature + mucus, temperature + cervix, or turn it off to just track periods.
-- **Calendar:** Shows logged and predicted bleeding. When fertility rules are on, each day gets a colored underline for its rule phase, with a legend below. Swipe sideways to move between months. A Today button shows up when you're looking at another month. Search opens a sheet that matches notes, tags, symptoms, pain, moods, medication, exercise, bleeding, mucus or cervix, temperatures and tests.
+- **Calendar:** Shows logged and predicted bleeding. When fertility rules are on, each day gets a colored underline for its rule phase, with a legend below. Swipe sideways to move between months. A Today button shows up when you're looking at another month. Search opens a sheet that matches notes, tags, symptoms, pain, moods, medication, exercise, bleeding, mucus or cervix, temperatures and tests. Log period saves one flow across the days you tap: first day, last day, then the flow, then save. Undo puts those days back. Days that already have a flow keep it, future days are skipped, and a longer stretch keeps the first 15. The button is hidden in pregnancy mode and when you're supporting a partner.
 - **Period and ovulation prediction:** Uses an on-device XGBoost model while your history is short, then switches to your recent median. For ovulation, it uses measured shifts, your past measured days, or cycle length minus 14.
 - **Stats:** Tracks cycle lengths, variation and period lengths from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
 - **NFP cycle chart:** Stats can show a symptothermal chart of waking temperature by cycle day. Excluded readings stay on it as hollow dots. The coverline, the first high measurement and peak day appear once the rules have found both shifts. Rows under the plot show bleeding, mucus or cervix (whichever you track), and an LH row when you logged a positive ovulation test. Arrows step through past cycles. The chart is hidden when fertility signs are off, during pregnancy, or when no temperatures are logged.
@@ -49,7 +49,8 @@ On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Sol
 ### Reminders and check-ins
 
 - There's a daily logging reminder and a "period expected soon" reminder. Both start turned off.
-- The pill reminder sends a daily alert for your pack with a Taken button. You set the active days, break days and pack start.
+- Birth control in Settings is None, Pill, Patch, Ring, Shot, Implant, Hormonal IUD or Copper IUD. Hormonal methods hide fertility estimates, and period predictions stay. None and Copper IUD leave fertility estimates on. Each method except None has one reminder, off until you turn it on. The pill reminder sends a daily alert for your pack with a Taken button, and you set the active days, break days and pack start. The patch reminder is for change days and the end of the patch-free week. The ring reminder is for the day it comes out and the day it goes back in. A shot reminder comes 3 days before it's due and on the day, and an implant or IUD reminder comes 30 days before the replacement date and on the day.
+- A morning temperature reminder starts turned off. It skips a day once you've logged a temperature.
 - An optional evening well-being check sends a reminder if you're under your daily step or active calorie goal, with Cramps, Tired and Low motivation buttons to log how you feel in one tap. It skips days when you already logged pain or tiredness, and the goals adjust up or down with your cycle phase.
 - That same evening check also appears as a card on Home, where you can log a symptom or dismiss it for the day.
 
@@ -57,15 +58,17 @@ On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Sol
 
 Tap "I'm pregnant" under the Log today button on Home, or in the Pregnancy section of Settings. A short setup walks you through it one question at a time: when your last period started (or your due date, if you know it), what changes, the tools you get and, if you've paired a partner, whether to share your pregnancy week. Nothing changes until you tap Start at the end.
 
-Pregnancy mode estimates a due date (40 weeks from your last period, which you can change later in Settings) and pauses cycle predictions, period reminders, the pill reminder and the evening check. Home becomes your pregnancy home and the calendar shows week labels. Nothing is deleted, and you can end pregnancy mode from Home or Settings.
+Pregnancy mode estimates a due date (40 weeks from your last period, which you can change later in Settings) and pauses cycle predictions, period reminders, birth control reminders, the temperature reminder and the evening check. Home becomes your pregnancy home and the calendar shows week labels. Nothing is deleted, and you can end pregnancy mode from Home or Settings.
 
 Home shows your bump as a dot figure that grows with the week. It's a visual guide, and tapping it opens a screen where you can look at other weeks. A short week-by-week guide starts at week 4, with a line for the baby, a line for you, and a tip when there is one. Arrows on that card move between weeks. The kick counter and contraction timer open from Home and keep your sessions on the phone. After a pregnancy ends, you pick how it ended, and Home shows an after-birth card for 12 weeks or a gentler loss card for 6.
+
+You can save a visit with a date, an optional time, a title and a note. The next one shows as a card on the pregnancy home. Add to calendar app hands it to the phone's calendar app, which sets the reminder. A checklist holds questions to ask, and you tick one off after you've asked it. Upcoming visits and questions you haven't asked yet are included in the Doctor's report.
 
 ### Partner sharing
 
 The person tracking picks "I track my cycle", and their partner picks "I'm supporting my partner". It works for any couple, and gender is never asked. The partner gets a read-only view of whatever the tracker chooses to share, such as cycle day, phase, next period, symptoms and pregnancy week, along with tips on how to help. Only the tracker picks what's shared, and either phone can unpair.
 
-Like Syncthing, the two phones pair once by swapping codes and checking a 6-digit safety number. After that, updates are end-to-end encrypted and sent directly between the two phones. They travel over local Wi-Fi or Bluetooth when you're nearby, or as an encrypted code you scan or send through any messenger when you're apart. Sync runs while Solene is open, on app open, after you save a day log, and when you tap Sync now.
+Like Syncthing, the two phones pair once by swapping codes and checking a 6-digit safety number. After that, updates are end-to-end encrypted and sent directly between the two phones. They travel over local Wi-Fi or Bluetooth when you're nearby, or as an encrypted code you scan or send through any messenger when you're apart. Sync runs while Solene is open, on app open, after you save a day log, and when you tap Sync now. It also catches up overnight while the phone is charging on unmetered Wi-Fi, with no notification. The switch for that is on the partner screen, labelled as home Wi-Fi, and it starts on.
 
 Partner Home shows the next two weeks from what the tracker shared, such as the next period, the fertile window or the pregnancy week. If none of that falls in those two weeks, the card stays hidden.
 
@@ -77,7 +80,7 @@ You can pick from five Material 3 styles (Tonal Spot, Expressive, Vibrant, Monoc
 
 - **Export:** Save all your data as CSV or JSON. A JSON backup can be locked with a passphrase of at least 6 characters (PBKDF2-HMAC-SHA256 and AES-256-GCM).
 - **Import and restore:** Bring days in from a drip, Clue or Flo export. Flo can be JSON or CSV. You can also restore a Solene JSON backup. A locked backup asks for the passphrase before anything is restored.
-- **Doctor's report:** Generates a PDF summary for appointments with your recent cycles and symptoms, plus pregnancies, kick sessions and contractions from that range.
+- **Doctor's report:** Generates a PDF summary for appointments with your recent cycles and symptoms, plus pregnancies, kick sessions and contractions from that range. It also lists upcoming pregnancy visits and questions you haven't asked yet.
 - **App lock:** Protect Solene with a PIN or fingerprint.
 - **Privacy switches:** Discreet notifications, hide app content, allow screenshots and a plain app icon.
 - **Units:** Pick °C or °F, and metric (cm, kg) or imperial (ft/in, lb). Temperatures, height and weight stay stored in Celsius, centimetres and kilograms, so CSV and JSON exports keep the same numbers.
