@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.R
 import com.solene.app.data.pregnancy.BellyDots
 import com.solene.app.data.pregnancy.BodyFrame
 import kotlin.math.roundToInt
@@ -51,6 +53,7 @@ fun BellyScreen(
         mutableFloatStateOf(currentWeek.coerceIn(BellyDots.MIN_WEEK, BellyDots.MAX_WEEK).toFloat())
     }
     val shownWeek = week.roundToInt()
+    val weekLabel = stringResource(R.string.pregnancy_week_number, shownWeek)
 
     Column(
         modifier = Modifier
@@ -69,7 +72,7 @@ fun BellyScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Week $shownWeek",
+                    text = weekLabel,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -81,7 +84,7 @@ fun BellyScreen(
                         .aspectRatio(1f),
                 )
                 Text(
-                    text = "A visual guide only. Every pregnancy shows differently.",
+                    text = stringResource(R.string.pregnancy_belly_guide),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -90,7 +93,7 @@ fun BellyScreen(
         }
 
         Text(
-            text = "Look at another week",
+            text = stringResource(R.string.pregnancy_look_another_week),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -100,11 +103,11 @@ fun BellyScreen(
             onValueChange = { week = it },
             valueRange = BellyDots.MIN_WEEK.toFloat()..BellyDots.MAX_WEEK.toFloat(),
             steps = BellyDots.MAX_WEEK - BellyDots.MIN_WEEK - 1,
-            modifier = Modifier.semantics { stateDescription = "Week $shownWeek" },
+            modifier = Modifier.semantics { stateDescription = weekLabel },
         )
 
         Text(
-            text = "Body frame",
+            text = stringResource(R.string.pregnancy_body_frame),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
@@ -143,7 +146,7 @@ fun BellyScreen(
             }
         }
         Text(
-            text = "Height and weight come from your profile on the You tab.",
+            text = stringResource(R.string.pregnancy_profile_measures),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

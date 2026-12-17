@@ -15,11 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import com.solene.app.R
 import com.solene.app.data.pregnancy.BellyDots
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.ui.components.animationsEnabled
@@ -73,6 +75,7 @@ fun BellyDotMatrix(
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
     val target = week.coerceIn(BellyDots.MIN_WEEK, BellyDots.MAX_WEEK).toFloat()
+    val description = stringResource(R.string.pregnancy_belly_illustration, target.roundToInt())
     val shownWeek by animateFloatAsState(target, tween(700, easing = FastOutSlowInEasing), label = "bellyWeek")
     val points = remember(shownWeek, params) { BellyDots.bellyPoints(shownWeek, params) }
     val normals = remember(points) { BellyDots.shellNormals(points) }
@@ -111,7 +114,7 @@ fun BellyDotMatrix(
 
     Canvas(
         modifier
-            .semantics { contentDescription = "Illustration of a pregnant torso at week ${target.roundToInt()}" }
+            .semantics { contentDescription = description }
             .pointerInput(Unit) {
                 val finishDrag = {
                     // Pick up the sway at the nearest matching point, and ease out whatever is left over.
