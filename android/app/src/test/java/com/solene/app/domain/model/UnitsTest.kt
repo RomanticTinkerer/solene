@@ -40,6 +40,14 @@ class UnitsTest {
 
         val shown = formatTemperatureNumber(36.5, TemperatureUnit.FAHRENHEIT)
         assertEquals(36.5, parseTemperatureInput(shown, TemperatureUnit.FAHRENHEIT).getOrThrow()!!, 0.0)
+        listOf(35.0, 36.5, 36.55, 36.67, 37.0, 42.0).forEach { stored ->
+            var current = stored
+            repeat(8) {
+                val text = formatTemperatureNumber(current, TemperatureUnit.FAHRENHEIT)
+                current = parseTemperatureInput(text, TemperatureUnit.FAHRENHEIT).getOrThrow()!!
+                assertEquals(stored, current, 0.0)
+            }
+        }
     }
 
     @Test
@@ -52,6 +60,27 @@ class UnitsTest {
         assertEquals(1 to 0, cmToFeetInches(30))
         assertTrue(cmToFeetInches(165).second in 0..11)
         assertTrue(cmToFeetInches(183).second in 0..11)
+        assertTrue(feetInchesToCm(200_000_000, 0) > 0)
+
+        val fiveSix = parseImperialHeight("5", "6").getOrThrow()!!
+        val (feet, inches) = cmToFeetInches(fiveSix)
+        assertEquals(5, feet)
+        assertEquals(6, inches)
+        assertEquals(fiveSix, parseImperialHeight(feet.toString(), inches.toString()).getOrThrow())
+        assertEquals(parseImperialHeight("6", "0").getOrThrow(), parseImperialHeight("5", "12").getOrThrow())
+        assertEquals(parseImperialHeight("5", "0").getOrThrow(), parseImperialHeight("5", "").getOrThrow())
+        assertEquals(parseImperialHeight("0", "6").getOrThrow(), parseImperialHeight("", "6").getOrThrow())
+        assertNull(parseImperialHeight("  ", "").getOrThrow())
+        assertNull(parseMetricHeight("").getOrThrow())
+        assertEquals(167, parseMetricHeight(" 167 ").getOrThrow())
+        assertTrue(parseImperialHeight("0", "0").isFailure)
+        assertTrue(parseImperialHeight("1000", "0").isFailure)
+        assertTrue(parseImperialHeight("-1", "0").isFailure)
+        assertTrue(parseImperialHeight("five", "6").isFailure)
+        assertTrue(parseMetricHeight("0").isFailure)
+        assertTrue(parseMetricHeight("301").isFailure)
+        assertTrue(parseMetricHeight("tall").exceptionOrNull()!!.message!!.contains("numbers"))
+        assertTrue(parseMetricHeight("0").exceptionOrNull()!!.message!!.contains("1 and 300"))
     }
 
     @Test
@@ -60,5 +89,15 @@ class UnitsTest {
         assertEquals("132.3 lb", formatWeight(60f, BodyUnit.IMPERIAL))
         assertTrue(abs(lbsToKg(kgToLbs(60f)) - 60f) < 0.05f)
         assertTrue(abs(kgToLbs(lbsToKg(132.3f)) - 132.3f) < 0.05f)
+
+        var pounds = parseWeightInput("150", BodyUnit.IMPERIAL).getOrThrow()!!
+        repeat(8) {
+            val text = formatWeightNumber(pounds, BodyUnit.IMPERIAL)
+            assertEquals("150.0", text)
+            pounds = parseWeightInput(text, BodyUnit.IMPERIAL).getOrThrow()!!
+        }
+        assertEquals(pounds, parseWeightInput(" 150,0 ", BodyUnit.IMPERIAL).getOrThrow()!!, 0.0f)
+        assertTrue(parseWeightInput("-3", BodyUnit.IMPERIAL).exceptionOrNull()!!.message!!.contains("0 or more"))
+        assertNull(parseWeightInput("  ", BodyUnit.METRIC).getOrThrow())
     }
 }

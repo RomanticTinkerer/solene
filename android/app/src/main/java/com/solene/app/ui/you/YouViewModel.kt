@@ -25,9 +25,10 @@ import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.cmToFeetInches
-import com.solene.app.domain.model.feetInchesToCm
-import com.solene.app.domain.model.kgToLbs
-import com.solene.app.domain.model.lbsToKg
+import com.solene.app.domain.model.formatWeightNumber
+import com.solene.app.domain.model.parseImperialHeight
+import com.solene.app.domain.model.parseMetricHeight
+import com.solene.app.domain.model.parseWeightInput
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,7 +45,6 @@ import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import javax.inject.Inject
 
 data class YouUiState(
@@ -92,13 +92,38 @@ class YouViewModel @Inject constructor(
     private var pendingMenstruationImport = false
     private var personalInfoDirty = false
     private var cyclePrefsDirty = false
+    private var heightEdited = false
+    private var weightEdited = false
+    private var storedHeightCm: Int? = null
+    private var storedWeightKg: Float? = null
+    /** Kilograms from the text the user typed, so a unit change doesn't round-trip through one decimal. */
+    private var pendingWeightKg: Float? = null
 
     init {
         viewModelScope.launch {
             // Keep editable form fields intact while dirty so DataStore writes don't wipe unsaved input.
             userPrefs.userProfile.collect { profile ->
-                _uiState.update { state ->
-                    if (state.bodyUnit != profile.bodyUnit) personalInfoDirty = false
+                _uiState.update { incoming ->
+                    storedHeightCm = profile.heightCm
+                    storedWeightKg = profile.weightKg
+                    var state = incoming
+                    if (incoming.bodyUnit != profile.bodyUnit && personalInfoDirty) {
+                        val result = toBodyDraft(incoming).withBodyUnit(profile.bodyUnit)
+                        rememberBodyDraft(result.draft)
+                        state = incoming.copy(
+                            bodyUnit = result.draft.unit,
+                            heightCm = result.draft.heightCmText,
+                            heightFeet = result.draft.feetText,
+                            heightInches = result.draft.inchesText,
+                            weightKg = result.draft.weightText,
+                            snackbarMessage = result.error ?: incoming.snackbarMessage,
+                        )
+                    } else if (incoming.bodyUnit != profile.bodyUnit) {
+                        personalInfoDirty = false
+                        heightEdited = false
+                        weightEdited = false
+                        pendingWeightKg = null
+                    }
                     val keepPersonal = personalInfoDirty
                     val heightParts = profile.heightCm?.let { cmToFeetInches(it) }
                     state.copy(
@@ -116,10 +141,8 @@ class YouViewModel @Inject constructor(
                         },
                         weightKg = if (keepPersonal) {
                             state.weightKg
-                        } else if (profile.bodyUnit == BodyUnit.IMPERIAL) {
-                            profile.weightKg?.let { String.format(Locale.US, "%.1f", kgToLbs(it)) }.orEmpty()
                         } else {
-                            profile.weightKg?.let { String.format(Locale.ROOT, "%.1f", it) }.orEmpty()
+                            profile.weightKg?.let { formatWeightNumber(it, profile.bodyUnit) }.orEmpty()
                         },
                         birthDate = if (keepPersonal) state.birthDate else profile.birthDate,
                         averageCycleLength = if (cyclePrefsDirty) {
@@ -352,21 +375,26 @@ class YouViewModel @Inject constructor(
     fun getBasalTemperaturePermission() = setOf(HealthConnectRepository.BASAL_TEMPERATURE_PERMISSION)
 
     fun updateHeight(value: String) {
+        heightEdited = true
         personalInfoDirty = true
         _uiState.value = _uiState.value.copy(heightCm = value)
     }
 
     fun updateHeightFeet(value: String) {
+        heightEdited = true
         personalInfoDirty = true
         _uiState.value = _uiState.value.copy(heightFeet = value)
     }
 
     fun updateHeightInches(value: String) {
+        heightEdited = true
         personalInfoDirty = true
         _uiState.value = _uiState.value.copy(heightInches = value)
     }
 
     fun updateWeight(value: String) {
+        weightEdited = true
+        pendingWeightKg = null
         personalInfoDirty = true
         _uiState.value = _uiState.value.copy(weightKg = value)
     }
@@ -404,43 +432,14 @@ class YouViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(snackbarMessage = "Birth date cannot be in the future")
                 return@launch
             }
-            val heightCm = when (state.bodyUnit) {
-                BodyUnit.METRIC -> {
-                    val heightText = state.heightCm.trim()
-                    val height = heightText.toIntOrNull()
-                    if (height == null && heightText.isNotEmpty()) {
-                        _uiState.value = _uiState.value.copy(snackbarMessage = "Enter height and weight as numbers")
-                        return@launch
-                    }
-                    height
-                }
-                BodyUnit.IMPERIAL -> {
-                    val feetText = state.heightFeet.trim()
-                    val inchesText = state.heightInches.trim()
-                    if (feetText.isEmpty() && inchesText.isEmpty()) {
-                        null
-                    } else {
-                        val feet = feetText.toIntOrNull()
-                        val inches = if (inchesText.isEmpty()) 0 else inchesText.toIntOrNull()
-                        if (feet == null || inches == null) {
-                            _uiState.value = _uiState.value.copy(snackbarMessage = "Enter height and weight as numbers")
-                            return@launch
-                        }
-                        feetInchesToCm(feet, inches)
-                    }
-                }
-            }
-            val weightText = state.weightKg.trim().replace(',', '.')
-            val weight = weightText.toFloatOrNull()
-            if (weight == null && weightText.isNotEmpty()) {
-                _uiState.value = _uiState.value.copy(snackbarMessage = "Enter height and weight as numbers")
+            val (heightCm, weightKg) = toBodyDraft(state).toStoredMeasures().getOrElse { error ->
+                _uiState.value = _uiState.value.copy(snackbarMessage = error.message)
                 return@launch
             }
-            val weightKg = when (state.bodyUnit) {
-                BodyUnit.METRIC -> weight
-                BodyUnit.IMPERIAL -> weight?.let { lbsToKg(it) }
-            }
             personalInfoDirty = false
+            heightEdited = false
+            weightEdited = false
+            pendingWeightKg = null
             userPrefs.updatePersonalInfo(
                 heightCm = heightCm,
                 weightKg = weightKg,
@@ -475,5 +474,128 @@ class YouViewModel @Inject constructor(
 
     fun clearSnackbar() {
         _uiState.value = _uiState.value.copy(snackbarMessage = null)
+    }
+
+    private fun toBodyDraft(state: YouUiState) = BodyMeasureDraft(
+        unit = state.bodyUnit,
+        heightCmText = state.heightCm,
+        feetText = state.heightFeet,
+        inchesText = state.heightInches,
+        weightText = state.weightKg,
+        heightEdited = heightEdited,
+        weightEdited = weightEdited,
+        storedHeightCm = storedHeightCm,
+        storedWeightKg = storedWeightKg,
+        pendingWeightKg = pendingWeightKg,
+    )
+
+    private fun rememberBodyDraft(draft: BodyMeasureDraft) {
+        heightEdited = draft.heightEdited
+        weightEdited = draft.weightEdited
+        pendingWeightKg = draft.pendingWeightKg
+        personalInfoDirty = draft.heightEdited || draft.weightEdited
+    }
+}
+
+/** Height and weight fields, plus the last saved values, so a unit change can convert without drifting. */
+internal data class BodyMeasureDraft(
+    val unit: BodyUnit,
+    val heightCmText: String = "",
+    val feetText: String = "",
+    val inchesText: String = "",
+    val weightText: String = "",
+    val heightEdited: Boolean = false,
+    val weightEdited: Boolean = false,
+    val storedHeightCm: Int? = null,
+    val storedWeightKg: Float? = null,
+    val pendingWeightKg: Float? = null,
+)
+
+internal data class BodyMeasureUpdate(
+    val draft: BodyMeasureDraft,
+    val error: String? = null,
+)
+
+internal fun BodyMeasureDraft.withBodyUnit(newUnit: BodyUnit): BodyMeasureUpdate {
+    if (newUnit == unit) return BodyMeasureUpdate(this)
+    var heightDirty = heightEdited
+    var weightDirty = weightEdited
+    var weightKg = pendingWeightKg
+    var error: String? = null
+    val heightCm = if (!heightDirty) {
+        storedHeightCm
+    } else {
+        val parsed = when (unit) {
+            BodyUnit.METRIC -> parseMetricHeight(heightCmText)
+            BodyUnit.IMPERIAL -> parseImperialHeight(feetText, inchesText)
+        }
+        parsed.fold(
+            onSuccess = { it },
+            onFailure = {
+                error = it.message
+                heightDirty = false
+                storedHeightCm
+            },
+        )
+    }
+    if (weightDirty && weightKg == null) {
+        parseWeightInput(weightText, unit).fold(
+            onSuccess = { weightKg = it },
+            onFailure = {
+                if (error == null) error = it.message
+                weightDirty = false
+                weightKg = null
+            },
+        )
+    }
+    val shownWeight = if (weightDirty) {
+        weightKg?.let { formatWeightNumber(it, newUnit) }.orEmpty()
+    } else {
+        storedWeightKg?.let { formatWeightNumber(it, newUnit) }.orEmpty()
+    }
+    val (cmText, feet, inches) = heightFields(heightCm, newUnit)
+    return BodyMeasureUpdate(
+        draft = copy(
+            unit = newUnit,
+            heightCmText = cmText,
+            feetText = feet,
+            inchesText = inches,
+            weightText = shownWeight,
+            heightEdited = heightDirty,
+            weightEdited = weightDirty,
+            pendingWeightKg = if (weightDirty) weightKg else null,
+        ),
+        error = error,
+    )
+}
+
+internal fun BodyMeasureDraft.toStoredMeasures(): Result<Pair<Int?, Float?>> {
+    val height = if (!heightEdited) {
+        Result.success(storedHeightCm)
+    } else {
+        when (unit) {
+            BodyUnit.METRIC -> parseMetricHeight(heightCmText)
+            BodyUnit.IMPERIAL -> parseImperialHeight(feetText, inchesText)
+        }
+    }
+    val weight = when {
+        !weightEdited -> Result.success(storedWeightKg)
+        pendingWeightKg != null -> Result.success(pendingWeightKg)
+        else -> parseWeightInput(weightText, unit)
+    }
+    return height.fold(
+        onSuccess = { cm -> weight.map { kg -> cm to kg } },
+        onFailure = { Result.failure(it) },
+    )
+}
+
+private fun heightFields(cm: Int?, unit: BodyUnit): Triple<String, String, String> {
+    if (cm == null) return Triple("", "", "")
+    return when (unit) {
+        BodyUnit.METRIC -> Triple(cm.toString(), "", "")
+        BodyUnit.IMPERIAL -> {
+            val (feet, inches) = cmToFeetInches(cm)
+            Triple("", feet.toString(), inches.toString())
+        }
     }
 }

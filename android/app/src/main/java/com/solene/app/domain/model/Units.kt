@@ -55,18 +55,71 @@ fun parseTemperatureInput(text: String, unit: TemperatureUnit): Result<Double?> 
     return Result.success((celsius * 100.0).roundToInt() / 100.0)
 }
 
+private const val MIN_HEIGHT_CM = 1
+private const val MAX_HEIGHT_CM = 300
+private const val HEIGHT_RANGE_MESSAGE = "Enter a height between 1 and 300 cm"
+private const val NUMBER_MESSAGE = "Enter height and weight as numbers"
+
 /** Nearest inch, then split so the inch part is 0..11. */
 fun cmToFeetInches(cm: Int): Pair<Int, Int> {
     val totalInches = (cm / 2.54).roundToInt()
     return totalInches / 12 to totalInches.mod(12)
 }
 
-fun feetInchesToCm(feet: Int, inches: Int): Int =
-    ((feet * 12 + inches) * 2.54).roundToInt()
+/** Whole inches to centimetres. Values that don't fit in an Int clamp instead of wrapping negative. */
+fun feetInchesToCm(feet: Int, inches: Int): Int {
+    val cm = (feet.toLong() * 12L + inches.toLong()).toDouble() * 2.54
+    if (!cm.isFinite() || cm <= Int.MIN_VALUE.toDouble() || cm >= Int.MAX_VALUE.toDouble()) {
+        return if (cm < 0) Int.MIN_VALUE else Int.MAX_VALUE
+    }
+    return cm.roundToInt()
+}
+
+/**
+ * Blank is a missing height. A blank feet or inches field counts as 0.
+ * 12 inches rolls into the next foot. 0 and anything over 300 cm are rejected.
+ */
+fun parseMetricHeight(text: String): Result<Int?> = parseHeightCm(text)
+
+fun parseImperialHeight(feetText: String, inchesText: String): Result<Int?> {
+    val feetRaw = feetText.trim()
+    val inchesRaw = inchesText.trim()
+    if (feetRaw.isEmpty() && inchesRaw.isEmpty()) return Result.success(null)
+    val feet = if (feetRaw.isEmpty()) 0 else feetRaw.toIntOrNull()
+    val inches = if (inchesRaw.isEmpty()) 0 else inchesRaw.toIntOrNull()
+    if (feet == null || inches == null) return Result.failure(IllegalArgumentException(NUMBER_MESSAGE))
+    if (feet < 0 || inches < 0) return Result.failure(IllegalArgumentException(HEIGHT_RANGE_MESSAGE))
+    return parseHeightCm(feetInchesToCm(feet, inches))
+}
+
+private fun parseHeightCm(text: String): Result<Int?> {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return Result.success(null)
+    val cm = trimmed.toIntOrNull() ?: return Result.failure(IllegalArgumentException(NUMBER_MESSAGE))
+    return parseHeightCm(cm)
+}
+
+private fun parseHeightCm(cm: Int): Result<Int?> =
+    if (cm in MIN_HEIGHT_CM..MAX_HEIGHT_CM) Result.success(cm)
+    else Result.failure(IllegalArgumentException(HEIGHT_RANGE_MESSAGE))
 
 fun kgToLbs(kg: Float): Float = (kg * LBS_PER_KG).toFloat()
 
 fun lbsToKg(lbs: Float): Float = (lbs / LBS_PER_KG).toFloat()
+
+/** Blank is a missing weight. Comes back as kilograms. */
+fun parseWeightInput(text: String, unit: BodyUnit): Result<Float?> {
+    val trimmed = text.trim().replace(',', '.')
+    if (trimmed.isEmpty()) return Result.success(null)
+    val value = trimmed.toFloatOrNull()
+    if (value == null || !value.isFinite()) return Result.failure(IllegalArgumentException(NUMBER_MESSAGE))
+    if (value < 0f) return Result.failure(IllegalArgumentException("Enter a weight of 0 or more"))
+    val kg = when (unit) {
+        BodyUnit.METRIC -> value
+        BodyUnit.IMPERIAL -> lbsToKg(value)
+    }
+    return Result.success(kg)
+}
 
 fun formatHeight(cm: Int, unit: BodyUnit): String = when (unit) {
     BodyUnit.METRIC -> "$cm cm"
@@ -76,7 +129,15 @@ fun formatHeight(cm: Int, unit: BodyUnit): String = when (unit) {
     }
 }
 
-fun formatWeight(kg: Float, unit: BodyUnit): String = when (unit) {
-    BodyUnit.METRIC -> String.format(Locale.US, "%.1f kg", kg)
-    BodyUnit.IMPERIAL -> String.format(Locale.US, "%.1f lb", kgToLbs(kg))
+fun formatWeightNumber(kg: Float, unit: BodyUnit): String = when (unit) {
+    BodyUnit.METRIC -> String.format(Locale.US, "%.1f", kg)
+    BodyUnit.IMPERIAL -> String.format(Locale.US, "%.1f", kgToLbs(kg))
+}
+
+fun formatWeight(kg: Float, unit: BodyUnit): String {
+    val suffix = when (unit) {
+        BodyUnit.METRIC -> "kg"
+        BodyUnit.IMPERIAL -> "lb"
+    }
+    return "${formatWeightNumber(kg, unit)} $suffix"
 }
