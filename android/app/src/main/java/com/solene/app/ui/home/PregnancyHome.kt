@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChildCare
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.Event
@@ -155,15 +156,24 @@ private fun daysToGoText(days: Int) = when {
     else -> "${-days} days past your due date"
 }
 
-/** Kick counter, contraction timer and the bump view as one connected group. */
+/** Kick counter, contraction timer, appointments and the bump view as one connected group. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PregnancyTools(
     onOpenKickCounter: () -> Unit,
     onOpenContractions: () -> Unit,
     onOpenBelly: () -> Unit,
+    onOpenAppointments: () -> Unit,
 ) {
     SettingsSection(title = "Tools", tone = Tone.Cycle, modifier = Modifier.fillMaxWidth()) {
+        SettingsRow(
+            icon = Icons.Outlined.CalendarMonth,
+            title = "Appointments",
+            subtitle = "Visits, notes and questions to ask",
+            badgeShape = MaterialShapes.Cookie4Sided,
+            onClick = onOpenAppointments,
+            trailing = { RowChevron() },
+        )
         SettingsRow(
             icon = Icons.Outlined.ChildCare,
             title = "Kick counter",

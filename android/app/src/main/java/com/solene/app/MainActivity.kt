@@ -213,6 +213,7 @@ private val TRACKER_ONLY_ROUTES = setOf(
     SoleneRoutes.CONTRACTIONS,
     SoleneRoutes.KICK_COUNTER,
     SoleneRoutes.BELLY,
+    SoleneRoutes.APPOINTMENTS,
     SoleneRoutes.PREGNANCY_START,
 )
 
@@ -263,6 +264,7 @@ private fun SoleneApp(
         currentRoute == SoleneRoutes.CONTRACTIONS ||
         currentRoute == SoleneRoutes.KICK_COUNTER ||
         currentRoute == SoleneRoutes.BELLY ||
+        currentRoute == SoleneRoutes.APPOINTMENTS ||
         currentRoute == SoleneRoutes.PREGNANCY_START ||
         currentRoute == SoleneRoutes.APPEARANCE ||
         currentRoute == SoleneRoutes.PARTNER
@@ -281,6 +283,7 @@ private fun SoleneApp(
         SoleneRoutes.CONTRACTIONS -> "Contraction timer"
         SoleneRoutes.KICK_COUNTER -> "Kick counter"
         SoleneRoutes.BELLY -> "Your bump"
+        SoleneRoutes.APPOINTMENTS -> "Appointments"
         SoleneRoutes.PREGNANCY_START -> "Pregnancy mode"
         SoleneRoutes.APPEARANCE -> "Appearance"
         SoleneRoutes.PARTNER -> "Partner"

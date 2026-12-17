@@ -18,6 +18,7 @@ import com.solene.app.ui.log.DayLogScreen
 import com.solene.app.ui.onboarding.OnboardingScreen
 import com.solene.app.ui.partner.PartnerHomeScreen
 import com.solene.app.ui.partner.PartnerScreen
+import com.solene.app.ui.pregnancy.AppointmentsScreen
 import com.solene.app.ui.pregnancy.BellyScreen
 import com.solene.app.ui.pregnancy.ContractionTimerScreen
 import com.solene.app.ui.pregnancy.KickCounterScreen
@@ -46,6 +47,7 @@ object SoleneRoutes {
     const val CONTRACTIONS = "contractions"
     const val KICK_COUNTER = "kick_counter"
     const val BELLY = "belly"
+    const val APPOINTMENTS = "appointments"
     const val PREGNANCY_START = "pregnancy_start"
     const val APPEARANCE = "appearance"
     const val PARTNER_FOCUS_ARG = "focusPairing"
@@ -91,6 +93,7 @@ fun SoleneNavGraph(
                     onOpenKickCounter = { navController.navigate(SoleneRoutes.KICK_COUNTER) },
                     onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
                     onOpenBelly = { navController.navigate(SoleneRoutes.BELLY) },
+                    onOpenAppointments = { navController.navigate(SoleneRoutes.APPOINTMENTS) },
                     onStartPregnancy = { navController.navigate(SoleneRoutes.PREGNANCY_START) },
                     sharedWith = partner.partnerLabel.takeIf { partner.paired },
                     onOpenPartner = { openPartner(false) },
@@ -148,6 +151,10 @@ fun SoleneNavGraph(
 
         composable(SoleneRoutes.BELLY) {
             BellyScreen()
+        }
+
+        composable(SoleneRoutes.APPOINTMENTS) {
+            AppointmentsScreen()
         }
 
         composable(SoleneRoutes.PREGNANCY_START) {

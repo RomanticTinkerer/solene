@@ -41,6 +41,7 @@ import com.solene.app.ui.theme.shapeColors
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneWavyLoader
+import com.solene.app.ui.pregnancy.NextAppointmentCard
 import com.solene.app.ui.settings.EndPregnancyDialog
 import java.time.LocalDate
 
@@ -60,6 +61,7 @@ fun HomeScreen(
     onOpenKickCounter: () -> Unit = {},
     onOpenContractions: () -> Unit = {},
     onOpenBelly: () -> Unit = {},
+    onOpenAppointments: () -> Unit = {},
     onStartPregnancy: () -> Unit = {},
     /** The partner's name while paired, for the "Shared with" row. */
     sharedWith: String? = null,
@@ -156,7 +158,8 @@ fun HomeScreen(
                 PregnancyWeekCard(week)
                 Spacer(modifier = Modifier.height(28.dp))
             }
-            PregnancyTools(onOpenKickCounter, onOpenContractions, onOpenBelly)
+            NextAppointmentCard(onOpen = onOpenAppointments)
+            PregnancyTools(onOpenKickCounter, onOpenContractions, onOpenBelly, onOpenAppointments)
         } else {
             // ── Hero: Wavy Circular Progress Ring ──
             if (uiState.cycleLength > 0 && uiState.cycleDayNumber > 0) {
