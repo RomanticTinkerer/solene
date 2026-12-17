@@ -3,13 +3,16 @@ package com.solene.app.data.partner
 import android.Manifest
 import android.content.Context
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
+import com.solene.app.data.datastore.pregnancyPreviewSnapshotFile
 import com.solene.app.data.partner.transport.BluetoothPartnerTransport
 import com.solene.app.data.partner.transport.WifiPartnerTransport
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.schedulePartnerPeriodHeadsUp
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -31,12 +34,12 @@ import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class SyncResult { WIFI, BLUETOOTH, REJECTED, UNREACHABLE, NOTHING_TO_SEND, NOT_PAIRED }
+enum class SyncResult { WIFI, BLUETOOTH, REJECTED, UNREACHABLE, NOTHING_TO_SEND, NOT_PAIRED, PREVIEW }
 
 /**
- * Moves sealed snapshots between paired phones while Solene is in the foreground.
- * The partner's phone listens on Wi-Fi and Bluetooth; the tracker's phone pushes
- * when the app opens, when what the partner would see changes, and on Sync now.
+ * Moves sealed snapshots between paired phones.
+ * While the app is open the partner listens and the tracker pushes, on Wi-Fi then Bluetooth.
+ * [catchUp] does the Wi-Fi half for a few minutes while the phone is charging.
  */
 @Singleton
 class PartnerSync @Inject constructor(
@@ -89,6 +92,11 @@ class PartnerSync @Inject constructor(
         val settings = store.settings.first()
         val peer = settings.peerPublicKey
         if (peer == null || settings.role != PartnerRole.TRACKER) return SyncResult.NOT_PAIRED
+        // Preview swaps in a fake pregnancy. Never seal that.
+        if (pregnancyPreviewSnapshotFile(context).isFile) {
+            PartnerSyncLog.event(null, "Not sending: pregnancy preview is on")
+            return SyncResult.PREVIEW
+        }
         cycleRepository.updates.first()
         val snapshot = runCatching {
             PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared)
@@ -113,6 +121,89 @@ class PartnerSync @Inject constructor(
         return SyncResult.UNREACHABLE
     }
 
+    /**
+     * Wi-Fi only, for a few minutes. The partner advertises. The tracker also sends.
+     * The app PIN does not lock the keystore or DataStore, so this still runs while locked.
+     * If a read fails, this run is skipped.
+     */
+    suspend fun catchUp(budgetMs: Long = PartnerOvernight.BUDGET_MS) {
+        if (budgetMs <= 0L) return
+        val settings = readable { store.settings.first() }
+        if (settings == null) {
+            PartnerSyncLog.event(null, "Overnight sync skipped: partner data isn't readable")
+            return
+        }
+        if (!settings.paired) {
+            PartnerSyncLog.event(null, "Overnight sync skipped: not paired")
+            return
+        }
+        if (!settings.overnight) {
+            PartnerSyncLog.event(null, "Overnight sync skipped: the charging switch is off")
+            return
+        }
+        when (readable { store.previewActive.first() }) {
+            null -> {
+                PartnerSyncLog.event(null, "Overnight sync skipped: partner data isn't readable")
+                return
+            }
+            true -> {
+                PartnerSyncLog.event(null, "Overnight sync skipped: partner preview is on")
+                return
+            }
+            false -> Unit
+        }
+        if (readable { store.sharedKey() } == null) {
+            PartnerSyncLog.event(null, "Overnight sync skipped: partner key isn't readable")
+            return
+        }
+        if (settings.role == PartnerRole.TRACKER && readable { cycleRepository.updates.first() } == null) {
+            PartnerSyncLog.event(null, "Overnight sync skipped: cycle data isn't readable")
+            return
+        }
+        val deadline = System.nanoTime() + budgetMs * 1_000_000L
+        if (running?.isActive == true) {
+            PartnerSyncLog.event(null, "Overnight sync: app is open, using the live sync")
+            if (settings.role == PartnerRole.TRACKER) pushWifiUntil(deadline)
+            return
+        }
+        PartnerSyncLog.event(null, "Overnight sync started")
+        try {
+            coroutineScope {
+                val listenJob = launch { listen(wifiOnly = true) }
+                try {
+                    val portDeadline = System.nanoTime() + 2_000_000_000L
+                    while (wifi.listenPort < 0 && System.nanoTime() < portDeadline && isActive) delay(50)
+                    if (settings.role == PartnerRole.TRACKER) pushWifiUntil(deadline)
+                    val left = (deadline - System.nanoTime()) / 1_000_000L
+                    if (left > 0L) delay(left)
+                } finally {
+                    listenJob.cancel()
+                }
+            }
+        } finally {
+            PartnerSyncLog.event(null, "Overnight sync stopped")
+        }
+    }
+
+    /** Retries a Wi-Fi push until it settles or [deadlineNanos]. Bluetooth is left out. */
+    private suspend fun pushWifiUntil(deadlineNanos: Long) {
+        while (currentCoroutineContext().isActive && System.nanoTime() < deadlineNanos) {
+            val retry = when (push(PartnerTransport.WIFI)) {
+                SyncResult.WIFI,
+                SyncResult.REJECTED,
+                SyncResult.NOTHING_TO_SEND,
+                SyncResult.NOT_PAIRED,
+                SyncResult.PREVIEW,
+                -> false
+                SyncResult.BLUETOOTH, SyncResult.UNREACHABLE -> true
+            }
+            if (!retry) return
+            val left = (deadlineNanos - System.nanoTime()) / 1_000_000L
+            if (left <= 0L) return
+            delay(left.coerceAtMost(5_000L))
+        }
+    }
+
     /** Pushes once now, then again whenever the snapshot (ignoring its time stamp) changes. */
     private suspend fun pushOnChanges(shared: Set<ShareField>) {
         cycleRepository.updates
@@ -121,7 +212,7 @@ class PartnerSync @Inject constructor(
             .collectLatest { if (it != null) push() }
     }
 
-    private suspend fun listen() {
+    private suspend fun listen(wifiOnly: Boolean = false) {
         val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return
         val onReceive: suspend (ByteArray) -> Boolean = {
             val opened = store.receive(String(it, Charsets.UTF_8))
@@ -132,7 +223,7 @@ class PartnerSync @Inject constructor(
             val window = PartnerCrypto.timeWindow()
             val open = listOfNotNull(
                 runCatching { wifi.listen(sharedKey, window, onReceive) }.getOrNull(),
-                runCatching { bluetooth.listen(sharedKey, window, onReceive) }.getOrNull(),
+                if (wifiOnly) null else runCatching { bluetooth.listen(sharedKey, window, onReceive) }.getOrNull(),
             )
             try {
                 val nextBoundaryMs = (window + 1) * 3_600_000L
@@ -165,5 +256,13 @@ class PartnerSync @Inject constructor(
             val (name, period, on) = target ?: return@collect
             runCatching { schedulePartnerPeriodHeadsUp(context, name, period, on) }
         }
+    }
+
+    private suspend fun <T> readable(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 }

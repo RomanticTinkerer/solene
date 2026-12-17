@@ -49,6 +49,8 @@ data class PartnerSettings(
     val peerPublicKey: String? = null,
     /** True once this phone has asked for Bluetooth for partner sync, whatever the answer. */
     val bluetoothAsked: Boolean = false,
+    /** Background Wi-Fi sync while charging. On until turned off, including right after pairing. */
+    val overnight: Boolean = true,
 ) {
     val paired: Boolean get() = peerPublicKey != null
     val partnerLabel: String get() = partnerName?.takeIf { it.isNotBlank() } ?: "your partner"
@@ -72,6 +74,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
             partnerName = prefs[PARTNER_NAME],
             peerPublicKey = prefs[PEER_KEY],
             bluetoothAsked = prefs[BLUETOOTH_ASKED] ?: false,
+            overnight = prefs[OVERNIGHT] ?: true,
         )
     }
 
@@ -93,6 +96,10 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun markBluetoothAsked() {
         dataStore.edit { it[BLUETOOTH_ASKED] = true }
+    }
+
+    suspend fun setOvernight(on: Boolean) {
+        dataStore.edit { it[OVERNIGHT] = on }
     }
 
     suspend fun setMyName(name: String) {
@@ -158,6 +165,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
                 prefs.remove(PEER_KEY)
                 prefs.remove(LAST_SNAPSHOT)
                 prefs.remove(BLUETOOTH_ASKED)
+                prefs.remove(OVERNIGHT)
                 prefs.remove(PARTNER_HEADS_UP_NAME)
                 prefs.remove(PARTNER_HEADS_UP_DATE)
                 ShareField.entries.forEach { prefs.remove(booleanPreferencesKey(it.key)) }
@@ -267,6 +275,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
         val PEER_KEY = stringPreferencesKey("partner_peer_public_key")
         val LAST_SNAPSHOT = stringPreferencesKey("partner_last_snapshot")
         val BLUETOOTH_ASKED = booleanPreferencesKey("partner_bluetooth_asked")
+        val OVERNIGHT = booleanPreferencesKey("partner_overnight_sync")
         val DEV_PREVIEW_ACTIVE = booleanPreferencesKey("partner_dev_preview_active")
         val DEV_SAVED_ROLE = stringPreferencesKey("partner_dev_saved_role")
         val DEV_SAVED_PARTNER_NAME = stringPreferencesKey("partner_dev_saved_partner_name")

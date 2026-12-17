@@ -241,6 +241,7 @@ private fun pushResultText(result: SyncResult): String = when (result) {
     SyncResult.UNREACHABLE -> "Couldn't reach your partner. Check the log below."
     SyncResult.NOTHING_TO_SEND -> "Nothing to send yet"
     SyncResult.NOT_PAIRED -> "Not paired"
+    SyncResult.PREVIEW -> "Not sent: pregnancy preview is on"
 }
 
 @Composable

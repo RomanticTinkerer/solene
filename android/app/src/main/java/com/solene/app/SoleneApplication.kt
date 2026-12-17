@@ -2,6 +2,7 @@ package com.solene.app
 
 import android.app.Application
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.partner.PartnerOvernight
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderScheduler
@@ -55,6 +56,15 @@ class SoleneApplication : Application() {
                 // A widget failure must not stop later updates.
                 runCatching { CycleWidgetProvider.requestUpdate(this@SoleneApplication) }
             }
+        }
+        // Pair, unpair, wipe and the overnight switch all show up on this flow.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            partnerStore.settings
+                .map { Triple(it.paired, it.overnight, it.role) }
+                .distinctUntilChanged()
+                .collect { (paired, overnight, role) ->
+                    runCatching { PartnerOvernight.apply(this@SoleneApplication, paired, overnight, role) }
+                }
         }
     }
 }

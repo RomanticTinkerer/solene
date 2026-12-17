@@ -36,8 +36,10 @@ import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.Collections
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.SecretKey
@@ -51,6 +53,11 @@ import kotlin.coroutines.resume
  */
 class WifiPartnerTransport(context: Context) {
     private val appContext = context.applicationContext
+
+    /** Port of the live listener, or -1. A push skips this port so the phone does not send to itself. */
+    @Volatile
+    internal var listenPort: Int = -1
+        private set
 
     /**
      * Returns runtime permissions still needed by this transport.
@@ -79,7 +86,7 @@ class WifiPartnerTransport(context: Context) {
             val deadlineNanos = System.nanoTime() + timeoutMs * 1_000_000L
             withTimeoutOrNull(timeoutMs) {
                 try {
-                    val peer = resolveWithMulticastLock(nsdManager, targetNames)
+                    val peer = resolveWithMulticastLock(nsdManager, targetNames, listenPort)
                         ?: return@withTimeoutOrNull PushOutcome.FAILED
                     PartnerSyncLog.event(PartnerTransport.WIFI, "Discovered peer on port ${peer.port}")
 
@@ -120,6 +127,8 @@ class WifiPartnerTransport(context: Context) {
         } catch (_: IOException) {
             return Closeable {}
         }
+        val boundPort = serverSocket.localPort
+        listenPort = boundPort
 
         val nsdManager = appContext.getSystemService(NsdManager::class.java)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -223,6 +232,7 @@ class WifiPartnerTransport(context: Context) {
 
         return Closeable {
             if (!closed.compareAndSet(false, true)) return@Closeable
+            if (listenPort == boundPort) listenPort = -1
             val unregisterNow = synchronized(regLock) {
                 if (regState == RegState.REGISTERED) {
                     regState = RegState.DONE
@@ -242,7 +252,8 @@ class WifiPartnerTransport(context: Context) {
 
     private suspend fun resolveWithMulticastLock(
         nsdManager: NsdManager,
-        targetServiceNames: List<String>
+        targetServiceNames: List<String>,
+        avoidPort: Int = -1,
     ): ResolvedPeer? {
         val lock = appContext.getSystemService(WifiManager::class.java)
             ?.createMulticastLock("solene-partner-nsd")
@@ -250,12 +261,90 @@ class WifiPartnerTransport(context: Context) {
 
         runCatching { lock?.acquire() }
         return try {
-            val found = discoverService(nsdManager, targetServiceNames) ?: return null
-            resolveServiceInfo(nsdManager, found)
+            if (avoidPort < 0) {
+                val found = discoverService(nsdManager, targetServiceNames) ?: return null
+                resolveServiceInfo(nsdManager, found)
+            } else {
+                discoverForeign(nsdManager, targetServiceNames, avoidPort)
+            }
         } finally {
             runCatching {
                 if (lock?.isHeld == true) lock.release()
             }
+        }
+    }
+
+    /**
+     * Keeps browsing until a match is some other phone. Our own advertisement uses the same
+     * service name, and the first hit is often this phone.
+     */
+    private suspend fun discoverForeign(
+        nsdManager: NsdManager,
+        targetServiceNames: List<String>,
+        avoidPort: Int,
+    ): ResolvedPeer? {
+        val localHosts = localHosts()
+        val stateLock = Any()
+        var discoveryStarted = false
+        var stopRequested = false
+        var listenerRef: NsdManager.DiscoveryListener? = null
+        val resolveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        fun stopDiscovery() {
+            val canStopNow = synchronized(stateLock) {
+                stopRequested = true
+                discoveryStarted
+            }
+            if (canStopNow) {
+                listenerRef?.let { runCatching { nsdManager.stopServiceDiscovery(it) } }
+            }
+        }
+
+        return try {
+            suspendCancellableCoroutine { cont ->
+                cont.invokeOnCancellation { resolveScope.cancel() }
+                val listener = object : NsdManager.DiscoveryListener {
+                    override fun onDiscoveryStarted(serviceType: String) {
+                        val stopNow = synchronized(stateLock) {
+                            discoveryStarted = true
+                            stopRequested
+                        }
+                        if (stopNow) runCatching { nsdManager.stopServiceDiscovery(this) }
+                    }
+
+                    override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                        if (targetServiceNames.none { it.equals(serviceInfo.serviceName, ignoreCase = true) }) return
+                        resolveScope.launch {
+                            val peer = try {
+                                resolveServiceInfo(nsdManager, serviceInfo)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                null
+                            } ?: return@launch
+                            if (isOwnEndpoint(peer.port, peer.addresses, avoidPort, localHosts)) return@launch
+                            if (cont.isActive) runCatching { cont.resume(peer) }
+                        }
+                    }
+
+                    override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                        if (cont.isActive) runCatching { cont.resume(null) }
+                    }
+
+                    override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                    override fun onDiscoveryStopped(serviceType: String) = Unit
+                    override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+                }
+                listenerRef = listener
+                try {
+                    nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener)
+                } catch (_: Exception) {
+                    if (cont.isActive) runCatching { cont.resume(null) }
+                }
+            }
+        } finally {
+            resolveScope.cancel()
+            stopDiscovery()
         }
     }
 
@@ -434,6 +523,25 @@ internal fun serviceNameFor(sharedKey: SecretKey, window: Long): String {
     val hex = digest.take(6).joinToString("") { "%02x".format(it) }
     return "solene-$hex"
 }
+
+/** True when [port] is this phone's listener and every address is local to this device. */
+internal fun isOwnEndpoint(
+    port: Int,
+    addresses: List<InetAddress>,
+    listenPort: Int,
+    localHosts: Set<String>,
+): Boolean {
+    if (listenPort < 0 || port != listenPort || addresses.isEmpty()) return false
+    return addresses.all { address ->
+        address.isLoopbackAddress || address.hostAddress?.let { it in localHosts } == true
+    }
+}
+
+private fun localHosts(): Set<String> = runCatching {
+    Collections.list(NetworkInterface.getNetworkInterfaces()).flatMap { nif ->
+        Collections.list(nif.inetAddresses).mapNotNull { it.hostAddress }
+    }.toSet()
+}.getOrDefault(emptySet())
 
 /** Restricts Wi-Fi transport sockets to site-local, link-local, or loopback addresses. */
 internal fun isAllowedLocalAddress(address: InetAddress): Boolean =

@@ -120,6 +120,7 @@ class PartnerViewModel @Inject constructor(
                 SyncResult.UNREACHABLE -> "Couldn't reach $name. Make sure Solene is open on their phone, or send a code instead."
                 SyncResult.NOTHING_TO_SEND -> nothingToShareMessage()
                 SyncResult.NOT_PAIRED -> "Pair with your partner first."
+                SyncResult.PREVIEW -> "Pregnancy preview is on, so nothing was sent."
             }
             syncing = false
         }
@@ -149,6 +150,8 @@ class PartnerViewModel @Inject constructor(
     }
 
     fun setShared(field: ShareField, on: Boolean) = viewModelScope.launch { store.setShared(field, on) }
+
+    fun setOvernight(on: Boolean) = viewModelScope.launch { store.setOvernight(on) }
 
     fun setMyName(name: String) = viewModelScope.launch { store.setMyName(name) }
 

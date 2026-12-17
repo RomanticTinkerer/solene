@@ -120,6 +120,18 @@ class WifiPartnerTransportTest {
     }
 
     @Test
+    fun ownListenerIsSkippedSoAPushDoesNotLandOnThisPhone() {
+        val self = InetAddress.getByName("192.168.1.20")
+        val peer = InetAddress.getByName("192.168.1.21")
+        val locals = setOf("192.168.1.20")
+        assertTrue(isOwnEndpoint(4321, listOf(self), 4321, locals))
+        assertTrue(isOwnEndpoint(4321, listOf(InetAddress.getByName("127.0.0.1")), 4321, emptySet()))
+        assertFalse(isOwnEndpoint(4321, listOf(peer), 4321, locals))
+        assertFalse(isOwnEndpoint(4322, listOf(self), 4321, locals))
+        assertFalse(isOwnEndpoint(4321, emptyList(), 4321, locals))
+    }
+
+    @Test
     fun readFrameReturnsNullWhenTheStreamEndsEarly() {
         assertNull(readFrame(ByteArrayInputStream(byteArrayOf(0, 0))))
         assertNull(readFrame(ByteArrayInputStream(byteArrayOf(0, 0, 0, 4, 1, 2))))
