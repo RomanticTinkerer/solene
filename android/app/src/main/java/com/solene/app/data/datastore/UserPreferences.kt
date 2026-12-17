@@ -5,6 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import com.materialkolor.PaletteStyle
+import com.solene.app.data.cycle.CycleDayMigrationStop
+import com.solene.app.data.cycle.CycleDayRow
+import com.solene.app.data.cycle.CycleDayStore
+import com.solene.app.data.cycle.InMemoryCycleDayStore
 import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.Appointments
 import com.solene.app.data.pregnancy.BodyFrame
@@ -44,13 +48,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -266,6 +276,8 @@ object PreferenceKeys {
     val TYPICAL_OVULATION_DAY = intPreferencesKey("typical_ovulation_day")
     val TYPICAL_LUTEAL_LENGTH = intPreferencesKey("typical_luteal_length")
     val LOGGED_CYCLE_DAYS = stringPreferencesKey("logged_cycle_days")
+    /** True once day logs live in the day store, including a saved empty list. */
+    val CYCLE_DAYS_IN_STORE = booleanPreferencesKey("cycle_days_in_store")
     val DAY_LOG_CORRUPT_BACKUP = stringPreferencesKey("day_log_corrupt_backup")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
@@ -454,8 +466,13 @@ class UserPreferencesRepository(
     private val pregnancyPreviewSnapshot: File? = null,
     /** Working copy of appointments while that preview is on. Null in tests. */
     private val appointmentPreviewFile: File? = null,
+    /** Room in the app. Tests get a fresh in-memory store from this default. */
+    private val dayStore: CycleDayStore = InMemoryCycleDayStore(),
+    /** Copies the old day-log blob into [dayStore] on first read. Tests leave this off. */
+    private val migrateLegacy: Boolean = false,
 ) {
     private val previewGate = Mutex()
+    private val dayLock = Mutex()
     private val _pregnancyPreviewOn = MutableStateFlow(pregnancyPreviewSnapshot?.exists() == true)
 
     /** True while the developer pregnancy preview has swapped out the real pregnancy records. */
@@ -567,11 +584,10 @@ class UserPreferencesRepository(
     }
 
     /** Null until days have been saved once; an empty list means the user cleared them. */
-    val loggedCycleDays: Flow<List<CycleDay>?> = dataStore.data.map { prefs ->
-        if (PreferenceKeys.LOGGED_CYCLE_DAYS !in prefs) return@map null
-        prefs.decodeJsonOrNull<List<StoredCycleDay>>(PreferenceKeys.LOGGED_CYCLE_DAYS)
-            .orEmpty()
-            .mapNotNull { it.toCycleDay() }
+    val loggedCycleDays: Flow<List<CycleDay>?> = flow {
+        migrateLoggedCycleDays()
+        if (dataStore.data.first()[PreferenceKeys.CYCLE_DAYS_IN_STORE] == true) dayStore.ensureOpen()
+        emitAll(combine(dataStore.data, dayStore.rows) { prefs, rows -> resolveLoggedDays(prefs, rows) })
     }
 
     val contractionSessions: Flow<List<ContractionSession>> = dataStore.data.map { prefs ->
@@ -642,12 +658,49 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun saveLoggedCycleDays(days: List<CycleDay>) {
-        val stored = days.map { it.toStored() }
-        dataStore.editGuardedJsonList<StoredCycleDay>(
-            PreferenceKeys.LOGGED_CYCLE_DAYS,
-            PreferenceKeys.DAY_LOG_CORRUPT_BACKUP,
-        ) { stored }
+    suspend fun saveLoggedCycleDays(days: List<CycleDay>) = dayLock.withLock {
+        migrateLocked(null)
+        if (legacyBlobIsSource()) {
+            writeLegacyDays(days)
+            return@withLock
+        }
+        dayStore.replaceAll(days.map { it.toRow() })
+        markDaysInStore()
+    }
+
+    /** Inserts or replaces one day. Used after the blob has moved, so the other days stay put. */
+    suspend fun upsertLoggedCycleDay(day: CycleDay) = dayLock.withLock {
+        migrateLocked(null)
+        if (legacyBlobIsSource()) {
+            val current = legacyDays().filterNot { it.date == day.date }
+            writeLegacyDays((current + day).sortedBy { it.date })
+            return@withLock
+        }
+        if (dataStore.data.first()[PreferenceKeys.CYCLE_DAYS_IN_STORE] == true) {
+            dayStore.upsert(day.toRow())
+        } else {
+            // First write owns the table, so rows left behind by a half wipe can't come back.
+            dayStore.replaceAll(listOf(day.toRow()))
+            markDaysInStore()
+        }
+    }
+
+    suspend fun deleteLoggedCycleDay(date: LocalDate) = dayLock.withLock {
+        migrateLocked(null)
+        if (legacyBlobIsSource()) {
+            writeLegacyDays(legacyDays().filterNot { it.date == date })
+            return@withLock
+        }
+        if (dataStore.data.first()[PreferenceKeys.CYCLE_DAYS_IN_STORE] != true) return@withLock
+        dayStore.delete(date.format(dateFormatter))
+    }
+
+    /**
+     * Copies the old blob into [dayStore] once. Safe to call again after a crash:
+     * the blob stays until the row count matches and the flag is set.
+     */
+    internal suspend fun migrateLoggedCycleDays(stopAfter: CycleDayMigrationStop? = null) {
+        dayLock.withLock { migrateLocked(stopAfter) }
     }
 
     /** Writes the whole form, so a null height or weight removes the saved one. */
@@ -794,13 +847,14 @@ class UserPreferencesRepository(
         priorCycleLengths: List<Int>,
         loggedDays: List<CycleDay>? = null,
     ) {
+        if (loggedDays != null) {
+            // Days first. A crash before the profile write keeps the old profile and the new days.
+            saveLoggedCycleDays(loggedDays)
+        }
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.LAST_PERIOD_DATE] = lastPeriodDate.format(dateFormatter)
             prefs[PreferenceKeys.PRIOR_CYCLE_LENGTHS] = priorCycleLengths.joinToString(",")
-            if (loggedDays != null) {
-                prefs[PreferenceKeys.LOGGED_CYCLE_DAYS] = json.encodeToString(loggedDays.map { it.toStored() })
-                prefs.remove(PreferenceKeys.LAST_PERIOD_DAILY_SCORES)
-            }
+            if (loggedDays != null) prefs.remove(PreferenceKeys.LAST_PERIOD_DAILY_SCORES)
         }
     }
 
@@ -886,6 +940,8 @@ class UserPreferencesRepository(
 
     /** Deletes everything in this store, app lock and partner keys included, and the profile photo. */
     suspend fun wipeAllData() {
+        // Day database first. A crash can't leave the file on disk after the prefs flag is already gone.
+        dayStore.wipe()
         // Files go first, so screens that react to the cleared store find them gone.
         profilePhoto?.let {
             withContext(Dispatchers.IO) {
@@ -1309,6 +1365,100 @@ class UserPreferencesRepository(
 
     internal suspend fun editPreferences(transform: (MutablePreferences) -> Unit) {
         dataStore.edit(transform)
+    }
+
+    private suspend fun migrateLocked(stopAfter: CycleDayMigrationStop?) {
+        if (!migrateLegacy) return
+        val raw = dataStore.data.first()[PreferenceKeys.LOGGED_CYCLE_DAYS] ?: return
+        val rows = rowsFromLegacyBlob(raw)
+        if (rows == null) {
+            dataStore.edit { prefs ->
+                val junk = prefs[PreferenceKeys.LOGGED_CYCLE_DAYS] ?: return@edit
+                if (prefs[PreferenceKeys.DAY_LOG_CORRUPT_BACKUP] == null) {
+                    prefs[PreferenceKeys.DAY_LOG_CORRUPT_BACKUP] = junk
+                }
+            }
+            logger.log(Level.WARNING, "Day log blob could not be copied, leaving it in place")
+            return
+        }
+        dayStore.replaceAll(rows)
+        if (stopAfter == CycleDayMigrationStop.AFTER_INSERT) return
+        val count = dayStore.count()
+        if (count != rows.size) {
+            logger.log(Level.WARNING, "Day log copy has $count rows, expected ${rows.size}, leaving the blob")
+            return
+        }
+        if (stopAfter == CycleDayMigrationStop.AFTER_VERIFY) return
+        // Flag first, then delete the blob. A crash between the two keeps both copies.
+        if (dataStore.data.first()[PreferenceKeys.CYCLE_DAYS_IN_STORE] != true) {
+            dataStore.edit { it[PreferenceKeys.CYCLE_DAYS_IN_STORE] = true }
+        }
+        if (stopAfter == CycleDayMigrationStop.AFTER_MARK) return
+        dataStore.edit { it.remove(PreferenceKeys.LOGGED_CYCLE_DAYS) }
+    }
+
+    private suspend fun legacyBlobIsSource(): Boolean {
+        val prefs = dataStore.data.first()
+        return prefs[PreferenceKeys.LOGGED_CYCLE_DAYS] != null &&
+            prefs[PreferenceKeys.CYCLE_DAYS_IN_STORE] != true
+    }
+
+    private suspend fun legacyDays(): List<CycleDay> =
+        dataStore.data.first()
+            .decodeJsonOrNull<List<StoredCycleDay>>(PreferenceKeys.LOGGED_CYCLE_DAYS)
+            .orEmpty()
+            .mapNotNull { it.toCycleDay() }
+
+    private suspend fun writeLegacyDays(days: List<CycleDay>) {
+        val stored = days.map { it.toStored() }
+        dataStore.editGuardedJsonList<StoredCycleDay>(
+            PreferenceKeys.LOGGED_CYCLE_DAYS,
+            PreferenceKeys.DAY_LOG_CORRUPT_BACKUP,
+        ) { stored }
+    }
+
+    private suspend fun markDaysInStore() {
+        if (dataStore.data.first()[PreferenceKeys.CYCLE_DAYS_IN_STORE] == true) return
+        dataStore.edit { it[PreferenceKeys.CYCLE_DAYS_IN_STORE] = true }
+    }
+
+    private fun resolveLoggedDays(prefs: Preferences, rows: List<CycleDayRow>): List<CycleDay>? {
+        if (prefs[PreferenceKeys.CYCLE_DAYS_IN_STORE] == true) {
+            return rows.mapNotNull { row ->
+                runCatching { json.decodeFromString<StoredCycleDay>(row.json).toCycleDay() }.getOrNull()
+            }
+        }
+        if (PreferenceKeys.LOGGED_CYCLE_DAYS !in prefs) return null
+        return prefs.decodeJsonOrNull<List<StoredCycleDay>>(PreferenceKeys.LOGGED_CYCLE_DAYS)
+            .orEmpty()
+            .mapNotNull { it.toCycleDay() }
+    }
+
+    private fun CycleDay.toRow() = CycleDayRow(
+        date = date.format(dateFormatter),
+        json = json.encodeToString(toStored()),
+    )
+
+    /** Keeps each object's original text, so a field this version doesn't know stays in the row. */
+    private fun rowsFromLegacyBlob(raw: String): List<CycleDayRow>? {
+        val decoded = runCatching { json.decodeFromString<List<StoredCycleDay>>(raw) }.getOrNull() ?: return null
+        rawDayRows(raw)?.let { return it }
+        val byDate = LinkedHashMap<String, CycleDayRow>()
+        decoded.forEach { stored ->
+            byDate[stored.date] = CycleDayRow(stored.date, json.encodeToString(stored))
+        }
+        return byDate.values.toList()
+    }
+
+    private fun rawDayRows(raw: String): List<CycleDayRow>? {
+        val array = runCatching { json.parseToJsonElement(raw) }.getOrNull() as? JsonArray ?: return null
+        val byDate = LinkedHashMap<String, CycleDayRow>()
+        for (element in array) {
+            val obj = element as? JsonObject ?: return null
+            val date = runCatching { obj["date"]?.jsonPrimitive?.contentOrNull }.getOrNull() ?: return null
+            byDate[date] = CycleDayRow(date, element.toString())
+        }
+        return byDate.values.toList()
     }
 }
 

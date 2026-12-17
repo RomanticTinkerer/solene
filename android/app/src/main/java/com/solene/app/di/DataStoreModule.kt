@@ -2,6 +2,8 @@ package com.solene.app.di
 
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
+import com.solene.app.data.cycle.CycleDayStore
+import com.solene.app.data.cycle.RoomCycleDayStore
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.appointmentPreviewFile
 import com.solene.app.data.datastore.pregnancyPreviewSnapshotFile
@@ -24,9 +26,15 @@ object DataStoreModule {
 
     @Provides
     @Singleton
+    fun provideCycleDayStore(@ApplicationContext context: Context): CycleDayStore =
+        RoomCycleDayStore(context)
+
+    @Provides
+    @Singleton
     fun provideUserPreferencesRepository(
         @ApplicationContext context: Context,
         partnerStore: PartnerStore,
+        dayStore: CycleDayStore,
     ): UserPreferencesRepository {
         return UserPreferencesRepository(
             dataStore = context.soleneDataStore,
@@ -38,6 +46,8 @@ object DataStoreModule {
             },
             pregnancyPreviewSnapshot = pregnancyPreviewSnapshotFile(context),
             appointmentPreviewFile = appointmentPreviewFile(context),
+            dayStore = dayStore,
+            migrateLegacy = true,
         )
     }
 }

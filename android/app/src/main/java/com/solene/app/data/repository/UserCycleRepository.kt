@@ -356,7 +356,14 @@ class UserCycleRepository @Inject constructor(
             others
         }
         snapshot.value = buildSnapshot(profile, updated)
-        userPrefs.saveLoggedCycleDays(updated)
+        // The first save writes the whole list, because onboarding days only exist in memory until then.
+        if (userPrefs.loggedCycleDays.first() == null) {
+            userPrefs.saveLoggedCycleDays(updated)
+        } else if (day.hasData()) {
+            userPrefs.upsertLoggedCycleDay(day.copy(cycleDayNumber = null))
+        } else {
+            userPrefs.deleteLoggedCycleDay(day.date)
+        }
         // Runs after the save and never throws, so Health Connect can't break logging.
         planMenstruationWriteBack(profile.healthConnectWritePeriods, days.find { it.date == day.date }, day)
             ?.let { change -> withTimeoutOrNull(5_000) { healthConnect?.writeMenstruationFlow(change) } }
