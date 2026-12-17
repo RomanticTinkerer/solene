@@ -1,6 +1,8 @@
 package com.solene.app.ui.stats
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +71,7 @@ fun CycleChangesCard(notices: List<String>) {
                     contentColor = MaterialTheme.colorScheme.onTertiary,
                 )
                 Text(
-                    text = "Cycle changes",
+                    text = stringResource(R.string.stats_changes),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -83,7 +85,7 @@ fun CycleChangesCard(notices: List<String>) {
                 )
             }
             Text(
-                text = "These are not a diagnosis. If something seems off or keeps happening, talk to a doctor.",
+                text = stringResource(R.string.stats_changes_disclaimer),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f),
             )
@@ -96,7 +98,7 @@ fun CycleChangesCard(notices: List<String>) {
                 ),
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Text("When to see a doctor")
+                Text(stringResource(R.string.stats_see_doctor))
             }
         }
     }

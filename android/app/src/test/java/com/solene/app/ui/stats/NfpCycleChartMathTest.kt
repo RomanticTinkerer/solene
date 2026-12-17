@@ -1,6 +1,7 @@
 package com.solene.app.ui.stats
 
 import androidx.compose.ui.unit.dp
+import com.solene.app.R
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.fertility.NfpChartDay
 import com.solene.app.data.fertility.SecondarySymptom
@@ -85,11 +86,12 @@ class NfpCycleChartMathTest {
             val bounds = temperatureBounds(shown.days.mapNotNull { it.temperature }, shown.coverline)
             assertTrue(bounds.first > 90.0)
             assertTrue(temperatureTicks(bounds.first, bounds.second).all { it > 90.0 })
-            val spoken = describeChart(shown, TemperatureUnit.FAHRENHEIT)
-            assertTrue(spoken.contains("97.7"))
-            assertTrue(spoken.contains("°F"))
-            assertTrue(describeChart(cycle).contains("°C"))
-            assertTrue(describeChart(cycle).contains("36.5"))
+            val spoken = chartSpeech(shown, TemperatureUnit.FAHRENHEIT)
+            assertTrue(spoken.low!!.contains("97.7"))
+            assertEquals("°F", spoken.symbol)
+            val celsius = chartSpeech(cycle)
+            assertEquals("°C", celsius.symbol)
+            assertTrue(celsius.low!!.contains("36.5"))
 
             val flatDays = List(3) { offset -> day().copy(cycleDay = offset + 1, temperature = 36.5) }
             val flat = chart(SecondarySymptom.MUCUS, flatDays).copy(coverline = 36.5)
@@ -119,20 +121,20 @@ class NfpCycleChartMathTest {
         val mucusOnly = day(mucus = MucusQuality.EGG_WHITE)
 
         val cervixChart = chart(SecondarySymptom.CERVIX, listOf(dryOpen, eggClosed, cervixOnly))
-        assertEquals(listOf("Bleed", "Cervix"), chartRows(cervixChart))
+        assertEquals(listOf(R.string.stats_chart_bleed, R.string.stats_chart_cervix), chartRowRes(cervixChart))
         assertEquals(3, signScore(dryOpen, SecondarySymptom.CERVIX))
         assertEquals(1, signScore(eggClosed, SecondarySymptom.CERVIX))
         assertEquals(3, signScore(cervixOnly, SecondarySymptom.CERVIX))
         assertEquals(0, signScore(mucusOnly, SecondarySymptom.CERVIX))
 
         val mucusChart = chart(SecondarySymptom.MUCUS, listOf(dryOpen, eggClosed, mucusOnly))
-        assertEquals(listOf("Bleed", "Mucus"), chartRows(mucusChart))
+        assertEquals(listOf(R.string.stats_chart_bleed, R.string.stats_chart_mucus), chartRowRes(mucusChart))
         assertEquals(1, signScore(dryOpen, SecondarySymptom.MUCUS))
         assertEquals(3, signScore(eggClosed, SecondarySymptom.MUCUS))
         assertEquals(0, signScore(cervixOnly, SecondarySymptom.MUCUS))
 
         val emptyCervix = chart(SecondarySymptom.CERVIX, listOf(day()))
-        assertEquals(listOf("Bleed", "Cervix"), chartRows(emptyCervix))
+        assertEquals(listOf(R.string.stats_chart_bleed, R.string.stats_chart_cervix), chartRowRes(emptyCervix))
     }
 
     private fun assertCharted(cycle: NfpChartCycle) {
@@ -146,9 +148,9 @@ class NfpCycleChartMathTest {
         assertTrue(ticks.size in 2..20)
         assertTrue(ticks.all { it.isFinite() && it in bounds.first - 0.05..bounds.second + 0.05 })
         temps.forEach { assertFinite(yOnChart(it, bounds.first, bounds.second, 400f, 24f)) }
-        val spoken = describeChart(cycle, TemperatureUnit.FAHRENHEIT)
-        assertTrue(spoken.contains("°F"))
-        cover?.let { assertTrue(spoken.contains(formatTemp(it))) }
+        val spoken = chartSpeech(cycle, TemperatureUnit.FAHRENHEIT)
+        assertEquals("°F", spoken.symbol)
+        cover?.let { assertEquals(formatTemp(it), spoken.coverline) }
     }
 
     private fun assertSpread(bounds: Pair<Double, Double>) {

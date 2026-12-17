@@ -1,6 +1,9 @@
 package com.solene.app.ui.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,7 +104,7 @@ internal fun TimeRangeSelector(
                     .heightIn(min = 48.dp),
             ) {
                 Text(
-                    text = range.label,
+                    text = stringResource(range.labelRes),
                     style = MaterialTheme.typography.labelLarge,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -129,38 +132,38 @@ internal fun StatBubblesRow(
         ) {
             StatBubble(
                 value = "${stats.averageCycleLength}",
-                unit = "days",
-                label = "Avg cycle",
+                unit = stringResource(R.string.stats_days),
+                label = stringResource(R.string.stats_avg_cycle),
                 shape = MaterialShapes.Cookie9Sided.toShape(),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                description = "Average cycle length ${stats.averageCycleLength} days",
+                description = stringResource(R.string.stats_avg_cycle_cd, stats.averageCycleLength),
                 modifier = Modifier.weight(1f),
             )
-            val periodText = stats.averagePeriodLength?.let { "$it" } ?: "--"
-            val periodUnit = if (stats.averagePeriodLength != null) "days" else ""
+            val periodText = stats.averagePeriodLength?.let { "$it" } ?: stringResource(R.string.stats_dash)
+            val periodUnit = if (stats.averagePeriodLength != null) stringResource(R.string.stats_days) else ""
             StatBubble(
                 value = periodText,
                 unit = periodUnit,
-                label = "Avg period",
+                label = stringResource(R.string.stats_avg_period),
                 shape = MaterialShapes.Clover4Leaf.toShape(),
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 description = if (stats.averagePeriodLength != null) {
-                    "Average period length ${stats.averagePeriodLength} days"
+                    stringResource(R.string.stats_avg_period_cd, stats.averagePeriodLength)
                 } else {
-                    "Average period length not available"
+                    stringResource(R.string.stats_avg_period_missing)
                 },
                 modifier = Modifier.weight(1f),
             )
             StatBubble(
                 value = "${stats.numberOfCycles}",
-                unit = if (stats.numberOfCycles == 1) "cycle" else "cycles",
-                label = "Logged",
+                unit = pluralStringResource(R.plurals.stats_cycle_unit, stats.numberOfCycles),
+                label = stringResource(R.string.stats_logged),
                 shape = MaterialShapes.Sunny.toShape(),
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                description = "${stats.numberOfCycles} cycles logged",
+                description = stringResource(R.string.stats_cycles_logged, stats.numberOfCycles),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -185,13 +188,13 @@ internal fun StatBubblesRow(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Cycle consistency",
+                            text = stringResource(R.string.stats_consistency),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
-                            text = "${(consistency * 100).toInt()}%",
+                            text = stringResource(R.string.stats_percent, (consistency * 100).toInt()),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,

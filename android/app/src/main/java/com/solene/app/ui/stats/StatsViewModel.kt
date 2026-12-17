@@ -1,6 +1,8 @@
 package com.solene.app.ui.stats
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
+import com.solene.app.R
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
@@ -46,10 +48,10 @@ data class StatsUiState(
     val isLoading: Boolean = false,
 )
 
-enum class TimeRange(val label: String, val months: Long?) {
-    THREE_MONTHS("3 months", 3),
-    SIX_MONTHS("6 months", 6),
-    ALL_TIME("All time", null),
+enum class TimeRange(@StringRes val labelRes: Int, val months: Long?) {
+    THREE_MONTHS(R.string.stats_range_3_months, 3),
+    SIX_MONTHS(R.string.stats_range_6_months, 6),
+    ALL_TIME(R.string.stats_range_all, null),
     ;
 
     fun since(today: LocalDate): LocalDate? = months?.let { today.minusMonths(it) }

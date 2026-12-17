@@ -1,6 +1,8 @@
 package com.solene.app.ui.stats
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +77,7 @@ fun StatsScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
         Text(
-            text = "Time range",
+            text = stringResource(R.string.stats_time_range),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -148,16 +150,18 @@ private fun EmptyStats(range: TimeRange) {
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = if (range == TimeRange.ALL_TIME) "No completed cycles yet" else "No cycles in this range",
+                text = stringResource(
+                    if (range == TimeRange.ALL_TIME) R.string.stats_no_cycles else R.string.stats_no_cycles_range,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = if (range == TimeRange.ALL_TIME) {
-                    "A cycle is complete once the next period starts. Log bleeding when it does and your stats appear here."
+                    stringResource(R.string.stats_no_cycles_help)
                 } else {
-                    "No cycle started in the last ${range.months} months. Try a longer range."
+                    stringResource(R.string.stats_no_cycles_range_help, (range.months ?: 0L).toInt())
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -191,7 +195,7 @@ private fun DetailsCard(stats: CycleStats) {
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
                 Text(
-                    text = "Cycle details",
+                    text = stringResource(R.string.stats_cycle_details),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -201,19 +205,31 @@ private fun DetailsCard(stats: CycleStats) {
             Spacer(modifier = Modifier.height(12.dp))
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            StatRow(label = "Shortest cycle", value = "${stats.minimumCycleLength} days")
+            StatRow(
+                label = stringResource(R.string.stats_shortest),
+                value = stringResource(R.string.stats_days_value, stats.minimumCycleLength),
+            )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            StatRow(label = "Longest cycle", value = "${stats.maximumCycleLength} days")
+            StatRow(
+                label = stringResource(R.string.stats_longest),
+                value = stringResource(R.string.stats_days_value, stats.maximumCycleLength),
+            )
             if (stats.numberOfCycles >= 2) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                StatRow(label = "Standard deviation", value = "±${stats.standardDeviation} days")
+                StatRow(
+                    label = stringResource(R.string.stats_std_dev),
+                    value = stringResource(R.string.stats_std_dev_value, stats.standardDeviation),
+                )
             }
             stats.averagePeriodLength?.let {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                StatRow(label = "Average period", value = "$it days")
+                StatRow(
+                    label = stringResource(R.string.stats_average_period),
+                    value = stringResource(R.string.stats_days_value, it),
+                )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            StatRow(label = "Cycles counted", value = "${stats.numberOfCycles}")
+            StatRow(label = stringResource(R.string.stats_cycles_counted), value = "${stats.numberOfCycles}")
         }
     }
 }
@@ -243,25 +259,25 @@ private fun AccuracyCard(backtest: PredictionBacktest) {
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 )
                 Text(
-                    text = "Prediction accuracy",
+                    text = stringResource(R.string.stats_prediction),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
             Text(
-                text = "Estimates were within 2 days for ${backtest.withinTwoDays} of your last ${backtest.checks.size} cycles",
+                text = stringResource(R.string.stats_within_two, backtest.withinTwoDays, backtest.checks.size),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Off by %.1f days on average".format(backtest.meanAbsoluteError),
+                text = stringResource(R.string.stats_off_by, backtest.meanAbsoluteError),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             when (backtest.policy) {
-                PredictionPolicy.PREFER_MODEL -> "Now using the on-device model. It was closer than your own average."
-                PredictionPolicy.PREFER_MEAN -> "Now using your own average. It was closer than the on-device model."
+                PredictionPolicy.PREFER_MODEL -> stringResource(R.string.stats_using_model)
+                PredictionPolicy.PREFER_MEAN -> stringResource(R.string.stats_using_average)
                 PredictionPolicy.AUTO -> null
             }?.let {
                 Text(
@@ -281,7 +297,7 @@ private fun CyclesCard(
     periodLengths: Map<LocalDate, Int>,
 ) {
     val longest = cycles.maxOfOrNull { it.length }?.takeIf { it > 0 } ?: return
-    val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
+    val formatter = DateTimeFormatter.ofPattern(stringResource(R.string.stats_date_pattern))
     val hasAnyPeriodPortion = cycles.any { !it.enteredAtSetup && (periodLengths[it.start] ?: 0) > 0 }
 
     Card(
@@ -312,7 +328,7 @@ private fun CyclesCard(
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
-                        text = "Cycles",
+                        text = stringResource(R.string.stats_cycles),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -325,11 +341,11 @@ private fun CyclesCard(
                     ) {
                         LegendPill(
                             color = MaterialTheme.colorScheme.primary,
-                            label = "Period",
+                            label = stringResource(R.string.stats_period),
                         )
                         LegendPill(
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            label = "Cycle",
+                            label = stringResource(R.string.stats_cycle),
                         )
                     }
                 }
@@ -351,9 +367,9 @@ private fun CyclesCard(
                 val barPeriodColor = MaterialTheme.colorScheme.primary
                 val description = buildString {
                     append(cycle.start.format(formatter))
-                    if (cycle.enteredAtSetup) append(", entered at setup")
-                    append(", ${cycle.length} days")
-                    if (periodDays != null) append(", $periodDays day period")
+                    if (cycle.enteredAtSetup) append(stringResource(R.string.stats_entered_setup))
+                    append(stringResource(R.string.stats_length_days, cycle.length))
+                    if (periodDays != null) append(stringResource(R.string.stats_period_days, periodDays))
                 }
 
                 Column(
@@ -369,7 +385,7 @@ private fun CyclesCard(
                     ) {
                         Text(
                             text = if (cycle.enteredAtSetup) {
-                                "~${cycle.start.format(formatter)} · entered at setup"
+                                stringResource(R.string.stats_setup_date, cycle.start.format(formatter))
                             } else {
                                 cycle.start.format(formatter)
                             },
@@ -379,9 +395,9 @@ private fun CyclesCard(
                         )
                         Text(
                             text = if (periodDays != null) {
-                                "${cycle.length}d (${periodDays}d period)"
+                                stringResource(R.string.stats_bar_with_period, cycle.length, periodDays)
                             } else {
-                                "${cycle.length} days"
+                                stringResource(R.string.stats_bar_length, cycle.length)
                             },
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,

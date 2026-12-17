@@ -1,6 +1,8 @@
 package com.solene.app.ui.stats
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,7 +64,7 @@ fun SymptomPatternsCard(
                     contentColor = MaterialTheme.colorScheme.onSecondary,
                 )
                 Text(
-                    text = "Your patterns",
+                    text = stringResource(R.string.stats_patterns),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -70,7 +72,7 @@ fun SymptomPatternsCard(
             }
             if (patterns.isEmpty()) {
                 Text(
-                    text = "Log symptoms for a few cycles and patterns will show up here.",
+                    text = stringResource(R.string.stats_patterns_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                 )

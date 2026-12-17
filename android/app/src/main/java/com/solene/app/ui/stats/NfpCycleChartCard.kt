@@ -1,6 +1,9 @@
 package com.solene.app.ui.stats
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -75,9 +78,7 @@ private val MarkerRowHeight = 18.dp
 private val AxisWidth = 52.dp
 private val MinDayWidth = 16.dp
 
-private val monthDay: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
-private val monthDayYear: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-private val spokenDate: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM d, yyyy")
+private fun monthDayFormat(pattern: String) = DateTimeFormatter.ofPattern(pattern)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -93,13 +94,15 @@ fun NfpCycleChartCard(
     val index = selected.coerceIn(0, cycles.lastIndex)
     val cycle = cycles[index].inTemperatureUnit(temperatureUnit)
     val end = cycle.start.plusDays((cycle.dayCount - 1).toLong())
+    val monthDay = monthDayFormat(stringResource(R.string.stats_date_month_day))
+    val monthDayYear = monthDayFormat(stringResource(R.string.stats_date_month_day_year))
     val startText = if (cycle.start.year == end.year) cycle.start.format(monthDay) else cycle.start.format(monthDayYear)
-    val range = "$startText to ${end.format(monthDayYear)} · ${cycle.dayCount} days"
+    val range = stringResource(R.string.stats_chart_range, startText, end.format(monthDayYear), cycle.dayCount)
     val coverline = cycle.coverline
     val shiftLine = when {
-        coverline != null -> "Coverline ${formatTemp(coverline)} ${temperatureUnit.symbol}"
-        cycle.days.any { it.temperature != null } -> "No temperature shift yet"
-        else -> "No temperatures logged"
+        coverline != null -> stringResource(R.string.stats_coverline, formatTemp(coverline), temperatureUnit.symbol)
+        cycle.days.any { it.temperature != null } -> stringResource(R.string.stats_no_shift_yet)
+        else -> stringResource(R.string.stats_no_temps_logged)
     }
 
     Card(
@@ -122,7 +125,7 @@ fun NfpCycleChartCard(
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
                 Text(
-                    text = "Cycle chart",
+                    text = stringResource(R.string.stats_chart_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -134,7 +137,7 @@ fun NfpCycleChartCard(
                         onClick = { selected = index - 1 },
                         enabled = index > 0,
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous cycle")
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = stringResource(R.string.stats_previous_cycle))
                     }
                 }
                 Column(
@@ -159,7 +162,7 @@ fun NfpCycleChartCard(
                         onClick = { selected = index + 1 },
                         enabled = index < cycles.lastIndex,
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next cycle")
+                        Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = stringResource(R.string.stats_next_cycle))
                     }
                 }
             }
@@ -174,9 +177,7 @@ fun NfpCycleChartCard(
                 )
             }
             Text(
-                text = "Dashed line: coverline. Filled dots: waking temperature. Hollow dots: excluded temperature. " +
-                    "Shaded columns: first high measurement and peak day. Bars: bleeding, taller is heavier. " +
-                    "Dots: mucus or cervix, bigger when more fertile. Plus: positive ovulation test.",
+                text = stringResource(R.string.stats_chart_legend),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -194,7 +195,8 @@ private fun NfpChart(
     val temps = cycle.days.mapNotNull { it.temperature }
     val (low, high) = temperatureBounds(temps, cycle.coverline)
     val ticks = temperatureTicks(low, high)
-    val description = describeChart(cycle, unit)
+    val description = chartDescription(chartSpeech(cycle, unit, stringResource(R.string.stats_date_spoken)))
+    val emptyPlot = stringResource(R.string.stats_chart_empty_plot)
     val measurer = rememberTextMeasurer()
     val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val coverStyle = axisStyle.copy(color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.SemiBold)
@@ -208,7 +210,7 @@ private fun NfpChart(
     val fertileColor = MaterialTheme.colorScheme.tertiary
     val infertileColor = MaterialTheme.colorScheme.outline
     val lhColor = MaterialTheme.colorScheme.secondary
-    val rows = chartRows(cycle)
+    val rows = chartRowRes(cycle).map { stringResource(it) }
     val scroll = rememberScrollState()
     LaunchedEffect(cycle.start) { scroll.scrollTo(0) }
 
@@ -264,7 +266,7 @@ private fun NfpChart(
                     }
                     val coverline = cycle.coverline
                     if (temps.isEmpty()) {
-                        val message = measurer.measure("No temperatures this cycle", axisStyle)
+                        val message = measurer.measure(emptyPlot, axisStyle)
                         drawText(
                             message,
                             topLeft = Offset((size.width - message.size.width) / 2f, (chartPx - message.size.height) / 2f),
@@ -378,10 +380,10 @@ internal fun chartPlotWidth(maxWidth: Dp, dayCount: Int): Dp {
 internal fun bleedingBarAlpha(bleeding: BleedingIntensity): Float =
     (0.45f + 0.18f * bleeding.ordinal).coerceIn(0f, 1f)
 
-internal fun chartRows(cycle: NfpChartCycle): List<String> = buildList {
-    add("Bleed")
-    add(if (cycle.secondary == SecondarySymptom.CERVIX) "Cervix" else "Mucus")
-    if (cycle.days.any { it.ovulationTest == TestResult.POSITIVE }) add("LH")
+internal fun chartRowRes(cycle: NfpChartCycle): List<Int> = buildList {
+    add(R.string.stats_chart_bleed)
+    add(if (cycle.secondary == SecondarySymptom.CERVIX) R.string.stats_chart_cervix else R.string.stats_chart_mucus)
+    if (cycle.days.any { it.ovulationTest == TestResult.POSITIVE }) add(R.string.stats_chart_lh)
 }
 
 /** 0 nothing logged, 1 infertile sign, 2 fertile, 3 peak-quality mucus or an open or soft cervix. */
@@ -468,33 +470,62 @@ internal fun NfpChartCycle.inTemperatureUnit(unit: TemperatureUnit): NfpChartCyc
     )
 }
 
-internal fun describeChart(cycle: NfpChartCycle, unit: TemperatureUnit = TemperatureUnit.CELSIUS): String {
-    val started = cycle.start.format(spokenDate)
+internal data class ChartSpeech(
+    val started: String,
+    val dayCount: Int,
+    val low: String?,
+    val high: String?,
+    val symbol: String,
+    val excluded: Int,
+    val coverline: String?,
+    val firstHigh: Int?,
+    val peak: Int?,
+)
+
+internal fun chartSpeech(
+    cycle: NfpChartCycle,
+    unit: TemperatureUnit = TemperatureUnit.CELSIUS,
+    datePattern: String = "MMMM d, yyyy",
+): ChartSpeech {
+    val started = cycle.start.format(DateTimeFormatter.ofPattern(datePattern))
     val temps = cycle.days.mapNotNull { it.temperature }
     if (temps.isEmpty()) {
-        return "Cycle starting $started, ${cycle.dayCount} days. No waking temperatures logged."
+        return ChartSpeech(started, cycle.dayCount, null, null, unit.symbol, 0, null, null, null)
     }
-    val low = temps.min()
-    val high = temps.max()
-    val symbol = unit.symbol
-    val range = if (low == high) "${formatTemp(low)} $symbol" else "from ${formatTemp(low)} to ${formatTemp(high)} $symbol"
-    val excluded = cycle.days.count { it.temperatureExcluded }
-    val excludedText = when (excluded) {
-        0 -> ""
-        1 -> " 1 temperature excluded."
-        else -> " $excluded temperatures excluded."
+    return ChartSpeech(
+        started = started,
+        dayCount = cycle.dayCount,
+        low = formatTemp(temps.min()),
+        high = formatTemp(temps.max()),
+        symbol = unit.symbol,
+        excluded = cycle.days.count { it.temperatureExcluded },
+        coverline = cycle.coverline?.let(::formatTemp),
+        firstHigh = cycle.firstHighMeasurementDay,
+        peak = cycle.peakDay,
+    )
+}
+
+@Composable
+private fun chartDescription(speech: ChartSpeech): String {
+    if (speech.low == null || speech.high == null) {
+        return stringResource(R.string.stats_chart_spoken_empty, speech.started, speech.dayCount)
     }
-    val coverline = cycle.coverline
-    val firstHigh = cycle.firstHighMeasurementDay
-    val peak = cycle.peakDay
-    val shift = if (coverline != null) {
-        buildString {
-            append("Temperature shift detected, coverline ${formatTemp(coverline)} ${unit.symbol}.")
-            firstHigh?.let { append(" First high measurement on cycle day $it.") }
-            peak?.let { append(" Peak day is cycle day $it.") }
-        }
+    val range = if (speech.low == speech.high) {
+        stringResource(R.string.stats_chart_temp_one, speech.low, speech.symbol)
     } else {
-        "No temperature shift detected."
+        stringResource(R.string.stats_chart_temp_range, speech.low, speech.high, speech.symbol)
     }
-    return "Cycle starting $started, ${cycle.dayCount} days. Waking temperature $range.$excludedText $shift"
+    val excluded = if (speech.excluded == 0) {
+        ""
+    } else {
+        pluralStringResource(R.plurals.stats_chart_excluded, speech.excluded, speech.excluded)
+    }
+    val shift = if (speech.coverline != null) {
+        stringResource(R.string.stats_chart_shift, speech.coverline, speech.symbol) +
+            (speech.firstHigh?.let { stringResource(R.string.stats_chart_first_high, it) } ?: "") +
+            (speech.peak?.let { stringResource(R.string.stats_chart_peak, it) } ?: "")
+    } else {
+        stringResource(R.string.stats_chart_no_shift)
+    }
+    return stringResource(R.string.stats_chart_spoken, speech.started, speech.dayCount, range, excluded, shift)
 }
