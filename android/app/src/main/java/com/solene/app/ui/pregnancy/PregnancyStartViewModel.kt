@@ -1,8 +1,10 @@
 package com.solene.app.ui.pregnancy
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.partner.ShareField
@@ -36,18 +38,18 @@ data class PregnancyStartUiState(
     val step: PregnancyStartStep get() = steps[page.coerceIn(steps.indices)]
     val dueDate: LocalDate get() = PregnancyDates.dueDateFromLastPeriod(lastPeriod)
     val age: PregnancyDates.GestationalAge? get() = PregnancyDates.gestationalAge(dueDate, today)
-    val dateError: String? get() = pregnancyStartDateError(lastPeriod, today, useDueDate)
+    val dateError: StartDateError? get() = pregnancyStartDateError(lastPeriod, today, useDueDate)
 }
 
+data class StartDateError(@StringRes val res: Int, val weeks: Int? = null)
+
 /** Why these dates can't start a pregnancy, or null when they can. */
-internal fun pregnancyStartDateError(lastPeriod: LocalDate, today: LocalDate, useDueDate: Boolean): String? = when {
-    lastPeriod.isAfter(today) -> if (useDueDate) {
-        "That due date is more than 40 weeks away."
-    } else {
-        "The last period can't be in the future."
-    }
+internal fun pregnancyStartDateError(lastPeriod: LocalDate, today: LocalDate, useDueDate: Boolean): StartDateError? = when {
+    lastPeriod.isAfter(today) -> StartDateError(
+        if (useDueDate) R.string.pregnancy_due_too_far else R.string.pregnancy_period_in_future,
+    )
     lastPeriod.isBefore(today.minusWeeks(PregnancyDates.MAX_GESTATION_WEEKS.toLong())) ->
-        "That's more than ${PregnancyDates.MAX_GESTATION_WEEKS} weeks ago. Check the date."
+        StartDateError(R.string.pregnancy_period_too_old, PregnancyDates.MAX_GESTATION_WEEKS)
     else -> null
 }
 

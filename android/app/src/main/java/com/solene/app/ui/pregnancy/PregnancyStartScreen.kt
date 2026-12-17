@@ -56,12 +56,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.R
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.onboarding.BottomActions
@@ -143,15 +145,18 @@ fun PregnancyStartScreen(
                 }
             }
 
-            ValidationBanner(state.dateError.takeIf { state.step == PregnancyStartStep.DATES })
+            val dateError = state.dateError?.let { error ->
+                if (error.weeks != null) stringResource(error.res, error.weeks) else stringResource(error.res)
+            }
+            ValidationBanner(dateError.takeIf { state.step == PregnancyStartStep.DATES })
 
             val isLast = state.step == PregnancyStartStep.DONE
             BottomActions(
                 showBack = state.page > 0,
                 primaryLabel = when {
-                    isLast -> "Start pregnancy mode"
-                    state.page == 0 -> "Get started"
-                    else -> "Next"
+                    isLast -> stringResource(R.string.pregnancy_start_mode)
+                    state.page == 0 -> stringResource(R.string.pregnancy_get_started)
+                    else -> stringResource(R.string.pregnancy_next)
                 },
                 primaryIcon = if (isLast) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward,
                 onBack = viewModel::back,
@@ -169,15 +174,14 @@ private fun WelcomePage() {
         PageHeader(
             icon = Icons.Outlined.PregnantWoman,
             shape = MaterialShapes.Cookie9Sided.toShape(),
-            title = "Let's set Solene up for your pregnancy",
-            subtitle = "Pregnancy mode counts your weeks instead of your cycle and adds a few tools for the months ahead. " +
-                "It takes about a minute.",
+            title = stringResource(R.string.pregnancy_welcome_title),
+            subtitle = stringResource(R.string.pregnancy_welcome_subtitle),
         )
         GroupRow(
             shape = HeroShape,
             icon = Icons.Outlined.History,
-            title = "You can leave and come back anytime",
-            subtitle = "Nothing changes until you tap Start on the last page.",
+            title = stringResource(R.string.pregnancy_leave_title),
+            subtitle = stringResource(R.string.pregnancy_leave_subtitle),
             badgeShape = MaterialShapes.Cookie6Sided.toShape(),
         )
     }
@@ -208,8 +212,12 @@ private fun DatesPage(
         PageHeader(
             icon = Icons.Outlined.CalendarMonth,
             shape = MaterialShapes.Cookie4Sided.toShape(),
-            title = if (state.useDueDate) "When is your due date?" else "When did your last period start?",
-            subtitle = "Solene counts your weeks from the first day of your last period, like most midwives and doctors do.",
+            title = if (state.useDueDate) {
+                stringResource(R.string.pregnancy_when_due)
+            } else {
+                stringResource(R.string.pregnancy_when_period)
+            },
+            subtitle = stringResource(R.string.pregnancy_dates_subtitle),
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -234,7 +242,11 @@ private fun DatesPage(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        if (state.useDueDate) "Due date" else "First day of last period",
+                        if (state.useDueDate) {
+                            stringResource(R.string.pregnancy_due_date)
+                        } else {
+                            stringResource(R.string.pregnancy_first_day)
+                        },
                         style = MaterialTheme.typography.labelLarge,
                     )
                     Text(picked.format(DateFormat), style = MaterialTheme.typography.headlineSmall)
@@ -248,27 +260,28 @@ private fun DatesPage(
             GroupRow(
                 shape = groupShape(0, 2),
                 icon = Icons.Outlined.Event,
-                title = "I know my due date instead",
-                subtitle = "Use the date from your scan or midwife",
+                title = stringResource(R.string.pregnancy_know_due_date),
+                subtitle = stringResource(R.string.pregnancy_know_due_date_subtitle),
                 badgeShape = MaterialShapes.Cookie6Sided.toShape(),
                 trailing = {
+                    val dueDateSwitch = stringResource(R.string.pregnancy_know_due_date)
                     SettingsSwitch(
                         checked = state.useDueDate,
                         onCheckedChange = onUseDueDate,
                         modifier = Modifier
                             .padding(start = 12.dp)
-                            .semantics { contentDescription = "I know my due date instead" },
+                            .semantics { contentDescription = dueDateSwitch },
                     )
                 },
             )
             GroupRow(
                 shape = groupShape(1, 2),
                 icon = Icons.Outlined.ChildCare,
-                title = state.age?.format() ?: "Not started yet",
+                title = state.age?.format() ?: stringResource(R.string.pregnancy_not_started),
                 subtitle = if (state.useDueDate) {
-                    "Counted from ${state.lastPeriod.format(DateFormat)}"
+                    stringResource(R.string.pregnancy_counted_from, state.lastPeriod.format(DateFormat))
                 } else {
-                    "Estimated due date: ${state.dueDate.format(DateFormat)}"
+                    stringResource(R.string.pregnancy_estimated_due, state.dueDate.format(DateFormat))
                 },
                 badgeShape = MaterialShapes.Heart.toShape(),
                 badgeContainer = MaterialTheme.colorScheme.tertiaryContainer,
@@ -277,7 +290,7 @@ private fun DatesPage(
         }
 
         Text(
-            text = "Due dates are estimates based on 40 weeks from the last period, not medical advice.",
+            text = stringResource(R.string.pregnancy_due_estimate_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 10.dp),
@@ -289,19 +302,19 @@ private fun DatesPage(
 @Composable
 private fun ChangesPage() {
     val rows = listOf(
-        Triple(Icons.Outlined.EventBusy, "Cycle predictions pause", "No period or fertile window estimates while you're pregnant"),
-        Triple(Icons.Outlined.NotificationsPaused, "Period and pill reminders pause", "They come back when pregnancy mode ends"),
-        Triple(Icons.Outlined.Home, "Home becomes your pregnancy home", "Your week, due date and tools in one place"),
-        Triple(Icons.Outlined.EditNote, "The day log adds a few things", "Heartburn, poor sleep and baby movement"),
-        Triple(Icons.Outlined.CalendarViewWeek, "The calendar shows week labels", "So you can see which week each day falls in"),
-        Triple(Icons.Outlined.History, "Nothing is deleted", "Your cycle history stays exactly as it is"),
+        Triple(Icons.Outlined.EventBusy, stringResource(R.string.pregnancy_change_predictions), stringResource(R.string.pregnancy_change_predictions_sub)),
+        Triple(Icons.Outlined.NotificationsPaused, stringResource(R.string.pregnancy_change_reminders), stringResource(R.string.pregnancy_change_reminders_sub)),
+        Triple(Icons.Outlined.Home, stringResource(R.string.pregnancy_change_home), stringResource(R.string.pregnancy_change_home_sub)),
+        Triple(Icons.Outlined.EditNote, stringResource(R.string.pregnancy_change_log), stringResource(R.string.pregnancy_change_log_sub)),
+        Triple(Icons.Outlined.CalendarViewWeek, stringResource(R.string.pregnancy_change_calendar), stringResource(R.string.pregnancy_change_calendar_sub)),
+        Triple(Icons.Outlined.History, stringResource(R.string.pregnancy_change_history), stringResource(R.string.pregnancy_change_history_sub)),
     )
     PageColumn {
         PageHeader(
             icon = Icons.Outlined.Autorenew,
             shape = MaterialShapes.Sunny.toShape(),
-            title = "What changes",
-            subtitle = "Here's what's different in pregnancy mode.",
+            title = stringResource(R.string.pregnancy_what_changes),
+            subtitle = stringResource(R.string.pregnancy_what_changes_sub),
             container = MaterialTheme.colorScheme.tertiaryContainer,
             tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
@@ -327,8 +340,8 @@ private fun ToolsPage(week: Int, params: BodyParams) {
         PageHeader(
             icon = Icons.Outlined.Widgets,
             shape = MaterialShapes.Clover4Leaf.toShape(),
-            title = "A few tools for later",
-            subtitle = "They live on Home. Use them when they're useful, or not at all.",
+            title = stringResource(R.string.pregnancy_tools_later),
+            subtitle = stringResource(R.string.pregnancy_tools_later_sub),
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
@@ -336,22 +349,22 @@ private fun ToolsPage(week: Int, params: BodyParams) {
             GroupRow(
                 shape = groupShape(0, 3),
                 icon = Icons.Outlined.TouchApp,
-                title = "Kick counter",
-                subtitle = "Count your baby's movements. Most useful from about week 28.",
+                title = stringResource(R.string.pregnancy_kick_counter),
+                subtitle = stringResource(R.string.pregnancy_kick_counter_sub),
                 badgeShape = MaterialShapes.Cookie9Sided.toShape(),
             )
             GroupRow(
                 shape = groupShape(1, 3),
                 icon = Icons.Outlined.Timer,
-                title = "Contraction timer",
-                subtitle = "Times each contraction and the gap between them.",
+                title = stringResource(R.string.pregnancy_contraction_timer),
+                subtitle = stringResource(R.string.pregnancy_contraction_timer_sub),
                 badgeShape = MaterialShapes.Cookie6Sided.toShape(),
             )
             GroupRow(
                 shape = groupShape(2, 3),
                 icon = Icons.Outlined.ChildCare,
-                title = "Your bump",
-                subtitle = "A dot figure that grows week by week. This is week $week.",
+                title = stringResource(R.string.pregnancy_your_bump),
+                subtitle = stringResource(R.string.pregnancy_your_bump_sub, week),
                 badgeShape = MaterialShapes.Heart.toShape(),
             ) {
                 BellyDotMatrix(
@@ -373,24 +386,25 @@ private fun PartnerPage(partnerLabel: String, share: Boolean, onShareChange: (Bo
         PageHeader(
             icon = Icons.Outlined.PeopleAlt,
             shape = MaterialShapes.Flower.toShape(),
-            title = "Share your pregnancy week with your partner?",
-            subtitle = "Only if you want to. You can change it anytime in Partner sharing.",
+            title = stringResource(R.string.pregnancy_share_week_title),
+            subtitle = stringResource(R.string.pregnancy_share_week_sub),
             container = MaterialTheme.colorScheme.tertiaryContainer,
             tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
         GroupRow(
             shape = HeroShape,
             icon = Icons.Outlined.PeopleAlt,
-            title = "Share with $partnerLabel",
-            subtitle = "They see which week you're in, nothing else from pregnancy mode",
+            title = stringResource(R.string.pregnancy_share_with, partnerLabel),
+            subtitle = stringResource(R.string.pregnancy_share_with_sub),
             badgeShape = MaterialShapes.Flower.toShape(),
             trailing = {
+                val shareDescription = stringResource(R.string.pregnancy_share_week_switch, partnerLabel)
                 SettingsSwitch(
                     checked = share,
                     onCheckedChange = onShareChange,
                     modifier = Modifier
                         .padding(start = 12.dp)
-                        .semantics { contentDescription = "Share your pregnancy week with $partnerLabel" },
+                        .semantics { contentDescription = shareDescription },
                 )
             },
         )
@@ -404,14 +418,14 @@ private fun DonePage(state: PregnancyStartUiState) {
         PageHeader(
             icon = Icons.Outlined.TaskAlt,
             shape = MaterialShapes.Puffy.toShape(),
-            title = "Ready when you are",
-            subtitle = "You can end pregnancy mode anytime from the bottom of Home.",
+            title = stringResource(R.string.pregnancy_ready_title),
+            subtitle = stringResource(R.string.pregnancy_ready_sub),
         )
         GroupRow(
             shape = HeroShape,
             icon = Icons.Outlined.ChildCare,
-            title = state.age?.format() ?: "Not started yet",
-            subtitle = "Estimated due date: ${state.dueDate.format(DateFormat)}",
+            title = state.age?.format() ?: stringResource(R.string.pregnancy_not_started),
+            subtitle = stringResource(R.string.pregnancy_estimated_due, state.dueDate.format(DateFormat)),
             badgeShape = MaterialShapes.Heart.toShape(),
         )
     }
