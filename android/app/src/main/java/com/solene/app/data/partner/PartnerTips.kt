@@ -283,7 +283,7 @@ private val BEFORE_PERIOD = Stage(
     ),
     facts = listOf(
         "After ovulation, the empty follicle turns into a small gland called the corpus luteum, which makes progesterone.",
-        "Progesterone nudges body temperature up by about 0.3 to 0.5 °C, and it stays up until the period starts.",
+        "Progesterone nudges body temperature up by about 0.3 to 0.5 °C (0.5 to 0.9 °F), and it stays up until the period starts.",
         "This half of the cycle, the luteal phase, usually lasts around 10 to 16 days and changes less from cycle to cycle than the first half.",
         "Progesterone makes the uterus lining thick and spongy, ready in case of a pregnancy.",
         "If there's no pregnancy, the corpus luteum breaks down after about two weeks. Progesterone falls, and that drop starts the period.",

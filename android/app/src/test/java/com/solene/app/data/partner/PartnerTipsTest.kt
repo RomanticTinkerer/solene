@@ -71,6 +71,18 @@ class PartnerTipsTest {
     )
 
     @Test
+    fun progesteroneFactGivesBothTemperatureUnits() {
+        val fact = (0L..14L).firstNotNullOf { offset ->
+            partnerTips(false, 25, 3, 3, emptySet(), null, day.plusDays(offset))
+                .last()
+                .body
+                .takeIf { "0.3" in it }
+        }
+        assertTrue(fact.contains("0.3 to 0.5 °C"))
+        assertTrue(fact.contains("0.5 to 0.9 °F"))
+    }
+
+    @Test
     fun treatAndFactComeLastAndLabelled() {
         stages.forEach { stage ->
             val tips = stage(day)
