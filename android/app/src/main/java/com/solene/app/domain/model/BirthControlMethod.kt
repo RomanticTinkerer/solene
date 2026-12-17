@@ -1,0 +1,64 @@
+package com.solene.app.domain.model
+
+import java.time.LocalDate
+
+/**
+ * The method chosen in Settings.
+ * Hormonal ones hide fertility estimates. Copper and none leave them on.
+ */
+enum class BirthControlMethod {
+    NONE,
+    PILL,
+    PATCH,
+    RING,
+    SHOT,
+    IMPLANT,
+    HORMONAL_IUD,
+    COPPER_IUD,
+    ;
+
+    fun hidesFertility(): Boolean = when (this) {
+        NONE, COPPER_IUD -> false
+        PILL, PATCH, RING, SHOT, IMPLANT, HORMONAL_IUD -> true
+    }
+
+    fun label(): String = when (this) {
+        NONE -> "None"
+        PILL -> "Pill"
+        PATCH -> "Patch"
+        RING -> "Ring"
+        SHOT -> "Shot"
+        IMPLANT -> "Implant"
+        HORMONAL_IUD -> "Hormonal IUD"
+        COPPER_IUD -> "Copper IUD"
+    }
+
+    /** Years a replacement date can be built from, when the method has one. */
+    fun defaultReplacementYears(): Int? = when (this) {
+        IMPLANT -> 3
+        HORMONAL_IUD -> 5
+        COPPER_IUD -> 10
+        NONE, PILL, PATCH, RING, SHOT -> null
+    }
+}
+
+const val SHOT_DEFAULT_WEEKS = 13
+val SHOT_WEEK_RANGE = 1..52
+val REPLACEMENT_YEAR_RANGE = 1..15
+
+/** Null for a missing or unknown name. */
+fun storedBirthControlMethod(name: String?): BirthControlMethod? =
+    name?.let { raw -> BirthControlMethod.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } }
+
+/**
+ * Null when nothing is stored and [oldSwitch] is on.
+ * Fertility stays hidden then, and no method is guessed.
+ */
+fun resolvedBirthControlMethod(stored: BirthControlMethod?, oldSwitch: Boolean): BirthControlMethod? =
+    stored ?: if (oldSwitch) null else BirthControlMethod.NONE
+
+/** A saved method wins. Otherwise the old on-switch still hides fertility estimates. */
+fun hidesFertilityEstimates(stored: BirthControlMethod?, oldSwitch: Boolean): Boolean =
+    stored?.hidesFertility() ?: oldSwitch
+
+fun birthControlDoneToken(method: BirthControlMethod, date: LocalDate): String = "${method.name}:$date"
