@@ -25,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -116,10 +118,10 @@ fun YouScreen(
                         }
                     },
                     enabled = datePickerState.selectedDateMillis != null,
-                ) { Text("OK") }
+                ) { Text(stringResource(R.string.you_ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.toggleDatePicker() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.toggleDatePicker() }) { Text(stringResource(R.string.you_cancel)) }
             },
         ) {
             DatePicker(state = datePickerState)
@@ -143,23 +145,23 @@ fun YouScreen(
     uiState.menstruationImportPreview?.let { preview ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissMenstruationImport() },
-            title = { Text("Import periods") },
+            title = { Text(stringResource(R.string.you_import_periods)) },
             text = { Text(formatMenstruationImportSummary(preview), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
                 if (preview.daysToImport.isNotEmpty()) {
                     TextButton(onClick = { viewModel.confirmMenstruationImport() }) {
-                        Text("Import")
+                        Text(stringResource(R.string.you_import))
                     }
                 } else {
                     TextButton(onClick = { viewModel.dismissMenstruationImport() }) {
-                        Text("OK")
+                        Text(stringResource(R.string.you_ok))
                     }
                 }
             },
             dismissButton = if (preview.daysToImport.isNotEmpty()) {
                 {
                     TextButton(onClick = { viewModel.dismissMenstruationImport() }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.you_cancel))
                     }
                 }
             } else {
@@ -255,13 +257,13 @@ fun YouScreen(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Health library",
+                            text = stringResource(R.string.you_library),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            text = "Offline articles on cycles and symptoms",
+                            text = stringResource(R.string.you_library_sub),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                         )
@@ -279,7 +281,7 @@ fun YouScreen(
             // Personal Info card
             val fieldShape = RoundedCornerShape(16.dp)
             SectionCard(
-                title = "Personal info",
+                title = stringResource(R.string.you_personal),
                 icon = Icons.Outlined.Person,
                 badgeShape = MaterialShapes.Cookie4Sided.toShape(),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -295,7 +297,7 @@ fun YouScreen(
                         OutlinedTextField(
                             value = uiState.heightFeet,
                             onValueChange = viewModel::updateHeightFeet,
-                            label = { Text("Feet") },
+                            label = { Text(stringResource(R.string.you_feet)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = fieldShape,
@@ -306,7 +308,7 @@ fun YouScreen(
                         OutlinedTextField(
                             value = uiState.heightInches,
                             onValueChange = viewModel::updateHeightInches,
-                            label = { Text("Inches") },
+                            label = { Text(stringResource(R.string.you_inches)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = fieldShape,
@@ -319,7 +321,7 @@ fun YouScreen(
                     OutlinedTextField(
                         value = uiState.heightCm,
                         onValueChange = viewModel::updateHeight,
-                        label = { Text("Height (cm)") },
+                        label = { Text(stringResource(R.string.you_height_cm)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = fieldShape,
@@ -334,7 +336,13 @@ fun YouScreen(
                 OutlinedTextField(
                     value = uiState.weightKg,
                     onValueChange = viewModel::updateWeight,
-                    label = { Text(if (uiState.bodyUnit == BodyUnit.IMPERIAL) "Weight (lb)" else "Weight (kg)") },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (uiState.bodyUnit == BodyUnit.IMPERIAL) R.string.you_weight_lb else R.string.you_weight_kg,
+                            ),
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     shape = fieldShape,
@@ -346,9 +354,11 @@ fun YouScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
-                    value = uiState.birthDate?.format(DateTimeFormatter.ofPattern("MMM d, yyyy")) ?: "",
+                    value = uiState.birthDate?.format(
+                        DateTimeFormatter.ofPattern(stringResource(R.string.you_date_pattern)),
+                    ) ?: "",
                     onValueChange = {},
-                    label = { Text("Birth date") },
+                    label = { Text(stringResource(R.string.you_birth_date)) },
                     readOnly = true,
                     enabled = false,
                     shape = fieldShape,
@@ -376,7 +386,7 @@ fun YouScreen(
                         .align(Alignment.End)
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.you_save))
                 }
             }
 
@@ -385,7 +395,7 @@ fun YouScreen(
 
                 // Cycle Preferences card
                 SectionCard(
-                    title = "Cycle preferences",
+                    title = stringResource(R.string.you_cycle_prefs),
                     icon = Icons.Outlined.Loop,
                     badgeShape = MaterialShapes.Clover8Leaf.toShape(),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -396,12 +406,12 @@ fun YouScreen(
                     OutlinedTextField(
                         value = uiState.averageCycleLength,
                         onValueChange = { viewModel.updateCycleLength(it) },
-                        label = { Text("Average cycle length (days)") },
+                        label = { Text(stringResource(R.string.you_avg_cycle)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = fieldShape,
                         modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text("Typically 21 to 45 days") },
+                        supportingText = { Text(stringResource(R.string.you_avg_cycle_hint)) },
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -409,12 +419,12 @@ fun YouScreen(
                     OutlinedTextField(
                         value = uiState.averagePeriodLength,
                         onValueChange = { viewModel.updatePeriodLength(it) },
-                        label = { Text("Average period length (days)") },
+                        label = { Text(stringResource(R.string.you_avg_period)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = fieldShape,
                         modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text("Typically 2 to 10 days") },
+                        supportingText = { Text(stringResource(R.string.you_avg_period_hint)) },
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -430,7 +440,7 @@ fun YouScreen(
                             .align(Alignment.End)
                             .heightIn(min = 48.dp),
                     ) {
-                        Text("Save")
+                        Text(stringResource(R.string.you_save))
                     }
                 }
             }
@@ -439,7 +449,7 @@ fun YouScreen(
 
             // Partner Links card
             SectionCard(
-                title = "Partner links",
+                title = stringResource(R.string.you_partner_links),
                 icon = Icons.Outlined.Link,
                 badgeShape = MaterialShapes.Puffy.toShape(),
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -448,11 +458,9 @@ fun YouScreen(
                 badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Text(
-                    text = if (partnerMode) {
-                        "Pair with your partner's phone to receive encrypted updates."
-                    } else {
-                        "Pair with your partner's phone and pick what they see. Updates are encrypted for their phone only."
-                    },
+                    text = stringResource(
+                        if (partnerMode) R.string.you_partner_receive else R.string.you_partner_share,
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -460,7 +468,7 @@ fun YouScreen(
                 SoleneButtonMedium(onClick = onOpenPartner, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.PeopleAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Partner sharing")
+                    Text(stringResource(R.string.you_partner_sharing))
                 }
             }
 
@@ -489,7 +497,11 @@ private fun ProfileHeader(
     ) {
         Column(
             modifier = Modifier
-                .springyClickable(shape = RoundedCornerShape(28.dp), onClick = onEdit, onClickLabel = "Edit profile")
+                .springyClickable(
+                    shape = RoundedCornerShape(28.dp),
+                    onClick = onEdit,
+                    onClickLabel = stringResource(R.string.you_edit_profile),
+                )
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -511,15 +523,17 @@ private fun ProfileHeader(
 
             // Names are capped at 40 chars and wrap, so a long one never clips.
             Text(
-                text = name ?: "Your profile",
+                text = name ?: stringResource(R.string.you_your_profile),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
         }
 
-        val cycleSummary = averageCycleLength.takeIf { it.isNotBlank() }?.let { "${it}d cycle" }
-        val periodSummary = averagePeriodLength.takeIf { it.isNotBlank() }?.let { "${it}d period" }
+        val cycleText = averageCycleLength.takeIf { it.isNotBlank() }
+        val periodText = averagePeriodLength.takeIf { it.isNotBlank() }
+        val cycleSummary = if (cycleText == null) null else stringResource(R.string.you_cycle_pill, cycleText)
+        val periodSummary = if (periodText == null) null else stringResource(R.string.you_period_pill, periodText)
         val pills = listOfNotNull(cycleSummary, periodSummary)
         if (pills.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -568,7 +582,7 @@ private fun ProfileAvatar(photo: ImageBitmap?, size: Dp) {
         if (photo != null) {
             Image(
                 bitmap = photo,
-                contentDescription = "Profile photo",
+                contentDescription = stringResource(R.string.you_profile_photo),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -609,7 +623,7 @@ private fun ProfileEditorSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Your profile",
+                text = stringResource(R.string.you_your_profile),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
             )
@@ -623,13 +637,13 @@ private fun ProfileEditorSheet(
                 SoleneButtonMedium(onClick = onPickPhoto) {
                     Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (photo == null) "Choose photo" else "Change photo")
+                    Text(stringResource(if (photo == null) R.string.you_choose_photo else R.string.you_change_photo))
                 }
                 if (photo != null) {
                     SoleneButtonSmall(onClick = onRemovePhoto) {
                         Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Remove photo")
+                        Text(stringResource(R.string.you_remove_photo))
                     }
                 }
             }
@@ -637,13 +651,13 @@ private fun ProfileEditorSheet(
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = capDisplayName(it) },
-                label = { Text("Your name") },
+                label = { Text(stringResource(R.string.you_your_name)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 trailingIcon = if (draft.isNotEmpty()) {
                     {
                         IconButton(onClick = { draft = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Clear name")
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.you_clear_name))
                         }
                     }
                 } else {
@@ -651,7 +665,7 @@ private fun ProfileEditorSheet(
                 },
                 supportingText = {
                     Text(
-                        text = "${draft.length} / $DISPLAY_NAME_MAX",
+                        text = stringResource(R.string.you_name_count, draft.length, DISPLAY_NAME_MAX),
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.End,
                     )
@@ -668,7 +682,7 @@ private fun ProfileEditorSheet(
                 onClick = { onSave(draft) },
                 modifier = Modifier.align(Alignment.End),
             ) {
-                Text("Save")
+                Text(stringResource(R.string.you_save))
             }
         }
     }
@@ -694,7 +708,7 @@ private fun HealthVitalsCard(
     onRefresh: () -> Unit,
 ) {
     SectionCard(
-        title = "Health vitals",
+        title = stringResource(R.string.you_vitals),
         icon = Icons.Outlined.MonitorHeart,
         badgeShape = MaterialShapes.Heart.toShape(),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -714,13 +728,13 @@ private fun HealthVitalsCard(
                 availability == HealthConnectAvailability.NOT_SUPPORTED -> {
                     EmptyHealthState(
                         icon = Icons.Outlined.PhonelinkOff,
-                        message = "Health Connect is not available on this device",
+                        message = stringResource(R.string.you_hc_unavailable),
                     )
                 }
                 availability == HealthConnectAvailability.NOT_INSTALLED -> {
                     EmptyHealthState(
                         icon = Icons.Outlined.DownloadForOffline,
-                        message = "Install Health Connect to sync your vitals",
+                        message = stringResource(R.string.you_hc_install),
                     )
                 }
                 !permissionsGranted -> {
@@ -739,7 +753,7 @@ private fun HealthVitalsCard(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Connect to Health Connect to see your vitals",
+                            text = stringResource(R.string.you_hc_connect),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -752,7 +766,7 @@ private fun HealthVitalsCard(
                         ) {
                             Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Connect")
+                            Text(stringResource(R.string.you_connect))
                         }
                     }
                 }
@@ -782,7 +796,7 @@ private fun HealthVitalsCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "Prefill basal temperature in the day log",
+                                text = stringResource(R.string.you_prefill_temp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
@@ -791,7 +805,7 @@ private fun HealthVitalsCard(
                                 onClick = onRequestBasalTempPermission,
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
-                                Text("Allow")
+                                Text(stringResource(R.string.you_allow))
                             }
                         }
                     }
@@ -807,7 +821,7 @@ private fun HealthVitalsCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Import periods from Health Connect",
+                        text = stringResource(R.string.you_import_hc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -817,7 +831,7 @@ private fun HealthVitalsCard(
                         enabled = !isImportingPeriods,
                         modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                        Text(if (isImportingPeriods) "Reading..." else "Import")
+                        Text(stringResource(if (isImportingPeriods) R.string.you_reading else R.string.you_import))
                     }
                 }
             }
@@ -853,7 +867,7 @@ private fun HealthVitalsGrid(
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "No recent health data found.\nLog data with your wearable or fitness app.",
+                text = stringResource(R.string.you_no_health_data),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -866,7 +880,7 @@ private fun HealthVitalsGrid(
             ) {
                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Refresh")
+                Text(stringResource(R.string.you_refresh))
             }
         }
         return
@@ -879,9 +893,9 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.Outlined.FavoriteBorder,
-                label = "Heart rate",
+                label = stringResource(R.string.you_heart_rate),
                 value = vitals.heartRate?.let { "$it" },
-                unit = "bpm",
+                unit = stringResource(R.string.you_bpm),
                 badgeShape = MaterialShapes.Heart.toShape(),
                 badgeContainerColor = MaterialTheme.colorScheme.errorContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -889,9 +903,9 @@ private fun HealthVitalsGrid(
             )
             VitalTile(
                 icon = Icons.Outlined.Bloodtype,
-                label = "SpO₂",
+                label = stringResource(R.string.you_spo2),
                 value = vitals.oxygenSaturation?.let { "%.0f".format(it) },
-                unit = "%",
+                unit = stringResource(R.string.you_percent),
                 badgeShape = MaterialShapes.Cookie4Sided.toShape(),
                 badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -905,7 +919,7 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.Outlined.Thermostat,
-                label = "Body temp",
+                label = stringResource(R.string.you_body_temp),
                 value = vitals.bodyTemperature?.let { formatTemperatureNumber(it, temperatureUnit) },
                 unit = temperatureUnit.symbol,
                 badgeShape = MaterialShapes.Sunny.toShape(),
@@ -915,7 +929,7 @@ private fun HealthVitalsGrid(
             )
             VitalTile(
                 icon = Icons.Outlined.Air,
-                label = "Resp. Rate",
+                label = stringResource(R.string.you_resp_rate),
                 value = vitals.respiratoryRate?.let { "%.0f".format(it) },
                 unit = "/min",
                 badgeShape = MaterialShapes.Clover4Leaf.toShape(),
@@ -931,11 +945,11 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.Outlined.Speed,
-                label = "Blood pressure",
+                label = stringResource(R.string.you_blood_pressure),
                 value = if (vitals.systolicBp != null && vitals.diastolicBp != null) {
                     "%.0f/%.0f".format(vitals.systolicBp, vitals.diastolicBp)
                 } else null,
-                unit = "mmHg",
+                unit = stringResource(R.string.you_mmhg),
                 badgeShape = MaterialShapes.Burst.toShape(),
                 badgeContainerColor = MaterialTheme.colorScheme.errorContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -943,9 +957,9 @@ private fun HealthVitalsGrid(
             )
             VitalTile(
                 icon = Icons.Outlined.MonitorHeart,
-                label = "Resting HR",
+                label = stringResource(R.string.you_resting_hr),
                 value = vitals.restingHeartRate?.let { "$it" },
-                unit = "bpm",
+                unit = stringResource(R.string.you_bpm),
                 badgeShape = MaterialShapes.Cookie6Sided.toShape(),
                 badgeContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -959,7 +973,7 @@ private fun HealthVitalsGrid(
         ) {
             VitalTile(
                 icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
-                label = "Steps today",
+                label = stringResource(R.string.you_steps),
                 value = vitals.stepsToday?.let { "%,d".format(it) },
                 unit = "",
                 badgeShape = MaterialShapes.VerySunny.toShape(),
@@ -967,13 +981,14 @@ private fun HealthVitalsGrid(
                 badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f),
             )
+            val sleepMinutes = vitals.sleepDurationMinutes
             VitalTile(
                 icon = Icons.Outlined.Bedtime,
-                label = "Sleep",
-                value = vitals.sleepDurationMinutes?.let {
-                    val hours = it / 60
-                    val mins = it % 60
-                    "${hours}h ${mins}m"
+                label = stringResource(R.string.you_sleep),
+                value = if (sleepMinutes == null) {
+                    null
+                } else {
+                    stringResource(R.string.you_sleep_value, sleepMinutes / 60, sleepMinutes % 60)
                 },
                 unit = "",
                 badgeShape = MaterialShapes.Flower.toShape(),
@@ -990,18 +1005,14 @@ private fun HealthVitalsGrid(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            vitals.heartRateTimestamp?.let { ts ->
-                Text(
-                    text = "Last synced: ${
-                        ts.atZone(ZoneId.systemDefault())
-                            .format(DateTimeFormatter.ofPattern("h:mm a"))
-                    }",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-            } ?: Text(
-                text = "Tap refresh to sync",
+            val syncedAt = vitals.heartRateTimestamp?.atZone(ZoneId.systemDefault())
+                ?.format(DateTimeFormatter.ofPattern(stringResource(R.string.you_time_pattern)))
+            Text(
+                text = if (syncedAt == null) {
+                    stringResource(R.string.you_tap_refresh)
+                } else {
+                    stringResource(R.string.you_last_synced, syncedAt)
+                },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -1013,7 +1024,7 @@ private fun HealthVitalsGrid(
             ) {
                 Icon(
                     Icons.Outlined.Refresh,
-                    contentDescription = "Refresh",
+                    contentDescription = stringResource(R.string.you_refresh),
                     tint = MaterialTheme.colorScheme.primary,
                 )
             }
@@ -1081,7 +1092,7 @@ private fun VitalTile(
                 }
             } else {
                 Text(
-                    text = "--",
+                    text = stringResource(R.string.you_dash),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                 )

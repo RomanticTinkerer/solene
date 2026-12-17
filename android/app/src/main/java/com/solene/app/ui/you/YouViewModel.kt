@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.cleanDisplayName
 import com.solene.app.data.datastore.profilePhotoFile
@@ -196,7 +197,7 @@ class YouViewModel @Inject constructor(
             _uiState.value = if (photo != null) {
                 _uiState.value.copy(profilePhoto = photo.asImageBitmap())
             } else {
-                _uiState.value.copy(snackbarMessage = "Couldn't open that photo")
+                _uiState.value.copy(snackbarMessage = context.getString(R.string.you_photo_failed))
             }
         }
     }
@@ -246,7 +247,7 @@ class YouViewModel @Inject constructor(
                     loadMenstruationImportPreview()
                 } else {
                     _uiState.value = _uiState.value.copy(
-                        snackbarMessage = "Allow menstruation access to import periods",
+                        snackbarMessage = context.getString(R.string.you_allow_menstruation),
                     )
                 }
             }
@@ -274,7 +275,7 @@ class YouViewModel @Inject constructor(
             if (preview.totalFoundCount == 0) {
                 _uiState.value = _uiState.value.copy(
                     isImportingPeriods = false,
-                    snackbarMessage = "No period data found in Health Connect",
+                    snackbarMessage = context.getString(R.string.you_no_period_data),
                 )
             } else {
                 _uiState.value = _uiState.value.copy(
@@ -285,7 +286,7 @@ class YouViewModel @Inject constructor(
         } catch (_: Exception) {
             _uiState.value = _uiState.value.copy(
                 isImportingPeriods = false,
-                snackbarMessage = "Could not read period data",
+                snackbarMessage = context.getString(R.string.you_period_read_failed),
             )
         }
     }
@@ -296,9 +297,9 @@ class YouViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = cycleRepository.saveMissingCycleDays(preview.daysToImport)
             val message = if (saved > 0) {
-                "Imported $saved bleeding ${if (saved == 1) "day" else "days"}"
+                context.resources.getQuantityString(R.plurals.you_imported_days, saved, saved)
             } else {
-                "No new days imported"
+                context.getString(R.string.you_no_new_days)
             }
             _uiState.value = _uiState.value.copy(
                 isImportingPeriods = false,
@@ -334,7 +335,7 @@ class YouViewModel @Inject constructor(
             } catch (e: Exception) {
                 _uiState.value = _uiState.value.copy(
                     isLoadingHealth = false,
-                    healthError = "Could not read health data",
+                    healthError = context.getString(R.string.you_health_read_failed),
                 )
             }
         }
@@ -403,7 +404,7 @@ class YouViewModel @Inject constructor(
         if (date.isAfter(LocalDate.now(clock))) {
             _uiState.value = _uiState.value.copy(
                 showDatePicker = false,
-                snackbarMessage = "Birth date cannot be in the future",
+                snackbarMessage = context.getString(R.string.you_birth_future),
             )
             return
         }
@@ -429,7 +430,7 @@ class YouViewModel @Inject constructor(
         viewModelScope.launch {
             val state = _uiState.value
             if (state.birthDate?.isAfter(LocalDate.now(clock)) == true) {
-                _uiState.value = _uiState.value.copy(snackbarMessage = "Birth date cannot be in the future")
+                _uiState.value = _uiState.value.copy(snackbarMessage = context.getString(R.string.you_birth_future))
                 return@launch
             }
             val (heightCm, weightKg) = toBodyDraft(state).toStoredMeasures().getOrElse { error ->
@@ -445,7 +446,7 @@ class YouViewModel @Inject constructor(
                 weightKg = weightKg,
                 birthDate = state.birthDate,
             )
-            _uiState.value = _uiState.value.copy(snackbarMessage = "Saved")
+            _uiState.value = _uiState.value.copy(snackbarMessage = context.getString(R.string.you_saved))
         }
     }
 
@@ -456,19 +457,19 @@ class YouViewModel @Inject constructor(
             val periodLen = state.averagePeriodLength.trim().toIntOrNull()
             if (cycleLen == null || periodLen == null) {
                 _uiState.value = _uiState.value.copy(
-                    snackbarMessage = "Enter your real cycle and period lengths first",
+                    snackbarMessage = context.getString(R.string.you_enter_lengths),
                 )
                 return@launch
             }
             if (cycleLen !in 18..60 || periodLen !in 1..10) {
                 _uiState.value = _uiState.value.copy(
-                    snackbarMessage = "Cycle length must be 18 to 60 days and period length 1 to 10 days",
+                    snackbarMessage = context.getString(R.string.you_length_range),
                 )
                 return@launch
             }
             cyclePrefsDirty = false
             userPrefs.updateCyclePreferences(cycleLen, periodLen)
-            _uiState.value = _uiState.value.copy(snackbarMessage = "Saved")
+            _uiState.value = _uiState.value.copy(snackbarMessage = context.getString(R.string.you_saved))
         }
     }
 

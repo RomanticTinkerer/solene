@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import com.solene.app.R
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,7 +67,7 @@ internal fun CycleTrendsCard(
     val trend = if (showTemperature) temperature?.inTemperatureUnit(temperatureUnit) else restingHeartRate
 
     SectionCard(
-        title = "Cycle trends",
+        title = stringResource(R.string.you_trends),
         icon = Icons.Outlined.Timeline,
         badgeShape = MaterialShapes.Sunny.toShape(),
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -102,7 +104,7 @@ internal fun CycleTrendsCard(
                         .heightIn(min = 48.dp),
                 ) {
                     Text(
-                        "Resting HR",
+                        stringResource(R.string.you_resting_hr_short),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -125,7 +127,7 @@ internal fun CycleTrendsCard(
                         .heightIn(min = 48.dp),
                 ) {
                     Text(
-                        "Temperature",
+                        stringResource(R.string.you_temperature),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -136,7 +138,7 @@ internal fun CycleTrendsCard(
             Spacer(modifier = Modifier.height(14.dp))
             if (trend == null) {
                 Text(
-                    text = "Not enough readings this cycle yet",
+                    text = stringResource(R.string.you_not_enough),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
                 )
@@ -150,7 +152,7 @@ internal fun CycleTrendsCard(
 @Composable
 private fun TrendDetails(trend: CycleTrend, temperatureUnit: TemperatureUnit) {
     Text(
-        text = "${trend.metric.title} (${trend.metric.unitLabel(temperatureUnit)})",
+        text = stringResource(R.string.you_trend_title, trend.metric.title(), trend.metric.unitLabel(temperatureUnit)),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
     )
@@ -165,11 +167,9 @@ private fun TrendDetails(trend: CycleTrend, temperatureUnit: TemperatureUnit) {
     }
     Spacer(modifier = Modifier.height(12.dp))
     Text(
-        text = if (trend.baseline != null) {
-            "Solid line with dots: your readings. Dashed line: your baseline, the average of the first half of this cycle. Breaks mean no reading that day."
-        } else {
-            "Solid line with dots: your readings. Breaks mean no reading that day. Your baseline shows once the first half of this cycle has 3 readings."
-        },
+        text = stringResource(
+            if (trend.baseline != null) R.string.you_trend_legend_baseline else R.string.you_trend_legend_wait,
+        ),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
     )
@@ -184,9 +184,12 @@ private fun TrendDetails(trend: CycleTrend, temperatureUnit: TemperatureUnit) {
     trend.lastReadingAt?.let { ts ->
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Last reading: ${
-                ts.atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM d, h:mm a"))
-            }",
+            text = stringResource(
+                R.string.you_trend_last,
+                ts.atZone(ZoneId.systemDefault()).format(
+                    DateTimeFormatter.ofPattern(stringResource(R.string.you_trend_time)),
+                ),
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f),
         )
@@ -200,8 +203,8 @@ private fun TrendChart(trend: CycleTrend, temperatureUnit: TemperatureUnit) {
         baseline = trend.baseline,
         minPadding = trend.metric.minPadding(temperatureUnit),
         formatAxis = trend.metric::format,
-        xStartLabel = "Day 1",
-        xEndLabel = "Day ${trend.values.size}",
+        xStartLabel = stringResource(R.string.you_trend_day_start),
+        xEndLabel = stringResource(R.string.you_trend_day_end, trend.values.size),
         description = chartDescription(trend, temperatureUnit),
         strokeColor = MaterialTheme.colorScheme.primary,
         fillColor = MaterialTheme.colorScheme.primaryContainer,
@@ -315,15 +318,23 @@ private fun AxisLabel(text: String) {
     Text(text = text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-private val TrendMetric.title: String
-    get() = when (this) {
-        TrendMetric.RESTING_HEART_RATE -> "Resting heart rate"
-        TrendMetric.BASAL_TEMPERATURE -> "Basal temperature"
-        TrendMetric.SKIN_TEMPERATURE -> "Skin temperature change"
-    }
+@Composable
+private fun TrendMetric.title(): String = when (this) {
+    TrendMetric.RESTING_HEART_RATE -> stringResource(R.string.you_trend_hr)
+    TrendMetric.BASAL_TEMPERATURE -> stringResource(R.string.you_trend_basal)
+    TrendMetric.SKIN_TEMPERATURE -> stringResource(R.string.you_trend_skin)
+}
 
+@Composable
+private fun TrendMetric.summaryName(): String = when (this) {
+    TrendMetric.RESTING_HEART_RATE -> stringResource(R.string.you_trend_name_hr)
+    TrendMetric.BASAL_TEMPERATURE -> stringResource(R.string.you_trend_name_basal)
+    TrendMetric.SKIN_TEMPERATURE -> stringResource(R.string.you_trend_name_skin)
+}
+
+@Composable
 private fun TrendMetric.unitLabel(unit: TemperatureUnit): String = when (this) {
-    TrendMetric.RESTING_HEART_RATE -> "bpm"
+    TrendMetric.RESTING_HEART_RATE -> stringResource(R.string.you_bpm)
     TrendMetric.BASAL_TEMPERATURE, TrendMetric.SKIN_TEMPERATURE -> unit.symbol
 }
 
@@ -342,17 +353,24 @@ private fun TrendMetric.format(value: Double): String = when (this) {
     TrendMetric.SKIN_TEMPERATURE -> String.format(Locale.getDefault(), "%+.1f", value)
 }
 
+@Composable
 private fun trendSummary(trend: CycleTrend, temperatureUnit: TemperatureUnit): String? {
     val diff = trend.secondHalfDifference ?: return null
-    val name = trend.metric.title.removeSuffix(" change").lowercase(Locale.getDefault())
+    val name = trend.metric.summaryName()
     val amount = if (trend.metric == TrendMetric.RESTING_HEART_RATE) {
         abs(diff).roundToInt().toString()
     } else {
         String.format(Locale.getDefault(), "%.1f", abs(diff))
     }
-    if (amount.all { it == '0' || !it.isDigit() }) return "Your $name was about the same in both halves of this cycle."
-    val direction = if (diff > 0) "higher" else "lower"
-    return "Your $name averaged $amount ${trend.metric.unitLabel(temperatureUnit)} $direction in the second half of this cycle."
+    if (amount.all { it == '0' || !it.isDigit() }) return stringResource(R.string.you_trend_same, name)
+    val direction = stringResource(if (diff > 0) R.string.you_trend_higher else R.string.you_trend_lower)
+    return stringResource(
+        R.string.you_trend_direction,
+        name,
+        amount,
+        trend.metric.unitLabel(temperatureUnit),
+        direction,
+    )
 }
 
 internal fun CycleTrend.inTemperatureUnit(unit: TemperatureUnit): CycleTrend {
@@ -369,15 +387,25 @@ internal fun CycleTrend.inTemperatureUnit(unit: TemperatureUnit): CycleTrend {
     )
 }
 
+@Composable
 private fun chartDescription(trend: CycleTrend, temperatureUnit: TemperatureUnit): String {
     val days = trend.values.size
     val withReadings = trend.values.count { it != null }
     val shown = trend.values.filterNotNull()
-    return buildString {
-        append("${trend.metric.title} by cycle day, day 1 to $days. ")
-        append("$withReadings days have a reading and ${days - withReadings} have none. ")
-        append("Lowest ${trend.metric.format(shown.min())}, highest ${trend.metric.format(shown.max())} ${trend.metric.unitLabel(temperatureUnit)}. ")
-        trend.baseline?.let { append("Your baseline is ${trend.metric.format(it)} ${trend.metric.unitLabel(temperatureUnit)}. ") }
-        trendSummary(trend, temperatureUnit)?.let { append(it) }
-    }.trim()
+    val unit = trend.metric.unitLabel(temperatureUnit)
+    val spoken = stringResource(
+        R.string.you_trend_spoken,
+        trend.metric.title(),
+        days,
+        withReadings,
+        days - withReadings,
+        trend.metric.format(shown.min()),
+        trend.metric.format(shown.max()),
+        unit,
+    )
+    val baseline = trend.baseline?.let {
+        stringResource(R.string.you_trend_baseline, trend.metric.format(it), unit)
+    }.orEmpty()
+    val summary = trendSummary(trend, temperatureUnit).orEmpty()
+    return listOf(spoken, baseline, summary).filter { it.isNotBlank() }.joinToString(" ")
 }
