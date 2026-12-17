@@ -55,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.articles.ArticleRepository
+import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
 import com.solene.app.domain.model.CervixPosition
@@ -111,16 +114,16 @@ fun DayLogScreen(
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("You haven't saved your changes to this day.") },
+            title = { Text(stringResource(R.string.log_discard_title)) },
+            text = { Text(stringResource(R.string.log_discard_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
                     viewModel.discard()
-                }) { Text("Discard") }
+                }) { Text(stringResource(R.string.log_discard)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
+                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.log_keep_editing)) }
             },
         )
     }
@@ -135,16 +138,16 @@ fun DayLogScreen(
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear this day?") },
-            text = { Text("This removes everything you logged for this day.") },
+            title = { Text(stringResource(R.string.log_clear_title)) },
+            text = { Text(stringResource(R.string.log_clear_body)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClear = false
                     viewModel.clear()
-                }) { Text("Clear") }
+                }) { Text(stringResource(R.string.log_clear)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.log_cancel)) }
             },
         )
     }
@@ -164,7 +167,7 @@ fun DayLogScreen(
             )
 
             LogSection(
-                title = "Bleeding",
+                title = stringResource(R.string.log_bleeding),
                 icon = Icons.Outlined.WaterDrop,
                 key = LogSectionKey.BLEEDING,
                 onInfoClick = { activeArticleId = "bleeding" },
@@ -175,7 +178,7 @@ fun DayLogScreen(
                     onToggle = viewModel::toggleBleeding,
                 )
                 if (uiState.bleeding != null || uiState.periodProducts.isNotEmpty()) {
-                    SubLabel("Products")
+                    SubLabel(stringResource(R.string.log_products))
                     ExpressiveChoiceChips(
                         options = PeriodProduct.entries,
                         isSelected = { it in uiState.periodProducts },
@@ -197,8 +200,8 @@ fun DayLogScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Exclude this bleeding from cycle detection", style = MaterialTheme.typography.bodyLarge)
-                            SubLabel("Still shown and exported, but it won't start or lengthen a period")
+                            Text(stringResource(R.string.log_exclude_bleeding), style = MaterialTheme.typography.bodyLarge)
+                            SubLabel(stringResource(R.string.log_exclude_bleeding_sub))
                         }
                         Switch(
                             checked = uiState.bleedingExcluded,
@@ -209,7 +212,7 @@ fun DayLogScreen(
             }
 
             LogSection(
-                title = "Temperature",
+                title = stringResource(R.string.log_temperature),
                 icon = Icons.Outlined.Thermostat,
                 key = LogSectionKey.TEMPERATURE,
                 onInfoClick = { activeArticleId = "temperature" },
@@ -217,13 +220,13 @@ fun DayLogScreen(
                 OutlinedTextField(
                     value = uiState.temperature,
                     onValueChange = viewModel::setTemperature,
-                    label = { Text("Basal body temperature") },
+                    label = { Text(stringResource(R.string.log_bbt)) },
                     suffix = { Text(uiState.temperatureUnit.symbol) },
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
                     isError = uiState.temperatureError != null,
                     supportingText = {
-                        Text(uiState.temperatureError ?: "Taken right after waking, before getting up")
+                        Text(uiState.temperatureError ?: stringResource(R.string.log_bbt_hint))
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
@@ -235,13 +238,13 @@ fun DayLogScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = "Prefilled from Health Connect",
+                            text = stringResource(R.string.log_prefilled),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f),
                         )
                         TextButton(onClick = viewModel::clearTemperaturePrefill) {
-                            Text("Clear")
+                            Text(stringResource(R.string.log_clear))
                         }
                     }
                 }
@@ -258,8 +261,8 @@ fun DayLogScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Exclude from fertility rules", style = MaterialTheme.typography.bodyLarge)
-                        SubLabel("Fever, alcohol, short or broken sleep, or taken at an unusual time")
+                        Text(stringResource(R.string.log_exclude_temp), style = MaterialTheme.typography.bodyLarge)
+                        SubLabel(stringResource(R.string.log_exclude_temp_sub))
                     }
                     Switch(
                         checked = uiState.temperatureExcluded,
@@ -269,35 +272,32 @@ fun DayLogScreen(
             }
 
             LogSection(
-                title = "Cervical mucus",
+                title = stringResource(R.string.log_mucus),
                 icon = Icons.Outlined.Opacity,
                 key = LogSectionKey.MUCUS,
                 onInfoClick = { activeArticleId = "mucus" },
             ) { style ->
-                SubLabel(
-                    "Pick the most fertile sign you noticed today. Dry: feels dry. Nothing: no feeling, nothing seen. " +
-                        "Moist: feels moist, nothing seen. Egg white includes a slippery feeling.",
-                )
+                SubLabel(stringResource(R.string.log_mucus_help))
                 ExpressiveChoiceChips(MucusQuality.entries, { it == uiState.mucus }, style, viewModel::toggleMucus)
             }
 
             LogSection(
-                title = "Cervix",
+                title = stringResource(R.string.log_cervix),
                 icon = Icons.Outlined.Adjust,
                 key = LogSectionKey.CERVIX,
                 onInfoClick = { activeArticleId = "cervix" },
             ) { style ->
-                SubLabel("Opening")
+                SubLabel(stringResource(R.string.log_opening))
                 ExpressiveChoiceChips(CervixOpening.entries, { it == uiState.cervixOpening }, style, viewModel::toggleCervixOpening)
-                SubLabel("Firmness")
+                SubLabel(stringResource(R.string.log_firmness))
                 ExpressiveChoiceChips(CervixFirmness.entries, { it == uiState.cervixFirmness }, style, viewModel::toggleCervixFirmness)
-                SubLabel("Position")
+                SubLabel(stringResource(R.string.log_position))
                 ExpressiveChoiceChips(CervixPosition.entries, { it == uiState.cervixPosition }, style, viewModel::toggleCervixPosition)
             }
 
             if (uiState.showPregnancySymptoms) {
                 LogSection(
-                    title = "Pregnancy",
+                    title = stringResource(R.string.log_pregnancy),
                     icon = Icons.Outlined.PregnantWoman,
                     key = LogSectionKey.PREGNANCY,
                     onInfoClick = { activeArticleId = "pregnancy-symptoms" },
@@ -309,15 +309,15 @@ fun DayLogScreen(
                         viewModel::togglePregnancySymptom,
                     )
                     uiState.sleepMinutes?.let {
-                        SubLabel("Last sleep from Health Connect: ${it / 60} h ${it % 60} min")
+                        SubLabel(stringResource(R.string.log_last_sleep, it / 60, it % 60))
                     }
-                    SubLabel("Nausea, headache and backache are under Pain. Swelling is under Symptoms, and tiredness under Mood.")
+                    SubLabel(stringResource(R.string.log_pregnancy_hint))
                 }
             }
 
             if (DayLogSection.MOOD in uiState.shownSections) {
                 LogSection(
-                    title = "Mood",
+                    title = stringResource(R.string.log_mood),
                     icon = Icons.Outlined.Mood,
                     key = LogSectionKey.MOOD,
                     onInfoClick = { activeArticleId = "mood" },
@@ -328,7 +328,7 @@ fun DayLogScreen(
 
             if (DayLogSection.PAIN in uiState.shownSections) {
                 LogSection(
-                    title = "Pain",
+                    title = stringResource(R.string.log_pain),
                     icon = Icons.Outlined.Healing,
                     key = LogSectionKey.PAIN,
                     onInfoClick = { activeArticleId = "pain" },
@@ -339,7 +339,7 @@ fun DayLogScreen(
 
             if (DayLogSection.SYMPTOMS in uiState.shownSections) {
                 LogSection(
-                    title = "Symptoms",
+                    title = stringResource(R.string.log_symptoms),
                     icon = Icons.Outlined.MonitorHeart,
                     key = LogSectionKey.SYMPTOMS,
                     onInfoClick = { activeArticleId = "symptoms" },
@@ -350,7 +350,7 @@ fun DayLogScreen(
 
             if (DayLogSection.MEDICATION in uiState.shownSections) {
                 LogSection(
-                    title = "Medication",
+                    title = stringResource(R.string.log_medication),
                     icon = Icons.Outlined.MedicationIcon,
                     key = LogSectionKey.MEDICATION,
                     onInfoClick = { activeArticleId = "medication" },
@@ -361,7 +361,7 @@ fun DayLogScreen(
 
             if (DayLogSection.DESIRE in uiState.shownSections) {
                 LogSection(
-                    title = "Desire",
+                    title = stringResource(R.string.log_desire),
                     icon = Icons.Outlined.FavoriteBorder,
                     key = LogSectionKey.DESIRE,
                     onInfoClick = { activeArticleId = "desire" },
@@ -372,7 +372,7 @@ fun DayLogScreen(
 
             if (DayLogSection.SEX in uiState.shownSections) {
                 LogSection(
-                    title = "Sex",
+                    title = stringResource(R.string.log_sex),
                     icon = Icons.Outlined.People,
                     key = LogSectionKey.SEX,
                     onInfoClick = { activeArticleId = "sex" },
@@ -383,21 +383,21 @@ fun DayLogScreen(
 
             if (DayLogSection.TESTS in uiState.shownSections) {
                 LogSection(
-                    title = "Tests",
+                    title = stringResource(R.string.log_tests),
                     icon = Icons.Outlined.Science,
                     key = LogSectionKey.TESTS,
                     onInfoClick = { activeArticleId = "tests" },
                 ) { style ->
-                    SubLabel("Ovulation test (LH)")
+                    SubLabel(stringResource(R.string.log_ovulation_test))
                     ExpressiveChoiceChips(TestResult.entries, { it == uiState.ovulationTest }, style, viewModel::toggleOvulationTest)
-                    SubLabel("Pregnancy test")
+                    SubLabel(stringResource(R.string.log_pregnancy_test))
                     ExpressiveChoiceChips(TestResult.entries, { it == uiState.pregnancyTest }, style, viewModel::togglePregnancyTest)
                 }
             }
 
             if (DayLogSection.EXERCISE in uiState.shownSections) {
                 LogSection(
-                    title = "Exercise",
+                    title = stringResource(R.string.log_exercise),
                     icon = Icons.Outlined.FitnessCenter,
                     key = LogSectionKey.EXERCISE,
                     onInfoClick = { activeArticleId = "exercise" },
@@ -408,7 +408,7 @@ fun DayLogScreen(
 
             if (DayLogSection.TAGS in uiState.shownSections) {
                 LogSection(
-                    title = "Tags",
+                    title = stringResource(R.string.log_tags),
                     icon = Icons.Outlined.Sell,
                     key = LogSectionKey.TAGS,
                     onInfoClick = { activeArticleId = "tags" },
@@ -427,7 +427,7 @@ fun DayLogScreen(
 
             if (DayLogSection.NOTE in uiState.shownSections) {
                 LogSection(
-                    title = "Note",
+                    title = stringResource(R.string.log_note),
                     icon = Icons.Outlined.EditNote,
                     key = LogSectionKey.NOTE,
                     onInfoClick = { activeArticleId = "note" },
@@ -435,7 +435,7 @@ fun DayLogScreen(
                     OutlinedTextField(
                         value = uiState.note,
                         onValueChange = viewModel::setNote,
-                        placeholder = { Text("Anything else about today") },
+                        placeholder = { Text(stringResource(R.string.log_note_placeholder)) },
                         minLines = 3,
                         shape = RoundedCornerShape(18.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -448,7 +448,7 @@ fun DayLogScreen(
                     onClick = { confirmClear = true },
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text("Clear this day", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.log_clear_day), color = MaterialTheme.colorScheme.error)
                 }
             }
 
@@ -473,9 +473,9 @@ fun DayLogScreen(
 @Composable
 private fun DateHeader(date: LocalDate, isToday: Boolean, cycleDayNumber: Int?) {
     val title = if (isToday) {
-        "Today"
+        stringResource(R.string.log_today)
     } else {
-        date.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()))
+        date.format(DateTimeFormatter.ofPattern(stringResource(R.string.log_date_pattern), Locale.getDefault()))
     }
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -493,7 +493,7 @@ private fun DateHeader(date: LocalDate, isToday: Boolean, cycleDayNumber: Int?) 
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ) {
                 Text(
-                    text = "Cycle day $it",
+                    text = stringResource(R.string.log_cycle_day, it),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 )
@@ -535,6 +535,87 @@ internal fun Enum<*>.label(): String = when (this) {
     else -> name.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar { it.titlecase(Locale.ROOT) }
 }
 
+@androidx.annotation.StringRes
+internal fun Enum<*>.labelRes(): Int = when (this) {
+    BleedingIntensity.SPOTTING -> R.string.log_bleeding_spotting
+    BleedingIntensity.LIGHT -> R.string.log_bleeding_light
+    BleedingIntensity.MEDIUM -> R.string.log_bleeding_medium
+    BleedingIntensity.HEAVY -> R.string.log_bleeding_heavy
+    PeriodProduct.PAD -> R.string.log_product_pad
+    PeriodProduct.TAMPON -> R.string.log_product_tampon
+    PeriodProduct.CUP -> R.string.log_product_cup
+    PeriodProduct.DISC -> R.string.log_product_disc
+    PeriodProduct.PERIOD_UNDERWEAR -> R.string.log_product_period_underwear
+    PeriodProduct.LINER -> R.string.log_product_liner
+    MucusQuality.DRY -> R.string.log_mucus_dry
+    MucusQuality.NOTHING -> R.string.log_mucus_nothing
+    MucusQuality.MOIST -> R.string.log_mucus_moist
+    MucusQuality.STICKY -> R.string.log_mucus_sticky
+    MucusQuality.CREAMY -> R.string.log_mucus_creamy
+    MucusQuality.EGG_WHITE -> R.string.log_mucus_egg_white
+    CervixOpening.CLOSED -> R.string.log_cervix_opening_closed
+    CervixOpening.MEDIUM -> R.string.log_cervix_opening_medium
+    CervixOpening.OPEN -> R.string.log_cervix_opening_open
+    CervixFirmness.FIRM -> R.string.log_cervix_firmness_firm
+    CervixFirmness.MEDIUM -> R.string.log_cervix_firmness_medium
+    CervixFirmness.SOFT -> R.string.log_cervix_firmness_soft
+    CervixPosition.LOW -> R.string.log_cervix_position_low
+    CervixPosition.MEDIUM -> R.string.log_cervix_position_medium
+    CervixPosition.HIGH -> R.string.log_cervix_position_high
+    Mood.HAPPY -> R.string.log_mood_happy
+    Mood.SAD -> R.string.log_mood_sad
+    Mood.ANXIOUS -> R.string.log_mood_anxious
+    Mood.ENERGETIC -> R.string.log_mood_energetic
+    Mood.TIRED -> R.string.log_mood_tired
+    Mood.CALM -> R.string.log_mood_calm
+    Mood.IRRITABLE -> R.string.log_mood_irritable
+    Mood.UNMOTIVATED -> R.string.log_mood_unmotivated
+    PainType.CRAMPS -> R.string.log_pain_cramps
+    PainType.HEADACHE -> R.string.log_pain_headache
+    PainType.BACKACHE -> R.string.log_pain_backache
+    PainType.BREAST_TENDERNESS -> R.string.log_pain_breast_tenderness
+    PainType.BLOATING -> R.string.log_pain_bloating
+    PainType.NAUSEA -> R.string.log_pain_nausea
+    Symptom.ACNE -> R.string.log_symptom_acne
+    Symptom.CRAVINGS -> R.string.log_symptom_cravings
+    Symptom.CONSTIPATION -> R.string.log_symptom_constipation
+    Symptom.DIARRHEA -> R.string.log_symptom_diarrhea
+    Symptom.DIZZINESS -> R.string.log_symptom_dizziness
+    Symptom.INSOMNIA -> R.string.log_symptom_insomnia
+    Symptom.UNUSUAL_DISCHARGE -> R.string.log_symptom_unusual_discharge
+    Symptom.HOT_FLASHES -> R.string.log_symptom_hot_flashes
+    Symptom.NIGHT_SWEATS -> R.string.log_symptom_night_sweats
+    Symptom.SWELLING -> R.string.log_symptom_swelling
+    Symptom.VAGINAL_DRYNESS -> R.string.log_symptom_vaginal_dryness
+    Symptom.BRAIN_FOG -> R.string.log_symptom_brain_fog
+    Symptom.JOINT_PAIN -> R.string.log_symptom_joint_pain
+    Symptom.HEART_PALPITATIONS -> R.string.log_symptom_heart_palpitations
+    PregnancySymptom.HEARTBURN -> R.string.log_pregnancy_symptom_heartburn
+    PregnancySymptom.POOR_SLEEP -> R.string.log_pregnancy_symptom_poor_sleep
+    PregnancySymptom.FETAL_MOVEMENT -> R.string.log_pregnancy_symptom_fetal_movement
+    Medication.PAIN_RELIEF -> R.string.log_medication_pain_relief
+    Medication.COLD_AND_FLU -> R.string.log_medication_cold_and_flu
+    Medication.ANTIHISTAMINE -> R.string.log_medication_antihistamine
+    Medication.ANTIBIOTICS -> R.string.log_medication_antibiotics
+    Medication.EMERGENCY_CONTRACEPTION -> R.string.log_medication_emergency_contraception
+    Exercise.WALKING -> R.string.log_exercise_walking
+    Exercise.RUNNING -> R.string.log_exercise_running
+    Exercise.CYCLING -> R.string.log_exercise_cycling
+    Exercise.SWIMMING -> R.string.log_exercise_swimming
+    Exercise.YOGA -> R.string.log_exercise_yoga
+    Exercise.STRENGTH -> R.string.log_exercise_strength
+    Exercise.DANCE -> R.string.log_exercise_dance
+    DesireLevel.LOW -> R.string.log_desire_low
+    DesireLevel.MEDIUM -> R.string.log_desire_medium
+    DesireLevel.HIGH -> R.string.log_desire_high
+    SexActivity.PROTECTED -> R.string.log_sex_protected
+    SexActivity.UNPROTECTED -> R.string.log_sex_unprotected
+    TestResult.POSITIVE -> R.string.log_test_positive
+    TestResult.NEGATIVE -> R.string.log_test_negative
+    TestResult.UNCLEAR -> R.string.log_test_unclear
+    else -> error("No label for $this")
+}
+
 /** The user's own tags as chips, plus a field to add a new one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -565,15 +646,15 @@ private fun TagEditor(
     OutlinedTextField(
         value = draft,
         onValueChange = onDraftChange,
-        label = { Text("Add tag") },
-        placeholder = { Text("Like travel or gym") },
+        label = { Text(stringResource(R.string.log_add_tag)) },
+        placeholder = { Text(stringResource(R.string.log_add_tag_hint)) },
         singleLine = true,
         shape = RoundedCornerShape(18.dp),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onAdd() }),
         trailingIcon = {
             IconButton(onClick = onAdd, enabled = draft.isNotBlank()) {
-                Icon(Icons.Filled.Add, contentDescription = "Add tag")
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.log_add_tag))
             }
         },
         modifier = Modifier.fillMaxWidth(),

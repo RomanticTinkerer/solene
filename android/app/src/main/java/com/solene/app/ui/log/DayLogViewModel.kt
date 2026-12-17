@@ -1,6 +1,8 @@
 package com.solene.app.ui.log
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
+import com.solene.app.R
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
@@ -329,17 +331,17 @@ class DayLogViewModel @Inject constructor(
 }
 
 /** Day log sections the user can hide in Settings. The name is the stored id. */
-enum class DayLogSection(val title: String) {
-    MOOD("Mood"),
-    PAIN("Pain"),
-    SYMPTOMS("Symptoms"),
-    MEDICATION("Medication"),
-    DESIRE("Desire"),
-    SEX("Sex"),
-    TESTS("Tests"),
-    EXERCISE("Exercise"),
-    TAGS("Tags"),
-    NOTE("Note"),
+enum class DayLogSection(@StringRes val titleRes: Int) {
+    MOOD(R.string.log_section_mood),
+    PAIN(R.string.log_section_pain),
+    SYMPTOMS(R.string.log_section_symptoms),
+    MEDICATION(R.string.log_section_medication),
+    DESIRE(R.string.log_section_desire),
+    SEX(R.string.log_section_sex),
+    TESTS(R.string.log_section_tests),
+    EXERCISE(R.string.log_section_exercise),
+    TAGS(R.string.log_section_tags),
+    NOTE(R.string.log_section_note),
 }
 
 /** A hidden section still shows when this day has data in it, so the data stays visible and clearable. */

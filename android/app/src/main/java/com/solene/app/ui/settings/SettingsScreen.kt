@@ -429,18 +429,19 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    DayLogSection.entries.forEach { section ->
+                    for (section in DayLogSection.entries) {
+                        val sectionTitle = stringResource(section.titleRes)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(section.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text(sectionTitle, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             SettingsSwitch(
                                 checked = section.name !in uiState.hiddenDayLogSections,
                                 onCheckedChange = { viewModel.setDayLogSectionShown(section, it) },
-                                modifier = Modifier.semantics { contentDescription = section.title },
+                                modifier = Modifier.semantics { contentDescription = sectionTitle },
                             )
                         }
                     }

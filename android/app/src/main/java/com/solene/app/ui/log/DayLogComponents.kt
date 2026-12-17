@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -228,7 +230,7 @@ internal fun ExpressiveLogSection(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
-                        contentDescription = "About $title",
+                        contentDescription = stringResource(R.string.log_about, title),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -252,7 +254,7 @@ internal fun ConnectedBleedingChoice(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        entries.forEach { option ->
+        for (option in entries) {
             val isSelected = option == selected
             val interactionSource = remember { MutableInteractionSource() }
             val pressed by interactionSource.collectIsPressedAsState()
@@ -284,7 +286,7 @@ internal fun ConnectedBleedingChoice(
                     },
             ) {
                 Text(
-                    text = option.label(),
+                    text = stringResource(option.labelRes()),
                     style = MaterialTheme.typography.labelLarge,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
@@ -307,9 +309,9 @@ internal fun <T : Enum<T>> ExpressiveChoiceChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        options.forEach { option ->
+        for (option in options) {
             ExpressivePillChip(
-                label = option.label(),
+                label = stringResource(option.labelRes()),
                 selected = isSelected(option),
                 style = style,
                 onClick = { onToggle(option) },
@@ -418,7 +420,7 @@ internal fun StickySaveBar(
                 },
         ) {
             Text(
-                text = "Save",
+                text = stringResource(R.string.log_save),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
