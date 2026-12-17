@@ -51,6 +51,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -89,10 +90,11 @@ internal fun PresetPicker(appearance: Appearance, update: ((Appearance) -> Appea
         Section(familyName) {
             presets.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { preset ->
+                    for (preset in pair) {
+                        val full = stringResource(preset.labelRes)
                         PresetTile(
-                            name = preset.label.removePrefix(familyName).trim().ifEmpty { preset.label },
-                            label = preset.label,
+                            name = full.removePrefix(familyName).trim().ifEmpty { full },
+                            label = full,
                             palette = preset.palette,
                             selected = preset == appearance.preset,
                             onClick = { update { it.copy(preset = preset) } },
@@ -253,7 +255,7 @@ internal fun ColorPickerDialog(title: String, initial: Color, onDismiss: () -> U
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(SeedSwatches) { (name, swatch) ->
-                        Swatch(swatch, name, selected = swatch.toArgb() == color.toArgb()) { setColor(swatch) }
+                        Swatch(swatch, stringResource(name), selected = swatch.toArgb() == color.toArgb()) { setColor(swatch) }
                     }
                 }
             }

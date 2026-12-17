@@ -1,5 +1,6 @@
 package com.solene.app.ui.theme
 
+import androidx.annotation.StringRes
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -7,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import com.solene.app.R
 import com.solene.app.data.datastore.Appearance
 import com.solene.app.data.datastore.CustomPalette
 import kotlin.math.max
@@ -32,70 +34,70 @@ data class Palette(
 private fun c(hex: Long) = Color(0xFF000000 or hex)
 
 /** Official colours of popular editor themes. Primary, secondary and tertiary are three different accents. */
-enum class ThemePreset(val label: String, val palette: Palette) {
+enum class ThemePreset(@StringRes val labelRes: Int, val palette: Palette) {
     CatppuccinLatte(
-        "Catppuccin Latte",
+        R.string.theme_catppuccin_latte,
         Palette(false, c(0xEFF1F5), c(0xE6E9EF), c(0xDCE0E8), c(0x4C4F69), c(0x6C6F85), c(0x8839EF), c(0x1E66F5), c(0x179299), c(0xD20F39)),
     ),
     CatppuccinFrappe(
-        "Catppuccin Frappé",
+        R.string.theme_catppuccin_frappe,
         Palette(true, c(0x303446), c(0x414559), c(0x51576D), c(0xC6D0F5), c(0xA5ADCE), c(0xCA9EE6), c(0xF4B8E4), c(0x81C8BE), c(0xE78284)),
     ),
     CatppuccinMacchiato(
-        "Catppuccin Macchiato",
+        R.string.theme_catppuccin_macchiato,
         Palette(true, c(0x24273A), c(0x363A4F), c(0x494D64), c(0xCAD3F5), c(0xA5ADCB), c(0xC6A0F6), c(0xF5BDE6), c(0x8BD5CA), c(0xED8796)),
     ),
     CatppuccinMocha(
-        "Catppuccin Mocha",
+        R.string.theme_catppuccin_mocha,
         Palette(true, c(0x1E1E2E), c(0x313244), c(0x45475A), c(0xCDD6F4), c(0xA6ADC8), c(0xCBA6F7), c(0xF5C2E7), c(0x94E2D5), c(0xF38BA8)),
     ),
     Nord(
-        "Nord",
+        R.string.theme_nord,
         Palette(false, c(0xECEFF4), c(0xE5E9F0), c(0xD8DEE9), c(0x2E3440), c(0x4C566A), c(0x5E81AC), c(0xB48EAD), c(0xD08770), c(0xBF616A)),
     ),
     NordDark(
-        "Nord Dark",
+        R.string.theme_nord_dark,
         Palette(true, c(0x2E3440), c(0x3B4252), c(0x434C5E), c(0xECEFF4), c(0xD8DEE9), c(0x88C0D0), c(0x81A1C1), c(0xB48EAD), c(0xBF616A)),
     ),
     GruvboxLight(
-        "Gruvbox Light",
+        R.string.theme_gruvbox_light,
         Palette(false, c(0xFBF1C7), c(0xEBDBB2), c(0xD5C4A1), c(0x3C3836), c(0x7C6F64), c(0xAF3A03), c(0x427B58), c(0x8F3F71), c(0x9D0006)),
     ),
     GruvboxDark(
-        "Gruvbox Dark",
+        R.string.theme_gruvbox_dark,
         Palette(true, c(0x282828), c(0x3C3836), c(0x504945), c(0xEBDBB2), c(0xA89984), c(0xFE8019), c(0x8EC07C), c(0xD3869B), c(0xFB4934)),
     ),
     RosePineDawn(
-        "Rosé Pine Dawn",
+        R.string.theme_rose_pine_dawn,
         Palette(false, c(0xFAF4ED), c(0xF2E9E1), lerp(c(0xF2E9E1), c(0x9893A5), 0.15f), c(0x575279), c(0x797593), c(0x907AA9), c(0x286983), c(0xD7827E), c(0xB4637A)),
     ),
     RosePine(
-        "Rosé Pine",
+        R.string.theme_rose_pine,
         Palette(true, c(0x191724), c(0x1F1D2E), c(0x26233A), c(0xE0DEF4), c(0x908CAA), c(0xC4A7E7), c(0xEBBCBA), c(0x9CCFD8), c(0xEB6F92)),
     ),
     SolarizedLight(
-        "Solarized Light",
+        R.string.theme_solarized_light,
         Palette(false, c(0xFDF6E3), c(0xEEE8D5), lerp(c(0xEEE8D5), c(0x93A1A1), 0.2f), c(0x586E75), c(0x657B83), c(0x268BD2), c(0xD33682), c(0x2AA198), c(0xDC322F)),
     ),
     SolarizedDark(
-        "Solarized Dark",
+        R.string.theme_solarized_dark,
         Palette(true, c(0x002B36), c(0x073642), lerp(c(0x073642), c(0x586E75), 0.25f), c(0x93A1A1), c(0x839496), c(0x268BD2), c(0xD33682), c(0x2AA198), c(0xDC322F)),
     ),
     Dracula(
-        "Dracula",
+        R.string.theme_dracula,
         Palette(true, c(0x282A36), lerp(c(0x282A36), c(0x44475A), 0.5f), c(0x44475A), c(0xF8F8F2), c(0x6272A4), c(0xBD93F9), c(0xFF79C6), c(0x8BE9FD), c(0xFF5555)),
     ),
     TokyoNight(
-        "Tokyo Night",
+        R.string.theme_tokyo_night,
         Palette(true, c(0x1A1B26), lerp(c(0x1A1B26), c(0x292E42), 0.5f), c(0x292E42), c(0xC0CAF5), c(0x565F89), c(0x7AA2F7), c(0xBB9AF7), c(0x7DCFFF), c(0xF7768E)),
     ),
     Everforest(
-        "Everforest",
+        R.string.theme_everforest,
         Palette(true, c(0x2D353B), c(0x343F44), c(0x3D484D), c(0xD3C6AA), lerp(c(0xD3C6AA), c(0x2D353B), 0.35f), c(0xA7C080), c(0x7FBBB3), c(0xD699B6), c(0xE67E80)),
     ),
 
     /** The user's own colours from [Appearance.custom]. This palette is only the fallback. */
-    Custom("Custom", CatppuccinMocha.palette),
+    Custom(R.string.theme_custom, CatppuccinMocha.palette),
 }
 
 /** The named theme's palette, or null when the seed colour engine is in charge. */

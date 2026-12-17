@@ -240,12 +240,13 @@ private fun SeedSettings(appearance: Appearance, dark: Boolean, update: ((Appear
                     update { it.copy(seed = null) }
                 }
             }
-            SeedSwatches.forEach { (name, color) ->
+            for ((name, color) in SeedSwatches) {
+                val label = stringResource(name)
                 val argb = color.toArgb()
                 // Below Android 12 there's no wallpaper colour, so "no seed" means purple.
                 val selected = appearance.seed == argb ||
                     (wallpaper == null && appearance.seed == null && color == SolenePurple)
-                Swatch(color, name, selected) { update { it.copy(seed = argb) } }
+                Swatch(color, label, selected) { update { it.copy(seed = argb) } }
             }
         }
     }
