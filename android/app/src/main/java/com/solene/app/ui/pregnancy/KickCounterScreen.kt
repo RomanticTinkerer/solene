@@ -35,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -46,15 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.R
 import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
 import com.solene.app.ui.components.FitText
 import java.time.Instant
 import java.time.format.DateTimeFormatter
-
-private const val REDUCED_MOVEMENT_NOTICE =
-    "If you notice your baby moving less than usual, contact your midwife or maternity unit straight away. Don't wait until tomorrow."
 
 @Composable
 fun KickCounterScreen(
@@ -96,7 +96,7 @@ fun KickCounterScreen(
 
         item(key = "history_header") {
             Text(
-                text = "Past sessions",
+                text = stringResource(R.string.pregnancy_past_sessions),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -107,7 +107,7 @@ fun KickCounterScreen(
         if (uiState.history.isEmpty()) {
             item(key = "no_history") {
                 Text(
-                    text = "No past sessions yet.",
+                    text = stringResource(R.string.pregnancy_no_past_sessions),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -149,7 +149,7 @@ private fun ReducedMovementNoticeCard() {
                 contentColor = MaterialTheme.colorScheme.onTertiary,
             )
             Text(
-                text = REDUCED_MOVEMENT_NOTICE,
+                text = stringResource(R.string.pregnancy_reduced_movement),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
             )
@@ -160,7 +160,7 @@ private fun ReducedMovementNoticeCard() {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun IdleSessionCard(
-    announcement: String,
+    announcement: Spoken,
     onStartSession: () -> Unit,
 ) {
     Card(
@@ -179,15 +179,15 @@ private fun IdleSessionCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Count movements during a session to see your usual pattern.",
+                text = stringResource(R.string.pregnancy_kick_pattern),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            if (announcement.isNotEmpty()) {
+            if (!announcement.isEmpty) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = announcement,
+                    text = announcement.resolve(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                     textAlign = TextAlign.Center,
@@ -208,7 +208,7 @@ private fun IdleSessionCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 FitText(
-                    text = "Start session",
+                    text = stringResource(R.string.pregnancy_start_session),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -224,12 +224,18 @@ private fun IdleSessionCard(
 private fun ActiveSessionCard(
     session: KickSession,
     durationMs: Long,
-    announcement: String,
+    announcement: Spoken,
     onRecordMovement: () -> Unit,
     onFinish: () -> Unit,
 ) {
-    val noun = if (session.count == 1) "movement" else "movements"
-    val statusLine = announcement.ifEmpty { "Tap below for each kick or roll" }
+    val noun = pluralStringResource(R.plurals.pregnancy_movement_word, session.count)
+    val countLabel = pluralStringResource(R.plurals.pregnancy_movement_count, session.count, session.count)
+    val addDescription = stringResource(R.string.pregnancy_add_movement, session.count)
+    val statusLine = if (announcement.isEmpty) {
+        stringResource(R.string.pregnancy_kick_tap)
+    } else {
+        announcement.resolve()
+    }
 
     Card(
         modifier = Modifier
@@ -248,7 +254,7 @@ private fun ActiveSessionCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = "Active session  ${ContractionStats.formatTimerClock(durationMs)}",
+                text = stringResource(R.string.pregnancy_active_session_clock, ContractionStats.formatTimerClock(durationMs)),
                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
             )
@@ -263,7 +269,7 @@ private fun ActiveSessionCard(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.semantics {
-                    contentDescription = "${session.count} $noun"
+                    contentDescription = countLabel
                 },
             )
             Text(
@@ -285,9 +291,7 @@ private fun ActiveSessionCard(
                 polygon = MaterialShapes.Cookie12Sided,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.semantics {
-                    contentDescription = "Add 1 movement, current count ${session.count}"
-                },
+                modifier = Modifier.semantics { contentDescription = addDescription },
             ) {
                 Icon(
                     imageVector = Icons.Filled.Add,
@@ -296,7 +300,7 @@ private fun ActiveSessionCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 FitText(
-                    text = "+1 movement",
+                    text = stringResource(R.string.pregnancy_plus_one_movement),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -317,7 +321,7 @@ private fun ActiveSessionCard(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Finish")
+                Text(stringResource(R.string.pregnancy_finish))
             }
         }
     }
@@ -333,7 +337,7 @@ private fun KickSessionRowCard(
     val durationText = ContractionStats.formatDurationWords(
         KickSessions.sessionDurationMs(session, session.startedAtEpochMs),
     )
-    val countNoun = if (session.count == 1) "movement" else "movements"
+    val countLabel = pluralStringResource(R.plurals.pregnancy_movement_count, session.count, session.count)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -365,13 +369,13 @@ private fun KickSessionRowCard(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Duration $durationText",
+                    text = stringResource(R.string.pregnancy_duration, durationText),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Text(
-                text = "${session.count} $countNoun",
+                text = countLabel,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,

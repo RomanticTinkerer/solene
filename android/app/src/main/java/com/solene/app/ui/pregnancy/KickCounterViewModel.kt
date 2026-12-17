@@ -2,6 +2,7 @@ package com.solene.app.ui.pregnancy
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.R
 import com.solene.app.data.datastore.KickSession
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.pregnancy.ContractionStats
@@ -26,7 +27,7 @@ data class KickCounterUiState(
     val activeSession: KickSession? = null,
     val activeDurationMs: Long = 0L,
     val history: List<KickSession> = emptyList(),
-    val announcement: String = "",
+    val announcement: Spoken = Spoken(),
     val zoneId: ZoneId = ZoneId.systemDefault(),
 )
 
@@ -102,32 +103,37 @@ class KickCounterViewModel @Inject constructor(
 
 private data class KickSessionSnapshot(
     val sessions: List<KickSession>? = null,
-    val announcement: String = "",
+    val announcement: Spoken = Spoken(),
 )
 
 internal fun nextKickAnnouncement(
     previous: List<KickSession>?,
     current: List<KickSession>,
-    lastAnnouncement: String,
-): String {
-    if (previous == null) return ""
+    lastAnnouncement: Spoken,
+): Spoken {
+    if (previous == null) return Spoken()
     val prevActive = KickSessions.activeSession(previous)
     val nextActive = KickSessions.activeSession(current)
     return when {
-        prevActive == null && nextActive != null -> "Kick counting session started"
+        prevActive == null && nextActive != null -> Spoken(res = R.string.pregnancy_kick_started)
         prevActive != null && nextActive != null &&
-            nextActive.id == prevActive.id && nextActive.count > prevActive.count -> {
-            val noun = if (nextActive.count == 1) "movement" else "movements"
-            "${nextActive.count} $noun recorded"
-        }
+            nextActive.id == prevActive.id && nextActive.count > prevActive.count ->
+            Spoken(
+                plural = R.plurals.pregnancy_kick_recorded,
+                quantity = nextActive.count,
+                args = listOf(nextActive.count),
+            )
         prevActive != null && nextActive == null -> {
             val finished = current.firstOrNull { it.id == prevActive.id && it.endedAtEpochMs != null }
                 ?: return lastAnnouncement
             val duration = ContractionStats.formatDurationSpoken(
                 KickSessions.sessionDurationMs(finished, finished.endedAtEpochMs ?: finished.startedAtEpochMs),
             )
-            val noun = if (finished.count == 1) "movement" else "movements"
-            "Session finished: ${finished.count} $noun in $duration"
+            Spoken(
+                plural = R.plurals.pregnancy_kick_finished,
+                quantity = finished.count,
+                args = listOf(finished.count, duration),
+            )
         }
         else -> lastAnnouncement
     }
