@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notif_channel_daily">Daily log reminder</string>
+    <string name="notif_channel_daily_desc">A daily nudge to log bleeding, temperature and symptoms</string>
+    <string name="notif_channel_period">Period reminder</string>
+    <string name="notif_channel_period_desc">A heads-up a few days before your predicted period</string>
+    <string name="notif_channel_wellbeing">Evening well-being check</string>
+    <string name="notif_channel_wellbeing_desc">An optional evening nudge based on your daily step goal</string>
+    <string name="notif_channel_pill">Pill reminder</string>
+    <string name="notif_channel_pill_desc">A daily reminder on the active days of your pack</string>
+    <string name="notif_channel_method">Birth control reminder</string>
+    <string name="notif_channel_method_desc">A reminder for a patch, ring, shot, implant or IUD</string>
+    <string name="notif_channel_temperature">Temperature reminder</string>
+    <string name="notif_channel_temperature_desc">A morning reminder to take your temperature</string>
+    <string name="notif_channel_partner">Partner heads-up</string>
+    <string name="notif_channel_partner_desc">A heads-up a few days before your partner\'s predicted period</string>
+    <string name="notif_check_in">Time to check in</string>
+    <string name="notif_you_have_a_reminder">You have a reminder</string>
+    <string name="notif_log_today_title">Time to log today</string>
+    <string name="notif_log_today_text">Log bleeding, temperature or how you feel. It only takes a moment.</string>
+    <string name="notif_period_tomorrow">Your period may start tomorrow</string>
+    <string name="notif_period_today">Your period may start today</string>
+    <string name="notif_period_predicted">Predicted for %1$s. This is an estimate.</string>
+    <string name="notif_pill_title">Time for your pill</string>
+    <string name="notif_pill_text">Pill %1$d of %2$d</string>
+    <string name="notif_taken">Taken</string>
+    <string name="notif_done">Done</string>
+    <string name="notif_temp_title">Time to take your temperature</string>
+    <string name="notif_temp_text">Do it before you get up</string>
+    <string name="notif_heads_up">Heads up</string>
+    <string name="notif_partner_named">%1$s\'s period is likely to start in about 3 days.</string>
+    <string name="notif_partner_default">Your partner\'s period is likely to start in about 3 days.</string>
+    <string name="notif_action_cramps">Cramps</string>
+    <string name="notif_action_tired">Tired</string>
+    <string name="notif_action_low_motivation">Low motivation</string>
+    <string name="notif_patch_change_title">Time for a new patch</string>
+    <string name="notif_patch_change_text">Put a new one on today</string>
+    <string name="notif_patch_out_title">Time to take your patch off</string>
+    <string name="notif_patch_out_text">Leave it off for 7 days</string>
+    <string name="notif_ring_in_title">Time to put your ring in</string>
+    <string name="notif_ring_in_text">Wear it for the next 3 weeks</string>
+    <string name="notif_ring_out_title">Time to take your ring out</string>
+    <string name="notif_ring_out_text">Leave it out for 7 days</string>
+    <string name="notif_shot_title">Shot reminder</string>
+    <string name="notif_shot_today_title">Shot due today</string>
+    <string name="notif_shot_today_text">Today is the day</string>
+    <string name="notif_replacement_title">Replacement reminder</string>
+    <string name="notif_replacement_today_title">Replacement due today</string>
+    <string name="notif_replacement_today">The date you set for your %1$s is today</string>
+    <string name="notif_device_implant">implant</string>
+    <string name="notif_device_iud">IUD</string>
+    <string name="notif_how_was_today">How was today?</string>
+    <string name="notif_check_in_body">Take a moment to check in or log how you feel.</string>
+    <string name="notif_steps_today">%1$s of %2$s steps today</string>
+    <string name="notif_kcal_today">%1$s of %2$s active kcal today</string>
+    <string name="notif_steps_and_kcal_today">%1$s of %2$s steps and %3$s of %4$s active kcal today</string>
+    <string name="notif_walk">A short walk could help close the gap, if you feel up to it.</string>
+    <string name="notif_movement">A little gentle movement could help, if you feel up to it.</string>
+    <plurals name="notif_period_in_days">
+        <item quantity="one">Your period may start in %1$d day</item>
+        <item quantity="other">Your period may start in %1$d days</item>
+    </plurals>
+    <plurals name="notif_due_in">
+        <item quantity="one">Due in %1$d day</item>
+        <item quantity="other">Due in %1$d days</item>
+    </plurals>
+    <plurals name="notif_replacement_due">
+        <item quantity="one">Your %1$s is due in %2$d day</item>
+        <item quantity="other">Your %1$s is due in %2$d days</item>
+    </plurals>
+
+    <string name="widget_open_to_start">Open Solene to start</string>
+    <string name="widget_day_of_cycle">Day %1$d of your cycle</string>
+    <string name="widget_period_tomorrow">Period tomorrow</string>
+    <string name="widget_period_today">Period expected today</string>
+    <string name="widget_period_late">Period may be late</string>
+    <string name="widget_before_week_0">Before week 0</string>
+    <string name="widget_pregnancy_mode">Pregnancy mode</string>
+    <string name="widget_due_today">Due today</string>
+    <string name="widget_your_partner">Your partner</string>
+    <string name="widget_pregnancy">Pregnancy</string>
+    <string name="widget_partner_week">%1$s · Week %2$d</string>
+    <string name="widget_partner_day">%1$s · Day %2$d</string>
+    <plurals name="widget_period_in_days">
+        <item quantity="one">Period in %1$d day</item>
+        <item quantity="other">Period in %1$d days</item>
+    </plurals>
+    <plurals name="widget_days_to_go">
+        <item quantity="one">%1$d day to go</item>
+        <item quantity="other">%1$d days to go</item>
+    </plurals>
+    <plurals name="widget_days_past_due">
+        <item quantity="one">%1$d day past due</item>
+        <item quantity="other">%1$d days past due</item>
+    </plurals>
+
+    <string name="preg_week_day">Week %1$d, day %2$d</string>
+    <string name="preg_week_short">W%1$d</string>
+    <string name="preg_predictions_paused">Cycle predictions paused during pregnancy</string>
+    <string name="preg_log_next_period">Log your next period to resume predictions</string>
+    <string name="preg_add_last_period">Add your last period to get predictions based on your cycle</string>
+
+    <string name="bc_none">None</string>
+    <string name="bc_pill">Pill</string>
+    <string name="bc_patch">Patch</string>
+    <string name="bc_ring">Ring</string>
+    <string name="bc_shot">Shot</string>
+    <string name="bc_implant">Implant</string>
+    <string name="bc_hormonal_iud">Hormonal IUD</string>
+    <string name="bc_copper_iud">Copper IUD</string>
+    <string name="goal_cycle">Track my cycle</string>
+    <string name="goal_ttc">Trying to conceive</string>
+    <string name="goal_perimenopause">Perimenopause</string>
+    <string name="signs_mucus">Temperature + cervical mucus</string>
+    <string name="signs_cervix">Temperature + cervix</string>
+    <string name="signs_off">Off, periods only</string>
+    <string name="frame_narrow">Narrow</string>
+    <string name="frame_average">Average</string>
+    <string name="frame_broad">Broad</string>
+
+    <string name="units_celsius">Celsius (°C)</string>
+    <string name="units_fahrenheit">Fahrenheit (°F)</string>
+    <string name="units_metric">Metric (cm, kg)</string>
+    <string name="units_imperial">Imperial (ft/in, lb)</string>
+    <string name="units_temp_c">%1$s °C</string>
+    <string name="units_temp_f">%1$s °F</string>
+    <string name="units_temp_range_c">Enter a temperature between 35.0 and 42.0 °C</string>
+    <string name="units_temp_range_f">Enter a temperature between 95.0 and 107.6 °F</string>
+    <string name="units_height_range">Enter a height between 1 and 300 cm</string>
+    <string name="units_enter_numbers">Enter height and weight as numbers</string>
+    <string name="units_weight_non_negative">Enter a weight of 0 or more</string>
+    <string name="units_height_cm">%1$d cm</string>
+    <string name="units_height_imperial">%1$d\' %2$d\"</string>
+    <string name="units_weight_kg">%1$s kg</string>
+    <string name="units_weight_lb">%1$s lb</string>
+    <string name="units_kg">kg</string>
+    <string name="units_lb">lb</string>
+
+    <string name="pill_starts_later">Your pack starts later</string>
+    <string name="pill_break_day">Break day %1$d of %2$d today</string>
+    <string name="pill_taken_today">Pill %1$d of %2$d today, taken</string>
+    <string name="pill_today">Pill %1$d of %2$d today</string>
+
+    <string name="fertility_rule_regular">regular</string>
+    <string name="fertility_rule_first">1st exception</string>
+    <string name="fertility_rule_second">2nd exception</string>
+    <string name="fertility_infertile_until">By NFP rules, you may assume infertility through cycle day %1$d, as long as you don\'t notice any fertile cervical mucus or cervix signs.</string>
+    <string name="fertility_infertile_after">NFP rules found a temperature shift (%1$s temperature rule) and a cervical mucus or cervix shift. You may assume infertility, but always double-check it yourself and make sure the data makes sense to you.</string>
+    <string name="fertility_shift_evening">Fertile phase ends in the evening. NFP rules found a temperature shift (%1$s temperature rule) and a cervical mucus or cervix shift. From this evening you may assume infertility, but always double-check it yourself and make sure the data makes sense to you.</string>
+    <string name="fertility_no_temps">No temperatures logged this cycle, so the NFP rules can\'t tell fertile from infertile days yet. Until they can, treat every day as possibly fertile. Log your waking temperature each morning, plus cervical mucus or cervix.</string>
+    <string name="fertility_no_shift">We couldn\'t detect both a temperature shift and a cervical mucus or cervix shift.</string>
+    <string name="fertility_no_shift_log">We couldn\'t detect both a temperature shift and a cervical mucus or cervix shift. Log your waking temperature each morning so the rules can find infertile days.</string>
+
+    <string name="contraction_clock_hms">%1$d:%2$02d:%3$02d</string>
+    <string name="contraction_clock_ms">%1$02d:%2$02d</string>
+    <string name="contraction_spoken_hr">%1$d hr %2$d min</string>
+    <string name="contraction_spoken_min_sec">%1$d min %2$d sec</string>
+    <string name="contraction_spoken_min">%1$d min</string>
+    <string name="contraction_spoken_sec">%1$d sec</string>
+    <string name="contraction_words_hr">%1$dh %2$dm</string>
+    <string name="contraction_words_min_sec">%1$dm %2$ds</string>
+    <string name="contraction_words_min">%1$dm</string>
+    <string name="contraction_words_sec">%1$ds</string>
+    <string name="contraction_stopped">Contraction stopped, duration %1$s</string>
+    <string name="contraction_elapsed">Elapsed time %1$s</string>
+    <string name="kick_started">Kick counting session started</string>
+    <plurals name="kick_recorded">
+        <item quantity="one">%1$d movement recorded</item>
+        <item quantity="other">%1$d movements recorded</item>
+    </plurals>
+    <plurals name="kick_finished">
+        <item quantity="one">Session finished: %1$d movement in %2$s</item>
+        <item quantity="other">Session finished: %1$d movements in %2$s</item>
+    </plurals>
+
+    <string name="insight_cycle_shorter">Your last cycle was %1$d days, shorter than the usual 21 to 35.</string>
+    <string name="insight_cycle_longer">Your last cycle was %1$d days, longer than the usual 21 to 35.</string>
+    <string name="insight_cycle_shorter_than_usual">Your last cycle was %1$d days shorter than your usual %2$d.</string>
+    <string name="insight_cycle_longer_than_usual">Your last cycle was %1$d days longer than your usual %2$d.</string>
+    <string name="insight_cycle_varied">Your cycle length has varied by %1$d days over your last %2$d cycles.</string>
+    <string name="insight_period_long">Your last period lasted %1$d days. Periods usually last up to 7.</string>
+    <string name="insight_days_since_start">It has been %1$d days since your last period started.</string>
+    <string name="insight_bleeding_after_year">You logged bleeding after a year without periods. Please see a doctor about this.</string>
+    <string name="insight_cycles_span">Your last %1$d cycles were %2$d to %3$d days long.</string>
+    <string name="insight_cycles_span_skipped">Your last %1$d cycles were %2$d to %3$d days long. %4$d of them went over 60 days.</string>
+    <string name="insight_symptom_line">%1$s: %2$s in the last 30, %3$s.</string>
+    <string name="insight_trend_same">about the same as the 30 days before</string>
+    <string name="insight_trend_more">more than the 30 days before</string>
+    <string name="insight_trend_fewer">fewer than the 30 days before</string>
+    <string name="insight_moods_logged">Moods logged</string>
+    <string name="insight_twelve_months">You have gone 12 months in a row without a period. That is the usual sign of menopause. Talk to your doctor to confirm.</string>
+    <string name="insight_can_still_conceive">You can still get pregnant until you have gone 12 months without a period.</string>
+    <string name="insight_pms_around">PMS days may start around %1$s</string>
+    <string name="insight_during_day">during your period, day %1$d</string>
+    <string name="insight_during_span">during your period, days %1$d to %2$d</string>
+    <string name="insight_one_day_before">1 day before your period</string>
+    <string name="insight_days_before">%1$d days before your period</string>
+    <string name="insight_day_span_before">%1$d to %2$d days before your period</string>
+    <string name="insight_pattern">%1$s: usually %2$s (%3$d of %4$d cycles)</string>
+    <string name="insight_ttc_hormonal">Turn off hormonal birth control in Settings to see fertile days.</string>
+    <string name="insight_ttc_signs">Turn on fertility signs in Settings to see fertile days.</string>
+    <string name="insight_ttc_log_period">Log your last period to see your fertile days.</string>
+    <string name="insight_ttc_window">Fertile window: %1$s to %2$s (estimated)</string>
+    <string name="insight_ttc_most">Most fertile: %1$s to %2$s (estimated ovulation %3$s)</string>
+    <string name="insight_ttc_today">Today is a fertile day.</string>
+    <string name="insight_ttc_positive">You logged a positive test. You can start pregnancy mode in Settings.</string>
+    <string name="insight_ttc_late">Your period is late. You could take a pregnancy test.</string>
+    <string name="insight_ttc_test">Earliest reliable pregnancy test: %1$s</string>
+    <plurals name="insight_pms_lead">
+        <item quantity="one">PMS days: your symptoms usually start about %1$d day before your period.</item>
+        <item quantity="other">PMS days: your symptoms usually start about %1$d days before your period.</item>
+    </plurals>
+    <plurals name="insight_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="insight_days_since">
+        <item quantity="one">It has been %1$d day since your last period started.</item>
+        <item quantity="other">It has been %1$d days since your last period started.</item>
+    </plurals>
+
+    <string name="post_lochia">Bleeding after birth (lochia) is normal for up to about 6 weeks and gets lighter over time. Get help from a doctor or midwife urgently if you soak a pad in an hour, pass large clots, have a fever or notice bad-smelling discharge.</string>
+    <string name="post_breastfeeding">Periods can take months to come back while breastfeeding. You can still get pregnant before your first period.</string>
+    <string name="post_period_return">Your first period often comes back 5 to 8 weeks after birth. You can still get pregnant before it.</string>
+    <string name="post_six_week">Your 6 week check is a good time to talk about contraception and how you feel.</string>
+    <string name="post_blues">Baby blues are common in the first two weeks. If low mood lasts longer, talk to your doctor or health visitor.</string>
+    <string name="post_article">After birth: your body and periods</string>
+    <string name="post_loss">We\'re sorry for your loss. Bleeding can last a few weeks. Your period usually returns in 4 to 8 weeks.</string>
+    <string name="post_loss_article">After a pregnancy loss</string>
+</resources>
