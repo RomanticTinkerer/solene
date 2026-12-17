@@ -1,8 +1,8 @@
 package com.solene.app.ui.settings
 
+import com.solene.app.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,29 +14,26 @@ class DeveloperOptionsUnlockTest {
         repeat(3) {
             val outcome = evaluateDeveloperTap(count, alreadyUnlocked = false)
             assertFalse(outcome.unlocked)
-            assertNull(outcome.message)
+            assertEquals(0, outcome.messageRes)
+            assertEquals(0, outcome.messagePlural)
             count = outcome.nextCount
         }
 
-        val expectedCountdowns = listOf(
-            "3 taps away from developer options",
-            "2 taps away from developer options",
-            "1 tap away from developer options",
-        )
-        expectedCountdowns.forEach { expected ->
+        listOf(3, 2, 1).forEach { remaining ->
             val outcome = evaluateDeveloperTap(count, alreadyUnlocked = false)
             assertFalse(outcome.unlocked)
-            assertEquals(expected, outcome.message)
+            assertEquals(R.plurals.settings_dev_taps_away, outcome.messagePlural)
+            assertEquals(remaining, outcome.messageCount)
             count = outcome.nextCount
         }
 
         val unlock = evaluateDeveloperTap(count, alreadyUnlocked = false)
         assertTrue(unlock.unlocked)
         assertEquals(0, unlock.nextCount)
-        assertEquals("Developer options unlocked", unlock.message)
+        assertEquals(R.string.settings_dev_unlocked, unlock.messageRes)
 
         val extraTap = evaluateDeveloperTap(unlock.nextCount, alreadyUnlocked = true)
         assertTrue(extraTap.unlocked)
-        assertEquals("Developer options are already on", extraTap.message)
+        assertEquals(R.string.settings_dev_already_on, extraTap.messageRes)
     }
 }

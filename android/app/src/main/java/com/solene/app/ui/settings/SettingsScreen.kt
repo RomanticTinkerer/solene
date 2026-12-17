@@ -25,6 +25,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,7 +50,6 @@ import com.solene.app.data.importers.appImportPrompt
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.WellbeingPhase
-import java.util.Locale
 import com.solene.app.ui.settings.dev.NotificationTester
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.ui.partner.PartnerModeRow
@@ -136,9 +138,17 @@ fun SettingsScreen(
         activeToast?.cancel()
         activeToast = Toast.makeText(context, message, Toast.LENGTH_SHORT).also { it.show() }
     }
-    LaunchedEffect(uiState.devTapFeedback) {
-        val feedback = uiState.devTapFeedback ?: return@LaunchedEffect
-        showShortToast(feedback.message)
+    val devTapFeedback = uiState.devTapFeedback
+    val devTapMessage = if (devTapFeedback == null) {
+        null
+    } else if (devTapFeedback.messagePlural != 0) {
+        pluralStringResource(devTapFeedback.messagePlural, devTapFeedback.messageCount, devTapFeedback.messageCount)
+    } else {
+        stringResource(devTapFeedback.messageRes)
+    }
+    LaunchedEffect(devTapFeedback) {
+        val message = devTapMessage ?: return@LaunchedEffect
+        showShortToast(message)
         viewModel.clearDevTapFeedback()
     }
 
@@ -164,23 +174,23 @@ fun SettingsScreen(
     uiState.pendingAppImport?.let { import ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissAppImport() },
-            title = { Text("Import from ${import.source}") },
+            title = { Text(stringResource(R.string.settings_import_from_source, import.source)) },
             text = { Text(appImportPrompt(import), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
-                TextButton(onClick = { viewModel.confirmAppImport() }) { Text("Import") }
+                TextButton(onClick = { viewModel.confirmAppImport() }) { Text(stringResource(R.string.settings_import)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissAppImport() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.dismissAppImport() }) { Text(stringResource(R.string.settings_cancel)) }
             },
         )
     }
     uiState.appImportMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissAppImport() },
-            title = { Text("Import from another app") },
-            text = { Text(message, Modifier.verticalScroll(rememberScrollState())) },
+            title = { Text(stringResource(R.string.settings_import_from_app)) },
+            text = { Text(message.resolve(), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
-                TextButton(onClick = { viewModel.dismissAppImport() }) { Text("OK") }
+                TextButton(onClick = { viewModel.dismissAppImport() }) { Text(stringResource(R.string.settings_ok)) }
             },
         )
     }
@@ -192,7 +202,7 @@ fun SettingsScreen(
     uiState.pendingRestore?.let { backup ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissBackupRestore() },
-            title = { Text("Restore backup") },
+            title = { Text(stringResource(R.string.settings_restore_backup)) },
             text = {
                 Text(
                     restoreConfirmText(backup),
@@ -200,20 +210,20 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = { viewModel.confirmBackupRestore() }) { Text("Restore") }
+                TextButton(onClick = { viewModel.confirmBackupRestore() }) { Text(stringResource(R.string.settings_restore)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissBackupRestore() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.dismissBackupRestore() }) { Text(stringResource(R.string.settings_cancel)) }
             },
         )
     }
     uiState.restoreError?.let { error ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissRestoreError() },
-            title = { Text("Could not restore backup") },
-            text = { Text(error, Modifier.verticalScroll(rememberScrollState())) },
+            title = { Text(stringResource(R.string.settings_restore_failed_title)) },
+            text = { Text(error.resolve(), Modifier.verticalScroll(rememberScrollState())) },
             confirmButton = {
-                TextButton(onClick = { viewModel.dismissRestoreError() }) { Text("OK") }
+                TextButton(onClick = { viewModel.dismissRestoreError() }) { Text(stringResource(R.string.settings_ok)) }
             },
         )
     }
@@ -221,7 +231,7 @@ fun SettingsScreen(
         // A new ciphertext gets a fresh field, so the previous passphrase is not reused.
         key(locked) {
             UnlockBackupDialog(
-                error = uiState.encryptedBackupError,
+                error = uiState.encryptedBackupError?.resolve(),
                 busy = uiState.unlockingBackup,
                 onUnlock = { viewModel.submitBackupPassphrase(it) },
                 onDismiss = { viewModel.dismissEncryptedBackup() },
@@ -244,7 +254,7 @@ fun SettingsScreen(
         exportLocked = false
         if (uri == null) return@rememberLauncherForActivityResult
         if (locked && passphrase == null) {
-            showShortToast("Export cancelled. Set the passphrase again.")
+            showShortToast(context.getString(R.string.settings_export_cancelled))
             return@rememberLauncherForActivityResult
         }
         viewModel.exportTo(passphrase = passphrase) { data ->
@@ -313,13 +323,13 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.setTimePickerValue(timePickerState.hour, timePickerState.minute)
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.settings_ok)) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.dismissTimePicker() }) { Text("Cancel") }
+                TextButton(onClick = { viewModel.dismissTimePicker() }) { Text(stringResource(R.string.settings_cancel)) }
             },
             title = {
-                Text(timePickerTitle(target))
+                Text(stringResource(timePickerTitle(target)))
             },
             text = {
                 Box(
@@ -350,13 +360,13 @@ fun SettingsScreen(
                         showSimulatedDatePicker = false
                     },
                     enabled = datePickerState.selectedDateMillis != null,
-                ) { Text("OK") }
+                ) { Text(stringResource(R.string.settings_ok)) }
             },
             dismissButton = {
                 TextButton(onClick = {
                     viewModel.setSimulatedDate(null)
                     showSimulatedDatePicker = false
-                }) { Text("Reset to real date") }
+                }) { Text(stringResource(R.string.settings_reset_real_date)) }
             },
         ) {
             DatePicker(state = datePickerState)
@@ -409,13 +419,13 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { showDayLogSections = false },
             confirmButton = {
-                TextButton(onClick = { showDayLogSections = false }) { Text("Done") }
+                TextButton(onClick = { showDayLogSections = false }) { Text(stringResource(R.string.settings_done)) }
             },
-            title = { Text("Day log sections") },
+            title = { Text(stringResource(R.string.settings_day_log_sections)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "Hiding a section keeps its data. Days that already have data in it still show it.",
+                        stringResource(R.string.settings_day_log_sections_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -444,41 +454,28 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { viewModel.toggleLicenseDialog() },
             confirmButton = {
-                TextButton(onClick = { viewModel.toggleLicenseDialog() }) { Text("Close") }
+                TextButton(onClick = { viewModel.toggleLicenseDialog() }) { Text(stringResource(R.string.settings_close)) }
             },
             icon = { Icon(Icons.Outlined.Gavel, contentDescription = null) },
-            title = { Text("License") },
+            title = { Text(stringResource(R.string.settings_license)) },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
                     Text(
-                        "GNU General Public License v3.0 or later",
+                        stringResource(R.string.settings_license_name),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "This program is free software: you can redistribute it and/or modify " +
-                            "it under the terms of the GNU General Public License as published by " +
-                            "the Free Software Foundation, either version 3 of the License, or " +
-                            "(at your option) any later version.\n\n" +
-                            "This program is distributed in the hope that it will be useful, " +
-                            "but WITHOUT ANY WARRANTY; without even the implied warranty of " +
-                            "MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the " +
-                            "GNU General Public License for more details.\n\n" +
-                            "You should have received a copy of the GNU General Public License " +
-                            "along with this program. If not, see https://www.gnu.org/licenses/.",
+                        stringResource(R.string.settings_license_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        "Original project: drip. by Bloody Health GbR\n" +
-                            "Fertility rules: Kotlin port of sympto by Julia Friesel, Marie Kochsiek " +
-                            "and Tina Baumann, licensed AGPL-3.0-or-later\n" +
-                            "Health library: symptom texts adapted from drip. (GPL-3.0-or-later) " +
-                            "and bundled open-licensed articles (see each article for sources and licence)",
+                        stringResource(R.string.settings_license_credits),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -492,28 +489,20 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { viewModel.togglePrivacyDialog() },
             confirmButton = {
-                TextButton(onClick = { viewModel.togglePrivacyDialog() }) { Text("Close") }
+                TextButton(onClick = { viewModel.togglePrivacyDialog() }) { Text(stringResource(R.string.settings_close)) }
             },
             icon = { Icon(Icons.Outlined.PrivacyTip, contentDescription = null) },
-            title = { Text("Privacy policy") },
+            title = { Text(stringResource(R.string.settings_privacy)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "Your data stays on your device",
+                        stringResource(R.string.settings_privacy_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "Solene keeps all your cycle data on your device. It never sends anything " +
-                            "to a server, cloud service or third party.\n\n" +
-                            "• Everything you log is saved in the app's own storage\n" +
-                            "• There are no analytics or tracking SDKs\n" +
-                            "• The internet permission is only for partner sync over your local Wi-Fi. " +
-                            "It never connects to anything outside that network\n" +
-                            "• Your data only leaves the app when you export it, share it with a partner you paired, " +
-                            "or turn on writing periods to Health Connect\n" +
-                            "• Partner updates are encrypted",
+                        stringResource(R.string.settings_privacy_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -526,7 +515,7 @@ fun SettingsScreen(
         uiState.activePregnancyDueDate?.let { currentDue ->
             SoleneDatePickerDialog(
                 initialDate = currentDue,
-                confirmLabel = "Save",
+                confirmLabel = stringResource(R.string.settings_save),
                 onDateSelected = { viewModel.updatePregnancyDueDate(it) },
                 onDismiss = { viewModel.dismissDueDatePicker() },
             )
@@ -549,21 +538,21 @@ fun SettingsScreen(
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        SettingsSection(title = "Appearance", tone = Tone.Primary) {
+        SettingsSection(title = stringResource(R.string.settings_section_appearance), tone = Tone.Primary) {
             SettingsRow(
                 icon = Icons.Outlined.Palette,
-                title = "Appearance",
-                subtitle = "Colours, style and dark mode",
+                title = stringResource(R.string.settings_section_appearance),
+                subtitle = stringResource(R.string.settings_appearance_subtitle),
                 badgeShape = MaterialShapes.Cookie9Sided,
                 onClick = onOpenAppearance,
             )
         }
 
-        SettingsSection(title = "Units", tone = Tone.Primary) {
+        SettingsSection(title = stringResource(R.string.settings_section_units), tone = Tone.Primary) {
             SettingsRow(
                 icon = Icons.Outlined.Thermostat,
-                title = "Temperature",
-                subtitle = "Day log, charts and search",
+                title = stringResource(R.string.settings_temperature),
+                subtitle = stringResource(R.string.settings_temperature_subtitle),
                 badgeShape = MaterialShapes.Sunny,
                 below = {
                     UnitPills(
@@ -576,14 +565,16 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Outlined.MonitorWeight,
-                title = "Height and weight",
-                subtitle = "Profile and weight trend",
+                title = stringResource(R.string.settings_height_weight),
+                subtitle = stringResource(R.string.settings_height_weight_subtitle),
                 badgeShape = MaterialShapes.Cookie6Sided,
                 below = {
+                    val metric = stringResource(R.string.settings_unit_metric)
+                    val imperial = stringResource(R.string.settings_unit_imperial)
                     UnitPills(
                         options = BodyUnit.entries,
                         selected = uiState.bodyUnit,
-                        label = { if (it == BodyUnit.METRIC) "Metric" else "Imperial" },
+                        label = { if (it == BodyUnit.METRIC) metric else imperial },
                         onSelect = viewModel::setBodyUnit,
                     )
                 },
@@ -594,12 +585,13 @@ fun SettingsScreen(
         val partnerMode = partner.settings.role == PartnerRole.PARTNER
         val reminderTimeText = uiState.reminderTime
             .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-        if (!partnerMode) SettingsSection(title = "Notifications", tone = Tone.Secondary) {
+        if (!partnerMode) SettingsSection(title = stringResource(R.string.settings_section_notifications), tone = Tone.Secondary) {
             SettingsRow(
                 icon = Icons.Outlined.Notifications,
-                title = "Daily reminder",
-                subtitle = "A nudge at $reminderTimeText if you haven't logged that day",
+                title = stringResource(R.string.settings_daily_reminder),
+                subtitle = stringResource(R.string.settings_daily_reminder_subtitle, reminderTimeText),
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_daily_reminder)
                     SettingsSwitch(
                         checked = uiState.dailyReminderEnabled,
                         onCheckedChange = { checked ->
@@ -609,20 +601,21 @@ fun SettingsScreen(
                                 viewModel.setDailyReminder(false)
                             }
                         },
-                        modifier = Modifier.semantics { contentDescription = "Daily reminder" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
             )
             SettingsRow(
                 icon = Icons.Outlined.WaterDrop,
-                title = "Period reminder",
+                title = stringResource(R.string.settings_period_reminder),
                 subtitle = if (uiState.activePregnancy != null) {
-                    "Paused during pregnancy"
+                    stringResource(R.string.settings_paused_during_pregnancy)
                 } else {
-                    "${ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE} days before your predicted period"
+                    stringResource(R.string.settings_period_reminder_subtitle, ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE.toInt())
                 },
                 badgeShape = MaterialShapes.Cookie9Sided,
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_period_reminder)
                     SettingsSwitch(
                         checked = uiState.periodReminderEnabled,
                         onCheckedChange = { checked ->
@@ -632,18 +625,18 @@ fun SettingsScreen(
                                 viewModel.setPeriodReminder(false)
                             }
                         },
-                        modifier = Modifier.semantics { contentDescription = "Period reminder" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
             )
             SettingsRow(
                 icon = Icons.Outlined.Alarm,
-                title = "Reminder time",
+                title = stringResource(R.string.settings_reminder_time),
                 subtitle = reminderTimeText,
                 badgeShape = MaterialShapes.Cookie6Sided,
                 onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) },
                 trailing = {
-                    TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) }) { Text("Change") }
+                    TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) }) { Text(stringResource(R.string.settings_change)) }
                 },
             )
 
@@ -651,10 +644,11 @@ fun SettingsScreen(
                 .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
             SettingsRow(
                 icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
-                title = "Evening well-being check",
-                subtitle = "Optional step and activity check at $wellbeingTimeText",
+                title = stringResource(R.string.settings_wellbeing),
+                subtitle = stringResource(R.string.settings_wellbeing_subtitle, wellbeingTimeText),
                 badgeShape = MaterialShapes.Clover4Leaf,
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_wellbeing)
                     SettingsSwitch(
                         checked = uiState.wellbeingCheckEnabled,
                         onCheckedChange = { checked ->
@@ -668,7 +662,7 @@ fun SettingsScreen(
                                 viewModel.setWellbeingCheckEnabled(false)
                             }
                         },
-                        modifier = Modifier.semantics { contentDescription = "Evening well-being check" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
                 below = if (uiState.wellbeingCheckEnabled) {
@@ -676,9 +670,9 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = uiState.stepGoalInput,
                             onValueChange = { viewModel.setStepGoalInput(it) },
-                            label = { Text("Daily step goal") },
-                            placeholder = { Text("7000") },
-                            supportingText = { Text("Leave blank to turn step check off") },
+                            label = { Text(stringResource(R.string.settings_step_goal)) },
+                            placeholder = { Text(stringResource(R.string.settings_step_goal_placeholder)) },
+                            supportingText = { Text(stringResource(R.string.settings_step_goal_hint)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = MaterialTheme.shapes.large,
@@ -687,9 +681,9 @@ fun SettingsScreen(
                         OutlinedTextField(
                             value = uiState.calorieGoalInput,
                             onValueChange = { viewModel.setCalorieGoalInput(it) },
-                            label = { Text("Daily active calorie goal (kcal)") },
-                            placeholder = { Text("300") },
-                            supportingText = { Text("Leave blank to turn calorie check off") },
+                            label = { Text(stringResource(R.string.settings_calorie_goal)) },
+                            placeholder = { Text(stringResource(R.string.settings_calorie_goal_placeholder)) },
+                            supportingText = { Text(stringResource(R.string.settings_calorie_goal_hint)) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = MaterialTheme.shapes.large,
@@ -704,39 +698,39 @@ fun SettingsScreen(
             if (uiState.wellbeingCheckEnabled) {
                 SettingsRow(
                     icon = Icons.Outlined.Schedule,
-                    title = "Check time",
+                    title = stringResource(R.string.settings_check_time),
                     subtitle = wellbeingTimeText,
                     badgeShape = MaterialShapes.Cookie6Sided,
                     onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) },
                     trailing = {
-                        TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) }) { Text("Change") }
+                        TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) }) { Text(stringResource(R.string.settings_change)) }
                     },
                 )
 
                 var phaseGoalsOpen by rememberSaveable { mutableStateOf(false) }
                 SettingsRow(
                     icon = Icons.Outlined.Tune,
-                    title = "Adjust goals by cycle phase",
-                    subtitle = "Goals are only suggestions. Ease them on days you want to take it slow.",
+                    title = stringResource(R.string.settings_phase_goals),
+                    subtitle = stringResource(R.string.settings_phase_goals_subtitle),
                     badgeShape = MaterialShapes.Cookie4Sided,
                     onClick = { phaseGoalsOpen = !phaseGoalsOpen },
                     trailing = {
                         Icon(
                             if (phaseGoalsOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                            contentDescription = if (phaseGoalsOpen) "Hide phase goals" else "Show phase goals",
+                            contentDescription = stringResource(if (phaseGoalsOpen) R.string.settings_hide_phase_goals else R.string.settings_show_phase_goals),
                         )
                     },
                     below = if (phaseGoalsOpen) {
                         {
                             listOf(
-                                WellbeingPhase.MENSTRUAL to "Period days",
-                                WellbeingPhase.FOLLICULAR to "After your period",
-                                WellbeingPhase.FERTILE to "Fertile window (estimate)",
-                                WellbeingPhase.LUTEAL to "Before your period",
+                                WellbeingPhase.MENSTRUAL to stringResource(R.string.settings_phase_period),
+                                WellbeingPhase.FOLLICULAR to stringResource(R.string.settings_phase_after),
+                                WellbeingPhase.FERTILE to stringResource(R.string.settings_phase_fertile),
+                                WellbeingPhase.LUTEAL to stringResource(R.string.settings_phase_before),
                             ).forEach { (phase, label) ->
                                 val multiplier = uiState.phaseMultipliers[phase] ?: 1f
                                 Text(
-                                    "$label: %.1fx".format(Locale.US, multiplier),
+                                    stringResource(R.string.settings_phase_multiplier, label, multiplier),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Slider(
@@ -755,16 +749,17 @@ fun SettingsScreen(
 
             SettingsRow(
                 icon = Icons.Outlined.Sync,
-                title = "Write periods to Health Connect",
-                subtitle = "Copies the bleeding days you log. Needs Health Connect.",
+                title = stringResource(R.string.settings_health_connect),
+                subtitle = stringResource(R.string.settings_health_connect_subtitle),
                 badgeShape = MaterialShapes.Cookie7Sided,
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_health_connect)
                     SettingsSwitch(
                         checked = uiState.healthConnectWritePeriods,
                         onCheckedChange = { checked ->
                             viewModel.setHealthConnectWritePeriods(checked) { writePeriodsLauncher.launch(it) }
                         },
-                        modifier = Modifier.semantics { contentDescription = "Write periods to Health Connect" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
             )
@@ -785,83 +780,86 @@ fun SettingsScreen(
             if (!notificationsAllowed && wantsReminders) {
                 SettingsRow(
                     icon = Icons.Outlined.NotificationsOff,
-                    title = "Notifications are off for Solene",
-                    subtitle = "Reminders can't appear until you allow them in system settings.",
+                    title = stringResource(R.string.settings_notifications_off),
+                    subtitle = stringResource(R.string.settings_notifications_off_subtitle),
                     tone = Tone.Error,
                     titleColor = MaterialTheme.colorScheme.error,
                     onClick = { context.startActivity(appNotificationSettingsIntent(context)) },
                     trailing = {
                         TextButton(onClick = { context.startActivity(appNotificationSettingsIntent(context)) }) {
-                            Text("Allow")
+                            Text(stringResource(R.string.settings_allow))
                         }
                     },
                 )
             }
         }
 
-        SettingsSection(title = "Privacy", tone = Tone.Tertiary) {
+        SettingsSection(title = stringResource(R.string.settings_section_privacy), tone = Tone.Tertiary) {
             SettingsRow(
                 icon = Icons.Outlined.NotificationsOff,
-                title = "Discreet notifications",
-                subtitle = "Hide cycle details and symptom buttons in notifications, and show neutral text on the widget.",
+                title = stringResource(R.string.settings_discreet),
+                subtitle = stringResource(R.string.settings_discreet_subtitle),
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_discreet)
                     SettingsSwitch(
                         checked = uiState.discreetNotifications,
                         onCheckedChange = { viewModel.setDiscreetNotifications(it) },
-                        modifier = Modifier.semantics { contentDescription = "Discreet notifications" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
             )
             SettingsRow(
                 icon = Icons.Outlined.VisibilityOff,
-                title = "Hide app content",
-                subtitle = "Hides Solene in the recent-apps screen and blocks screenshots.",
+                title = stringResource(R.string.settings_hide_content),
+                subtitle = stringResource(R.string.settings_hide_content_subtitle),
                 badgeShape = MaterialShapes.Ghostish,
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_hide_content)
                     SettingsSwitch(
                         checked = uiState.hideAppContent,
                         onCheckedChange = { viewModel.setHideAppContent(it) },
-                        modifier = Modifier.semantics { contentDescription = "Hide app content" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
             )
             SettingsRow(
                 icon = Icons.Outlined.Screenshot,
-                title = "Allow screenshots",
-                subtitle = "Lets you take screenshots and screen recordings. Your data will also show in Recents.",
+                title = stringResource(R.string.settings_allow_screenshots),
+                subtitle = stringResource(R.string.settings_allow_screenshots_subtitle),
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_allow_screenshots)
                     SettingsSwitch(
                         checked = uiState.allowScreenshots,
                         onCheckedChange = { viewModel.setAllowScreenshots(it) },
-                        modifier = Modifier.semantics { contentDescription = "Allow screenshots" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
             )
             SettingsRow(
                 icon = Icons.Outlined.Apps,
-                title = "Plain app icon",
-                subtitle = "Swaps Solene's icon for a plain one. Your launcher can take a few seconds to update, " +
-                    "and you may need to add home screen shortcuts again.",
+                title = stringResource(R.string.settings_plain_icon),
+                subtitle = stringResource(R.string.settings_plain_icon_subtitle),
                 badgeShape = MaterialShapes.Square,
                 trailing = {
+                    val describedBy = stringResource(R.string.settings_plain_icon)
                     SettingsSwitch(
                         checked = uiState.plainAppIcon,
                         onCheckedChange = { viewModel.setPlainAppIcon(it) },
-                        modifier = Modifier.semantics { contentDescription = "Plain app icon" },
+                        modifier = Modifier.semantics { contentDescription = describedBy },
                     )
                 },
             )
             AppLockSettingsRows()
         }
 
-        if (!partnerMode) SettingsSection(title = "Cycle and tracking", tone = Tone.Cycle) {
+        if (!partnerMode) SettingsSection(title = stringResource(R.string.settings_section_cycle), tone = Tone.Cycle) {
             SettingsRow(
                 icon = Icons.Outlined.Science,
-                title = "Fertility signs",
+                title = stringResource(R.string.settings_fertility_signs),
                 subtitle = uiState.nfpMethod,
                 trailing = {
                     SoleneSplitButton(
-                        leadingText = "Change",
+                        leadingText = stringResource(R.string.settings_change),
                         onLeadingClick = { viewModel.toggleNfpDropdown() },
                         expanded = uiState.isNfpDropdownExpanded,
                         onTrailingClick = { viewModel.toggleNfpDropdown() },
@@ -894,40 +892,40 @@ fun SettingsScreen(
             BirthControlRows(uiState, viewModel, enableReminder)
             SettingsRow(
                 icon = Icons.Outlined.Checklist,
-                title = "Day log sections",
-                subtitle = "Choose what you track",
+                title = stringResource(R.string.settings_day_log_sections),
+                subtitle = stringResource(R.string.settings_day_log_sections_subtitle),
                 badgeShape = MaterialShapes.Cookie7Sided,
                 onClick = { showDayLogSections = true },
             )
         }
 
-        SettingsSection(title = "Partner", tone = Tone.Secondary) {
+        SettingsSection(title = stringResource(R.string.settings_section_partner), tone = Tone.Secondary) {
             PartnerModeRow(partner.settings.role) { partnerViewModel.setPartnerMode(it) }
             SettingsRow(
                 icon = Icons.Outlined.PeopleAlt,
-                title = "Partner sharing",
+                title = stringResource(R.string.settings_partner_sharing),
                 subtitle = if (partner.settings.paired) {
-                    "Paired with ${partner.settings.partnerLabel}"
+                    stringResource(R.string.settings_partner_paired, partner.settings.partnerLabel)
                 } else {
-                    "Pair with your partner's phone"
+                    stringResource(R.string.settings_partner_pair)
                 },
                 badgeShape = MaterialShapes.Puffy,
                 onClick = onOpenPartner,
             )
         }
 
-        SettingsSection(title = "Data", tone = Tone.Primary) {
+        SettingsSection(title = stringResource(R.string.settings_section_data), tone = Tone.Primary) {
             SettingsRow(
                 icon = Icons.Outlined.FileDownload,
-                title = "Export data",
-                subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Format: ${uiState.exportFormat.label}",
+                title = stringResource(R.string.settings_export_data),
+                subtitle = if (partnerMode) stringResource(R.string.settings_not_partner_mode) else stringResource(R.string.settings_export_format, uiState.exportFormat.displayName()),
                 enabled = !partnerMode,
                 trailing = if (partnerMode) {
                     null
                 } else {
                     {
                         SoleneSplitButton(
-                            leadingText = "Export",
+                            leadingText = stringResource(R.string.settings_export),
                             onLeadingClick = launchExport,
                             expanded = uiState.isExportDropdownExpanded,
                             onTrailingClick = { viewModel.toggleExportDropdown() },
@@ -939,7 +937,7 @@ fun SettingsScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ExportFormat.entries.forEach { format ->
                                 SoleneButtonSmall(onClick = { viewModel.selectExportFormat(format) }) {
-                                    Text(format.label, style = MaterialTheme.typography.labelMedium)
+                                    Text(format.displayName(), style = MaterialTheme.typography.labelMedium)
                                 }
                             }
                         }
@@ -951,16 +949,16 @@ fun SettingsScreen(
             if (!partnerMode) DoctorReportRow()
             SettingsRow(
                 icon = Icons.Outlined.FileUpload,
-                title = "Restore from backup",
-                subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Bring back days and settings from a Solene JSON file",
+                title = stringResource(R.string.settings_restore_backup),
+                subtitle = if (partnerMode) stringResource(R.string.settings_not_partner_mode) else stringResource(R.string.settings_restore_subtitle),
                 badgeShape = MaterialShapes.Cookie9Sided,
                 enabled = !partnerMode,
                 onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
             )
             if (!partnerMode) SettingsRow(
                 icon = Icons.Outlined.MoveToInbox,
-                title = "Import from another app",
-                subtitle = "Add days from a drip, Clue or Flo export",
+                title = stringResource(R.string.settings_import_from_app),
+                subtitle = stringResource(R.string.settings_import_subtitle),
                 badgeShape = MaterialShapes.Gem,
                 onClick = {
                     appImportLauncher.launch(
@@ -970,8 +968,8 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Outlined.DeleteForever,
-                title = "Wipe all data",
-                subtitle = "Delete everything Solene keeps on this phone",
+                title = stringResource(R.string.settings_wipe),
+                subtitle = stringResource(R.string.settings_wipe_subtitle),
                 tone = Tone.Error,
                 badgeShape = MaterialShapes.Burst,
                 titleColor = MaterialTheme.colorScheme.error,
@@ -979,29 +977,29 @@ fun SettingsScreen(
             )
         }
 
-        SettingsSection(title = "About", tone = Tone.Neutral) {
+        SettingsSection(title = stringResource(R.string.settings_section_about), tone = Tone.Neutral) {
             SettingsRow(
                 icon = Icons.Outlined.Info,
-                title = "About Solene",
-                subtitle = "Free and open-source cycle tracker, forked from drip. Your data stays on your phone unless you share it with a partner.",
+                title = stringResource(R.string.settings_about),
+                subtitle = stringResource(R.string.settings_about_subtitle),
                 badgeShape = MaterialShapes.Circle,
             )
             SettingsRow(
                 icon = Icons.Outlined.Gavel,
-                title = "License",
-                subtitle = "GPL-3.0-or-later",
+                title = stringResource(R.string.settings_license),
+                subtitle = stringResource(R.string.settings_license_short),
                 badgeShape = MaterialShapes.Pentagon,
                 onClick = { viewModel.toggleLicenseDialog() },
             )
             SettingsRow(
                 icon = Icons.Outlined.PrivacyTip,
-                title = "Privacy policy",
-                subtitle = "Stays on your phone unless you share it with a partner",
+                title = stringResource(R.string.settings_privacy),
+                subtitle = stringResource(R.string.settings_privacy_subtitle),
                 onClick = { viewModel.togglePrivacyDialog() },
             )
             SettingsRow(
                 icon = Icons.Outlined.Code,
-                title = "Version",
+                title = stringResource(R.string.settings_version),
                 subtitle = uiState.appVersion,
                 badgeShape = MaterialShapes.Cookie6Sided,
                 onClick = { viewModel.onVersionTap() },
@@ -1009,7 +1007,7 @@ fun SettingsScreen(
         }
 
         if (!partnerMode) {
-            SettingsSection(title = "Pregnancy", tone = Tone.Cycle) {
+            SettingsSection(title = stringResource(R.string.settings_section_pregnancy), tone = Tone.Cycle) {
                 PregnancySettingsItem(
                     ageText = uiState.activePregnancyAgeText,
                     dueDate = uiState.activePregnancyDueDate,
@@ -1023,50 +1021,55 @@ fun SettingsScreen(
         }
 
         if (uiState.developerOptionsEnabled) {
-            SettingsSection(title = "Developer options", tone = Tone.Neutral) {
+            SettingsSection(title = stringResource(R.string.settings_section_developer), tone = Tone.Neutral) {
                 SettingsRow(
                     icon = Icons.Outlined.DeveloperMode,
-                    title = "Developer options",
-                    subtitle = "Turn off to hide this section",
+                    title = stringResource(R.string.settings_section_developer),
+                    subtitle = stringResource(R.string.settings_developer_off),
                     trailing = {
-                        SettingsSwitch(
+                        val describedBy = stringResource(R.string.settings_section_developer)
+                    SettingsSwitch(
                             checked = uiState.developerOptionsEnabled,
                             onCheckedChange = { checked ->
                                 if (!checked) viewModel.disableDeveloperOptions()
                             },
-                            modifier = Modifier.semantics { contentDescription = "Developer options" },
+                            modifier = Modifier.semantics { contentDescription = describedBy },
                         )
                     },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Event,
-                    title = "Simulated today",
+                    title = stringResource(R.string.settings_simulated_today),
                     subtitle = uiState.simulatedDate
                         ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                        ?: "Off (real date)",
+                        ?: stringResource(R.string.settings_simulated_off),
                     badgeShape = MaterialShapes.Cookie4Sided,
                     onClick = { showSimulatedDatePicker = true },
                     trailing = {
-                        TextButton(onClick = { showSimulatedDatePicker = true }) { Text("Change") }
+                        TextButton(onClick = { showSimulatedDatePicker = true }) { Text(stringResource(R.string.settings_change)) }
                     },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.Insights,
-                    title = "Prediction internals",
-                    subtitle = if (partnerMode) PARTNER_MODE_DISABLED else "Sources, model output, features and scores",
+                    title = stringResource(R.string.settings_prediction_internals),
+                    subtitle = if (partnerMode) stringResource(R.string.settings_not_partner_mode) else stringResource(R.string.settings_prediction_internals_subtitle),
                     badgeShape = MaterialShapes.Gem,
                     enabled = !partnerMode,
                     onClick = { showPredictionInternals = true },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.EditCalendar,
-                    title = "Edit onboarding cycle history",
+                    title = stringResource(R.string.settings_edit_cycle_history),
                     subtitle = if (partnerMode) {
-                        PARTNER_MODE_DISABLED
+                        stringResource(R.string.settings_not_partner_mode)
                     } else {
-                        "Last period ${uiState.lastPeriodDateForStart
-                            ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: "not set"}, " +
-                            "prior cycles: ${uiState.priorCycleLengths.joinToString(", ").ifEmpty { "none" }}"
+                        stringResource(
+                            R.string.settings_cycle_history_subtitle,
+                            uiState.lastPeriodDateForStart
+                                ?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                                ?: stringResource(R.string.settings_not_set),
+                            uiState.priorCycleLengths.joinToString(", ").ifEmpty { stringResource(R.string.settings_none) },
+                        )
                     },
                     badgeShape = MaterialShapes.Cookie7Sided,
                     enabled = !partnerMode,
@@ -1082,22 +1085,22 @@ fun SettingsScreen(
                     discreetDefault = uiState.discreetNotifications,
                 )
             }
-            SettingsSection(title = "Data and reset", tone = Tone.Error) {
+            SettingsSection(title = stringResource(R.string.settings_section_data_reset), tone = Tone.Error) {
                 SettingsRow(
                     icon = Icons.Outlined.Science,
-                    title = "Load demo cycles",
+                    title = stringResource(R.string.settings_load_demo),
                     subtitle = if (partnerMode) {
-                        PARTNER_MODE_DISABLED
+                        stringResource(R.string.settings_not_partner_mode)
                     } else {
-                        "Replace your cycle data with made-up cycles tagged ${DemoCycles.TAG}"
+                        stringResource(R.string.settings_load_demo_subtitle, DemoCycles.TAG)
                     },
                     enabled = !partnerMode,
                     onClick = { devDataAction = DevDataAction.DEMO },
                 )
                 SettingsRow(
                     icon = Icons.Outlined.RestartAlt,
-                    title = "Reset onboarding",
-                    subtitle = "Run the first-start questions again",
+                    title = stringResource(R.string.settings_reset_onboarding),
+                    subtitle = stringResource(R.string.settings_reset_onboarding_subtitle),
                     badgeShape = MaterialShapes.Cookie9Sided,
                     onClick = { devDataAction = DevDataAction.RESET_ONBOARDING },
                 )
@@ -1107,8 +1110,6 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(8.dp))
     }
 }
-
-private const val PARTNER_MODE_DISABLED = "Not used in partner mode"
 
 private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -1135,37 +1136,37 @@ private fun JsonExportDialog(
     val canEncrypt = passphrase.length >= MIN_BACKUP_PASSPHRASE && passphrase == confirm
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Export JSON") },
+        title = { Text(stringResource(R.string.settings_export_json)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Save a plain JSON file, or lock it with a passphrase. You'll need that passphrase to restore it.")
+                Text(stringResource(R.string.settings_export_json_body))
                 PassphraseField(
                     value = passphrase,
                     onValueChange = onPassphraseChange,
-                    label = "Passphrase",
+                    label = stringResource(R.string.settings_passphrase),
                     visible = visible,
                     onToggleVisible = onToggleVisible,
-                    error = "Use at least 6 characters".takeIf { tooShort },
+                    error = stringResource(R.string.settings_passphrase_short).takeIf { tooShort },
                 )
                 PassphraseField(
                     value = confirm,
                     onValueChange = onConfirmChange,
-                    label = "Confirm passphrase",
+                    label = stringResource(R.string.settings_confirm_passphrase),
                     visible = visible,
                     onToggleVisible = onToggleVisible,
-                    error = "Passphrases don't match".takeIf { mismatch },
-                    hint = "Leave these blank and tap Export plain JSON.".takeIf { passphrase.isEmpty() && confirm.isEmpty() },
+                    error = stringResource(R.string.settings_passphrase_mismatch).takeIf { mismatch },
+                    hint = stringResource(R.string.settings_passphrase_blank_hint).takeIf { passphrase.isEmpty() && confirm.isEmpty() },
                 )
             }
         },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = onPlain) { Text("Export plain JSON") }
-                TextButton(onClick = onEncrypted, enabled = canEncrypt) { Text("Export encrypted") }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onPlain) { Text(stringResource(R.string.settings_export_plain)) }
+                TextButton(onClick = onEncrypted, enabled = canEncrypt) { Text(stringResource(R.string.settings_export_encrypted)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) }
             }
         },
     )
@@ -1183,14 +1184,14 @@ private fun UnlockBackupDialog(
     var visible by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Unlock backup") },
+        title = { Text(stringResource(R.string.settings_unlock_backup)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("This backup is locked with a passphrase.")
+                Text(stringResource(R.string.settings_backup_locked))
                 PassphraseField(
                     value = passphrase,
                     onValueChange = { passphrase = it },
-                    label = "Passphrase",
+                    label = stringResource(R.string.settings_passphrase),
                     visible = visible,
                     onToggleVisible = { visible = !visible },
                     error = error,
@@ -1201,10 +1202,10 @@ private fun UnlockBackupDialog(
             TextButton(
                 onClick = { onUnlock(passphrase) },
                 enabled = passphrase.isNotEmpty() && !busy,
-            ) { Text(if (busy) "Checking..." else "Unlock") }
+            ) { Text(stringResource(if (busy) R.string.settings_checking else R.string.settings_unlock)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Cancel") }
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.settings_cancel)) }
         },
     )
 }
@@ -1233,7 +1234,7 @@ private fun PassphraseField(
             IconButton(onClick = onToggleVisible) {
                 Icon(
                     imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                    contentDescription = if (visible) "Hide passphrase" else "Show passphrase",
+                    contentDescription = stringResource(if (visible) R.string.settings_hide_passphrase else R.string.settings_show_passphrase),
                 )
             }
         },
@@ -1303,19 +1304,24 @@ private fun PregnancySettingsItem(
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
     SettingsRow(
         icon = Icons.Outlined.ChildCare,
-        title = if (active) "Pregnancy mode" else "I'm pregnant",
+        title = stringResource(if (active) R.string.settings_pregnancy_mode else R.string.settings_im_pregnant),
         subtitle = if (active) {
-            "${ageText ?: "Active"} · Est. due ${dueDate!!.format(dateFormatter)}"
+            stringResource(
+                R.string.settings_pregnancy_due,
+                ageText ?: stringResource(R.string.settings_pregnancy_active),
+                dueDate!!.format(dateFormatter),
+            )
         } else {
-            "Set up pregnancy mode. Cycle predictions and period reminders pause."
+            stringResource(R.string.settings_pregnancy_setup)
         },
         badgeShape = MaterialShapes.Heart,
         onClick = { onToggle(!active) },
         trailing = {
-            SettingsSwitch(
+            val describedBy = stringResource(R.string.settings_pregnancy_mode)
+                    SettingsSwitch(
                 checked = active,
                 onCheckedChange = onToggle,
-                modifier = Modifier.semantics { contentDescription = "Pregnancy mode" },
+                modifier = Modifier.semantics { contentDescription = describedBy },
             )
         },
         below = if (active) {
@@ -1325,10 +1331,10 @@ private fun PregnancySettingsItem(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SoleneButtonSmall(onClick = onUpdateDueDate) {
-                        Text("Update due date")
+                        Text(stringResource(R.string.settings_update_due))
                     }
                     SoleneButtonSmall(onClick = onEndPregnancy) {
-                        Text("Pregnancy ended")
+                        Text(stringResource(R.string.settings_pregnancy_ended_button))
                     }
                 }
             }
@@ -1338,3 +1344,8 @@ private fun PregnancySettingsItem(
     )
 }
 
+@Composable
+private fun ExportFormat.displayName(): String = when (this) {
+    ExportFormat.CSV -> stringResource(R.string.settings_format_csv)
+    ExportFormat.JSON -> stringResource(R.string.settings_format_json)
+}

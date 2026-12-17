@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.materialkolor.PaletteStyle
+import com.solene.app.R
 import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.datastore.Appearance
 import com.solene.app.data.datastore.ContractionAlertRule
@@ -243,20 +244,24 @@ class JsonBackupRestoreTest {
 
     @Test
     fun returnsSpecificErrorForEachInvalidBackupShape() {
+        val badJson = BackupParseResult.Error(R.string.settings_backup_not_json)
+        val notSolene = BackupParseResult.Error(R.string.settings_backup_not_solene)
+        val noDays = BackupParseResult.Error(R.string.settings_backup_no_days)
         val expectedErrors = listOf(
-            "" to "Not a valid JSON backup file",
-            "{not valid json" to "Not a valid JSON backup file",
-            "[1, 2, 3]" to "Not a valid JSON backup file",
-            """{"foo": "bar"}""" to "This file is not a Solene backup",
-            """{"app": "OtherApp", "cycle_days": [{"date": "2026-01-01", "note": "hi"}]}""" to "This file is not a Solene backup",
-            """{"app": "Solene"}""" to "This file is not a Solene backup",
-            """{"app": "Solene", "cycle_days": []}""" to "No logged days found in this backup",
-            """{"app": "Solene", "cycle_days": [{"date": "2026-01-01", "bleeding": "unknown"}]}""" to "No logged days found in this backup",
-            """{"app": "Solene", "cycle_days": [{"date": "not-a-date", "note": "hi"}]}""" to "Invalid date in backup: not-a-date",
+            "" to badJson,
+            "{not valid json" to badJson,
+            "[1, 2, 3]" to badJson,
+            """{"foo": "bar"}""" to notSolene,
+            """{"app": "OtherApp", "cycle_days": [{"date": "2026-01-01", "note": "hi"}]}""" to notSolene,
+            """{"app": "Solene"}""" to notSolene,
+            """{"app": "Solene", "cycle_days": []}""" to noDays,
+            """{"app": "Solene", "cycle_days": [{"date": "2026-01-01", "bleeding": "unknown"}]}""" to noDays,
+            """{"app": "Solene", "cycle_days": [{"date": "not-a-date", "note": "hi"}]}""" to
+                BackupParseResult.Error(R.string.settings_backup_bad_date, "not-a-date"),
         )
 
-        expectedErrors.forEach { (input, message) ->
-            assertEquals("Input: $input", BackupParseResult.Error(message), parseJsonBackup(input))
+        expectedErrors.forEach { (input, error) ->
+            assertEquals("Input: $input", error, parseJsonBackup(input))
         }
     }
 
@@ -329,9 +334,9 @@ class JsonBackupRestoreTest {
 
     @Test
     fun restoreSummaryMentionsPregnanciesOnlyWhenPresent() {
-        assertEquals("120 days", restoreSummary(120, 0))
-        assertEquals("1 day and 1 pregnancy", restoreSummary(1, 1))
-        assertEquals("0 days and 2 pregnancies", restoreSummary(0, 2))
+        assertEquals(RestoreSummary.Days(120), restoreSummary(120, 0))
+        assertEquals(RestoreSummary.DaysAndPregnancies(1, 1), restoreSummary(1, 1))
+        assertEquals(RestoreSummary.DaysAndPregnancies(0, 2), restoreSummary(0, 2))
     }
 
     @Test

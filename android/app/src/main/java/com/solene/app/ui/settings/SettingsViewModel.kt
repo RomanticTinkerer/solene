@@ -1,7 +1,13 @@
 package com.solene.app.ui.settings
 
 import android.content.Context
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
+import com.solene.app.R
 import androidx.lifecycle.viewModelScope
 import com.materialkolor.PaletteStyle
 import com.solene.app.data.applock.AppLockSession
@@ -166,14 +172,14 @@ data class SettingsUiState(
     val showEndPregnancyDialog: Boolean = false,
     // Backup restore
     val pendingRestore: BackupParseResult.Success? = null,
-    val restoreError: String? = null,
+    val restoreError: ShownText? = null,
     val pendingEncryptedBackup: String? = null,
-    val encryptedBackupError: String? = null,
+    val encryptedBackupError: ShownText? = null,
     val unlockingBackup: Boolean = false,
     val toastMessage: String? = null,
     // Import from another app
     val pendingAppImport: AppImport? = null,
-    val appImportMessage: String? = null,
+    val appImportMessage: ShownText? = null,
     // Pill reminder
     val pillReminderEnabled: Boolean = false,
     val pillReminderTime: LocalTime = ReminderTime.PILL_DEFAULT,
@@ -203,39 +209,54 @@ data class SettingsUiState(
 
 data class DevTapFeedback(
     val id: Int,
-    val message: String,
+    @StringRes val messageRes: Int = 0,
+    @PluralsRes val messagePlural: Int = 0,
+    val messageCount: Int = 0,
 )
 
 internal data class DeveloperTapOutcome(
     val nextCount: Int,
     val unlocked: Boolean,
-    val message: String?,
+    @StringRes val messageRes: Int = 0,
+    @PluralsRes val messagePlural: Int = 0,
+    val messageCount: Int = 0,
 )
+
+/** A line the screen shows. [literal] is text another layer already built. */
+data class ShownText(
+    val literal: String? = null,
+    @StringRes val res: Int = 0,
+    val arg: String? = null,
+)
+
+@Composable
+internal fun ShownText.resolve(): String = when {
+    literal != null -> literal
+    arg != null -> stringResource(res, arg)
+    else -> stringResource(res)
+}
 
 internal const val DEVELOPER_TAP_TARGET = 7
 internal const val DEVELOPER_TAP_COUNTDOWN_START = 4
 
 internal fun evaluateDeveloperTap(currentCount: Int, alreadyUnlocked: Boolean): DeveloperTapOutcome {
     if (alreadyUnlocked) {
-        return DeveloperTapOutcome(nextCount = 0, unlocked = true, message = "Developer options are already on")
+        return DeveloperTapOutcome(nextCount = 0, unlocked = true, messageRes = R.string.settings_dev_already_on)
     }
     val next = currentCount + 1
     return when {
         next >= DEVELOPER_TAP_TARGET -> DeveloperTapOutcome(
             nextCount = 0,
             unlocked = true,
-            message = "Developer options unlocked",
+            messageRes = R.string.settings_dev_unlocked,
         )
-        next >= DEVELOPER_TAP_COUNTDOWN_START -> {
-            val remaining = DEVELOPER_TAP_TARGET - next
-            val noun = if (remaining == 1) "tap" else "taps"
-            DeveloperTapOutcome(
-                nextCount = next,
-                unlocked = false,
-                message = "$remaining $noun away from developer options",
-            )
-        }
-        else -> DeveloperTapOutcome(nextCount = next, unlocked = false, message = null)
+        next >= DEVELOPER_TAP_COUNTDOWN_START -> DeveloperTapOutcome(
+            nextCount = next,
+            unlocked = false,
+            messagePlural = R.plurals.settings_dev_taps_away,
+            messageCount = DEVELOPER_TAP_TARGET - next,
+        )
+        else -> DeveloperTapOutcome(nextCount = next, unlocked = false)
     }
 }
 
@@ -551,12 +572,16 @@ class SettingsViewModel @Inject constructor(
                 runCatching { withContext(Dispatchers.Default) { protectExport(format, passphrase, plain) } }
                     .getOrNull()
                     ?: run {
-                        _uiState.value = _uiState.value.copy(toastMessage = "Could not encrypt the backup")
+                        _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_encrypt_failed))
                         return@launch
                     }
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
-            _uiState.value = _uiState.value.copy(toastMessage = if (saved) "Export saved" else "Could not save the export")
+            _uiState.value = _uiState.value.copy(
+                toastMessage = appContext.getString(
+                    if (saved) R.string.settings_toast_export_saved else R.string.settings_toast_export_failed,
+                ),
+            )
         }
     }
 
@@ -788,7 +813,11 @@ class SettingsViewModel @Inject constructor(
         val wasUnlocked = _uiState.value.developerOptionsEnabled
         val outcome = evaluateDeveloperTap(versionTapCount, wasUnlocked)
         versionTapCount = outcome.nextCount
-        val feedback = outcome.message?.let { DevTapFeedback(++feedbackSequence, it) }
+        val feedback = if (outcome.messageRes != 0 || outcome.messagePlural != 0) {
+            DevTapFeedback(++feedbackSequence, outcome.messageRes, outcome.messagePlural, outcome.messageCount)
+        } else {
+            null
+        }
         _uiState.value = _uiState.value.copy(
             developerOptionsEnabled = outcome.unlocked,
             devTapFeedback = feedback ?: _uiState.value.devTapFeedback,
@@ -838,7 +867,7 @@ class SettingsViewModel @Inject constructor(
                         priorCycleLengths = emptyList(),
                         loggedDays = DemoCycles.days(today),
                     )
-                    _uiState.value = _uiState.value.copy(toastMessage = "Demo cycles loaded")
+                    _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_demo_loaded))
                 }
                 DevDataAction.RESET_ONBOARDING -> userPrefs.resetOnboarding()
                 DevDataAction.WIPE -> {
@@ -890,7 +919,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()
             val file = if (raw == null) {
-                IncomingFile.RestoreFailed("Could not read the selected file")
+                IncomingFile.RestoreFailed(R.string.settings_backup_unreadable)
             } else {
                 withContext(Dispatchers.Default) { readBackupFile(raw) }
             }
@@ -905,7 +934,7 @@ class SettingsViewModel @Inject constructor(
     fun submitBackupPassphrase(passphrase: String) {
         val wrapped = _uiState.value.pendingEncryptedBackup ?: return
         if (passphrase.isEmpty()) {
-            _uiState.value = _uiState.value.copy(encryptedBackupError = "Enter the passphrase.")
+            _uiState.value = _uiState.value.copy(encryptedBackupError = ShownText(res = R.string.settings_enter_passphrase))
             return
         }
         if (_uiState.value.unlockingBackup) return
@@ -918,7 +947,8 @@ class SettingsViewModel @Inject constructor(
                 onFailure = { error ->
                     _uiState.value = _uiState.value.copy(
                         unlockingBackup = false,
-                        encryptedBackupError = error.message ?: "Couldn't unlock this backup.",
+                        encryptedBackupError = error.message?.let { ShownText(literal = it) }
+                            ?: ShownText(res = R.string.settings_unlock_failed),
                     )
                 },
             )
@@ -939,7 +969,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             // Ending it later would write over the restored pregnancies.
             if (!userPrefs.endPregnancyPreview()) {
-                _uiState.value = _uiState.value.copy(toastMessage = "End the pregnancy preview first, then restore")
+                _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_end_preview))
                 return@launch
             }
             backup.settings?.let { restoreBackupSettings(it, userPrefs, partnerStore) }
@@ -956,12 +986,13 @@ class SettingsViewModel @Inject constructor(
                 reminderScheduler.reschedule()
                 CycleWidgetProvider.requestUpdate(appContext)
             }
+            val counted = restoreSummary(saved, backup.pregnancies.size).text(appContext.resources)
             val summary = when {
-                backup.settings == null -> restoreSummary(saved, backup.pregnancies.size)
-                saved == 0 && backup.pregnancies.isEmpty() -> "settings"
-                else -> "${restoreSummary(saved, backup.pregnancies.size)} and settings"
+                backup.settings == null -> counted
+                saved == 0 && backup.pregnancies.isEmpty() -> appContext.getString(R.string.settings_restored_settings)
+                else -> appContext.getString(R.string.settings_restored_and_settings, counted)
             }
-            _uiState.value = _uiState.value.copy(toastMessage = "Restored $summary")
+            _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_restored, summary))
         }
     }
 
@@ -978,7 +1009,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()
             val file = if (raw == null) {
-                IncomingFile.Notice("Could not read the selected file")
+                IncomingFile.Notice(R.string.settings_backup_unreadable)
             } else {
                 withContext(Dispatchers.Default) { readImportFile(raw) }
             }
@@ -991,7 +1022,7 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(pendingAppImport = null)
         viewModelScope.launch {
             val saved = cycleRepository.saveMissingCycleDays(import.days)
-            _uiState.value = _uiState.value.copy(appImportMessage = appImportResult(saved, import))
+            _uiState.value = _uiState.value.copy(appImportMessage = ShownText(literal = appImportResult(saved, import)))
         }
     }
 
@@ -1004,22 +1035,35 @@ class SettingsViewModel @Inject constructor(
     }
 }
 
-/** "120 days and 1 pregnancy", or just "120 days" when there are no pregnancies. */
-internal fun restoreSummary(days: Int, pregnancies: Int): String {
-    val dayText = "$days ${if (days == 1) "day" else "days"}"
-    if (pregnancies == 0) return dayText
-    return "$dayText and $pregnancies ${if (pregnancies == 1) "pregnancy" else "pregnancies"}"
+/** Days, plus pregnancies only when the backup has any. */
+internal sealed interface RestoreSummary {
+    data class Days(val days: Int) : RestoreSummary
+    data class DaysAndPregnancies(val days: Int, val pregnancies: Int) : RestoreSummary
 }
 
+internal fun restoreSummary(days: Int, pregnancies: Int): RestoreSummary =
+    if (pregnancies == 0) RestoreSummary.Days(days) else RestoreSummary.DaysAndPregnancies(days, pregnancies)
+
+internal fun RestoreSummary.text(resources: android.content.res.Resources): String {
+    fun days(count: Int) = resources.getQuantityString(R.plurals.settings_day_count, count, count)
+    fun pregnancies(count: Int) = resources.getQuantityString(R.plurals.settings_pregnancy_count, count, count)
+    return when (this) {
+        is RestoreSummary.Days -> days(days)
+        is RestoreSummary.DaysAndPregnancies -> resources.getString(
+            R.string.settings_count_and,
+            days(days),
+            pregnancies(pregnancies),
+        )
+    }
+}
+
+@Composable
 internal fun restoreConfirmText(backup: BackupParseResult.Success): String {
-    val summary = restoreSummary(backup.days.size, backup.pregnancies.size)
+    val summary = restoreSummary(backup.days.size, backup.pregnancies.size).text(LocalContext.current.resources)
     return when {
-        backup.settings == null ->
-            "Restore $summary from this backup, replacing any days logged on the same dates?"
-        backup.days.isEmpty() && backup.pregnancies.isEmpty() ->
-            "Restore your settings from this backup, replacing your current settings?"
-        else ->
-            "Restore $summary and your settings from this backup, replacing your current settings and any days logged on the same dates?"
+        backup.settings == null -> stringResource(R.string.settings_restore_days_only, summary)
+        backup.days.isEmpty() && backup.pregnancies.isEmpty() -> stringResource(R.string.settings_restore_settings_only)
+        else -> stringResource(R.string.settings_restore_both, summary)
     }
 }
 
@@ -1377,16 +1421,17 @@ internal fun SettingsUiState.timeFor(target: TimePickerTarget): LocalTime = when
     TimePickerTarget.TEMPERATURE -> temperatureReminderTime
 }
 
-internal fun timePickerTitle(target: TimePickerTarget): String = when (target) {
-    TimePickerTarget.REMINDER -> "Set reminder time"
-    TimePickerTarget.WELLBEING -> "Set check time"
-    TimePickerTarget.PILL -> "Set pill time"
-    TimePickerTarget.PATCH -> "Set patch time"
-    TimePickerTarget.RING -> "Set ring time"
-    TimePickerTarget.SHOT -> "Set shot time"
-    TimePickerTarget.IMPLANT -> "Set implant time"
-    TimePickerTarget.IUD -> "Set IUD time"
-    TimePickerTarget.TEMPERATURE -> "Set temperature time"
+@StringRes
+internal fun timePickerTitle(target: TimePickerTarget): Int = when (target) {
+    TimePickerTarget.REMINDER -> R.string.settings_time_reminder
+    TimePickerTarget.WELLBEING -> R.string.settings_time_check
+    TimePickerTarget.PILL -> R.string.settings_time_pill
+    TimePickerTarget.PATCH -> R.string.settings_time_patch
+    TimePickerTarget.RING -> R.string.settings_time_ring
+    TimePickerTarget.SHOT -> R.string.settings_time_shot
+    TimePickerTarget.IMPLANT -> R.string.settings_time_implant
+    TimePickerTarget.IUD -> R.string.settings_time_iud
+    TimePickerTarget.TEMPERATURE -> R.string.settings_time_temperature
 }
 
 internal fun buildBackupSettings(
@@ -1623,16 +1668,16 @@ internal suspend fun restoreBackupSettings(
 internal sealed interface IncomingFile {
     data class Encrypted(val raw: String) : IncomingFile
     data class Solene(val backup: BackupParseResult.Success) : IncomingFile
-    data class RestoreFailed(val message: String) : IncomingFile
+    data class RestoreFailed(@StringRes val messageRes: Int, val detail: String? = null) : IncomingFile
     data class FromApp(val import: AppImport) : IncomingFile
-    data class Notice(val message: String) : IncomingFile
+    data class Notice(@StringRes val messageRes: Int, val detail: String? = null) : IncomingFile
 }
 
 internal fun readBackupFile(raw: String): IncomingFile {
     if (BackupCrypto.isEncryptedBackup(raw)) return IncomingFile.Encrypted(raw)
     return when (val result = parseJsonBackup(raw)) {
         is BackupParseResult.Success -> IncomingFile.Solene(result)
-        is BackupParseResult.Error -> IncomingFile.RestoreFailed(result.message)
+        is BackupParseResult.Error -> IncomingFile.RestoreFailed(result.messageRes, result.detail)
     }
 }
 
@@ -1643,8 +1688,8 @@ internal fun readImportFile(raw: String): IncomingFile {
     if (backup is BackupParseResult.Success) return IncomingFile.Solene(backup)
     val import = parseOtherAppExport(raw)
     return when {
-        import == null -> IncomingFile.Notice("This file isn't a drip, Clue or Flo export.")
-        import.days.isEmpty() -> IncomingFile.Notice("There are no days to import in this ${import.source} export.")
+        import == null -> IncomingFile.Notice(R.string.settings_import_unknown)
+        import.days.isEmpty() -> IncomingFile.Notice(R.string.settings_import_empty, import.source)
         else -> IncomingFile.FromApp(import)
     }
 }
@@ -1663,9 +1708,9 @@ internal fun SettingsUiState.withIncoming(file: IncomingFile): SettingsUiState {
     return when (file) {
         is IncomingFile.Encrypted -> cleared.copy(pendingEncryptedBackup = file.raw)
         is IncomingFile.Solene -> cleared.copy(pendingRestore = file.backup)
-        is IncomingFile.RestoreFailed -> cleared.copy(restoreError = file.message)
+        is IncomingFile.RestoreFailed -> cleared.copy(restoreError = ShownText(res = file.messageRes, arg = file.detail))
         is IncomingFile.FromApp -> cleared.copy(pendingAppImport = file.import)
-        is IncomingFile.Notice -> cleared.copy(appImportMessage = file.message)
+        is IncomingFile.Notice -> cleared.copy(appImportMessage = ShownText(res = file.messageRes, arg = file.detail))
     }
 }
 
@@ -1680,7 +1725,7 @@ sealed interface BackupParseResult {
         val appointments: List<Appointment> = emptyList(),
         val appointmentQuestions: List<AppointmentQuestion> = emptyList(),
     ) : BackupParseResult
-    data class Error(val message: String) : BackupParseResult
+    data class Error(@StringRes val messageRes: Int, val detail: String? = null) : BackupParseResult
 }
 
 // Snake case maps the export keys (last_period_date, started_at_epoch_ms) onto the stored record classes.
@@ -1740,16 +1785,16 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
     val text = raw.removePrefix("\uFEFF").trim()
     // A locked file can also carry plaintext days. Never restore those.
     if ("soleneEncryptedBackup" in text && BackupCrypto.isEncryptedBackup(text)) {
-        return BackupParseResult.Error("This backup is locked with a passphrase.")
+        return BackupParseResult.Error(R.string.settings_backup_locked)
     }
     val root = runCatching { backupImportJson.decodeFromString<JsonBackupRoot>(text) }.getOrNull()
-        ?: return BackupParseResult.Error("Not a valid JSON backup file")
+        ?: return BackupParseResult.Error(R.string.settings_backup_not_json)
     if (!root.app.equals("Solene", ignoreCase = true) || root.cycleDays == null) {
-        return BackupParseResult.Error("This file is not a Solene backup")
+        return BackupParseResult.Error(R.string.settings_backup_not_solene)
     }
     val parsedDays = root.cycleDays.map { dto ->
         val date = runCatching { LocalDate.parse(dto.date) }.getOrNull()
-            ?: return BackupParseResult.Error("Invalid date in backup: ${dto.date}")
+            ?: return BackupParseResult.Error(R.string.settings_backup_bad_date, dto.date)
         val cervix = dto.cervix?.let { c ->
             CervixState(
                 opening = c.opening.toEnumIgnoreCase<CervixOpening>(),
@@ -1785,13 +1830,13 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
     root.pregnancies.forEach { record ->
         listOfNotNull(record.lastPeriodDate, record.dueDate, record.endedDate).forEach { date ->
             if (runCatching { LocalDate.parse(date) }.isFailure) {
-                return BackupParseResult.Error("Invalid date in backup: $date")
+                return BackupParseResult.Error(R.string.settings_backup_bad_date, date)
             }
         }
     }
     root.appointments.forEach { appointment ->
         if (runCatching { LocalDate.parse(appointment.date) }.isFailure) {
-            return BackupParseResult.Error("Invalid date in backup: ${appointment.date}")
+            return BackupParseResult.Error(R.string.settings_backup_bad_date, appointment.date)
         }
     }
     root.settings?.let { settings ->
@@ -1799,12 +1844,12 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
             .plus(settings.pillTakenDates.orEmpty())
             .forEach { date ->
                 if (runCatching { LocalDate.parse(date) }.isFailure) {
-                    return BackupParseResult.Error("Invalid date in backup: $date")
+                    return BackupParseResult.Error(R.string.settings_backup_bad_date, date)
                 }
             }
     }
     if (validDays.isEmpty() && root.pregnancies.isEmpty() && root.settings == null) {
-        return BackupParseResult.Error("No logged days found in this backup")
+        return BackupParseResult.Error(R.string.settings_backup_no_days)
     }
     return BackupParseResult.Success(
         validDays,

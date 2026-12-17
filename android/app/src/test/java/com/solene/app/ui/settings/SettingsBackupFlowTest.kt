@@ -1,5 +1,6 @@
 package com.solene.app.ui.settings
 
+import com.solene.app.R
 import com.solene.app.data.backup.BackupCrypto
 import com.solene.app.data.datastore.ContractionEntry
 import com.solene.app.data.datastore.ContractionSession
@@ -25,7 +26,7 @@ class SettingsBackupFlowTest {
         stepGoalInput = "8000",
         pendingEncryptedBackup = "old-secret",
         unlockingBackup = true,
-        encryptedBackupError = "Wrong passphrase, or this backup was changed.",
+        encryptedBackupError = ShownText(literal = "Wrong passphrase, or this backup was changed."),
     )
 
     @Test
@@ -131,16 +132,16 @@ class SettingsBackupFlowTest {
             passphrase,
         ).getOrThrow()
         val failed = readBackupFile(foreign) as IncomingFile.RestoreFailed
-        assertEquals("This file is not a Solene backup", failed.message)
+        assertEquals(R.string.settings_backup_not_solene, failed.messageRes)
         val cleared = state().withIncoming(failed)
         assertNull(cleared.pendingEncryptedBackup)
         assertFalse(cleared.unlockingBackup)
-        assertEquals("This file is not a Solene backup", cleared.restoreError)
+        assertEquals(ShownText(res = R.string.settings_backup_not_solene), cleared.restoreError)
 
         val junk = BackupCrypto.decryptBackup(BackupCrypto.encryptBackup("]", passphrase), passphrase).getOrThrow()
         assertEquals(
-            "Not a valid JSON backup file",
-            (readBackupFile(junk) as IncomingFile.RestoreFailed).message,
+            R.string.settings_backup_not_json,
+            (readBackupFile(junk) as IncomingFile.RestoreFailed).messageRes,
         )
     }
 
@@ -153,7 +154,7 @@ class SettingsBackupFlowTest {
         """.trimIndent()
         assertTrue(BackupCrypto.isEncryptedBackup(sneaky))
         assertEquals(
-            BackupParseResult.Error("This backup is locked with a passphrase."),
+            BackupParseResult.Error(R.string.settings_backup_locked),
             parseJsonBackup(sneaky),
         )
         assertTrue(readImportFile(sneaky) is IncomingFile.Encrypted)
@@ -195,12 +196,12 @@ class SettingsBackupFlowTest {
         assertEquals("drip", (readImportFile(drip) as IncomingFile.FromApp).import.source)
 
         assertEquals(
-            "This file isn't a drip, Clue or Flo export.",
-            (readImportFile("hello") as IncomingFile.Notice).message,
+            R.string.settings_import_unknown,
+            (readImportFile("hello") as IncomingFile.Notice).messageRes,
         )
         assertEquals(
-            "This file is not a Solene backup",
-            (readBackupFile(flo) as IncomingFile.RestoreFailed).message,
+            R.string.settings_backup_not_solene,
+            (readBackupFile(flo) as IncomingFile.RestoreFailed).messageRes,
         )
     }
 
