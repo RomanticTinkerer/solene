@@ -37,7 +37,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
+import com.solene.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -50,20 +54,29 @@ import com.solene.app.domain.model.celsiusToFahrenheit
 import com.solene.app.domain.model.formatTemperature
 import com.solene.app.domain.model.formatTemperatureNumber
 import com.solene.app.ui.log.label
+import com.solene.app.ui.log.labelRes
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Quick filters for calendar search. Several filters match a day that has any of them. */
-enum class CalendarSearchFilter(val chipLabel: String) {
-    NOTES("Notes"),
-    BLEEDING("Bleeding"),
-    TEMPERATURE("Temperature"),
-    SYMPTOMS("Symptoms"),
-    PAIN("Pain"),
-    MOODS("Moods"),
-    TESTS("Tests"),
+enum class CalendarSearchFilter(@StringRes val chipLabelRes: Int) {
+    NOTES(R.string.calendar_filter_notes),
+    BLEEDING(R.string.calendar_filter_bleeding),
+    TEMPERATURE(R.string.calendar_filter_temperature),
+    SYMPTOMS(R.string.calendar_filter_symptoms),
+    PAIN(R.string.calendar_filter_pain),
+    MOODS(R.string.calendar_filter_moods),
+    TESTS(R.string.calendar_filter_tests),
 }
+
+/** English defaults keep the search unit tests free of Android resources. */
+data class SearchWords(
+    val ovulation: String = "Ovulation %1\$s",
+    val pregnancy: String = "Pregnancy %1\$s",
+    val logged: String = "Logged",
+    val ellipsis: String = "...",
+)
 
 data class CalendarSearchHit(
     val day: CycleDay,
@@ -82,13 +95,15 @@ fun searchCalendarDays(
     query: String = "",
     filters: Set<CalendarSearchFilter> = emptySet(),
     temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
+    labelOf: (Enum<*>) -> String = { it.label() },
+    words: SearchWords = SearchWords(),
 ): List<CalendarSearchHit> {
     val text = flatten(query)
     return days
         .filter { it.hasData() }
-        .filter { day -> matchesFilters(day, filters) && matchesQuery(day, text, temperatureUnit) }
+        .filter { day -> matchesFilters(day, filters) && matchesQuery(day, text, temperatureUnit, labelOf, words) }
         .sortedByDescending { it.date }
-        .map { day -> CalendarSearchHit(day, summaryFor(day, text, temperatureUnit)) }
+        .map { day -> CalendarSearchHit(day, summaryFor(day, text, temperatureUnit, labelOf, words)) }
 }
 
 private fun matchesFilters(day: CycleDay, filters: Set<CalendarSearchFilter>): Boolean {
@@ -106,49 +121,70 @@ private fun matchesFilter(day: CycleDay, filter: CalendarSearchFilter): Boolean 
     CalendarSearchFilter.TESTS -> day.ovulationTest != null || day.pregnancyTest != null
 }
 
-private fun matchesQuery(day: CycleDay, query: String, unit: TemperatureUnit): Boolean {
+private fun matchesQuery(
+    day: CycleDay,
+    query: String,
+    unit: TemperatureUnit,
+    labelOf: (Enum<*>) -> String,
+    words: SearchWords,
+): Boolean {
     if (query.isEmpty()) return true
     if (day.temperature != null && temperatureQueryMatches(day.temperature, query, unit)) return true
-    return textLines(day).any { it.contains(query, ignoreCase = true) }
+    return textLines(day, labelOf, words).any { it.contains(query, ignoreCase = true) }
 }
 
-private fun searchLines(day: CycleDay, unit: TemperatureUnit): List<String> = buildList {
-    addAll(textLines(day))
+private fun searchLines(
+    day: CycleDay,
+    unit: TemperatureUnit,
+    labelOf: (Enum<*>) -> String,
+    words: SearchWords,
+): List<String> = buildList {
+    addAll(textLines(day, labelOf, words))
     day.temperature?.let { add(formatTemperature(it, unit)) }
 }
 
-private fun textLines(day: CycleDay): List<String> = buildList {
+private fun textLines(
+    day: CycleDay,
+    labelOf: (Enum<*>) -> String,
+    words: SearchWords,
+): List<String> = buildList {
     day.note?.let { flatten(it).takeIf { it.isNotEmpty() } }?.let { add(it) }
     day.tags.map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
-    day.symptoms.forEach { add(it.label()) }
-    day.pain.forEach { add(it.label()) }
-    day.moods.forEach { add(it.label()) }
-    day.medication.forEach { add(it.label()) }
-    day.exercise.forEach { add(it.label()) }
-    day.bleeding?.let { add(it.label()) }
-    day.mucus?.let { add(it.label()) }
+    day.symptoms.forEach { add(labelOf(it)) }
+    day.pain.forEach { add(labelOf(it)) }
+    day.moods.forEach { add(labelOf(it)) }
+    day.medication.forEach { add(labelOf(it)) }
+    day.exercise.forEach { add(labelOf(it)) }
+    day.bleeding?.let { add(labelOf(it)) }
+    day.mucus?.let { add(labelOf(it)) }
     day.cervix?.let { cervix ->
-        cervix.opening?.let { add(it.label()) }
-        cervix.firmness?.let { add(it.label()) }
-        cervix.position?.let { add(it.label()) }
+        cervix.opening?.let { add(labelOf(it)) }
+        cervix.firmness?.let { add(labelOf(it)) }
+        cervix.position?.let { add(labelOf(it)) }
     }
-    day.ovulationTest?.let { add("Ovulation ${it.label().lowercase(Locale.ROOT)}") }
-    day.pregnancyTest?.let { add("Pregnancy ${it.label().lowercase(Locale.ROOT)}") }
+    day.ovulationTest?.let { add(words.ovulation.format(labelOf(it).lowercase(Locale.ROOT))) }
+    day.pregnancyTest?.let { add(words.pregnancy.format(labelOf(it).lowercase(Locale.ROOT))) }
 }
 
-private fun summaryFor(day: CycleDay, query: String, unit: TemperatureUnit): String {
+private fun summaryFor(
+    day: CycleDay,
+    query: String,
+    unit: TemperatureUnit,
+    labelOf: (Enum<*>) -> String,
+    words: SearchWords,
+): String {
     val note = day.note?.let(::flatten).orEmpty()
     if (query.isNotEmpty() && note.contains(query, ignoreCase = true)) {
-        return clip(noteExcerpt(note, query))
+        return clip(noteExcerpt(note, query, words), words)
     }
-    val lines = searchLines(day, unit)
+    val lines = searchLines(day, unit, labelOf, words)
     val ordered = if (query.isEmpty()) {
         lines
     } else {
         val (hit, miss) = lines.partition { lineMatches(day, it, query, unit) }
         hit + miss
     }
-    return clip(ordered.joinToString(", ").ifBlank { "Logged" })
+    return clip(ordered.joinToString(", ").ifBlank { words.logged }, words)
 }
 
 private fun lineMatches(day: CycleDay, line: String, query: String, unit: TemperatureUnit): Boolean {
@@ -182,22 +218,22 @@ private fun temperaturePrefix(text: String, query: String): Boolean {
 
 private fun flatten(text: String): String = text.trim().replace(Regex("\\s+"), " ")
 
-private fun noteExcerpt(note: String, query: String): String {
+private fun noteExcerpt(note: String, query: String, words: SearchWords): String {
     val clean = note.replace('\n', ' ')
     if (clean.length <= SUMMARY_LIMIT) return clean
     val index = clean.indexOf(query, ignoreCase = true).coerceAtLeast(0)
     val start = (index - 24).coerceAtLeast(0)
     val end = (start + SUMMARY_LIMIT - 3).coerceAtMost(clean.length)
     val slice = clean.substring(start, end).trim()
-    val prefix = if (start > 0) "..." else ""
-    val suffix = if (end < clean.length) "..." else ""
+    val prefix = if (start > 0) words.ellipsis else ""
+    val suffix = if (end < clean.length) words.ellipsis else ""
     return prefix + slice + suffix
 }
 
-private fun clip(text: String): String {
+private fun clip(text: String, words: SearchWords): String {
     val clean = text.replace('\n', ' ').trim()
     if (clean.length <= SUMMARY_LIMIT) return clean
-    return clean.take(SUMMARY_LIMIT - 3).trimEnd() + "..."
+    return clean.take(SUMMARY_LIMIT - words.ellipsis.length).trimEnd() + words.ellipsis
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -210,8 +246,22 @@ internal fun CalendarSearchSheet(
 ) {
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf(emptySet<CalendarSearchFilter>()) }
-    val hits = remember(days, query, selected, temperatureUnit) {
-        searchCalendarDays(days, query, selected, temperatureUnit)
+    val resources = LocalContext.current.resources
+    val words = SearchWords(
+        ovulation = stringResource(R.string.calendar_search_ovulation),
+        pregnancy = stringResource(R.string.calendar_search_pregnancy),
+        logged = stringResource(R.string.calendar_search_logged),
+        ellipsis = stringResource(R.string.calendar_search_ellipsis),
+    )
+    val hits = remember(days, query, selected, temperatureUnit, words) {
+        searchCalendarDays(
+            days,
+            query,
+            selected,
+            temperatureUnit,
+            labelOf = { resources.getString(it.labelRes()) },
+            words = words,
+        )
     }
     val browsing = query.isBlank() && selected.isEmpty()
     val focusManager = LocalFocusManager.current
@@ -231,7 +281,7 @@ internal fun CalendarSearchSheet(
                     .padding(bottom = 20.dp),
             ) {
                 Text(
-                    text = "Search logs",
+                    text = stringResource(R.string.calendar_search_logs),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -242,14 +292,14 @@ internal fun CalendarSearchSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 56.dp),
-                    placeholder = { Text("Notes, symptoms, tags") },
+                    placeholder = { Text(stringResource(R.string.calendar_search_placeholder)) },
                     leadingIcon = {
                         Icon(Icons.Outlined.Search, contentDescription = null)
                     },
                     trailingIcon = if (query.isNotEmpty()) {
                         {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.calendar_search_clear))
                             }
                         }
                     } else {
@@ -273,7 +323,7 @@ internal fun CalendarSearchSheet(
                             onClick = {
                                 selected = if (filter in selected) selected - filter else selected + filter
                             },
-                            label = { Text(filter.chipLabel) },
+                            label = { Text(stringResource(filter.chipLabelRes)) },
                             shape = RoundedCornerShape(percent = 50),
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                         )
@@ -284,9 +334,9 @@ internal fun CalendarSearchSheet(
                     hits.isEmpty() -> {
                         Text(
                             text = if (days.isEmpty()) {
-                                "Nothing logged yet. Days you log will show up here."
+                                stringResource(R.string.calendar_search_empty)
                             } else {
-                                "No days match that. Try another word or filter."
+                                stringResource(R.string.calendar_search_no_match)
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -299,7 +349,7 @@ internal fun CalendarSearchSheet(
                     else -> {
                         if (browsing) {
                             Text(
-                                text = "Recent logs",
+                                text = stringResource(R.string.calendar_search_recent),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(bottom = 4.dp),
@@ -333,8 +383,9 @@ private fun SearchResultRow(
     hit: CalendarSearchHit,
     onClick: () -> Unit,
 ) {
-    val dateText = remember(hit.day.date) {
-        hit.day.date.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.getDefault()))
+    val datePattern = stringResource(R.string.calendar_search_date)
+    val dateText = remember(hit.day.date, datePattern) {
+        hit.day.date.format(DateTimeFormatter.ofPattern(datePattern, Locale.getDefault()))
     }
     Column(
         modifier = Modifier

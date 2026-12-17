@@ -1,7 +1,10 @@
 package com.solene.app.ui.calendar
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.insights.predictedOvulation
 import com.solene.app.data.partner.PartnerRole
@@ -11,6 +14,7 @@ import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +50,7 @@ data class CalendarUiState(
     /** Non-null while a period range is being picked or confirmed. */
     val periodPick: PeriodPick? = null,
     /** Shown under the calendar hint when the last tap could not start a save. */
-    val periodMessage: String? = null,
+    @StringRes val periodMessage: Int? = null,
     /** Snackbar text. [CalendarNotice.undoToken] is set when Undo can put the days back. */
     val notice: CalendarNotice? = null,
 )
@@ -61,7 +65,7 @@ data class PeriodPick(
 
 data class CalendarNotice(
     val id: Int,
-    val message: String,
+    @StringRes val message: Int,
     val undoToken: Int? = null,
 )
 
@@ -74,6 +78,7 @@ class CalendarViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val partnerStore: PartnerStore,
     private val clock: Clock,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -138,13 +143,13 @@ class CalendarViewModel @Inject constructor(
         }
         val plan = planPeriodRange(anchor, date, pick.flow, state.today, state.loggedCycleDays)
         if (plan.dates.isEmpty()) {
-            _uiState.value = state.copy(periodMessage = "You can't log future days.")
+            _uiState.value = state.copy(periodMessage = R.string.calendar_err_future)
             return
         }
         if (plan.toSave.isEmpty()) {
             _uiState.value = state.copy(
                 periodPick = pick.copy(end = null, confirming = false),
-                periodMessage = "Those days already have a flow.",
+                periodMessage = R.string.calendar_err_existing_flow,
             )
             return
         }
@@ -169,13 +174,15 @@ class CalendarViewModel @Inject constructor(
         )
         _uiState.value = state.copy(periodPick = null, periodMessage = null)
         if (plan.toSave.isEmpty()) {
-            showNotice(if (plan.dates.isEmpty()) "You can't log future days." else "Those days already have a flow.")
+            showNotice(
+                if (plan.dates.isEmpty()) R.string.calendar_err_future else R.string.calendar_err_existing_flow,
+            )
             return
         }
         plan.toSave.forEach { cycleRepository.saveCycleDay(it) }
         undoToken += 1
         undo = undoToken to plan.undo
-        showNotice("Period logged", undoToken)
+        showNotice(R.string.calendar_period_logged, undoToken)
     }
 
     fun undoPeriod(token: Int) {
@@ -194,7 +201,7 @@ class CalendarViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(notice = null)
     }
 
-    private fun showNotice(message: String, undoToken: Int? = null) {
+    private fun showNotice(@StringRes message: Int, undoToken: Int? = null) {
         noticeId += 1
         _uiState.value = _uiState.value.copy(notice = CalendarNotice(noticeId, message, undoToken))
     }
@@ -266,7 +273,7 @@ class CalendarViewModel @Inject constructor(
 
     private fun weekLabelsFor(month: YearMonth): Map<LocalDate, String> =
         cycleRepository.getPregnancyWeekStartsForMonth(month.year, month.monthValue)
-            .mapValues { (_, week) -> "W$week" }
+            .mapValues { (_, week) -> context.getString(R.string.calendar_week_short, week) }
 }
 
 /**

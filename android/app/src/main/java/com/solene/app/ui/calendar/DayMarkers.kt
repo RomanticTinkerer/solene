@@ -32,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -88,19 +90,20 @@ internal fun CalendarDayCell(
     }
 
     val accessibilityLabel = buildString {
-        append("Day $day")
-        if (isToday) append(", Today")
+        append(stringResource(R.string.calendar_day, day))
+        if (isToday) append(stringResource(R.string.calendar_day_today))
         when (kind) {
-            DayMarkerKind.PERIOD -> append(", Period")
-            DayMarkerKind.PREDICTED_PERIOD -> append(", Predicted period")
-            DayMarkerKind.ESTIMATED_OVULATION -> append(", Estimated ovulation")
-            DayMarkerKind.FERTILE -> append(", Fertile")
+            DayMarkerKind.PERIOD -> append(stringResource(R.string.calendar_day_period))
+            DayMarkerKind.PREDICTED_PERIOD -> append(stringResource(R.string.calendar_day_predicted))
+            DayMarkerKind.ESTIMATED_OVULATION -> append(stringResource(R.string.calendar_day_ovulation))
+            DayMarkerKind.FERTILE -> append(stringResource(R.string.calendar_day_fertile))
             DayMarkerKind.PLAIN -> Unit
         }
-        if (hasOtherData) append(", Logged")
-        if (weekLabel != null) append(", $weekLabel")
-        if (inRange) append(", Selected")
+        if (hasOtherData) append(stringResource(R.string.calendar_day_logged))
+        if (weekLabel != null) append(stringResource(R.string.calendar_day_extra, weekLabel))
+        if (inRange) append(stringResource(R.string.calendar_day_selected))
     }
+    val phaseDescription = phase?.let { stringResource(R.string.calendar_rule_phase, it) }
 
     Column(
         modifier = modifier,
@@ -113,6 +116,7 @@ internal fun CalendarDayCell(
             hasOtherData = hasOtherData,
             weekLabel = weekLabel,
             phase = phase,
+            phaseDescription = phaseDescription,
             inRange = inRange,
             accessibilityLabel = accessibilityLabel,
             onClick = onClick,
@@ -136,6 +140,7 @@ private fun DayMarkerBox(
     hasOtherData: Boolean,
     weekLabel: String?,
     phase: Int?,
+    phaseDescription: String?,
     inRange: Boolean,
     accessibilityLabel: String,
     onClick: (() -> Unit)?,
@@ -194,7 +199,7 @@ private fun DayMarkerBox(
 
     val semanticsModifier = Modifier.semantics {
         contentDescription = accessibilityLabel
-        if (phase != null) stateDescription = "Rule phase $phase"
+        if (phaseDescription != null) stateDescription = phaseDescription
         if (inRange) selected = true
     }
 
@@ -317,14 +322,14 @@ internal fun CalendarLegend(
         horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ShapeLegendItem(label = "Period") {
+        ShapeLegendItem(label = stringResource(R.string.calendar_legend_period)) {
             Box(
                 modifier = Modifier
                     .size(14.dp)
                     .background(colors.error, periodShape),
             )
         }
-        ShapeLegendItem(label = "Predicted") {
+        ShapeLegendItem(label = stringResource(R.string.calendar_legend_predicted)) {
             Box(
                 modifier = Modifier
                     .size(14.dp)
@@ -332,28 +337,28 @@ internal fun CalendarLegend(
                     .background(colors.errorContainer.copy(alpha = 0.42f), periodShape),
             )
         }
-        ShapeLegendItem(label = "Fertile") {
+        ShapeLegendItem(label = stringResource(R.string.calendar_legend_fertile)) {
             Box(
                 modifier = Modifier
                     .size(14.dp)
                     .background(colors.secondaryContainer, fertileShape),
             )
         }
-        ShapeLegendItem(label = "Ovulation") {
+        ShapeLegendItem(label = stringResource(R.string.calendar_legend_ovulation)) {
             Box(
                 modifier = Modifier
                     .size(14.dp)
                     .background(colors.tertiary, ovulationShape),
             )
         }
-        ShapeLegendItem(label = "Today") {
+        ShapeLegendItem(label = stringResource(R.string.calendar_legend_today)) {
             Box(
                 modifier = Modifier
                     .size(14.dp)
                     .border(2.5.dp, colors.primary, CircleShape),
             )
         }
-        ShapeLegendItem(label = "Logged") {
+        ShapeLegendItem(label = stringResource(R.string.calendar_legend_logged)) {
             Box(
                 modifier = Modifier
                     .size(6.dp)
@@ -361,8 +366,8 @@ internal fun CalendarLegend(
             )
         }
         if (hasPhases) {
-            (1..3).forEach { phase ->
-                ShapeLegendItem(label = "Rule phase $phase") {
+            for (phase in 1..3) {
+                ShapeLegendItem(label = stringResource(R.string.calendar_rule_phase, phase)) {
                     Box(
                         modifier = Modifier
                             .size(width = 14.dp, height = 3.dp)
@@ -373,7 +378,7 @@ internal fun CalendarLegend(
         }
         if (hasPregnancyWeeks) {
             Text(
-                text = "W# Pregnancy week",
+                text = stringResource(R.string.calendar_legend_week),
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.primary,
                 fontWeight = FontWeight.SemiBold,

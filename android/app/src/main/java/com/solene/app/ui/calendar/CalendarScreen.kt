@@ -64,6 +64,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -73,7 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.BleedingIntensity
-import com.solene.app.ui.log.label
+import com.solene.app.ui.log.labelRes
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -139,11 +142,13 @@ fun CalendarScreen(
     }
 
     val notice = uiState.notice
-    LaunchedEffect(notice?.id) {
+    val noticeText = notice?.let { stringResource(it.message) }
+    val undoLabel = stringResource(R.string.calendar_undo)
+    LaunchedEffect(notice?.id, noticeText) {
         val current = notice ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
-            message = current.message,
-            actionLabel = if (current.undoToken != null) "Undo" else null,
+            message = noticeText.orEmpty(),
+            actionLabel = if (current.undoToken != null) undoLabel else null,
             duration = if (current.undoToken != null) SnackbarDuration.Long else SnackbarDuration.Short,
         )
         if (current.undoToken != null && result == SnackbarResult.ActionPerformed) {
@@ -225,7 +230,7 @@ fun CalendarScreen(
                     )
                     uiState.periodMessage?.let { message ->
                         Text(
-                            text = message,
+                            text = stringResource(message),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                             textAlign = TextAlign.Center,
@@ -315,7 +320,7 @@ private fun MonthNavigationHeader(
         ) {
             PillNavButton(
                 icon = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Previous month",
+                contentDescription = stringResource(R.string.calendar_previous_month),
                 onClick = onPrevious,
             )
 
@@ -354,12 +359,12 @@ private fun MonthNavigationHeader(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillNavButton(
                     icon = Icons.Outlined.Search,
-                    contentDescription = "Search logs",
+                    contentDescription = stringResource(R.string.calendar_search_logs),
                     onClick = onSearch,
                 )
                 PillNavButton(
                     icon = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Next month",
+                    contentDescription = stringResource(R.string.calendar_next_month),
                     onClick = onNext,
                 )
             }
@@ -377,7 +382,7 @@ private fun MonthNavigationHeader(
                     .align(Alignment.CenterHorizontally)
                     .heightIn(min = 48.dp),
             ) {
-                Text("Today", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.calendar_today), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -579,7 +584,10 @@ private fun LogPeriodButton(picking: Boolean, onClick: () -> Unit) {
                 scaleY = scale
             },
     ) {
-        Text(if (picking) "Cancel" else "Log period", fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(if (picking) R.string.calendar_cancel else R.string.calendar_log_period),
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -609,7 +617,7 @@ private fun PeriodConfirmPanel(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = if (count == 1) "1 day" else "$count days",
+                text = pluralStringResource(R.plurals.calendar_period_day_count, count, count),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -621,12 +629,12 @@ private fun PeriodConfirmPanel(
                 )
             }
             Text(
-                text = "Days that already have a flow keep it.",
+                text = stringResource(R.string.calendar_flow_kept),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = "Flow for these days",
+                text = stringResource(R.string.calendar_flow_for_days),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -634,9 +642,9 @@ private fun PeriodConfirmPanel(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                PeriodFlows.forEach { option ->
+                for (option in PeriodFlows) {
                     PeriodFlowButton(
-                        label = option.label(),
+                        label = stringResource(option.labelRes()),
                         selected = option == flow,
                         onClick = { onFlow(option) },
                         modifier = Modifier.weight(1f),
@@ -654,7 +662,7 @@ private fun PeriodConfirmPanel(
                         .weight(1f)
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Cancel", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.calendar_cancel), fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = onSave,
@@ -663,7 +671,7 @@ private fun PeriodConfirmPanel(
                         .weight(1f)
                         .heightIn(min = 48.dp),
                 ) {
-                    Text("Save", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.calendar_save), fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -708,24 +716,27 @@ private fun PeriodFlowButton(
     }
 }
 
+@Composable
 private fun periodHint(pick: PeriodPick?): String = when {
-    pick == null -> "Tap a day to log or edit it"
-    pick.anchor == null -> "Tap the first day of your period"
-    !pick.confirming -> "Tap the last day"
-    else -> "Highlighted days will be saved together"
+    pick == null -> stringResource(R.string.calendar_hint_idle)
+    pick.anchor == null -> stringResource(R.string.calendar_hint_first)
+    !pick.confirming -> stringResource(R.string.calendar_hint_last)
+    else -> stringResource(R.string.calendar_hint_confirm)
 }
 
+@Composable
 private fun periodNotice(plan: PeriodRangePlan): String? = when {
     plan.capped && plan.droppedFuture ->
-        "Only the first $MAX_PERIOD_DAYS days are included. Future days are left out."
-    plan.capped -> "Only the first $MAX_PERIOD_DAYS days are included."
-    plan.droppedFuture -> "Future days are left out."
+        stringResource(R.string.calendar_notice_capped_future, MAX_PERIOD_DAYS)
+    plan.capped -> stringResource(R.string.calendar_notice_capped, MAX_PERIOD_DAYS)
+    plan.droppedFuture -> stringResource(R.string.calendar_notice_future)
     else -> null
 }
 
+@Composable
 private fun formatPeriodDates(start: LocalDate, end: LocalDate): String {
     val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     val from = start.format(format)
     if (start == end) return from
-    return "$from to ${end.format(format)}"
+    return stringResource(R.string.calendar_dates_range, from, end.format(format))
 }
