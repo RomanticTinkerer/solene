@@ -27,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import com.solene.app.ui.theme.shapeColors
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -203,7 +205,7 @@ fun CycleProgressRing(
             verticalArrangement = Arrangement.Center,
         ) {
             FitText(
-                text = "Day",
+                text = stringResource(R.string.components_day),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = labelColor,
@@ -216,7 +218,7 @@ fun CycleProgressRing(
                 color = textColor,
             )
             FitText(
-                text = "of $totalDays",
+                text = stringResource(R.string.components_of_total, totalDays),
                 style = MaterialTheme.typography.labelLarge,
                 color = labelColor,
             )
@@ -392,7 +394,7 @@ fun SoleneSplitButton(
             ) {
                 Icon(
                     imageVector = Icons.Filled.ArrowDropDown,
-                    contentDescription = "Expand",
+                    contentDescription = stringResource(R.string.components_expand),
                 )
             }
         },
@@ -486,7 +488,7 @@ fun SoleneDatePickerDialog(
     initialDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
-    confirmLabel: String = "OK",
+    confirmLabel: String? = null,
 ) {
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialDate
@@ -504,10 +506,10 @@ fun SoleneDatePickerDialog(
                         .toLocalDate()
                     onDateSelected(date)
                 }
-            }) { Text(confirmLabel) }
+            }) { Text(confirmLabel ?: stringResource(R.string.components_ok)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.components_cancel)) }
         },
     ) {
         DatePicker(state = datePickerState)

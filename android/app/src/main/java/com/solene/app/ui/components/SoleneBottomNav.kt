@@ -1,9 +1,12 @@
 package com.solene.app.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Home
@@ -28,7 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
  */
 data class BottomNavItem(
     val route: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
 )
@@ -36,31 +39,31 @@ data class BottomNavItem(
 val bottomNavItems = listOf(
     BottomNavItem(
         route = "home",
-        label = "Home",
+        labelRes = R.string.nav_home,
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home,
     ),
     BottomNavItem(
         route = "calendar",
-        label = "Calendar",
+        labelRes = R.string.nav_calendar,
         selectedIcon = Icons.Filled.CalendarMonth,
         unselectedIcon = Icons.Outlined.CalendarMonth,
     ),
     BottomNavItem(
         route = "stats",
-        label = "Stats",
+        labelRes = R.string.nav_stats,
         selectedIcon = Icons.Filled.QueryStats,
         unselectedIcon = Icons.Outlined.QueryStats,
     ),
     BottomNavItem(
         route = "you",
-        label = "You",
+        labelRes = R.string.nav_you,
         selectedIcon = Icons.Filled.Person,
         unselectedIcon = Icons.Outlined.Person,
     ),
     BottomNavItem(
         route = "settings",
-        label = "Settings",
+        labelRes = R.string.nav_settings,
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,
     ),
@@ -78,8 +81,9 @@ fun SoleneBottomNav(
         modifier = modifier,
         containerColor = colors.surfaceContainer,
     ) {
-        items.forEach { item ->
+        for (item in items) {
             val selected = currentRoute == item.route
+            val label = stringResource(item.labelRes)
             val scale by animateFloatAsState(
                 targetValue = if (selected) 1.15f else 1f,
                 animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
@@ -94,7 +98,7 @@ fun SoleneBottomNav(
                     Crossfade(targetState = selected, label = "navIcon") { isSelected ->
                         Icon(
                             imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                            contentDescription = item.label,
+                            contentDescription = label,
                             modifier = Modifier.graphicsLayer {
                                 scaleX = scale
                                 scaleY = scale
@@ -104,7 +108,7 @@ fun SoleneBottomNav(
                 },
                 label = {
                     FitText(
-                        text = item.label,
+                        text = label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
                     )

@@ -29,6 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.solene.app.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -77,7 +79,7 @@ fun ArticleBottomSheet(
                         text = article?.meta?.section
                             ?.takeIf { it.isNotBlank() }
                             ?.replaceFirstChar { it.uppercase() }
-                            ?: "Health library",
+                            ?: stringResource(R.string.components_health_library),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
@@ -95,7 +97,7 @@ fun ArticleBottomSheet(
 fun ReadMoreLink(articleId: String) {
     var open by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { open = true }) {
-        Text("Read more", fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.components_read_more), fontWeight = FontWeight.SemiBold)
     }
     if (open) {
         val context = LocalContext.current

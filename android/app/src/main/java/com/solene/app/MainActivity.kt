@@ -26,6 +26,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -271,24 +272,26 @@ private fun SoleneApp(
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
-    val screenTitle = when (currentRoute) {
-        SoleneRoutes.HOME -> "Solene"
-        SoleneRoutes.CALENDAR -> "Calendar"
-        SoleneRoutes.STATS -> "Statistics"
-        SoleneRoutes.YOU -> "You"
-        SoleneRoutes.SETTINGS -> "Settings"
-        SoleneRoutes.LOG -> "Log day"
-        SoleneRoutes.LIBRARY -> "Health Library"
-        SoleneRoutes.ARTICLE -> "Article"
-        SoleneRoutes.CONTRACTIONS -> "Contraction timer"
-        SoleneRoutes.KICK_COUNTER -> "Kick counter"
-        SoleneRoutes.BELLY -> "Your bump"
-        SoleneRoutes.APPOINTMENTS -> "Appointments"
-        SoleneRoutes.PREGNANCY_START -> "Pregnancy mode"
-        SoleneRoutes.APPEARANCE -> "Appearance"
-        SoleneRoutes.PARTNER -> "Partner"
-        else -> "Solene"
-    }
+    val screenTitle = stringResource(
+        when (currentRoute) {
+            SoleneRoutes.HOME -> R.string.nav_title_solene
+            SoleneRoutes.CALENDAR -> R.string.nav_title_calendar
+            SoleneRoutes.STATS -> R.string.nav_title_statistics
+            SoleneRoutes.YOU -> R.string.nav_title_you
+            SoleneRoutes.SETTINGS -> R.string.nav_title_settings
+            SoleneRoutes.LOG -> R.string.nav_title_log
+            SoleneRoutes.LIBRARY -> R.string.nav_title_library
+            SoleneRoutes.ARTICLE -> R.string.nav_title_article
+            SoleneRoutes.CONTRACTIONS -> R.string.nav_title_contractions
+            SoleneRoutes.KICK_COUNTER -> R.string.nav_title_kicks
+            SoleneRoutes.BELLY -> R.string.nav_title_belly
+            SoleneRoutes.APPOINTMENTS -> R.string.nav_title_appointments
+            SoleneRoutes.PREGNANCY_START -> R.string.nav_title_pregnancy
+            SoleneRoutes.APPEARANCE -> R.string.nav_title_appearance
+            SoleneRoutes.PARTNER -> R.string.nav_title_partner
+            else -> R.string.nav_title_solene
+        },
+    )
 
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
@@ -336,15 +339,18 @@ private fun SoleneApp(
         Column(modifier = Modifier.padding(innerPadding)) {
             simulatedDate?.takeIf { !isOnboarding }?.let { date ->
                 DevBanner(
-                    text = "Simulated date: ${date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}",
-                    action = "Reset",
+                    text = stringResource(
+                        R.string.nav_simulated_date,
+                        date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                    ),
+                    action = stringResource(R.string.nav_reset),
                     onAction = { scope.launch { userPrefsRepo.updateSimulatedDate(null) } },
                 )
             }
             if (pregnancyPreviewOn && !isOnboarding) {
                 DevBanner(
-                    text = "Pregnancy preview",
-                    action = "End preview",
+                    text = stringResource(R.string.nav_pregnancy_preview),
+                    action = stringResource(R.string.nav_end_preview),
                     onAction = { scope.launch { userPrefsRepo.endPregnancyPreview() } },
                 )
             }

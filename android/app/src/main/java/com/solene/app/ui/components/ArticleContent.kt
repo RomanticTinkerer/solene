@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import com.solene.app.R
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.solene.app.data.articles.Article
@@ -51,12 +53,12 @@ fun ArticleContent(
     ) {
         if (article == null) {
             Text(
-                text = "Article unavailable",
+                text = stringResource(R.string.components_article_unavailable),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "This article couldn't be loaded.",
+                text = stringResource(R.string.components_article_unavailable_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -77,15 +79,15 @@ fun ArticleContent(
 
         if (article.meta.sources.isNotEmpty()) {
             Text(
-                text = "Sources: ${article.meta.sources.joinToString(", ")}",
+                text = stringResource(R.string.components_sources, article.meta.sources.joinToString(", ")),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         val licenceLine = if (article.meta.sources.any { it.contains("bloodyhealth/drip") }) {
-            "Licence: ${article.meta.license} (adapted from drip.)"
+            stringResource(R.string.components_licence_drip, article.meta.license)
         } else {
-            "Licence: ${article.meta.license}"
+            stringResource(R.string.components_licence, article.meta.license)
         }
         Text(
             text = licenceLine,
@@ -99,12 +101,12 @@ fun ArticleContent(
 @Composable
 private fun ReviewBanner(meta: ArticleMeta, today: LocalDate) {
     val status = meta.reviewStatus(today)
-    val reviewed = meta.reviewedOn?.format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+    val reviewed = meta.reviewedOn?.format(DateTimeFormatter.ofPattern(stringResource(R.string.components_date_month_day_year)))
     val text = when (status) {
-        ReviewStatus.UNREVIEWED -> "Not yet medically reviewed."
-        ReviewStatus.REVIEWED -> "Reviewed by ${meta.reviewedBy} on $reviewed."
-        ReviewStatus.STALE -> "Reviewed by ${meta.reviewedBy} on $reviewed (due for yearly review)."
-    } + " General information only, not medical advice."
+        ReviewStatus.UNREVIEWED -> stringResource(R.string.components_review_none)
+        ReviewStatus.REVIEWED -> stringResource(R.string.components_review_done, meta.reviewedBy.orEmpty(), reviewed.orEmpty())
+        ReviewStatus.STALE -> stringResource(R.string.components_review_stale, meta.reviewedBy.orEmpty(), reviewed.orEmpty())
+    } + stringResource(R.string.components_review_disclaimer)
     val reviewedNow = status == ReviewStatus.REVIEWED
     Surface(
         shape = RoundedCornerShape(16.dp),
