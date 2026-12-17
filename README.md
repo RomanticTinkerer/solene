@@ -30,9 +30,10 @@ On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Sol
 ### Cycles and fertility
 
 - **Fertility status:** A Kotlin port of drip's symptothermal (Sensiplan) rules. It finds the temperature shift, the mucus or cervix shift, and the infertile days at the start and end of your cycle. In Settings, you can pick temperature + mucus, temperature + cervix, or turn it off to just track periods.
-- **Calendar:** Shows logged and predicted bleeding. When fertility rules are on, each day gets a colored underline for its rule phase, with a legend below.
+- **Calendar:** Shows logged and predicted bleeding. When fertility rules are on, each day gets a colored underline for its rule phase, with a legend below. Swipe sideways to move between months. A Today button shows up when you're looking at another month. Search opens a sheet that matches notes, tags, symptoms, pain, moods, medication, exercise, bleeding, mucus or cervix, temperatures and tests.
 - **Period and ovulation prediction:** Uses an on-device XGBoost model while your history is short, then switches to your recent median. For ovulation, it uses measured shifts, your past measured days, or cycle length minus 14.
 - **Stats:** Tracks cycle lengths, variation and period lengths from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
+- **NFP cycle chart:** Stats can show a symptothermal chart of waking temperature by cycle day. Excluded readings stay on it as hollow dots. The coverline, the first high measurement and peak day appear once the rules have found both shifts. Rows under the plot show bleeding, mucus or cervix (whichever you track), and an LH row when you logged a positive ovulation test. Arrows step through past cycles. The chart is hidden when fertility signs are off, during pregnancy, or when no temperatures are logged.
 - **Patterns and changes:** Stats includes a symptom patterns card and a cycle change notice, so you can see what repeats and when your cycle shifts.
 - **Tracking goals and Home cards:** Home shows a personal PMS window, and a tracking goal in Settings shifts the focus between tracking your cycle, trying to conceive and perimenopause. It also shows a pregnancy week card or an after-birth card when they apply.
 - **Prediction accuracy:** A Stats card checks past estimates against the periods that really came, so you can see how far off they usually were. Once you have enough history, it picks whichever has been closer for you, the model or your recent median.
@@ -58,7 +59,7 @@ Tap "I'm pregnant" under the Log today button on Home, or in the Pregnancy secti
 
 Pregnancy mode estimates a due date (40 weeks from your last period, which you can change later in Settings) and pauses cycle predictions, period reminders, the pill reminder and the evening check. Home becomes your pregnancy home and the calendar shows week labels. Nothing is deleted, and you can end pregnancy mode from Home or Settings.
 
-The app bundles a short week-by-week guide for your current week. A contraction timer and kick counter both open from the Home card and keep your sessions on the phone. After a pregnancy ends, you pick how it ended, and Home shows an after-birth card for 12 weeks or a gentler loss card for 6.
+Home shows your bump as a dot figure that grows with the week. It's a visual guide, and tapping it opens a screen where you can look at other weeks. A short week-by-week guide starts at week 4, with a line for the baby, a line for you, and a tip when there is one. Arrows on that card move between weeks. The kick counter and contraction timer open from Home and keep your sessions on the phone. After a pregnancy ends, you pick how it ended, and Home shows an after-birth card for 12 weeks or a gentler loss card for 6.
 
 ### Partner sharing
 
@@ -66,18 +67,21 @@ The person tracking picks "I track my cycle", and their partner picks "I'm suppo
 
 Like Syncthing, the two phones pair once by swapping codes and checking a 6-digit safety number. After that, updates are end-to-end encrypted and sent directly between the two phones. They travel over local Wi-Fi or Bluetooth when you're nearby, or as an encrypted code you scan or send through any messenger when you're apart. Sync runs while Solene is open, on app open, after you save a day log, and when you tap Sync now.
 
+Partner Home shows the next two weeks from what the tracker shared, such as the next period, the fertile window or the pregnancy week. If none of that falls in those two weeks, the card stays hidden.
+
 ### Appearance
 
 You can pick from five Material 3 styles (Tonal Spot, Expressive, Vibrant, Monochrome and Fruit Salad) and choose a seed colour to recolour the whole app. There are also hand-made themes like Dracula, Nord, Catppuccin, Gruvbox, Rosé Pine, Solarized and Tokyo Night, plus a custom palette editor, light and dark mode, pure black for OLED screens and a shape colour option for the expressive shapes. Progress waves and the home cycle ring move as your cycle advances, and stay still when animations are off.
 
 ### Settings and tools
 
-- **Export:** Save all your data as CSV or JSON.
-- **Import and restore:** Bring days in from a drip or Clue export, or restore a Solene JSON backup.
-- **Doctor's report:** Generates a PDF summary for appointments with your recent cycles and symptoms.
+- **Export:** Save all your data as CSV or JSON. A JSON backup can be locked with a passphrase of at least 6 characters (PBKDF2-HMAC-SHA256 and AES-256-GCM).
+- **Import and restore:** Bring days in from a drip, Clue or Flo export. Flo can be JSON or CSV. You can also restore a Solene JSON backup. A locked backup asks for the passphrase before anything is restored.
+- **Doctor's report:** Generates a PDF summary for appointments with your recent cycles and symptoms, plus pregnancies, kick sessions and contractions from that range.
 - **App lock:** Protect Solene with a PIN or fingerprint.
 - **Privacy switches:** Discreet notifications, hide app content, allow screenshots and a plain app icon.
-- **Home screen widget:** Shows your cycle day and next period, or neutral text when discreet notifications are on.
+- **Units:** Pick °C or °F, and metric (cm, kg) or imperial (ft/in, lb). Temperatures, height and weight stay stored in Celsius, centimetres and kilograms, so CSV and JSON exports keep the same numbers.
+- **Home screen widget:** Shows your cycle day and next period. In pregnancy mode it shows the week and the days left (or "Before week 0" when the due date is still that far out). Discreet notifications replace that with neutral text.
 - **Wipe all data:** At the bottom of the Data section in Settings. It erases everything on the phone after you confirm.
 - **Developer options:** Tap Version 7 times to unlock them. You can jump to any cycle phase, preview the partner view and pregnancy cards, test every notification, check what partner sync did lately, pretend today is a different date, look at the numbers behind the current prediction, edit your onboarding cycle history, load demo cycles, reset onboarding and reset app state.
 
@@ -110,6 +114,8 @@ cd android
 ```
 
 The app runs on Android 8.0 (API 26) or newer.
+
+GitHub Actions runs `./gradlew :app:testDebugUnitTest` on pushes to `main` and on pull requests. The workflow is `.github/workflows/android-tests.yml`.
 
 `./gradlew :app:assembleRelease` signs the APK only if `~/.android/solene-release.properties` exists (with `storeFile`, `keyAlias` and `password`). Otherwise you get an unsigned APK. Official releases are signed with a certificate whose SHA-256 fingerprint is:
 
