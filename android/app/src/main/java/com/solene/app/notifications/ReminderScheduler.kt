@@ -12,7 +12,6 @@ import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.data.datastore.partnerHeadsUpDiscreet
 import com.solene.app.data.partner.PartnerStore
-import com.solene.app.data.datastore.partnerHeadsUpTarget
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.domain.model.BirthControlMethod
@@ -62,7 +61,10 @@ class ReminderScheduler @Inject constructor(
                 cycleRepository.updates,
                 partnerStore.settings.map { it.role to it.paired }.distinctUntilChanged(),
                 partnerStore.previewActive.distinctUntilChanged(),
-            ) { _, _, _ -> }.collectLatest { reschedule() }
+                // The partner's heads-up. Updates from the air, a QR code or pasted text all end up here.
+                partnerStore.latestSnapshot.map { it?.period }.distinctUntilChanged(),
+                context.partnerPeriodHeadsUp.distinctUntilChanged(),
+            ) { _, _, _, _, _ -> }.collectLatest { reschedule() }
         }
     }
 
@@ -127,13 +129,17 @@ class ReminderScheduler @Inject constructor(
         )
         val partnerHeadsUpActive = isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()
         if (!partnerHeadsUpActive) notifications.cancelPartnerHeadsUp()
-        schedulePartnerHeadsUp(context.partnerHeadsUpTarget.first().nextPeriod, partnerHeadsUpActive)
+        // Uses the real time, not the simulated date, and doesn't need tracker onboarding.
+        setAlarm(
+            ACTION_PARTNER_HEADS_UP,
+            REQUEST_PARTNER_HEADS_UP,
+            partnerHeadsUpAt(ZonedDateTime.now(), partnerNextPeriod(), partnerHeadsUpActive),
+        )
     }
 
-    /** The partner's heads-up. Uses the real time, not the simulated date, and doesn't need tracker onboarding. */
-    fun schedulePartnerHeadsUp(nextPeriod: LocalDate?, enabled: Boolean) {
-        setAlarm(ACTION_PARTNER_HEADS_UP, REQUEST_PARTNER_HEADS_UP, partnerHeadsUpAt(ZonedDateTime.now(), nextPeriod, enabled))
-    }
+    /** The predicted period in the partner's newest update. */
+    private suspend fun partnerNextPeriod(): LocalDate? =
+        partnerStore.latestSnapshot.first()?.period?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     /** Developer test: the normal daily reminder through the receiver, about a minute from now. */
     fun scheduleTestDailyReminder() {
@@ -168,7 +174,7 @@ class ReminderScheduler @Inject constructor(
         if (action == ACTION_PARTNER_HEADS_UP) {
             if (isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()) {
                 notifications.showPartnerHeadsUp(
-                    context.partnerHeadsUpTarget.first().name,
+                    partner.partnerName,
                     discreet = context.partnerHeadsUpDiscreet.first(),
                 )
             }

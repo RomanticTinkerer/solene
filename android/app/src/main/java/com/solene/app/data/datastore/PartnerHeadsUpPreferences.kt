@@ -6,10 +6,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
 
 internal val PARTNER_PERIOD_HEADS_UP = booleanPreferencesKey("partner_period_heads_up")
 internal val PARTNER_HEADS_UP_DISCREET = booleanPreferencesKey("partner_heads_up_discreet")
+
+// Older versions kept their own copy of the update here. Only removed now, never read.
 internal val PARTNER_HEADS_UP_NAME = stringPreferencesKey("partner_heads_up_name")
 internal val PARTNER_HEADS_UP_DATE = stringPreferencesKey("partner_heads_up_date")
 
@@ -27,22 +28,4 @@ val Context.partnerHeadsUpDiscreet: Flow<Boolean>
 
 suspend fun Context.setPartnerHeadsUpDiscreet(discreet: Boolean) {
     soleneDataStore.edit { it[PARTNER_HEADS_UP_DISCREET] = discreet }
-}
-
-/** The last name and predicted period given to the heads-up, kept so the alarm can be set again after a reboot. */
-data class PartnerHeadsUpTarget(val name: String?, val nextPeriod: LocalDate?)
-
-val Context.partnerHeadsUpTarget: Flow<PartnerHeadsUpTarget>
-    get() = soleneDataStore.data.map { prefs ->
-        PartnerHeadsUpTarget(
-            name = prefs[PARTNER_HEADS_UP_NAME],
-            nextPeriod = prefs[PARTNER_HEADS_UP_DATE]?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-        )
-    }
-
-suspend fun Context.savePartnerHeadsUpTarget(name: String?, nextPeriod: LocalDate?) {
-    soleneDataStore.edit { prefs ->
-        if (name == null) prefs.remove(PARTNER_HEADS_UP_NAME) else prefs[PARTNER_HEADS_UP_NAME] = name
-        if (nextPeriod == null) prefs.remove(PARTNER_HEADS_UP_DATE) else prefs[PARTNER_HEADS_UP_DATE] = nextPeriod.toString()
-    }
 }

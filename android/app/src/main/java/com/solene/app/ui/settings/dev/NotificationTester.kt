@@ -36,7 +36,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.solene.app.data.datastore.UserPreferencesRepository
-import com.solene.app.data.datastore.partnerHeadsUpTarget
+import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.BirthControlNotice
@@ -77,6 +77,7 @@ interface NotificationTesterEntryPoint {
     fun reminderScheduler(): ReminderScheduler
     fun cycleRepository(): CycleRepository
     fun userPreferences(): UserPreferencesRepository
+    fun partnerStore(): PartnerStore
     fun clock(): Clock
 }
 
@@ -140,7 +141,7 @@ fun NotificationTester(
                         if (partnerMode) {
                             TesterChip("Partner heads-up") {
                                 scope.launch {
-                                    val name = context.partnerHeadsUpTarget.first().name
+                                    val name = entryPoint.partnerStore().settings.first().partnerName
                                     notifications.createChannels()
                                     notifications.showPartnerHeadsUp(name, discreet = discreet)
                                     toast("Partner heads-up sent")

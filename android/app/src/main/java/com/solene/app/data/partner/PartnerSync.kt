@@ -2,12 +2,10 @@ package com.solene.app.data.partner
 
 import android.Manifest
 import android.content.Context
-import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.data.datastore.pregnancyPreviewSnapshotFile
 import com.solene.app.data.partner.transport.BluetoothPartnerTransport
 import com.solene.app.data.partner.transport.WifiPartnerTransport
 import com.solene.app.domain.repository.CycleRepository
-import com.solene.app.notifications.schedulePartnerPeriodHeadsUp
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Clock
-import java.time.LocalDate
 import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -62,7 +59,6 @@ class PartnerSync @Inject constructor(
     fun start() {
         if (running?.isActive == true) return
         running = scope.launch {
-            launch { keepHeadsUpScheduled() }
             combine(store.settings, permissionsChanged) { s, epoch -> Mode(s.role, s.peerPublicKey, s.shared, epoch) }
                 .distinctUntilChanged()
                 .collectLatest { mode ->
@@ -232,29 +228,6 @@ class PartnerSync @Inject constructor(
             } finally {
                 open.forEach { runCatching { it.close() } }
             }
-        }
-    }
-
-    /**
-     * One place keeps the partner's heads-up in step with the latest snapshot and the switch,
-     * whether the update came over the air, from a QR code or from pasted text.
-     */
-    private suspend fun keepHeadsUpScheduled() {
-        combine(
-            store.latestSnapshot,
-            store.settings,
-            context.partnerPeriodHeadsUp,
-            store.previewActive,
-        ) { snapshot, settings, on, preview ->
-            if (preview) return@combine null
-            Triple(
-                settings.partnerName,
-                snapshot?.period?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-                on && settings.role == PartnerRole.PARTNER && settings.paired,
-            )
-        }.distinctUntilChanged().collect { target ->
-            val (name, period, on) = target ?: return@collect
-            runCatching { schedulePartnerPeriodHeadsUp(context, name, period, on) }
         }
     }
 

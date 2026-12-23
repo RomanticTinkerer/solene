@@ -139,7 +139,7 @@ class PartnerViewModel @Inject constructor(
         sync.onPermissionsChanged()
     }
 
-    /** The heads-up alarm itself follows this setting in [PartnerSync]. */
+    /** The heads-up alarm itself follows this setting in the reminder scheduler. */
     fun setHeadsUp(on: Boolean) = viewModelScope.launch { context.setPartnerPeriodHeadsUp(on) }
 
     fun setHeadsUpDiscreet(discreet: Boolean) = viewModelScope.launch { context.setPartnerHeadsUpDiscreet(discreet) }
