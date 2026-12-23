@@ -184,6 +184,7 @@
     <string name="insight_moods_logged">Moods logged</string>
     <string name="insight_twelve_months">You have gone 12 months in a row without a period. That is the usual sign of menopause. Talk to your doctor to confirm.</string>
     <string name="insight_can_still_conceive">You can still get pregnant until you have gone 12 months without a period.</string>
+    <string name="insight_hormonal_gaps">Your birth control can change or stop your bleeding, so gaps between periods don\'t tell you much.</string>
     <string name="insight_pms_around">PMS days may start around %1$s</string>
     <string name="insight_during_day">during your period, day %1$d</string>
     <string name="insight_during_span">during your period, days %1$d to %2$d</string>

@@ -112,6 +112,8 @@ class StatsViewModel @Inject constructor(
             goal = profile.trackingGoal,
             bleedingDates = cycleRepository.getLoggedDays().filter { it.bleeding != null }.map { it.date } +
                 listOfNotNull(profile.lastPeriodDate),
+            pregnancies = profile.pregnancyRecords,
+            onHormonalBirthControl = profile.hormonalBirthControl,
         )
     }
 

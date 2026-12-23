@@ -203,7 +203,14 @@ class HomeViewModel @Inject constructor(
             } else {
                 null
             },
-            perimenopause = perimenopauseSummary(profile.trackingGoal, cycleRepository.getLoggedDays(), cycleRepository.getPeriodStarts(), today)
+            perimenopause = perimenopauseSummary(
+                goal = profile.trackingGoal,
+                days = cycleRepository.getLoggedDays(),
+                periodStarts = cycleRepository.getPeriodStarts(),
+                today = today,
+                pregnancies = profile.pregnancyRecords,
+                onHormonalBirthControl = profile.hormonalBirthControl,
+            )
                 .takeIf { activePregnancyDueDate == null },
             afterPregnancy = Postpartum.info(profile.pregnancyRecords, today, profile.breastfeeding),
             isLoading = false,

@@ -1,5 +1,7 @@
 package com.solene.app.data.insights
 
+import com.solene.app.R
+import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.domain.model.TrackingGoal
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -110,6 +112,35 @@ class CycleChangesTest {
             cycleChangeNotices(listOf(28, 41), 9, 90),
             cycleChangeNotices(listOf(28, 41), 9, 90, TrackingGoal.TRYING_TO_CONCEIVE),
         )
+    }
+
+    @Test
+    fun hormonalMethodKeepsOnlyTheLongPeriodNotice() {
+        for (goal in listOf(TrackingGoal.CYCLE, TrackingGoal.PERIMENOPAUSE)) {
+            val notices = cycleChangeNotices(
+                cycleLengths = listOf(50, 22, 34, 26, 30, 90),
+                lastPeriodLength = 9,
+                daysSinceLastStart = 200,
+                goal = goal,
+                bleedingDates = listOf(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 3, 1)),
+                onHormonalBirthControl = true,
+            )
+            assertEquals(listOf(R.string.insight_period_long), notices.map { it.id })
+        }
+    }
+
+    @Test
+    fun aGapWithAPregnancyInItIsNotBleedingAfterMenopause() {
+        val dates = listOf(LocalDate.of(2025, 1, 1), LocalDate.of(2026, 3, 1))
+        fun notices(record: PregnancyRecord) = cycleChangeNotices(
+            emptyList(), null, null, TrackingGoal.PERIMENOPAUSE, dates, pregnancies = listOf(record),
+        ).map { it.id }
+
+        // The last period was counted back from a scan and is a few days before the logged one.
+        val inside = PregnancyRecord("p", "2024-12-28", "2025-10-04", endedDate = "2025-10-01")
+        assertEquals(emptyList<Int>(), notices(inside))
+        val before = PregnancyRecord("p", "2023-01-01", "2023-10-08", endedDate = "2023-10-01")
+        assertEquals(listOf(R.string.insight_bleeding_after_year), notices(before))
     }
 
     @Test

@@ -1,6 +1,8 @@
 package com.solene.app.data.insights
 
 import com.solene.app.R
+import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.pregnancy.Postpartum
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.Symptom
@@ -40,6 +42,48 @@ class PerimenopauseTest {
         val none = perimenopauseSummary(emptyList(), emptyList(), today)
         assertNull(none.daysSinceLastPeriod)
         assertFalse(none.reachedTwelveMonths)
+    }
+
+    private fun pregnancy(lastPeriod: LocalDate, ended: LocalDate) = PregnancyRecord(
+        id = "p",
+        lastPeriodDate = lastPeriod.toString(),
+        dueDate = lastPeriod.plusDays(280).toString(),
+        endedDate = ended.toString(),
+        outcome = Postpartum.BIRTH,
+    )
+
+    @Test
+    fun monthsCountFromTheEndOfAPregnancy() {
+        val lastPeriod = today.minusMonths(14)
+        val ended = today.minusMonths(5)
+        val none = perimenopauseSummary(emptyList(), listOf(lastPeriod), today, listOf(pregnancy(lastPeriod, ended)))
+        assertNull(none.daysSinceLastPeriod)
+        assertEquals(5, none.monthsSinceLastPeriod)
+        assertFalse(none.reachedTwelveMonths)
+        assertFalse(none.lines().any { it.id == R.plurals.insight_days_since })
+
+        val back = today.minusDays(50)
+        val since = perimenopauseSummary(emptyList(), listOf(lastPeriod, back), today, listOf(pregnancy(lastPeriod, ended)))
+        assertEquals(50, since.daysSinceLastPeriod)
+    }
+
+    @Test
+    fun aCycleWithAPregnancyIsNoSkippedPeriod() {
+        val starts = listOf(30L, 120L, 300L, 40L, 28L).reversed()
+            .runningFold(today.minusDays(5)) { d, len -> d.minusDays(len) }.reversed()
+        val record = pregnancy(starts[2], starts[2].plusDays(240))
+        val summary = perimenopauseSummary(emptyList(), starts, today, listOf(record))
+        // The 120 day gap is real and stays.
+        assertEquals(4, summary.cyclesCounted)
+        assertEquals(120, summary.longestCycle)
+        assertEquals(1, summary.skippedCycles)
+    }
+
+    @Test
+    fun saysNothingAboutMenopauseOnAHormonalMethod() {
+        val lines = perimenopauseSummary(emptyList(), listOf(today.minusMonths(14)), today, onHormonalBirthControl = true).lines()
+        assertEquals(R.string.insight_hormonal_gaps, lines.last().id)
+        assertFalse(lines.any { it.id == R.string.insight_twelve_months || it.id == R.string.insight_can_still_conceive })
     }
 
     @Test

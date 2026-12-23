@@ -1,6 +1,9 @@
 package com.solene.app.data.insights
 
 import com.solene.app.R
+import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.prediction.CycleHistory
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.text.ResText
 import com.solene.app.text.plural
 import com.solene.app.text.text
@@ -13,9 +16,11 @@ import kotlin.math.abs
 
 /** What the Home "Perimenopause" card shows. Built from logs only, never a diagnosis. */
 data class PerimenopauseSummary(
+    /** Null when there was no period yet, or none since the last pregnancy. */
     val daysSinceLastPeriod: Int?,
+    /** Months without a period, from the last one or the end of the last pregnancy, whichever is later. */
     val monthsSinceLastPeriod: Int?,
-    /** Shortest and longest of the last 6 finished cycles; null with fewer than 3. */
+    /** Shortest and longest of the last 6 cycles without a pregnancy in them; null with fewer than 3. */
     val shortestCycle: Int?,
     val longestCycle: Int?,
     val cyclesCounted: Int,
@@ -23,6 +28,7 @@ data class PerimenopauseSummary(
     val skippedCycles: Int,
     /** Symptoms and moods logged in the last 30 days, most logged first. */
     val symptoms: List<SymptomTrend>,
+    val onHormonalBirthControl: Boolean = false,
 ) {
     /** 12 months in a row without a period is the usual definition of menopause. */
     val reachedTwelveMonths: Boolean get() = (monthsSinceLastPeriod ?: 0) >= 12
@@ -42,11 +48,15 @@ data class PerimenopauseSummary(
             val label = if (it.label == "Moods logged") text(R.string.insight_moods_logged) else it.label
             add(text(R.string.insight_symptom_line, label, plural(R.plurals.insight_days, it.count, it.count), it.trendText()))
         }
-        if (reachedTwelveMonths) {
-            add(text(R.string.insight_twelve_months))
-        } else {
-            add(text(R.string.insight_can_still_conceive))
-        }
+        add(
+            text(
+                when {
+                    onHormonalBirthControl -> R.string.insight_hormonal_gaps
+                    reachedTwelveMonths -> R.string.insight_twelve_months
+                    else -> R.string.insight_can_still_conceive
+                },
+            ),
+        )
     }
 }
 
@@ -76,16 +86,30 @@ fun perimenopauseSummary(
     days: List<CycleDay>,
     periodStarts: List<LocalDate>,
     today: LocalDate,
+    pregnancies: List<PregnancyRecord> = emptyList(),
+    onHormonalBirthControl: Boolean = false,
 ): PerimenopauseSummary? =
     if (goal == TrackingGoal.PERIMENOPAUSE) {
-        perimenopauseSummary(days, periodStarts, today)
+        perimenopauseSummary(days, periodStarts, today, pregnancies, onHormonalBirthControl)
     } else {
         null
     }
 
-fun perimenopauseSummary(days: List<CycleDay>, periodStarts: List<LocalDate>, today: LocalDate): PerimenopauseSummary {
-    val lastStart = periodStarts.filter { !it.isAfter(today) }.maxOrNull()
-    val lengths = periodStarts.sorted().zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b).toInt() }.takeLast(6)
+fun perimenopauseSummary(
+    days: List<CycleDay>,
+    periodStarts: List<LocalDate>,
+    today: LocalDate,
+    pregnancies: List<PregnancyRecord> = emptyList(),
+    onHormonalBirthControl: Boolean = false,
+): PerimenopauseSummary {
+    val pregnancyEnd = pregnancies.mapNotNull { PregnancyDates.parseDate(it.endedDate) }.maxOrNull()
+    val lastStart = periodStarts.filter { !it.isAfter(today) && (pregnancyEnd == null || it.isAfter(pregnancyEnd)) }.maxOrNull()
+    // Long gaps stay in here, they're what this card is about. Pregnancies aren't.
+    val pregnancyCycles = CycleHistory.pregnancyCycleStarts(periodStarts, pregnancies)
+    val lengths = periodStarts.sorted().zipWithNext()
+        .filter { (start, _) -> start !in pregnancyCycles }
+        .map { (start, next) -> ChronoUnit.DAYS.between(start, next).toInt() }
+        .takeLast(6)
     val enough = lengths.size >= 3
 
     val recentFrom = today.minusDays(29)
@@ -100,11 +124,12 @@ fun perimenopauseSummary(days: List<CycleDay>, periodStarts: List<LocalDate>, to
 
     return PerimenopauseSummary(
         daysSinceLastPeriod = lastStart?.let { ChronoUnit.DAYS.between(it, today).toInt() },
-        monthsSinceLastPeriod = lastStart?.let { ChronoUnit.MONTHS.between(it, today).toInt() },
+        monthsSinceLastPeriod = (lastStart ?: pregnancyEnd)?.let { ChronoUnit.MONTHS.between(it, today).toInt() },
         shortestCycle = lengths.minOrNull()?.takeIf { enough },
         longestCycle = lengths.maxOrNull()?.takeIf { enough },
         cyclesCounted = lengths.size,
         skippedCycles = lengths.count { it > 60 },
         symptoms = symptoms,
+        onHormonalBirthControl = onHormonalBirthControl,
     )
 }
