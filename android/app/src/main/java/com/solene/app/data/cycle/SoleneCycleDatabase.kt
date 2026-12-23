@@ -109,8 +109,9 @@ class RoomCycleDayStore(context: Context) : CycleDayStore {
             db = null
             generation.value = generation.value + 1
             if (current != null) runCatching { current.close() }
+            // Still inside the lock. A reader that opens the database before this would keep writing to the deleted file.
+            withContext(Dispatchers.IO) { appContext.deleteDatabase(SoleneCycleDatabase.NAME) }
         }
-        withContext(Dispatchers.IO) { appContext.deleteDatabase(SoleneCycleDatabase.NAME) }
     }
 
     private suspend fun database(): SoleneCycleDatabase = gate.withLock {
