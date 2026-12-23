@@ -1381,6 +1381,15 @@ class UserPreferencesRepository(
             logger.log(Level.WARNING, "Day log blob could not be copied, leaving it in place")
             return
         }
+        if (dataStore.data.first()[PreferenceKeys.CYCLE_DAYS_IN_STORE] == true) {
+            // Days already moved, so this blob is from an older version that ran in between, or from a crash
+            // right after the move. Only fill in the dates the store doesn't have.
+            dayStore.ensureOpen()
+            val known = dayStore.rows.first().mapTo(HashSet()) { it.date }
+            rows.filterNot { it.date in known }.forEach { dayStore.upsert(it) }
+            dataStore.edit { it.remove(PreferenceKeys.LOGGED_CYCLE_DAYS) }
+            return
+        }
         dayStore.replaceAll(rows)
         if (stopAfter == CycleDayMigrationStop.AFTER_INSERT) return
         val count = dayStore.count()
@@ -1390,9 +1399,7 @@ class UserPreferencesRepository(
         }
         if (stopAfter == CycleDayMigrationStop.AFTER_VERIFY) return
         // Flag first, then delete the blob. A crash between the two keeps both copies.
-        if (dataStore.data.first()[PreferenceKeys.CYCLE_DAYS_IN_STORE] != true) {
-            dataStore.edit { it[PreferenceKeys.CYCLE_DAYS_IN_STORE] = true }
-        }
+        dataStore.edit { it[PreferenceKeys.CYCLE_DAYS_IN_STORE] = true }
         if (stopAfter == CycleDayMigrationStop.AFTER_MARK) return
         dataStore.edit { it.remove(PreferenceKeys.LOGGED_CYCLE_DAYS) }
     }

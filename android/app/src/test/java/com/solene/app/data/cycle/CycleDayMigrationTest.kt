@@ -141,6 +141,24 @@ class CycleDayMigrationTest {
     }
 
     @Test
+    fun aBlobFromAnOlderVersionOnlyFillsInMissingDates() = runBlocking {
+        val store = InMemoryCycleDayStore()
+        val (repo, dataStore, _) = open(store)
+        val other = day.copy(date = LocalDate.of(2026, 4, 2), note = "other")
+        repo.saveLoggedCycleDays(listOf(day, other))
+        // 2.0.0 ran in between and wrote its own list.
+        dataStore.edit {
+            it[PreferenceKeys.LOGGED_CYCLE_DAYS] =
+                """[{"date":"2026-04-01","note":"older copy"},{"date":"2026-04-03","note":"new"}]"""
+        }
+
+        val again = reopen(dataStore, store)
+        val days = again.loggedCycleDays.first()!!
+        assertEquals(listOf("hi", "other", "new"), days.map { it.note })
+        assertFalse(PreferenceKeys.LOGGED_CYCLE_DAYS in dataStore.data.first())
+    }
+
+    @Test
     fun wipeClearsDaysAndALaterSaveDoesNotBringThemBack() = runBlocking {
         val (repo, _, store) = open()
         val other = day.copy(date = LocalDate.of(2026, 4, 2), note = "other")
