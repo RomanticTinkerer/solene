@@ -1080,14 +1080,14 @@ internal fun SettingsUiState.timeFor(target: TimePickerTarget): LocalTime = when
 internal fun timePickerTitle(target: TimePickerTarget): Int = when (target) {
     TimePickerTarget.REMINDER -> R.string.settings_daily_reminder
     TimePickerTarget.PERIOD -> R.string.settings_period_reminder
-    TimePickerTarget.WELLBEING -> R.string.settings_time_check
-    TimePickerTarget.PILL -> R.string.settings_time_pill
-    TimePickerTarget.PATCH -> R.string.settings_time_patch
-    TimePickerTarget.RING -> R.string.settings_time_ring
-    TimePickerTarget.SHOT -> R.string.settings_time_shot
-    TimePickerTarget.IMPLANT -> R.string.settings_time_implant
-    TimePickerTarget.IUD -> R.string.settings_time_iud
-    TimePickerTarget.TEMPERATURE -> R.string.settings_time_temperature
+    TimePickerTarget.WELLBEING -> R.string.settings_wellbeing
+    TimePickerTarget.PILL -> R.string.settings_pill_reminder
+    TimePickerTarget.PATCH -> R.string.settings_patch_reminder
+    TimePickerTarget.RING -> R.string.settings_ring_reminder
+    TimePickerTarget.SHOT -> R.string.settings_shot_reminder
+    TimePickerTarget.IMPLANT -> R.string.settings_replace_reminder
+    TimePickerTarget.IUD -> R.string.settings_replace_reminder
+    TimePickerTarget.TEMPERATURE -> R.string.settings_temperature_reminder
 }
 
 internal sealed interface IncomingFile {

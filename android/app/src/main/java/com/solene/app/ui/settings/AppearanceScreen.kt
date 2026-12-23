@@ -254,7 +254,7 @@ private fun SeedSettings(appearance: Appearance, dark: Boolean, update: ((Appear
     Section(stringResource(R.string.settings_mode)) {
         Choice(
             options = listOf(
-                ThemeMode.SYSTEM to stringResource(R.string.settings_mode_system),
+                ThemeMode.SYSTEM to stringResource(R.string.settings_same_as_phone),
                 ThemeMode.LIGHT to stringResource(R.string.settings_mode_light),
                 ThemeMode.DARK to stringResource(R.string.settings_mode_dark),
             ),

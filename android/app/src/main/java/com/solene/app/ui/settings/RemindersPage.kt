@@ -22,6 +22,7 @@ import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -172,7 +173,7 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
                             ).forEach { (phase, label) ->
                                 val multiplier = uiState.phaseMultipliers[phase] ?: 1f
                                 Text(
-                                    stringResource(R.string.settings_phase_multiplier, label, multiplier),
+                                    stringResource(R.string.settings_phase_percent, label, (multiplier * 100).roundToInt()),
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                                 Slider(
