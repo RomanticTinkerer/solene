@@ -1,5 +1,6 @@
 package com.solene.app.ui.settings
 
+import android.content.Context
 import androidx.annotation.StringRes
 import com.materialkolor.PaletteStyle
 import com.solene.app.R
@@ -169,6 +170,9 @@ private fun csvField(value: String?): String {
     val needsQuotes = value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }
     return if (needsQuotes) "\"${value.replace("\"", "\"\"")}\"" else value
 }
+
+/** The version Android has for the installed app, so it can't drift from the build file. */
+internal fun Context.appVersion(): String = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
 
 internal fun buildJsonExport(
     days: List<CycleDay>,

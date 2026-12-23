@@ -99,7 +99,7 @@ data class SettingsUiState(
     val birthControlMethod: BirthControlMethod? = BirthControlMethod.NONE,
     val hormonalBirthControl: Boolean = false,
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
-    val appVersion: String = "1.0.0",
+    val appVersion: String = "",
     // Dialogs
     val showLicenseDialog: Boolean = false,
     val showPrivacyDialog: Boolean = false,
@@ -235,7 +235,9 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SettingsUiState(today = LocalDate.now(clock)))
+    private val _uiState = MutableStateFlow(
+        SettingsUiState(today = LocalDate.now(clock), appVersion = appContext.appVersion()),
+    )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     private val _predictionInternals = MutableStateFlow<PredictionInternals?>(null)
