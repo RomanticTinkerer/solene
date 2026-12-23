@@ -222,6 +222,19 @@ class AppLockTest {
     }
 
     @Test
+    fun `wrong pins count together wherever they are typed`() = runBlocking {
+        store.setPin("2468")
+        val attempts = PinAttempts()
+        repeat(5) { assertFalse(store.tryPin("1111", attempts)) }
+        assertFalse("the right PIN has to wait too", store.tryPin("2468", attempts))
+        assertTrue(PinAttempts().also { store.restoreAttempts(it) }.remainingWaitMs(System.currentTimeMillis()) > 0)
+
+        attempts.restore(failures = 4, blockedUntil = 0)
+        assertTrue(store.tryPin("2468", attempts))
+        assertEquals(0, PinAttempts().also { store.restoreAttempts(it) }.failures)
+    }
+
+    @Test
     fun `a corrupt saved hash reads as a wrong pin`() = runBlocking {
         dataStore.edit { it[stringPreferencesKey("app_lock_pin_hash")] = ":" }
         assertTrue(store.settings.first().enabled)

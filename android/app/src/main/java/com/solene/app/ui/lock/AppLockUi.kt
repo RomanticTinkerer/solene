@@ -250,8 +250,8 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
         var wrong by remember { mutableStateOf(false) }
         var checking by remember { mutableStateOf(false) }
         var loaded by remember { mutableStateOf(false) }
-        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-        val waitMs = AppLockSession.attempts.remainingWaitMs(now)
+        val wait = rememberPinWait()
+        val waitMs = wait.ms
         var biometricReady by remember { mutableStateOf(biometricAvailable(activity)) }
         val canBiometric = useBiometric && biometricReady
         val bioLabel = remember { biometricLabel(activity) }
@@ -260,14 +260,8 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
 
         LaunchedEffect(Unit) {
             store.restoreAttempts(AppLockSession.attempts)
-            now = System.currentTimeMillis()
+            wait.update()
             loaded = true
-        }
-        LaunchedEffect(waitMs > 0) {
-            while (AppLockSession.attempts.remainingWaitMs(now) > 0) {
-                delay(250)
-                now = System.currentTimeMillis()
-            }
         }
 
         // Saves the cleared count before unlocking, since unlocking removes this screen and its scope.
@@ -298,12 +292,10 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
             if (pin.length < MIN_PIN || !inputEnabled) return
             checking = true
             scope.launch {
-                if (store.checkPin(pin)) {
-                    unlock()
+                if (store.tryPin(pin)) {
+                    AppLockSession.unlocked = true
                 } else {
-                    now = System.currentTimeMillis()
-                    AppLockSession.attempts.recordFailure(now)
-                    store.saveAttempts(AppLockSession.attempts)
+                    wait.update()
                     wrong = true
                 }
                 pin = ""
@@ -386,10 +378,7 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = when {
-                                waitMs > 0 -> stringResource(
-                                    R.string.lock_pin_wait,
-                                    ((waitMs + 999) / 1000).toInt(),
-                                )
+                                waitMs > 0 -> pinWaitText(waitMs)
                                 wrong -> stringResource(R.string.lock_wrong_pin)
                                 biometricError != null -> biometricError.orEmpty()
                                 else -> ""
@@ -493,6 +482,32 @@ fun AppLockScreen(activity: FragmentActivity, store: AppLockStore, useBiometric:
         }
     }
 }
+
+/** The wait after too many wrong PINs, counting down. Call [update] after a wrong one. */
+private class PinWait {
+    private var now by mutableLongStateOf(System.currentTimeMillis())
+    val ms: Long get() = AppLockSession.attempts.remainingWaitMs(now)
+
+    fun update() {
+        now = System.currentTimeMillis()
+    }
+}
+
+@Composable
+private fun rememberPinWait(): PinWait {
+    val wait = remember { PinWait() }
+    LaunchedEffect(wait.ms > 0) {
+        while (wait.ms > 0) {
+            delay(250)
+            wait.update()
+        }
+    }
+    return wait
+}
+
+@Composable
+private fun pinWaitText(waitMs: Long): String =
+    stringResource(R.string.lock_pin_wait, ((waitMs + 999) / 1000).toInt())
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -795,6 +810,8 @@ private fun TurnOffDialog(store: AppLockStore, onDone: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
+    val wait = rememberPinWait()
+    val waitMs = wait.ms
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(stringResource(R.string.lock_turn_off_title)) },
@@ -803,7 +820,11 @@ private fun TurnOffDialog(store: AppLockStore, onDone: () -> Unit) {
                 pin,
                 { pin = it; wrong = false },
                 stringResource(R.string.lock_current_pin),
-                error = stringResource(R.string.lock_wrong_pin).takeIf { wrong },
+                error = when {
+                    waitMs > 0 -> pinWaitText(waitMs)
+                    wrong -> stringResource(R.string.lock_wrong_pin)
+                    else -> null
+                },
             )
         },
         confirmButton = {
@@ -811,16 +832,17 @@ private fun TurnOffDialog(store: AppLockStore, onDone: () -> Unit) {
                 onClick = {
                     checking = true
                     scope.launch {
-                        if (store.checkPin(pin)) {
+                        if (store.tryPin(pin)) {
                             store.disable()
                             onDone()
                         } else {
+                            wait.update()
                             wrong = true
                             checking = false
                         }
                     }
                 },
-                enabled = pin.length >= MIN_PIN && !checking,
+                enabled = pin.length >= MIN_PIN && !checking && waitMs == 0L,
             ) { Text(stringResource(R.string.lock_turn_off)) }
         },
         dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.lock_cancel)) } },

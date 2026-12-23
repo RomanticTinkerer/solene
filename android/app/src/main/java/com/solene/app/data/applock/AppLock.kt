@@ -108,6 +108,18 @@ class AppLockStore(private val dataStore: DataStore<Preferences>) {
         return withContext(Dispatchers.Default) { PinHash.verify(pin, stored) }
     }
 
+    /**
+     * Every place that asks for the PIN goes through here, so wrong PINs count together and the wait holds
+     * everywhere. A right PIN clears the count. Also false while the wait is still on.
+     */
+    suspend fun tryPin(pin: String, attempts: PinAttempts = AppLockSession.attempts): Boolean {
+        if (attempts.remainingWaitMs(System.currentTimeMillis()) > 0) return false
+        val right = checkPin(pin)
+        if (right) attempts.reset() else attempts.recordFailure(System.currentTimeMillis())
+        saveAttempts(attempts)
+        return right
+    }
+
     suspend fun disable() {
         dataStore.edit {
             it.remove(PIN_HASH)
