@@ -292,6 +292,7 @@
 
     <string name="settings_birth_control">Birth control</string>
     <string name="settings_birth_control_pick">Fertility estimates stay hidden. Pick the method you use.</string>
+    <string name="settings_birth_control_pick_only">Pick the method you use.</string>
     <string name="settings_birth_control_hidden">Fertility estimates are hidden. Period predictions stay.</string>
     <string name="settings_birth_control_on">Fertility estimates stay on.</string>
     <string name="settings_patch_reminder">Patch reminder</string>

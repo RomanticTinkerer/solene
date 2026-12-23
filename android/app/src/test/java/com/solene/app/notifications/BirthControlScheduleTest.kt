@@ -114,8 +114,13 @@ class BirthControlScheduleTest {
         assertNull(storedBirthControlMethod(null))
         assertNull(storedBirthControlMethod("nope"))
         assertEquals(BirthControlMethod.PILL, storedBirthControlMethod("pill"))
-        assertNull(resolvedBirthControlMethod(null, oldSwitch = true))
-        assertEquals(BirthControlMethod.NONE, resolvedBirthControlMethod(null, oldSwitch = false))
+        assertNull(resolvedBirthControlMethod(null, oldSwitch = true, pillReminder = false))
+        assertNull(resolvedBirthControlMethod(null, oldSwitch = false, pillReminder = true))
+        assertEquals(BirthControlMethod.NONE, resolvedBirthControlMethod(null, oldSwitch = false, pillReminder = false))
+        assertEquals(
+            BirthControlMethod.NONE,
+            resolvedBirthControlMethod(BirthControlMethod.NONE, oldSwitch = false, pillReminder = true),
+        )
         assertTrue(hidesFertilityEstimates(null, oldSwitch = true))
         assertFalse(hidesFertilityEstimates(null, oldSwitch = false))
         assertTrue(hidesFertilityEstimates(BirthControlMethod.PILL, oldSwitch = false))
@@ -126,6 +131,9 @@ class BirthControlScheduleTest {
         assertTrue(hidesFertilityEstimates(BirthControlMethod.HORMONAL_IUD, oldSwitch = false))
         assertFalse(hidesFertilityEstimates(BirthControlMethod.COPPER_IUD, oldSwitch = true))
         assertFalse(hidesFertilityEstimates(BirthControlMethod.NONE, oldSwitch = true))
-        assertEquals(BirthControlMethod.IMPLANT, resolvedBirthControlMethod(BirthControlMethod.IMPLANT, oldSwitch = true))
+        assertEquals(
+            BirthControlMethod.IMPLANT,
+            resolvedBirthControlMethod(BirthControlMethod.IMPLANT, oldSwitch = true, pillReminder = false),
+        )
     }
 }

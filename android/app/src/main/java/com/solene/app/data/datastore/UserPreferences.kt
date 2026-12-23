@@ -567,7 +567,11 @@ class UserPreferencesRepository(
                 ?: PredictionPolicy.AUTO,
             plainAppIcon = prefs[PreferenceKeys.PLAIN_APP_ICON] ?: true,
             hiddenDayLogSections = prefs[PreferenceKeys.HIDDEN_DAY_LOG_SECTIONS].orEmpty(),
-            birthControlMethod = resolvedBirthControlMethod(storedMethod, oldHormonalSwitch),
+            birthControlMethod = resolvedBirthControlMethod(
+                storedMethod,
+                oldHormonalSwitch,
+                pillReminder = prefs[PreferenceKeys.PILL_REMINDER_ENABLED] == true,
+            ),
             hormonalBirthControl = hidesFertilityEstimates(storedMethod, oldHormonalSwitch),
             trackingGoal = prefs[PreferenceKeys.TRACKING_GOAL]?.let { runCatching { TrackingGoal.valueOf(it) }.getOrNull() } ?: TrackingGoal.CYCLE,
             breastfeeding = prefs[PreferenceKeys.BREASTFEEDING] ?: false,

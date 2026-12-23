@@ -54,11 +54,14 @@ fun storedBirthControlMethod(name: String?): BirthControlMethod? =
     name?.let { raw -> BirthControlMethod.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } }
 
 /**
- * Null when nothing is stored and [oldSwitch] is on.
- * Fertility stays hidden then, and no method is guessed.
+ * Null when nothing is stored but [oldSwitch] or [pillReminder] is on, both from before there was a method to pick.
+ * No method is guessed then, and the pill reminder keeps running.
  */
-fun resolvedBirthControlMethod(stored: BirthControlMethod?, oldSwitch: Boolean): BirthControlMethod? =
-    stored ?: if (oldSwitch) null else BirthControlMethod.NONE
+fun resolvedBirthControlMethod(
+    stored: BirthControlMethod?,
+    oldSwitch: Boolean,
+    pillReminder: Boolean,
+): BirthControlMethod? = stored ?: if (oldSwitch || pillReminder) null else BirthControlMethod.NONE
 
 /** A saved method wins. Otherwise the old on-switch still hides fertility estimates. */
 fun hidesFertilityEstimates(stored: BirthControlMethod?, oldSwitch: Boolean): Boolean =
