@@ -27,6 +27,7 @@ import com.solene.app.data.datastore.mergeRestoredContractions
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.prediction.PredictionPolicy
+import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
@@ -590,6 +591,24 @@ class JsonBackupRestoreTest {
             assertEquals(PartnerRole.PARTNER, partner.settings.first().role)
             assertEquals(true, store.data.first()[PARTNER_PERIOD_HEADS_UP])
         }
+    }
+
+    @Test
+    fun backupWithOnlyTheOldHormonalSwitchReplacesThePickedMethod() = withStore("old-switch") { prefs, partner, _ ->
+        prefs.updateBirthControlMethod(BirthControlMethod.COPPER_IUD)
+        restoreBackupSettings(BackupSettings(hormonalBirthControl = true), prefs, partner)
+        assertNull(prefs.userProfile.first().birthControlMethod)
+        assertTrue(prefs.userProfile.first().hormonalBirthControl)
+
+        prefs.updateBirthControlMethod(BirthControlMethod.PATCH)
+        restoreBackupSettings(BackupSettings(hormonalBirthControl = false, pillReminderEnabled = true), prefs, partner)
+        assertNull(prefs.userProfile.first().birthControlMethod)
+        assertFalse(prefs.userProfile.first().hormonalBirthControl)
+
+        // Nothing about birth control in the backup leaves the phone's choice alone.
+        prefs.updateBirthControlMethod(BirthControlMethod.PATCH)
+        restoreBackupSettings(BackupSettings(nfpMethod = "Off, periods only"), prefs, partner)
+        assertEquals(BirthControlMethod.PATCH, prefs.userProfile.first().birthControlMethod)
     }
 
     @Test

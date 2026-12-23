@@ -1553,7 +1553,11 @@ internal suspend fun restoreBackupSettings(
             prefs[PreferenceKeys.BIRTH_CONTROL_METHOD] = restoredMethod.name
             prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = restoredMethod.hidesFertility()
         } else if (settings.birthControlMethod == null) {
-            settings.hormonalBirthControl?.let { prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = it }
+            settings.hormonalBirthControl?.let {
+                prefs[PreferenceKeys.HORMONAL_BIRTH_CONTROL] = it
+                // A backup from before there was a method to pick. The phone's method would win over its switch.
+                prefs.remove(PreferenceKeys.BIRTH_CONTROL_METHOD)
+            }
         }
         settings.trackingGoal?.toEnumIgnoreCase<TrackingGoal>()?.let { prefs[PreferenceKeys.TRACKING_GOAL] = it.name }
         settings.breastfeeding?.let { prefs[PreferenceKeys.BREASTFEEDING] = it }
