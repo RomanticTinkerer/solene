@@ -52,8 +52,8 @@ class ContractionTimerViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             combine(
-                userPrefs.contractionSessions,
-                userPrefs.contractionAlertRule,
+                userPrefs.shownContractionSessions,
+                userPrefs.shownContractionAlertRule,
                 nowEpochMs,
                 announcement,
             ) { sessions, rule, now, note ->
@@ -93,7 +93,7 @@ class ContractionTimerViewModel @Inject constructor(
         val wasActive = _uiState.value.isContractionActive
         viewModelScope.launch(NonCancellable) {
             if (wasActive) {
-                val active = ContractionStats.activeEntry(userPrefs.contractionSessions.first())
+                val active = ContractionStats.activeEntry(userPrefs.shownContractionSessions.first())
                 val elapsed = active?.let { ContractionStats.durationMs(it, now) } ?: 0L
                 userPrefs.stopActiveContraction(now)
                 announcement.value = if (elapsed < ContractionStats.MIN_CONTRACTION_MS) {

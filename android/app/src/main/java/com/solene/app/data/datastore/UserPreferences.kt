@@ -240,11 +240,14 @@ data class AppointmentQuestion(
     val asked: Boolean = false,
 )
 
-/** Appointments and questions edited during a pregnancy preview. Never written back over the real lists. */
+/** What the pregnancy screens changed during a pregnancy preview. Never written back over the real lists. */
 @Serializable
-private data class AppointmentPreviewCopy(
+private data class PregnancyPreviewCopy(
     val appointments: List<Appointment> = emptyList(),
     val questions: List<AppointmentQuestion> = emptyList(),
+    val contractions: List<ContractionSession> = emptyList(),
+    val alertRule: ContractionAlertRule? = null,
+    val kicks: List<KickSession> = emptyList(),
 )
 
 object PreferenceKeys {
@@ -454,7 +457,7 @@ private fun CycleDay.toStored() = StoredCycleDay(
 
 fun pregnancyPreviewSnapshotFile(context: Context) = File(context.filesDir, "pregnancy-preview-snapshot.json")
 
-/** Working copy of appointments while the pregnancy preview is on. Deleted when the preview ends. */
+/** Working copy of appointments, contractions and kicks while the pregnancy preview is on. Deleted when it ends. */
 fun appointmentPreviewFile(context: Context) = File(context.filesDir, "appointment-preview.json")
 
 enum class PregnancyPreviewResult { SHOWN, NOT_COPIED, NOT_SAVED }
@@ -469,7 +472,7 @@ class UserPreferencesRepository(
     private val onWipe: (suspend () -> Unit)? = null,
     /** Where the developer pregnancy preview keeps the real records. Null in tests. */
     private val pregnancyPreviewSnapshot: File? = null,
-    /** Working copy of appointments while that preview is on. Null in tests. */
+    /** Working copy of what the pregnancy screens change while that preview is on. Null in tests. */
     private val appointmentPreviewFile: File? = null,
     /** Room in the app. Tests get a fresh in-memory store from this default. */
     private val dayStore: CycleDayStore = InMemoryCycleDayStore(),
@@ -483,7 +486,7 @@ class UserPreferencesRepository(
     /** True while the developer pregnancy preview has swapped out the real pregnancy records. */
     val pregnancyPreviewOn: StateFlow<Boolean> = _pregnancyPreviewOn.asStateFlow()
 
-    /** Null when the preview is off or has not edited appointments yet. */
+    /** Null when the preview is off or nothing was changed in it yet. */
     private val appointmentSandbox = MutableStateFlow(readAppointmentSandbox())
 
     val userProfile: Flow<UserProfile> = dataStore.data.map { prefs ->
@@ -620,22 +623,17 @@ class UserPreferencesRepository(
         prefs.decodeJsonOrNull<List<AppointmentQuestion>>(PreferenceKeys.APPOINTMENT_QUESTIONS).orEmpty()
     }
 
-    /** Pregnancy screens. The preview file while that is on, otherwise the stored lists. */
-    val shownAppointments: Flow<List<Appointment>> = combine(
-        appointments,
-        pregnancyPreviewOn,
-        appointmentSandbox,
-    ) { stored, previewOn, sandbox ->
-        if (previewOn && sandbox != null) sandbox.appointments else stored
-    }
+    // Pregnancy screens read these: the preview file while that is on, otherwise what's stored.
+    val shownAppointments = shown(appointments) { it.appointments }
+    val shownAppointmentQuestions = shown(appointmentQuestions) { it.questions }
+    val shownContractionSessions = shown(contractionSessions) { it.contractions }
+    val shownContractionAlertRule = shown(contractionAlertRule) { it.alertRule }
+    val shownKickSessions = shown(kickSessions) { it.kicks }
 
-    val shownAppointmentQuestions: Flow<List<AppointmentQuestion>> = combine(
-        appointmentQuestions,
-        pregnancyPreviewOn,
-        appointmentSandbox,
-    ) { stored, previewOn, sandbox ->
-        if (previewOn && sandbox != null) sandbox.questions else stored
-    }
+    private fun <T> shown(stored: Flow<T>, previewed: (PregnancyPreviewCopy) -> T): Flow<T> =
+        combine(stored, pregnancyPreviewOn, appointmentSandbox) { real, previewOn, sandbox ->
+            if (previewOn && sandbox != null) previewed(sandbox) else real
+        }
 
     suspend fun completeOnboarding(
         lastPeriodDate: LocalDate,
@@ -1187,11 +1185,13 @@ class UserPreferencesRepository(
     }
 
     suspend fun updateContractionAlertRule(rule: ContractionAlertRule?) {
-        dataStore.edit { prefs ->
-            if (rule == null) {
-                prefs.remove(PreferenceKeys.CONTRACTION_ALERT_RULE)
-            } else {
-                prefs[PreferenceKeys.CONTRACTION_ALERT_RULE] = json.encodeToString(rule)
+        editUnlessPreview(preview = { it.copy(alertRule = rule) }) {
+            dataStore.edit { prefs ->
+                if (rule == null) {
+                    prefs.remove(PreferenceKeys.CONTRACTION_ALERT_RULE)
+                } else {
+                    prefs[PreferenceKeys.CONTRACTION_ALERT_RULE] = json.encodeToString(rule)
+                }
             }
         }
     }
@@ -1199,11 +1199,13 @@ class UserPreferencesRepository(
     private suspend fun editContractionSessions(
         transform: (List<ContractionSession>) -> List<ContractionSession>,
     ) {
-        dataStore.editGuardedJsonList(
-            PreferenceKeys.CONTRACTION_SESSIONS,
-            PreferenceKeys.CONTRACTION_SESSIONS_CORRUPT_BACKUP,
-            transform,
-        )
+        editUnlessPreview(preview = { it.copy(contractions = transform(it.contractions)) }) {
+            dataStore.editGuardedJsonList(
+                PreferenceKeys.CONTRACTION_SESSIONS,
+                PreferenceKeys.CONTRACTION_SESSIONS_CORRUPT_BACKUP,
+                transform,
+            )
+        }
     }
 
     suspend fun startKickSession(nowEpochMs: Long) {
@@ -1225,11 +1227,13 @@ class UserPreferencesRepository(
     }
 
     private suspend fun editKickSessions(transform: (List<KickSession>) -> List<KickSession>) {
-        dataStore.editGuardedJsonList(
-            PreferenceKeys.KICK_SESSIONS,
-            PreferenceKeys.KICK_SESSIONS_CORRUPT_BACKUP,
-            transform,
-        )
+        editUnlessPreview(preview = { it.copy(kicks = transform(it.kicks)) }) {
+            dataStore.editGuardedJsonList(
+                PreferenceKeys.KICK_SESSIONS,
+                PreferenceKeys.KICK_SESSIONS_CORRUPT_BACKUP,
+                transform,
+            )
+        }
     }
 
     suspend fun saveAppointment(appointment: Appointment) {
@@ -1256,51 +1260,66 @@ class UserPreferencesRepository(
         })
     }
 
-    /**
-     * While the preview is on, edits land in [appointmentPreviewFile] and the stored lists stay put.
-     * The first edit copies the real lists into that file, so the screen still shows them.
-     */
     private suspend fun editAppointmentLists(
         appointments: ((List<Appointment>) -> List<Appointment>)? = null,
         questions: ((List<AppointmentQuestion>) -> List<AppointmentQuestion>)? = null,
     ) {
-        previewGate.withLock {
-            if (_pregnancyPreviewOn.value) {
-                val current = appointmentSandbox.value ?: AppointmentPreviewCopy(
-                    appointments = this.appointments.first(),
-                    questions = appointmentQuestions.first(),
+        editUnlessPreview(
+            preview = { current ->
+                current.copy(
+                    appointments = appointments?.invoke(current.appointments) ?: current.appointments,
+                    questions = questions?.invoke(current.questions) ?: current.questions,
                 )
-                persistAppointmentSandbox(
-                    current.copy(
-                        appointments = appointments?.invoke(current.appointments) ?: current.appointments,
-                        questions = questions?.invoke(current.questions) ?: current.questions,
-                    ),
-                )
-            } else {
-                if (appointments != null) {
-                    dataStore.editGuardedJsonList(
-                        PreferenceKeys.APPOINTMENTS,
-                        PreferenceKeys.APPOINTMENTS_CORRUPT_BACKUP,
-                    ) { appointments(it) }
-                }
-                if (questions != null) {
-                    dataStore.editGuardedJsonList(
-                        PreferenceKeys.APPOINTMENT_QUESTIONS,
-                        PreferenceKeys.APPOINTMENT_QUESTIONS_CORRUPT_BACKUP,
-                    ) { questions(it) }
-                }
+            },
+        ) {
+            if (appointments != null) {
+                dataStore.editGuardedJsonList(
+                    PreferenceKeys.APPOINTMENTS,
+                    PreferenceKeys.APPOINTMENTS_CORRUPT_BACKUP,
+                ) { appointments(it) }
+            }
+            if (questions != null) {
+                dataStore.editGuardedJsonList(
+                    PreferenceKeys.APPOINTMENT_QUESTIONS,
+                    PreferenceKeys.APPOINTMENT_QUESTIONS_CORRUPT_BACKUP,
+                ) { questions(it) }
             }
         }
     }
 
-    private fun readAppointmentSandbox(): AppointmentPreviewCopy? {
-        val file = appointmentPreviewFile ?: return null
-        if (!file.isFile) return null
-        return runCatching { json.decodeFromString<AppointmentPreviewCopy>(file.readText()) }
-            .getOrDefault(AppointmentPreviewCopy())
+    /**
+     * Runs [edit] on what's stored. While the preview is on, [preview] changes the copy in
+     * [appointmentPreviewFile] instead and what's stored stays put. The first change copies
+     * the real lists into that file, so the screens still show them.
+     */
+    private suspend fun editUnlessPreview(
+        preview: (PregnancyPreviewCopy) -> PregnancyPreviewCopy,
+        edit: suspend () -> Unit,
+    ) {
+        previewGate.withLock {
+            if (_pregnancyPreviewOn.value) {
+                val current = appointmentSandbox.value ?: PregnancyPreviewCopy(
+                    appointments = appointments.first(),
+                    questions = appointmentQuestions.first(),
+                    contractions = contractionSessions.first(),
+                    alertRule = contractionAlertRule.first(),
+                    kicks = kickSessions.first(),
+                )
+                persistAppointmentSandbox(preview(current))
+            } else {
+                edit()
+            }
+        }
     }
 
-    private suspend fun persistAppointmentSandbox(copy: AppointmentPreviewCopy) {
+    private fun readAppointmentSandbox(): PregnancyPreviewCopy? {
+        val file = appointmentPreviewFile ?: return null
+        if (!file.isFile) return null
+        return runCatching { json.decodeFromString<PregnancyPreviewCopy>(file.readText()) }
+            .getOrDefault(PregnancyPreviewCopy())
+    }
+
+    private suspend fun persistAppointmentSandbox(copy: PregnancyPreviewCopy) {
         val file = appointmentPreviewFile
         if (file != null) {
             withContext(Dispatchers.IO) {

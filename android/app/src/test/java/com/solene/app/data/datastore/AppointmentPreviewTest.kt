@@ -22,6 +22,56 @@ class AppointmentPreviewTest {
     val tempFolder = TemporaryFolder()
 
     @Test
+    fun contractionsAndKicksInThePreviewStayOutOfTheRealLists() = runBlocking {
+        val dir = tempFolder.newFolder()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = scope,
+                produceFile = { File(dir, "prefs.preferences_pb") },
+            )
+            fun open() = UserPreferencesRepository(
+                dataStore,
+                pregnancyPreviewSnapshot = File(dir, "snapshot.json"),
+                appointmentPreviewFile = File(dir, "preview.json"),
+            )
+            val prefs = open()
+            val rule = ContractionAlertRule(5, 60, 60)
+            prefs.startContraction(0L)
+            prefs.stopActiveContraction(60_000L)
+            prefs.updateContractionAlertRule(rule)
+            prefs.startKickSession(0L)
+            prefs.finishKickSession(60_000L)
+            val contractions = prefs.contractionSessions.first()
+            val kicks = prefs.kickSessions.first()
+
+            assertEquals(PregnancyPreviewResult.SHOWN, prefs.showPregnancyPreview { it })
+            assertEquals(contractions, prefs.shownContractionSessions.first())
+            assertEquals(kicks, prefs.shownKickSessions.first())
+            prefs.startContraction(300_000L)
+            prefs.updateContractionAlertRule(null)
+            prefs.startKickSession(300_000L)
+
+            // Also after the app starts again.
+            listOf(prefs, open()).forEach {
+                assertEquals(2, it.shownContractionSessions.first().single().entries.size)
+                assertEquals(null, it.shownContractionAlertRule.first())
+                assertEquals(2, it.shownKickSessions.first().size)
+                assertEquals(contractions, it.contractionSessions.first())
+                assertEquals(rule, it.contractionAlertRule.first())
+                assertEquals(kicks, it.kickSessions.first())
+            }
+
+            assertTrue(prefs.endPregnancyPreview())
+            assertEquals(contractions, prefs.shownContractionSessions.first())
+            assertEquals(rule, prefs.shownContractionAlertRule.first())
+            assertEquals(kicks, prefs.shownKickSessions.first())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
     fun previewEditsStayOutOfTheRealLists() = runBlocking {
         val dir = tempFolder.newFolder()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -43,7 +43,7 @@ class KickCounterViewModel @Inject constructor(
     val uiState: StateFlow<KickCounterUiState> = _uiState.asStateFlow()
 
     init {
-        val sessionEvents = userPrefs.kickSessions
+        val sessionEvents = userPrefs.shownKickSessions
             .distinctUntilChanged()
             .scan(KickSessionSnapshot()) { previous, current ->
                 KickSessionSnapshot(
