@@ -207,6 +207,10 @@ fun SoleneNavGraph(
                 page = entry.settingsPage() ?: return@composable,
                 partnerMode = partner.role == PartnerRole.PARTNER,
                 onStartPregnancy = { navController.navigate(SoleneRoutes.PREGNANCY_START) },
+                // Not launchSingleTop: every page has the same route, so it would swap this one out.
+                onOpenPage = { page ->
+                    if (navController.currentBackStackEntry == entry) navController.navigate(SoleneRoutes.settingsPage(page))
+                },
                 onClose = { navController.popBackStack() },
             )
         }

@@ -42,6 +42,8 @@ import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderScheduler
 import com.solene.app.notifications.ReminderTime
 import com.solene.app.notifications.WellbeingPhase
+import com.solene.app.notifications.nextMethodReminder
+import com.solene.app.notifications.nextPillReminder
 import com.solene.app.notifications.pillPackDay
 import com.solene.app.notifications.pillStatusText
 import com.solene.app.ui.log.DayLogSection
@@ -64,6 +66,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.Period
+import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 import javax.inject.Inject
 
@@ -139,6 +142,7 @@ data class SettingsUiState(
     // Import from another app
     val pendingAppImport: AppImport? = null,
     val appImportMessage: ShownText? = null,
+    val nextBirthControlReminder: ZonedDateTime? = null,
     // Pill reminder
     val pillReminderEnabled: Boolean = false,
     val pillReminderTime: LocalTime = ReminderTime.PILL_DEFAULT,
@@ -327,6 +331,12 @@ class SettingsViewModel @Inject constructor(
                     activePregnancyDueDate = due,
                     lastPeriodDateForStart = profile.lastPeriodDate,
                     priorCycleLengths = profile.priorCycleLengths,
+                    nextBirthControlReminder = ZonedDateTime.now().let { now ->
+                        when (profile.birthControlMethod) {
+                            null, BirthControlMethod.PILL -> nextPillReminder(profile, now)
+                            else -> nextMethodReminder(profile, now)
+                        }
+                    },
                     pillReminderEnabled = profile.pillReminderEnabled,
                     pillReminderTime = ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT),
                     pillActiveDays = profile.pillActiveDays,

@@ -1,5 +1,7 @@
 package com.solene.app.notifications
 
+import com.solene.app.data.datastore.UserProfile
+import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.REPLACEMENT_YEAR_RANGE
 import com.solene.app.domain.model.SHOT_WEEK_RANGE
 import java.time.LocalDate
@@ -117,4 +119,48 @@ private fun nextMatchedAlarm(
     if (at.isAfter(now)) return at
     val next = nextPackDate(start, activeDays, breakDays, first.plusDays(1), match) ?: return null
     return next.atTime(time).atZone(now.zone)
+}
+
+/** When the reminder for a patch, ring, shot, implant or IUD comes next. Null when it's off or has no date. */
+fun nextMethodReminder(profile: UserProfile, now: ZonedDateTime): ZonedDateTime? {
+    fun at(text: String): LocalTime = ReminderTime.parse(text, ReminderTime.METHOD_DEFAULT)
+    return when (profile.birthControlMethod) {
+        null, BirthControlMethod.NONE, BirthControlMethod.PILL -> null
+        BirthControlMethod.PATCH -> {
+            val start = profile.patchStart
+            if (!profile.patchReminderEnabled || start == null) null
+            else nextPatchAlarm(now, start, at(profile.patchReminderTime))
+        }
+        BirthControlMethod.RING -> {
+            val start = profile.ringStart
+            if (!profile.ringReminderEnabled || start == null) null
+            else nextRingAlarm(now, start, at(profile.ringReminderTime))
+        }
+        BirthControlMethod.SHOT -> {
+            val anchor = profile.shotAnchor
+            if (!profile.shotReminderEnabled || anchor == null) null
+            else nextShotAlarm(now, anchor, profile.shotIntervalWeeks, at(profile.shotReminderTime))
+        }
+        BirthControlMethod.IMPLANT -> {
+            val due = profile.implantReplaceDate
+            if (!profile.implantReminderEnabled || due == null) null
+            else nextDeviceAlarm(now, due, at(profile.implantReminderTime))
+        }
+        BirthControlMethod.HORMONAL_IUD, BirthControlMethod.COPPER_IUD -> {
+            val due = profile.iudReplaceDate
+            if (!profile.iudReminderEnabled || due == null) null
+            else nextDeviceAlarm(now, due, at(profile.iudReminderTime))
+        }
+    }
+}
+
+/** When the pill reminder comes next: the next pill day of the pack that isn't marked taken. */
+fun nextPillReminder(profile: UserProfile, now: ZonedDateTime): ZonedDateTime? {
+    val start = profile.pillPackStart?.takeIf { profile.pillReminderEnabled } ?: return null
+    val first = ReminderSchedule.nextDaily(now, ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT))
+    return (0L..366L).asSequence().map(first::plusDays).firstOrNull {
+        val date = it.toLocalDate()
+        pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, date)?.isActive == true &&
+            date.toString() !in profile.pillTakenDates
+    }
 }

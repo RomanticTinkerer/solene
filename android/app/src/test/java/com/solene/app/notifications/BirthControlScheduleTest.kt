@@ -1,5 +1,6 @@
 package com.solene.app.notifications
 
+import com.solene.app.data.datastore.UserProfile
 import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.hidesFertilityEstimates
 import com.solene.app.domain.model.resolvedBirthControlMethod
@@ -135,5 +136,21 @@ class BirthControlScheduleTest {
             BirthControlMethod.IMPLANT,
             resolvedBirthControlMethod(BirthControlMethod.IMPLANT, oldSwitch = true, pillReminder = false),
         )
+    }
+
+    @Test
+    fun nextPillReminderSkipsTakenPillsAndBreakDays() {
+        val profile = UserProfile(
+            pillReminderEnabled = true,
+            pillReminderTime = "09:00 PM",
+            pillPackStart = LocalDate.of(2026, 12, 1),
+        )
+        fun next(day: Int, taken: Set<String> = emptySet()) = nextPillReminder(
+            profile.copy(pillTakenDates = taken),
+            LocalDate.of(2026, 12, day).atTime(12, 0).atZone(zone),
+        )?.toLocalDate()
+        assertEquals(LocalDate.of(2026, 12, 21), next(21))
+        assertEquals(LocalDate.of(2026, 12, 29), next(22))
+        assertEquals(LocalDate.of(2026, 12, 29), next(21, taken = setOf("2026-12-21")))
     }
 }

@@ -35,7 +35,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -174,7 +173,7 @@ class ReminderScheduler @Inject constructor(
                 null
             },
         )
-        setAlarm(ACTION_METHOD, REQUEST_METHOD, if (active) methodAlarm(profile, now, periodPaused) else null)
+        setAlarm(ACTION_METHOD, REQUEST_METHOD, if (active && !periodPaused) nextMethodReminder(profile, now) else null)
         val temperatureTime = ReminderTime.parse(profile.temperatureReminderTime, ReminderTime.TEMPERATURE_DEFAULT)
         setAlarm(
             ACTION_TEMPERATURE,
@@ -314,39 +313,6 @@ class ReminderScheduler @Inject constructor(
                 if (profile.activePregnancy != null || !profile.temperatureReminderEnabled) return
                 val logged = cycleRepository.getTodayCycleDay()?.temperature != null
                 if (!logged) notifications.showTemperatureReminder(profile.discreetNotifications)
-            }
-        }
-    }
-
-    private fun methodAlarm(profile: UserProfile, now: ZonedDateTime, paused: Boolean): ZonedDateTime? {
-        if (paused) return null
-        fun at(text: String): LocalTime = ReminderTime.parse(text, ReminderTime.METHOD_DEFAULT)
-        return when (profile.birthControlMethod) {
-            null, BirthControlMethod.NONE, BirthControlMethod.PILL -> null
-            BirthControlMethod.PATCH -> {
-                val start = profile.patchStart
-                if (!profile.patchReminderEnabled || start == null) null
-                else nextPatchAlarm(now, start, at(profile.patchReminderTime))
-            }
-            BirthControlMethod.RING -> {
-                val start = profile.ringStart
-                if (!profile.ringReminderEnabled || start == null) null
-                else nextRingAlarm(now, start, at(profile.ringReminderTime))
-            }
-            BirthControlMethod.SHOT -> {
-                val anchor = profile.shotAnchor
-                if (!profile.shotReminderEnabled || anchor == null) null
-                else nextShotAlarm(now, anchor, profile.shotIntervalWeeks, at(profile.shotReminderTime))
-            }
-            BirthControlMethod.IMPLANT -> {
-                val due = profile.implantReplaceDate
-                if (!profile.implantReminderEnabled || due == null) null
-                else nextDeviceAlarm(now, due, at(profile.implantReminderTime))
-            }
-            BirthControlMethod.HORMONAL_IUD, BirthControlMethod.COPPER_IUD -> {
-                val due = profile.iudReplaceDate
-                if (!profile.iudReminderEnabled || due == null) null
-                else nextDeviceAlarm(now, due, at(profile.iudReminderTime))
             }
         }
     }

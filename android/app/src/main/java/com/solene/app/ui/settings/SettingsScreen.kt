@@ -145,6 +145,7 @@ fun SettingsPageScreen(
     page: SettingsPage,
     partnerMode: Boolean,
     onStartPregnancy: () -> Unit,
+    onOpenPage: (SettingsPage) -> Unit,
     onClose: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -156,7 +157,7 @@ fun SettingsPageScreen(
     SettingsToasts(uiState, viewModel)
     when (page) {
         SettingsPage.TRACKING -> TrackingPage(uiState, viewModel, onStartPregnancy)
-        SettingsPage.REMINDERS -> RemindersPage(uiState, viewModel)
+        SettingsPage.REMINDERS -> RemindersPage(uiState, viewModel, onOpenTracking = { onOpenPage(SettingsPage.TRACKING) })
         SettingsPage.PRIVACY -> PrivacyPage(uiState, viewModel)
         SettingsPage.UNITS -> UnitsPage(uiState, viewModel)
         SettingsPage.DATA -> DataPage(uiState, viewModel, partnerMode)

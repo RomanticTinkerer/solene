@@ -16,14 +16,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import com.solene.app.data.datastore.PERIOD_REMINDER_DAY_CHOICES
+import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.notifications.WellbeingPhase
 import java.time.LocalDate
 import java.time.Period
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewModel) {
+internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewModel, onOpenTracking: () -> Unit) {
     val permission = rememberReminderPermission()
     val enableReminder = permission.enable
     val healthPermissionLauncher = rememberLauncherForActivityResult(
@@ -187,8 +189,25 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
                 )
             }
         }
+        SettingsSection(title = null, tone = Tone.Primary) {
+            SettingsRow(
+                icon = Icons.Outlined.Medication,
+                title = stringResource(R.string.settings_birth_control_reminder),
+                subtitle = when {
+                    uiState.birthControlMethod == BirthControlMethod.NONE -> stringResource(R.string.settings_birth_control_reminder_none)
+                    !uiState.birthControlReminderOn -> stringResource(R.string.settings_birth_control_reminder_off)
+                    pregnant -> stringResource(R.string.settings_paused_during_pregnancy)
+                    uiState.nextBirthControlReminder == null -> stringResource(R.string.settings_birth_control_reminder_no_date)
+                    else -> stringResource(R.string.settings_birth_control_reminder_next, uiState.nextBirthControlReminder.format(dayAndTime))
+                },
+                badgeShape = MaterialShapes.Pill,
+                onClick = onOpenTracking,
+            )
+        }
     }
 }
+
+private val dayAndTime: DateTimeFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 
 private val pauses = listOf(
     R.string.settings_pause_3_days to Period.ofDays(3),
