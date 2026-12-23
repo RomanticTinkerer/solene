@@ -116,7 +116,7 @@ class CyclePredictionEngine internal constructor(
             ?.predict(features)
             ?.takeIf { it.isFinite() }
             ?.roundToInt()
-        val cycleLength = (modelLength ?: baseLength).coerceIn(MIN_CYCLE_LENGTH, MAX_CYCLE_LENGTH)
+        val usualLength = (modelLength ?: baseLength).coerceIn(MIN_CYCLE_LENGTH, MAX_CYCLE_LENGTH)
         val lengthSource = if (modelLength != null) PredictionSource.MODEL else PredictionSource.USER_AVERAGE
 
         val allStarts = (periodStarts + start).distinct().sorted()
@@ -128,6 +128,9 @@ class CyclePredictionEngine internal constructor(
         val measured = lh + temperature
         val currentMeasured = temperature[start]?.let { it to PredictionSource.MEASURED }
             ?: lh[start]?.let { it to PredictionSource.LH_TEST }
+        // The period comes about two weeks after ovulation, so a late one that was measured moves it back.
+        // The ovulation day itself is part of the count, hence the - 1.
+        val cycleLength = currentMeasured?.let { (day, _) -> maxOf(usualLength, day - 1 + TYPICAL_LUTEAL_LENGTH) } ?: usualLength
         val pastMeasuredOvulations = allStarts.filter { it.isBefore(start) }.mapNotNull { measured[it] }
 
         val (ovulationDay, ovulationSource) = estimateOvulation(

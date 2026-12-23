@@ -232,6 +232,21 @@ class CyclePredictionEngineTest {
     }
 
     @Test
+    fun aLateMeasuredOvulationMovesThePeriodButNeverForward() {
+        fun nextPeriod(days: List<CycleDay>) = requireNotNull(
+            engine.predict(profile(average = 28), days, start, start.plusDays(40), periodStarts = listOf(start)),
+        ).predictedNextPeriod
+
+        // Ovulation on day 30, by temperature and by a test on day 29.
+        val expected = start.plusDays(29 + 14)
+        assertEquals(expected, nextPeriod(symptoCycle(start, days = 34, ovulationDay = 30)))
+        assertEquals(expected, nextPeriod(listOf(CycleDay(start.plusDays(28), ovulationTest = TestResult.POSITIVE))))
+        // An early one leaves the date alone.
+        assertEquals(start.plusDays(28), nextPeriod(symptoCycle(start, days = 20, ovulationDay = 11)))
+        assertEquals(start.plusDays(28), nextPeriod(emptyList()))
+    }
+
+    @Test
     fun pastOvulationsMixLhAndTemperaturePerCycle() {
         val starts = listOf(start.minusDays(87), start.minusDays(58), start.minusDays(29), start)
         fun positive(cycleStart: LocalDate, day: Int) =
@@ -261,7 +276,7 @@ class CyclePredictionEngineTest {
         // signs off: temperatures are ignored but LH tests still count, median of 16 and 11
         val lhOnly = predictWith(FertilitySigns.OFF.label)
         assertEquals(14, lhOnly.predictedOvulationDay)
-        // ovulation never moves the period
+        // an earlier cycle's ovulation never moves the period
         assertEquals(mixed.predictedNextPeriod, lhOnly.predictedNextPeriod)
     }
 
