@@ -5,6 +5,8 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.fertility.FertilityRules
 import com.solene.app.data.fertility.FertilitySigns
+import com.solene.app.data.fertility.NfpChartCycle
+import com.solene.app.data.fertility.NfpChartData
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.planMenstruationWriteBack
 import com.solene.app.data.prediction.CycleHistory
@@ -308,6 +310,12 @@ class UserCycleRepository @Inject constructor(
             val cycleStart = starts.last { !it.isAfter(date) }
             !date.isAfter(today) && pregnancyStarts.none { !it.isBefore(cycleStart) && !it.isAfter(date) }
         }
+    }
+
+    override fun getFertilityCharts(): List<NfpChartCycle> {
+        val secondary = fertilitySigns() ?: return emptyList()
+        if (profile().activePregnancy != null) return emptyList()
+        return NfpChartData.cycles(getLoggedDays(), getPeriodStarts(), LocalDate.now(clock), secondary)
     }
 
     override fun getPredictedBleedingDays(): List<LocalDate> {

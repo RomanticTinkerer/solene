@@ -6,15 +6,12 @@ import com.solene.app.R
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
-import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.fertility.NfpChartCycle
-import com.solene.app.data.fertility.NfpChartData
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.SymptomPattern
 import com.solene.app.data.insights.findSymptomPatterns
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.PredictionBacktest
-import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.repository.CycleRepository
@@ -41,7 +38,7 @@ data class StatsUiState(
     val cycleChanges: List<com.solene.app.text.ResText> = emptyList(),
     /** Over all history, whatever the time range; null hides the card (pregnancy mode). */
     val patterns: List<SymptomPattern>? = null,
-    /** Null in pregnancy, or when no cycle has a waking temperature. */
+    /** Null while fertility estimates are hidden, in pregnancy, or when no cycle has a waking temperature. */
     val nfpCycles: List<NfpChartCycle>? = null,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val selectedTimeRange: TimeRange = TimeRange.ALL_TIME,
@@ -83,31 +80,20 @@ class StatsViewModel @Inject constructor(
     private fun loadStats(range: TimeRange = _uiState.value.selectedTimeRange) {
         val today = LocalDate.now(clock)
         val stats = cycleRepository.getCycleStats(range.since(today))
-        val loggedDays = cycleRepository.getLoggedDays()
-        val starts = cycleRepository.getPeriodStarts()
-        val periodLengths = CycleHistory.periodLengths(loggedDays, starts, today)
+        val periodLengths =
+            CycleHistory.periodLengths(cycleRepository.getLoggedDays(), cycleRepository.getPeriodStarts(), today)
         _uiState.value = _uiState.value.copy(
             stats = stats,
             periodLengths = periodLengths,
             backtest = cycleRepository.getPredictionBacktest(),
             cycleChanges = cycleChanges(periodLengths),
             patterns = symptomPatterns(),
-            nfpCycles = nfpCycles(loggedDays, starts, today),
+            nfpCycles = cycleRepository.getFertilityCharts()
+                .takeIf { charts -> charts.any { cycle -> cycle.days.any { it.temperature != null } } },
             temperatureUnit = profile.temperatureUnit,
             selectedTimeRange = range,
             isLoading = false,
         )
-    }
-
-    private fun nfpCycles(
-        loggedDays: List<CycleDay>,
-        starts: List<LocalDate>,
-        today: LocalDate,
-    ): List<NfpChartCycle>? {
-        if (cycleRepository.getActivePregnancy() != null) return null
-        val secondary = FertilitySigns.fromSetting(profile.nfpMethod).secondary ?: return null
-        val charts = NfpChartData.cycles(loggedDays, starts, today, secondary)
-        return charts.takeIf { list -> list.any { cycle -> cycle.days.any { it.temperature != null } } }
     }
 
     private fun symptomPatterns(): List<SymptomPattern>? {

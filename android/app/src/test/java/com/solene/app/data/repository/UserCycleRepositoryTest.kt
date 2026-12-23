@@ -401,6 +401,7 @@ class UserCycleRepositoryTest {
             assertTrue(before.fertilityTracked)
             assertFalse(before.pausedForBirthControl)
             assertTrue(repo.getFertilityPhasesForMonth(today.year, today.monthValue).isNotEmpty())
+            assertTrue(repo.getFertilityCharts().isNotEmpty())
 
             prefs.updateHormonalBirthControl(true)
             withTimeout(5_000) {
@@ -410,6 +411,7 @@ class UserCycleRepositoryTest {
             assertFalse(on.fertilityTracked)
             assertEquals(before.predictedNextPeriod, on.predictedNextPeriod)
             assertEquals(emptyMap<LocalDate, Int>(), repo.getFertilityPhasesForMonth(today.year, today.monthValue))
+            assertTrue(repo.getFertilityCharts().isEmpty())
 
             prefs.updateHormonalBirthControl(false)
             withTimeout(5_000) {

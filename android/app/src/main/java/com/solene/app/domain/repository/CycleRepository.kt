@@ -1,6 +1,7 @@
 package com.solene.app.domain.repository
 
 import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.domain.model.CycleDay
@@ -77,6 +78,9 @@ interface CycleRepository {
      * Empty with fertility signs off; days in a cycle that became a pregnancy are left out.
      */
     fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int>
+
+    /** Logged cycles with their fertility signs for the Stats chart. Empty while fertility estimates are hidden. */
+    fun getFertilityCharts(): List<NfpChartCycle>
 
     /** Get predicted bleeding days. */
     fun getPredictedBleedingDays(): List<LocalDate>
