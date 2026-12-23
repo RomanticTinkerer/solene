@@ -393,6 +393,7 @@
     <string name="settings_report_subtitle">A summary of your cycles, symptoms and notes to share with a doctor</string>
     <string name="settings_report_dialog">Doctor report</string>
     <string name="settings_report_last_months">Last %1$d months</string>
+    <string name="settings_report_include_hidden">Include hidden pregnancies</string>
     <string name="settings_report_saved">Report saved</string>
     <string name="settings_report_save_failed">Could not save the report</string>
     <string name="settings_report_footer">Made with Solene. Data logged by the user, not a medical record.</string>

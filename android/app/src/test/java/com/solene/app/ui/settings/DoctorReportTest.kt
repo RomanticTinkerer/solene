@@ -16,6 +16,7 @@ import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TestResult
 import org.junit.Assert.assertEquals
@@ -674,6 +675,7 @@ class DoctorReportTest {
             from,
             today,
             null,
+            pregnancies = listOf(PregnancyRecord("now", "2026-06-01", "2027-03-08")),
             appointments = listOf(
                 Appointment("past", "2026-11-30", null, "Old scan"),
                 Appointment("today", today.toString(), 15 * 60, "Midwife", "Bring the folder"),
@@ -695,5 +697,64 @@ class DoctorReportTest {
         assertTrue(resPhrase(R.string.settings_report_appointment, "Dec 20, 2026", "Scan") in text)
         assertTrue(rawPhrase("Is the heartbeat steady?") in text)
         assertFalse(text.any { phrase -> phrase.bits().any { bit -> "Old scan" in bit || "Ask about iron" in bit } })
+    }
+
+    @Test
+    fun visitsAndQuestionsNeedAnActivePregnancy() {
+        val lines = buildDoctorReport(
+            emptyList(),
+            emptyList(),
+            from,
+            today,
+            null,
+            pregnancies = listOf(PregnancyRecord("born", "2026-01-05", "2026-10-12", "2026-10-10")),
+            appointments = listOf(Appointment("next", "2026-12-20", null, "Scan")),
+            appointmentQuestions = listOf(AppointmentQuestion("open", "Is the heartbeat steady?")),
+        )
+        assertFalse(texts(lines).any { it.bits().any { bit -> "Scan" in bit || "heartbeat" in bit } })
+    }
+
+    @Test
+    fun hiddenPregnancyLeavesNoTraceUnlessIncluded() {
+        val day = LocalDate.of(2026, 9, 20)
+        val hidden = PregnancyRecord("hidden", "2026-01-05", "2026-10-12", "2026-10-01", hideAfterEnd = true)
+        val logged = CycleDay(
+            day,
+            symptoms = listOf(Symptom.ACNE),
+            pregnancySymptoms = listOf(PregnancySymptom.FETAL_MOVEMENT),
+            pregnancyTest = TestResult.POSITIVE,
+        )
+        fun report(includeHidden: Boolean) = buildDoctorReport(
+            listOf(logged),
+            emptyList(),
+            from,
+            today,
+            null,
+            pregnancies = listOf(hidden),
+            kickSessions = listOf(KickSession("k", epoch(day), epoch(day) + 60_000, 10)),
+            contractionSessions = listOf(
+                ContractionSession("c", epoch(day), listOf(ContractionEntry(epoch(day), epoch(day) + 60_000))),
+            ),
+            includeHidden = includeHidden,
+        )
+        val without = report(includeHidden = false)
+        assertEquals(ReportLine.Title(resPhrase(R.string.settings_report_cycle)), without.first())
+        assertTrue(pluralPhrase(R.plurals.settings_report_named_days, 1, "Acne", 1) in texts(without))
+        // Acne plus the pregnancy symptom, the test, and three headings with a line each.
+        assertEquals(without.size + 1 + 2 + 6, report(includeHidden = true).size)
+
+        assertEquals(listOf(hidden), hiddenPregnancies(listOf(hidden), from, today))
+        assertEquals(emptyList<PregnancyRecord>(), hiddenPregnancies(listOf(hidden), today.minusMonths(1), today))
+        assertEquals(emptyList<PregnancyRecord>(), hiddenPregnancies(listOf(hidden.copy(hideAfterEnd = false)), from, today))
+    }
+
+    @Test
+    fun longTextWrapsAtSpacesWithoutLosingAWord() {
+        val fit = { text: String -> minOf(10, text.length) }
+        assertEquals(listOf("short"), wrapPdfText("short", fit))
+        assertEquals(listOf("is the", "heartbeat", "steady?"), wrapPdfText("is the heartbeat steady?", fit))
+        assertEquals(listOf("first line", "second", "line"), wrapPdfText("first line\n\nsecond line", fit))
+        assertEquals(listOf("aaaaaaaaaa", "aaa b"), wrapPdfText("a".repeat(13) + " b", fit))
+        assertEquals(listOf("a", "b"), wrapPdfText("ab") { 0 })
     }
 }

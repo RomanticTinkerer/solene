@@ -13,11 +13,21 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,11 +35,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -55,6 +69,9 @@ private const val PAGE_WIDTH = 595
 private const val PAGE_HEIGHT = 842
 private const val MARGIN = 48f
 
+/** How far the rest of a wrapped line moves in, so each entry still starts at the margin. */
+private const val WRAP_INDENT = 12f
+
 /** Default strings, so the shared PDF stays English until the report wording is translated. */
 internal fun englishResources(context: Context): Resources {
     val config = Configuration(context.resources.configuration)
@@ -64,6 +81,22 @@ internal fun englishResources(context: Context): Resources {
 
 internal fun fitPdfText(text: String, fit: Int): String =
     if (fit < text.length) text.take((fit - 3).coerceAtLeast(0)) + "..." else text
+
+/** Breaks [text] at spaces into lines that fit; [fit] says how many characters of a text fit on one. */
+internal fun wrapPdfText(text: String, fit: (String) -> Int): List<String> = buildList {
+    text.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { paragraph ->
+        var rest = paragraph
+        while (true) {
+            val max = fit(rest).coerceAtLeast(1)
+            if (max >= rest.length) break
+            // A word longer than the line is split.
+            val cut = rest.lastIndexOf(' ', max).takeIf { it > 0 } ?: max
+            add(rest.take(cut).trimEnd())
+            rest = rest.drop(cut).trimStart()
+        }
+        add(rest)
+    }
+}
 
 /** Draws [lines] onto A4 pages, adding pages as needed, with the footer and page number on each. */
 internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream, resources: Resources) {
@@ -108,7 +141,11 @@ internal fun writeDoctorReportPdf(lines: List<ReportLine>, out: OutputStream, re
             when (line) {
                 is ReportLine.Title -> nextLine(28f).drawFitted(line.text.resolve(resources), MARGIN, width, title)
                 is ReportLine.Heading -> nextLine(30f).drawFitted(line.text.resolve(resources), MARGIN, width, heading)
-                is ReportLine.Text -> nextLine(15f).drawFitted(line.text.resolve(resources), MARGIN, width, body)
+                is ReportLine.Text ->
+                    wrapPdfText(line.text.resolve(resources)) { body.breakText(it, true, width - WRAP_INDENT, null) }
+                        .forEachIndexed { i, part ->
+                            nextLine(15f).drawText(part, if (i == 0) MARGIN else MARGIN + WRAP_INDENT, y, body)
+                        }
                 is ReportLine.Row -> {
                     val canvas = nextLine(15f)
                     line.cells.forEachIndexed { i, cell ->
@@ -135,7 +172,12 @@ class DoctorReportViewModel @Inject constructor(
 
     fun today(): LocalDate = LocalDate.now(clock)
 
-    fun save(uri: Uri, months: Int) {
+    /** Whether the last [months] have a hidden pregnancy she could put in. */
+    suspend fun hasHiddenPregnancy(months: Int): Boolean = today().let {
+        hiddenPregnancies(userPreferencesRepository.realPregnancyRecords(), it.minusMonths(months.toLong()), it).isNotEmpty()
+    }
+
+    fun save(uri: Uri, months: Int, includeHidden: Boolean) {
         viewModelScope.launch {
             cycleRepository.updates.first()
             val today = today()
@@ -152,6 +194,7 @@ class DoctorReportViewModel @Inject constructor(
                 // Stored lists, not the pregnancy preview copy.
                 appointments = userPreferencesRepository.appointments.first(),
                 appointmentQuestions = userPreferencesRepository.appointmentQuestions.first(),
+                includeHidden = includeHidden,
             )
             val saved = runCatching {
                 withContext(Dispatchers.IO) {
@@ -174,9 +217,10 @@ class DoctorReportViewModel @Inject constructor(
 fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
     val context = LocalContext.current
     var months by rememberSaveable { mutableIntStateOf(3) }
+    var includeHidden by rememberSaveable { mutableStateOf(false) }
     var choosingRange by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
-        if (uri != null) viewModel.save(uri, months)
+        if (uri != null) viewModel.save(uri, months, includeHidden)
     }
     val message by viewModel.message.collectAsStateWithLifecycle()
     LaunchedEffect(message) {
@@ -190,25 +234,56 @@ fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
         title = stringResource(R.string.settings_report_title),
         subtitle = stringResource(R.string.settings_report_subtitle),
         badgeShape = MaterialShapes.Bun,
-        onClick = { choosingRange = true },
+        onClick = {
+            includeHidden = false
+            choosingRange = true
+        },
     )
 
     if (choosingRange) {
+        val hasHidden by produceState(false, months) { value = viewModel.hasHiddenPregnancy(months) }
         AlertDialog(
             onDismissRequest = { choosingRange = false },
             title = { Text(stringResource(R.string.settings_report_dialog)) },
             text = {
-                Column {
-                    listOf(3, 6, 12).forEach { n ->
-                        TextButton(onClick = {
-                            choosingRange = false
-                            months = n
-                            launcher.launch("solene-report-${viewModel.today()}.pdf")
-                        }) { Text(stringResource(R.string.settings_report_last_months, n)) }
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Column(Modifier.selectableGroup()) {
+                        listOf(3, 6, 12).forEach { n ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .selectable(selected = n == months, role = Role.RadioButton, onClick = { months = n }),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(selected = n == months, onClick = null)
+                                Text(stringResource(R.string.settings_report_last_months, n), Modifier.padding(start = 12.dp))
+                            }
+                        }
+                    }
+                    if (hasHidden) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .toggleable(value = includeHidden, role = Role.Switch, onValueChange = { includeHidden = it }),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.settings_report_include_hidden),
+                                Modifier.weight(1f).padding(end = 8.dp),
+                            )
+                            SettingsSwitch(checked = includeHidden, onCheckedChange = null)
+                        }
                     }
                 }
             },
-            confirmButton = {},
+            confirmButton = {
+                TextButton(onClick = {
+                    choosingRange = false
+                    launcher.launch("solene-report-${viewModel.today()}.pdf")
+                }) { Text(stringResource(R.string.settings_save)) }
+            },
             dismissButton = { TextButton(onClick = { choosingRange = false }) { Text(stringResource(R.string.settings_cancel)) } },
         )
     }

@@ -75,6 +75,8 @@ private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
  * [periodStarts] every period start, also before [from]; [cycles] are the
  * completed cycles; ones entered at setup are left out since their dates are
  * counted back, not logged. [nextPeriod] is null when there is no estimate.
+ * A hidden pregnancy stays out unless [includeHidden], with everything logged
+ * during it that gives it away.
  */
 fun buildDoctorReport(
     days: List<CycleDay>,
@@ -88,14 +90,21 @@ fun buildDoctorReport(
     contractionSessions: List<ContractionSession> = emptyList(),
     appointments: List<Appointment> = emptyList(),
     appointmentQuestions: List<AppointmentQuestion> = emptyList(),
+    includeHidden: Boolean = false,
 ): List<ReportLine> {
     fun inRange(date: LocalDate) = !date.isBefore(from) && !date.isAfter(today)
+    val hidden = if (includeHidden) emptyList() else hiddenPregnancies(pregnancies, from, today)
+    fun isHidden(date: LocalDate) = hidden.any { it.covers(date) }
     val rangeDays = days.filter { inRange(it.date) }.sortedBy { it.date }
-    val pregnancy = pregnancyLines(pregnancies, from, today)
-    val extra = pregnancy +
-        appointmentLines(appointments, appointmentQuestions, today) +
-        kickLines(kickSessions, from, today) +
-        contractionLines(contractionSessions, from, today)
+    val visits = if (pregnancies.any { it.isActive }) {
+        appointmentLines(appointments, appointmentQuestions, today)
+    } else {
+        emptyList()
+    }
+    val extra = pregnancyLines(pregnancies - hidden.toSet(), from, today) +
+        visits +
+        kickLines(kickSessions.filterNot { isHidden(sessionDate(it.startedAtEpochMs)) }, from, today) +
+        contractionLines(contractionSessions.filterNot { isHidden(sessionDate(it.startedAtEpochMs)) }, from, today)
     val title = when {
         extra.isEmpty() -> resPhrase(R.string.settings_report_cycle)
         rangeDays.isEmpty() -> resPhrase(R.string.settings_report_pregnancy)
@@ -179,7 +188,11 @@ fun buildDoctorReport(
     }
 
     lines += ReportLine.Heading(resPhrase(R.string.settings_report_symptoms))
-    lines += countLines(rangeDays.flatMap { it.symptoms + it.pain + it.moods }).take(TOP_ENTRIES)
+    lines += countLines(
+        rangeDays.flatMap {
+            it.symptoms + it.pain + it.moods + if (isHidden(it.date)) emptyList() else it.pregnancySymptoms
+        },
+    ).take(TOP_ENTRIES)
 
     lines += ReportLine.Heading(resPhrase(R.string.settings_report_medication))
     lines += countLines(rangeDays.flatMap { it.medication })
@@ -187,7 +200,7 @@ fun buildDoctorReport(
     val tests = rangeDays.flatMap { day ->
         val date = day.date.format(reportDate)
         listOfNotNull(
-            day.pregnancyTest?.let {
+            day.pregnancyTest?.takeUnless { isHidden(day.date) }?.let {
                 resPhrase(R.string.settings_report_pregnancy_test, date, it.label().lowercase(Locale.US))
             },
             day.ovulationTest?.let {
@@ -259,6 +272,16 @@ private fun pregnancyOverlaps(record: PregnancyRecord, from: LocalDate, today: L
     return start == null || !start.isAfter(today)
 }
 
+/** Ended pregnancies she chose to hide whose dates overlap [from] to [today]. */
+internal fun hiddenPregnancies(pregnancies: List<PregnancyRecord>, from: LocalDate, today: LocalDate) =
+    pregnancies.filter { !it.isActive && it.hideAfterEnd && pregnancyOverlaps(it, from, today) }
+
+private fun PregnancyRecord.covers(date: LocalDate): Boolean {
+    val start = PregnancyDates.parseDate(lastPeriodDate)
+    val end = PregnancyDates.parseDate(endedDate) ?: return false
+    return (start == null || !date.isBefore(start)) && !date.isAfter(end)
+}
+
 private fun outcomePhrase(outcome: String?): Phrase? = when (outcome) {
     Postpartum.BIRTH -> resPhrase(R.string.settings_outcome_birth)
     Postpartum.LOSS -> resPhrase(R.string.settings_outcome_loss)
@@ -280,7 +303,7 @@ private fun appointmentLines(
         lines += ReportLine.Heading(resPhrase(R.string.settings_report_appointments))
         upcoming.forEach { appointment ->
             val whenLabel = Appointments.scheduleLabel(appointment, Locale.US)
-            val note = appointment.note?.takeIf { it.isNotBlank() }?.let(::oneLine)
+            val note = appointment.note?.trim()?.takeIf { it.isNotEmpty() }
             lines += ReportLine.Text(
                 if (note == null) resPhrase(R.string.settings_report_appointment, whenLabel, appointment.title)
                 else resPhrase(R.string.settings_report_appointment_note, whenLabel, appointment.title, note),
