@@ -116,9 +116,9 @@
     <string name="goal_cycle">Track my cycle</string>
     <string name="goal_ttc">Get pregnant</string>
     <string name="goal_perimenopause">Follow perimenopause</string>
-    <string name="signs_mucus">Temperature + cervical mucus</string>
-    <string name="signs_cervix">Temperature + cervix</string>
-    <string name="signs_off">Off, periods only</string>
+    <string name="signs_mucus">Temperature and cervical mucus</string>
+    <string name="signs_cervix">Temperature and cervix</string>
+    <string name="signs_off">Don\'t show fertile days</string>
     <string name="frame_narrow">Narrow</string>
     <string name="frame_average">Average</string>
     <string name="frame_broad">Broad</string>
@@ -193,7 +193,7 @@
     <string name="insight_day_span_before">%1$d to %2$d days before your period</string>
     <string name="insight_pattern">%1$s: usually %2$s (%3$d of %4$d cycles)</string>
     <string name="insight_ttc_hormonal">Turn off hormonal birth control in Settings to see fertile days.</string>
-    <string name="insight_ttc_signs">Turn on fertility signs in Settings to see fertile days.</string>
+    <string name="insight_ttc_signs">Pick how to find fertile days in Settings to see them.</string>
     <string name="insight_ttc_log_period">Log your last period to see your fertile days.</string>
     <string name="insight_ttc_window">Fertile window: %1$s to %2$s (estimated)</string>
     <string name="insight_ttc_most">Most fertile: %1$s to %2$s (estimated ovulation %3$s)</string>

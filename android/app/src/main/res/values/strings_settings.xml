@@ -67,9 +67,9 @@
     <string name="settings_export_cancelled">Export cancelled. Set the passphrase again.</string>
     <string name="settings_reset_real_date">Reset to real date</string>
 
-    <string name="settings_day_log_sections">Day log sections</string>
-    <string name="settings_day_log_sections_hint">Hiding a section keeps its data. Days that already have data in it still show it.</string>
-    <string name="settings_day_log_sections_subtitle">Choose what you track</string>
+    <string name="settings_day_log_sections">What to show in the day log</string>
+    <string name="settings_day_log_sections_hint">Hiding something keeps what you logged. Days that already have it still show it.</string>
+    <string name="settings_day_log_sections_subtitle">Hide what you don\'t log</string>
 
     <string name="settings_license">License</string>
     <string name="settings_license_name">GNU General Public License v3.0 or later</string>
@@ -127,7 +127,9 @@
     <string name="settings_plain_icon">Plain app icon</string>
     <string name="settings_plain_icon_subtitle">Swaps Solene\'s icon for a plain one. Your launcher can take a few seconds to update, and you may need to add home screen shortcuts again.</string>
 
-    <string name="settings_fertility_signs">Fertility signs</string>
+    <string name="settings_fertile_days">How to find fertile days</string>
+    <string name="settings_fertile_days_hint">Pick the signs you can log on most days.</string>
+    <string name="settings_fertile_days_paused">Solene doesn\'t show fertile days while you use hormonal birth control.</string>
     <string name="settings_section_partner">Partner</string>
     <string name="settings_partner_paired">Paired with %1$s</string>
 

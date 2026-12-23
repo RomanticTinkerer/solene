@@ -2,7 +2,7 @@ package com.solene.app.ui.settings
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -19,7 +19,6 @@ import com.solene.app.R
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.ui.components.SoleneDatePickerDialog
-import com.solene.app.ui.components.SoleneSplitButton
 import com.solene.app.ui.log.DayLogSection
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -111,47 +110,20 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
             )
             SettingsRow(
                 icon = Icons.Outlined.Science,
-                title = stringResource(R.string.settings_fertility_signs),
+                title = stringResource(R.string.settings_fertile_days),
                 subtitle = stringResource(
-                    FertilitySigns.entries.first { it.label == uiState.nfpMethod }.labelRes(),
+                    if (uiState.hormonalBirthControl) R.string.settings_fertile_days_paused else R.string.settings_fertile_days_hint,
                 ),
-                trailing = {
-                    SoleneSplitButton(
-                        leadingText = stringResource(R.string.settings_change),
-                        onLeadingClick = { viewModel.toggleNfpDropdown() },
-                        expanded = uiState.isNfpDropdownExpanded,
-                        onTrailingClick = { viewModel.toggleNfpDropdown() },
-                    )
-                },
-                below = if (uiState.isNfpDropdownExpanded) {
-                    {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            nfpMethods.forEach { method ->
-                                val isSelected = method == uiState.nfpMethod
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { viewModel.selectNfpMethod(method) },
-                                    shape = RoundedCornerShape(percent = 50),
-                                    label = {
-                                        Text(
-                                            androidx.compose.ui.res.stringResource(
-                                                com.solene.app.data.fertility.FertilitySigns.entries
-                                                    .first { it.label == method }
-                                                    .labelRes(),
-                                            ),
-                                        )
-                                    },
-                                    leadingIcon = if (isSelected) {
-                                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                    } else {
-                                        null
-                                    },
-                                )
-                            }
+                below = {
+                    Column(Modifier.selectableGroup()) {
+                        FertilitySigns.entries.forEach { signs ->
+                            RadioLine(
+                                text = stringResource(signs.labelRes()),
+                                selected = signs == uiState.fertilitySigns,
+                                onClick = { viewModel.setFertilitySigns(signs) },
+                            )
                         }
                     }
-                } else {
-                    null
                 },
             )
             BirthControlRows(uiState, viewModel, permission.enable)

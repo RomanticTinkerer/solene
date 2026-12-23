@@ -91,8 +91,7 @@ data class SettingsUiState(
     val isExportDropdownExpanded: Boolean = false,
     val reminderTime: LocalTime = ReminderTime.DEFAULT,
     val timePickerTarget: TimePickerTarget? = null,
-    val nfpMethod: String = FertilitySigns.MUCUS.label,
-    val isNfpDropdownExpanded: Boolean = false,
+    val fertilitySigns: FertilitySigns = FertilitySigns.MUCUS,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val bodyUnit: BodyUnit = BodyUnit.METRIC,
     val hideAppContent: Boolean = false,
@@ -226,8 +225,6 @@ internal fun protectExport(format: ExportFormat, passphrase: String?, plain: Str
     return BackupCrypto.encryptBackup(plain, passphrase)
 }
 
-val nfpMethods = FertilitySigns.entries.map { it.label }
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
@@ -295,7 +292,7 @@ class SettingsViewModel @Inject constructor(
                     calorieGoalInput = calorieGoalInput,
                     phaseMultipliers = profile.wellbeingMultipliers,
                     reminderTime = ReminderTime.parse(profile.reminderTime),
-                    nfpMethod = FertilitySigns.fromSetting(profile.nfpMethod).label,
+                    fertilitySigns = FertilitySigns.fromSetting(profile.nfpMethod),
                     temperatureUnit = profile.temperatureUnit,
                     bodyUnit = profile.bodyUnit,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
@@ -735,17 +732,9 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { userPrefs.updateCyclePreferences(cycle, period) }
     }
 
-    fun toggleNfpDropdown() {
-        _uiState.value = _uiState.value.copy(
-            isNfpDropdownExpanded = !_uiState.value.isNfpDropdownExpanded,
-        )
-    }
-
-    fun selectNfpMethod(method: String) {
-        _uiState.value = _uiState.value.copy(nfpMethod = method, isNfpDropdownExpanded = false)
-        viewModelScope.launch {
-            userPrefs.updateNfpMethod(method)
-        }
+    fun setFertilitySigns(signs: FertilitySigns) {
+        _uiState.value = _uiState.value.copy(fertilitySigns = signs)
+        viewModelScope.launch { userPrefs.updateNfpMethod(signs.label) }
     }
 
     fun setTemperatureUnit(unit: TemperatureUnit) {
