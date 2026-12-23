@@ -11,6 +11,7 @@ import com.solene.app.data.insights.perimenopauseSummary
 import com.solene.app.data.insights.personalPmsLeadDays
 import com.solene.app.data.insights.pmsWindowMessage
 import com.solene.app.data.insights.tryingToConceiveLines
+import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.pregnancy.AfterPregnancyInfo
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.data.pregnancy.Postpartum
@@ -69,6 +70,10 @@ data class HomeUiState(
     val daysUntilDue: Int? = null,
     val bodyParams: BodyParams = BodyParams(),
     val awaitingPostPregnancyPeriod: Boolean = false,
+    /** Days "My period is back" can pick from. Null outside that wait and on the day the pregnancy ended. */
+    val periodBackDays: ClosedRange<LocalDate>? = null,
+    /** Where that picker starts. */
+    val periodBackSuggestion: LocalDate? = null,
     val pmsWindowText: com.solene.app.text.ResText? = null,
     val tryingToConceiveLines: List<com.solene.app.text.ResText>? = null,
     val perimenopause: PerimenopauseSummary? = null,
@@ -156,6 +161,10 @@ class HomeViewModel @Inject constructor(
             isPregnant = activePregnancyDueDate != null,
         )
 
+        val awaitingPeriod = cycleRepository.isAwaitingPostPregnancyPeriod()
+        val pregnancyEnded = profile.pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.endedDate) }.maxOrNull()
+            ?.takeIf { awaitingPeriod && it.isBefore(today) }
+
         _uiState.value = HomeUiState(
             today = today,
             todayFormatted = today.format(formatter),
@@ -176,7 +185,11 @@ class HomeViewModel @Inject constructor(
             } ?: 0f,
             daysUntilDue = activePregnancyDueDate?.let { ChronoUnit.DAYS.between(today, it).toInt() },
             bodyParams = BodyParams(profile.heightCm, profile.weightKg, profile.bodyFrame),
-            awaitingPostPregnancyPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
+            awaitingPostPregnancyPeriod = awaitingPeriod,
+            periodBackDays = pregnancyEnded?.let { it.plusDays(1)..today },
+            periodBackSuggestion = pregnancyEnded?.let {
+                CycleHistory.latestBleedStart(cycleRepository.getLoggedDays(), after = it, today = today) ?: today
+            },
             pmsWindowText = pmsWindowText,
             tryingToConceiveLines = if (profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null) {
                 tryingToConceiveLines(
@@ -207,6 +220,10 @@ class HomeViewModel @Inject constructor(
             userPrefs.dismissWellbeingForDate(LocalDate.now(clock))
             reminderNotifications.cancelWellbeingReminder()
         }
+    }
+
+    fun markPeriodBack(date: LocalDate) {
+        cycleRepository.markPeriodBack(date)
     }
 
     fun setBreastfeeding(enabled: Boolean) {

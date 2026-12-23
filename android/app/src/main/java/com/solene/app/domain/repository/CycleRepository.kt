@@ -127,6 +127,12 @@ interface CycleRepository {
     /** True after a pregnancy has ended and before the next period is logged. */
     fun isAwaitingPostPregnancyPeriod(): Boolean
 
+    /**
+     * Her period came back on [date] after a pregnancy, so that day starts the next cycle.
+     * Logs medium flow there when nothing or only spotting is logged.
+     */
+    fun markPeriodBack(date: LocalDate)
+
     /** Maps week-start dates in the given month to gestational week numbers (e.g. 14 -> "W14"). */
     fun getPregnancyWeekStartsForMonth(year: Int, month: Int): Map<LocalDate, Int>
 

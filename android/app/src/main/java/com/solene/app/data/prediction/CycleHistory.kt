@@ -33,7 +33,8 @@ object CycleHistory {
      * First day of every period, oldest first, ignoring future days.
      * [setupStart] (the last period entered during onboarding) is kept only
      * when it comes before every logged period, so logged data wins.
-     * Bleeding during one of the [pregnancies], or soon after it ended, starts no cycle.
+     * Bleeding during one of the [pregnancies], or soon after it ended, starts no cycle,
+     * unless she said that her period is back.
      */
     fun periodStarts(
         days: List<CycleDay>,
@@ -44,7 +45,7 @@ object CycleHistory {
         val starts = loggedPeriodStarts(days, today, pregnancies)
         val first = starts.firstOrNull()
         val keepSetupStart = setupStart != null && !setupStart.isAfter(today) &&
-            pregnancies.none { it.rulesOutPeriod(setupStart) } &&
+            pregnancies.none { it.rulesOutPeriod(setupStart, periodBack = null) } &&
             (first == null || setupStart.isBefore(first.minusDays(MAX_BREAK_IN_BLEEDING + 1L)))
         return if (keepSetupStart) listOf(setupStart!!) + starts else starts
     }
@@ -85,7 +86,8 @@ object CycleHistory {
         return combined.filterNot { cycle ->
             cycle.length > MAX_CYCLE_LENGTH ||
                 cycle.start in pregnancyStarts ||
-                pregnancies.any { it.rulesOutPeriod(cycle.start) }
+                // [starts] already leaves these out, the counted back ones don't.
+                (cycle.enteredAtSetup && pregnancies.any { it.rulesOutPeriod(cycle.start, periodBack = null) })
         }
     }
 
@@ -110,12 +112,31 @@ object CycleHistory {
         return minOf(latest, PregnancyDates.parseDate(endedDate) ?: latest)
     }
 
-    /** True for bleeding that starts during this pregnancy or too soon after it. */
-    private fun PregnancyRecord.rulesOutPeriod(start: LocalDate): Boolean {
+    /**
+     * True for bleeding that starts during this pregnancy, or after it but before [periodBack], the
+     * day her period came back. Without that day, the first weeks after the end count as too soon.
+     */
+    private fun PregnancyRecord.rulesOutPeriod(start: LocalDate, periodBack: LocalDate?): Boolean {
         val latest = latestOwnPeriodStart() ?: return false
         if (!start.isAfter(latest)) return false
         val ended = PregnancyDates.parseDate(endedDate) ?: return endedDate == null
+        if (periodBack != null) return start.isBefore(periodBack)
         return daysBetween(ended, start) < quietDaysAfter(ended)
+    }
+
+    /** The day she said her period was back. Null when that day is before the end or has no bleeding logged. */
+    private fun PregnancyRecord.periodBackOn(bleeding: List<CycleDay>): LocalDate? {
+        val ended = PregnancyDates.parseDate(endedDate) ?: return null
+        return PregnancyDates.parseDate(periodBackDate)?.takeIf { back ->
+            back.isAfter(ended) && bleeding.any { it.date == back }
+        }
+    }
+
+    /** First day after [after] of the latest logged bleed, or null when nothing was logged since. */
+    fun latestBleedStart(days: List<CycleDay>, after: LocalDate, today: LocalDate): LocalDate? {
+        val dates = bleedingDays(days, today).map { it.date }.filter { it.isAfter(after) }
+        return dates.zipWithNext().lastOrNull { (a, b) -> daysBetween(a, b) > MAX_BREAK_IN_BLEEDING + 1 }?.second
+            ?: dates.firstOrNull()
     }
 
     private fun PregnancyRecord.quietDaysAfter(ended: LocalDate): Int {
@@ -163,9 +184,8 @@ object CycleHistory {
         today: LocalDate,
         pregnancies: List<PregnancyRecord>,
     ): List<LocalDate> {
-        val bleeding = days
-            .filter { it.bleeding != null && !it.bleedingExcluded && !it.date.isAfter(today) }
-            .sortedBy { it.date }
+        val bleeding = bleedingDays(days, today)
+        val periodBack = pregnancies.associateWith { it.periodBackOn(bleeding) }
 
         val starts = mutableListOf<LocalDate>()
         var runStart: LocalDate? = null
@@ -174,7 +194,12 @@ object CycleHistory {
 
         fun commitRun() {
             val start = runStart ?: return
-            if (pregnancies.any { it.rulesOutPeriod(start) }) return
+            // She knows better than the rules below, so her day counts whatever they'd say.
+            if (start in periodBack.values) {
+                starts += start
+                return
+            }
+            if (periodBack.any { (record, back) -> record.rulesOutPeriod(start, back) }) return
             val prevStart = starts.lastOrNull()
             if (runHasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
                 starts += start
@@ -182,7 +207,7 @@ object CycleHistory {
         }
 
         for (day in bleeding) {
-            if (previous == null || daysBetween(previous, day.date) > MAX_BREAK_IN_BLEEDING + 1) {
+            if (previous == null || daysBetween(previous, day.date) > MAX_BREAK_IN_BLEEDING + 1 || day.date in periodBack.values) {
                 commitRun()
                 runStart = day.date
                 runHasFlow = false
@@ -193,6 +218,10 @@ object CycleHistory {
         commitRun()
         return starts
     }
+
+    private fun bleedingDays(days: List<CycleDay>, today: LocalDate): List<CycleDay> = days
+        .filter { it.bleeding != null && !it.bleedingExcluded && !it.date.isAfter(today) }
+        .sortedBy { it.date }
 
     private fun daysBetween(from: LocalDate, to: LocalDate): Int = ChronoUnit.DAYS.between(from, to).toInt()
 }

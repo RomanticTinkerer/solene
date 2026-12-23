@@ -283,7 +283,7 @@ class JsonBackupRestoreTest {
     fun roundTripsPregnancyContractionsAndKicks() {
         val day = CycleDay(date = LocalDate.of(2025, 1, 2), bleeding = BleedingIntensity.LIGHT)
         val pregnancies = listOf(
-            PregnancyRecord("p1", "2025-01-10", "2025-10-17", endedDate = "2025-10-12", hideAfterEnd = true, outcome = "birth"),
+            PregnancyRecord("p1", "2025-01-10", "2025-10-17", endedDate = "2025-10-12", hideAfterEnd = true, outcome = "birth", periodBackDate = "2025-12-01"),
             PregnancyRecord("p2", "2026-06-01", "2027-03-08"),
         )
         val contractions = listOf(
@@ -321,6 +321,10 @@ class JsonBackupRestoreTest {
         val ended = PregnancyRecord("p", "2026-01-01", "2026-10-08", endedDate = "2026-03-01")
         val open = PregnancyRecord("p", "2026-01-01", "2026-10-08")
         assertEquals(listOf(ended), mergeRestoredPregnancies(listOf(ended), listOf(open)))
+
+        // An older backup doesn't know that her period came back.
+        val back = ended.copy(periodBackDate = "2026-04-10")
+        assertEquals(listOf(back), mergeRestoredPregnancies(listOf(back), listOf(ended)))
 
         val current = PregnancyRecord("now", "2026-05-01", "2027-02-05")
         assertEquals(listOf(current), mergeRestoredPregnancies(listOf(current), listOf(open.copy(id = "other"))))

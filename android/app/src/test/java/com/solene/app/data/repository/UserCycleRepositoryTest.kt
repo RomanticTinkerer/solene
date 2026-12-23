@@ -328,6 +328,42 @@ class UserCycleRepositoryTest {
     }
 
     @Test
+    fun markPeriodBackStartsACycleAndLogsFlow() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("period_back")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val lastPeriod = today.minusDays(290)
+            prefs.completeOnboarding(lastPeriodDate = lastPeriod, avgCycleLength = 28, avgPeriodLength = 5)
+            prefs.startPregnancy(lastPeriodDate = lastPeriod, dueDate = lastPeriod.plusDays(280))
+            prefs.endPregnancy(endedDate = today.minusDays(12), hideAfterEnd = false, outcome = "birth")
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+            repo.saveMissingCycleDays(
+                (0L..12L).map { CycleDay(today.minusDays(it), bleeding = BleedingIntensity.SPOTTING, note = "n") },
+            )
+            assertTrue(repo.isAwaitingPostPregnancyPeriod())
+
+            val back = today.minusDays(3)
+            repo.markPeriodBack(back)
+            withTimeout(5_000) {
+                while (repo.getCurrentCycleDayNumber() != 4) repo.updates.first()
+            }
+            assertFalse(repo.isAwaitingPostPregnancyPeriod())
+            assertEquals(BleedingIntensity.MEDIUM, repo.getCycleDay(back)?.bleeding)
+            assertEquals("n", repo.getCycleDay(back)?.note)
+            assertEquals(BleedingIntensity.SPOTTING, repo.getCycleDay(today)?.bleeding)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
     fun bleedingExcludedLoadsFromOldJsonAndRoundTrips() = runBlocking {
         val dir = tempFolder.newFolder("bleeding_excluded")
         val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

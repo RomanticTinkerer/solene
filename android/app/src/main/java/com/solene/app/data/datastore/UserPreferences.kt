@@ -185,6 +185,8 @@ data class PregnancyRecord(
     val hideAfterEnd: Boolean = false,
     /** "birth", "loss", or null when not given (also every record from before this field). */
     val outcome: String? = null,
+    /** First day of the first period after this pregnancy, when she told Solene it was back. ISO LocalDate. */
+    val periodBackDate: String? = null,
 ) {
     val isActive: Boolean get() = endedDate == null
 }
@@ -1124,6 +1126,15 @@ class UserPreferencesRepository(
         }
     }
 
+    /** Saves the first day of the period that came back on the pregnancy that ended last. */
+    suspend fun updatePeriodBackDate(date: LocalDate) {
+        val formatted = date.format(dateFormatter)
+        editPregnancyRecords { records ->
+            val last = records.filter { it.endedDate != null }.maxByOrNull { it.endedDate.orEmpty() }
+            records.map { if (it.id == last?.id) it.copy(periodBackDate = formatted) else it }
+        }
+    }
+
     private suspend fun editPregnancyRecords(transform: (List<PregnancyRecord>) -> List<PregnancyRecord>) {
         dataStore.editGuardedJsonList(
             PreferenceKeys.PREGNANCY_RECORDS,
@@ -1574,10 +1585,17 @@ internal fun <T> mergeById(current: List<T>, backup: List<T>, id: (T) -> String)
     return current.filterNot { id(it) in backupIds } + backup
 }
 
-/** Never reopens an ended pregnancy, and never adds a second open one. */
+/**
+ * Never reopens an ended pregnancy, and never adds a second open one. An older backup doesn't
+ * know the day her period came back, so that one stays.
+ */
 internal fun mergeRestoredPregnancies(current: List<PregnancyRecord>, backup: List<PregnancyRecord>): List<PregnancyRecord> {
     val incoming = backup.filterNot { restored ->
         restored.isActive && current.any { if (it.id == restored.id) !it.isActive else it.isActive }
+    }.map { restored ->
+        restored.copy(
+            periodBackDate = restored.periodBackDate ?: current.find { it.id == restored.id }?.periodBackDate,
+        )
     }
     return mergeById(current, incoming) { it.id }
 }

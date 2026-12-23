@@ -53,6 +53,8 @@ data class PartnerUiState(
     /** False until there's a cycle day or shared pregnancy week to share. */
     val canShare: Boolean = false,
     val isPregnant: Boolean = false,
+    /** A pregnancy ended and the next period hasn't come yet. */
+    val awaitingPeriod: Boolean = false,
     /** Partner side: the "period in 3 days" notification. */
     val headsUp: Boolean = false,
     /** Partner side: keep the heads-up wording neutral after unlock. */
@@ -88,6 +90,7 @@ class PartnerViewModel @Inject constructor(
                 latest = latest,
                 canShare = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared) != null,
                 isPregnant = cycleRepository.getActivePregnancy() != null,
+                awaitingPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
                 headsUp = headsUp,
                 headsUpDiscreet = headsUpDiscreet,
                 today = LocalDate.now(clock),
@@ -172,11 +175,13 @@ class PartnerViewModel @Inject constructor(
         if (shareCode == null) message = context.getString(R.string.partner_pair_first)
     }
 
-    private fun nothingToShareMessage(): String = if (uiState.value.isPregnant) {
-        context.getString(R.string.partner_share_need_week_sentence)
-    } else {
-        context.getString(R.string.partner_share_need_period_sentence)
-    }
+    private fun nothingToShareMessage(): String = context.getString(
+        when {
+            uiState.value.isPregnant -> R.string.partner_share_need_week_sentence
+            uiState.value.awaitingPeriod -> R.string.partner_share_period_back
+            else -> R.string.partner_share_need_period_sentence
+        },
+    )
 
     /** Takes any text holding a pairing code or an update, from the scanner, the clipboard or a picture. */
     fun handleCode(text: String?) = viewModelScope.launch {

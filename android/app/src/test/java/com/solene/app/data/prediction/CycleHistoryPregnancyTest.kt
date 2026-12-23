@@ -65,8 +65,9 @@ class CycleHistoryPregnancyTest {
             hideAfterEnd = true,
         )
 
+        val bleeding = listOf(p1, p2, midBleed, p3, p4).map { CycleDay(it, bleeding = BleedingIntensity.MEDIUM) }
         val cycles = CycleHistory.completedCycles(
-            starts = listOf(p1, p2, midBleed, p3, p4),
+            starts = CycleHistory.periodStarts(bleeding, null, p4.plusDays(5), listOf(pregnancy)),
             setupLengths = listOf(27),
             setupStart = p1,
             pregnancies = listOf(pregnancy),
@@ -182,5 +183,36 @@ class CycleHistoryPregnancyTest {
         // No outcome: week 24 decides.
         assertFalse(startAfter(41, null, 24 * 7))
         assertTrue(startAfter(28, null, 24 * 7 - 1))
+    }
+
+    @Test
+    fun theDayHerPeriodCameBackStartsTheCycle() {
+        val ended = period.plusDays(270)
+        val back = ended.plusDays(20)
+        val next = back.plusDays(30)
+        val record = pregnancy(period, ended, Postpartum.BIRTH).copy(periodBackDate = back.toString())
+        // One long bleed from the birth on: only the day she picked counts, and the cycle after it is a normal one.
+        val days = bleed(period) + bleed(ended, 25) + bleed(next)
+        assertEquals(listOf(period, back, next), starts(days, record))
+        assertEquals(
+            listOf(CompletedCycle(back, 30)),
+            CycleHistory.completedCycles(starts(days, record), emptyList(), null, listOf(record)),
+        )
+        // A bleed between the end and that day doesn't count, even past the first six weeks.
+        val late = ended.plusDays(80)
+        val lateRecord = record.copy(periodBackDate = late.toString())
+        assertEquals(listOf(period, late), starts(bleed(period) + bleed(ended.plusDays(50)) + bleed(late), lateRecord))
+        // Without bleeding on that day it's as if she never said it.
+        assertEquals(listOf(period), starts(days.filter { it.date != back && it.date < next }, record))
+    }
+
+    @Test
+    fun latestBleedStartNeverGoesBackBeforeTheEnd() {
+        val ended = period.plusDays(270)
+        val today = ended.plusDays(40)
+        fun latest(days: List<CycleDay>) = CycleHistory.latestBleedStart(days, after = ended, today = today)
+        assertEquals(ended.plusDays(1), latest(bleed(ended.minusDays(1), 10)))
+        assertEquals(ended.plusDays(30), latest(bleed(ended, 10) + bleed(ended.plusDays(30))))
+        assertEquals(null, latest(bleed(period) + bleed(today.plusDays(1))))
     }
 }

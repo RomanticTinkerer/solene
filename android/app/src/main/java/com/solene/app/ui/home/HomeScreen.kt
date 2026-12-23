@@ -42,6 +42,7 @@ import com.solene.app.ui.components.HeroBlob
 import com.solene.app.ui.components.ReadMoreLink
 import com.solene.app.ui.theme.contrast
 import com.solene.app.ui.theme.shapeColors
+import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneWavyLoader
@@ -75,6 +76,7 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDueDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndPregnancy by rememberSaveable { mutableStateOf(false) }
+    var showPeriodBack by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -91,6 +93,22 @@ fun HomeScreen(
                     showDueDatePicker = false
                 },
                 onDismiss = { showDueDatePicker = false },
+            )
+        }
+    }
+
+    if (showPeriodBack) {
+        uiState.periodBackSuggestion?.let { suggestion ->
+            SoleneDatePickerDialog(
+                initialDate = suggestion,
+                title = stringResource(R.string.home_period_back_first_day),
+                confirmLabel = stringResource(R.string.home_save),
+                allowed = uiState.periodBackDays,
+                onDateSelected = { picked ->
+                    viewModel.markPeriodBack(picked)
+                    showPeriodBack = false
+                },
+                onDismiss = { showPeriodBack = false },
             )
         }
     }
@@ -195,6 +213,12 @@ fun HomeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                if (uiState.periodBackDays != null) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    SoleneButtonMedium(onClick = { showPeriodBack = true }) {
+                        Text(stringResource(R.string.home_period_back))
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(32.dp))

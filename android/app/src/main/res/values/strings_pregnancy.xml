@@ -4,6 +4,8 @@
     <string name="home_save">"Save"</string>
     <string name="home_shared_with">"Shared with %1$s"</string>
     <string name="home_pregnancy_ended">"Pregnancy ended. Log your next period to start tracking your cycle again."</string>
+    <string name="home_period_back">"My period is back"</string>
+    <string name="home_period_back_first_day">"First day of your period"</string>
     <string name="home_finish_setup">"Finish setup to see your cycle here"</string>
     <string name="home_fertility">"Fertility"</string>
     <string name="home_birth_control">"Birth control"</string>
@@ -308,6 +310,7 @@
     <string name="partner_share_update_ready">"Shows an encrypted code for %1$s to scan, or to send as text"</string>
     <string name="partner_share_need_week">"Turn on Pregnancy week above to share an update during pregnancy"</string>
     <string name="partner_share_need_period">"Log a period first, so there\'s a cycle day to share"</string>
+    <string name="partner_share_period_back">"Sharing goes on once your period is back. You can tell Solene on Home when it is."</string>
     <string name="partner_share_need_week_sentence">"Turn on Pregnancy week above to share an update during pregnancy."</string>
     <string name="partner_share_need_period_sentence">"Log a period first, so there\'s a cycle day to share."</string>
     <string name="partner_sync_now">"Sync now"</string>

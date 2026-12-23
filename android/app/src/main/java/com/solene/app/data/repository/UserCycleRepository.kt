@@ -441,6 +441,18 @@ class UserCycleRepository @Inject constructor(
             cycleStart() == null &&
             profile().pregnancyRecords.any { it.endedDate != null }
 
+    override fun markPeriodBack(date: LocalDate) {
+        scope.launch {
+            writeLock.withLock {
+                userPrefs.updatePeriodBackDate(date)
+                val (profile, days) = readPersisted()
+                val day = days.find { it.date == date } ?: CycleDay(date = date)
+                val flow = day.bleeding?.takeIf { it != BleedingIntensity.SPOTTING } ?: BleedingIntensity.MEDIUM
+                persistCycleDay(profile, days, day.copy(bleeding = flow, bleedingExcluded = false))
+            }
+        }
+    }
+
     override fun getPregnancyWeekStartsForMonth(year: Int, month: Int): Map<LocalDate, Int> =
         PregnancyDates.weekStartsInMonth(profile().pregnancyRecords, year, month, LocalDate.now(clock))
 

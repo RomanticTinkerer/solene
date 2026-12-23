@@ -1236,6 +1236,7 @@ internal fun buildJsonExport(
                         record.endedDate?.let { put("ended_date", it) }
                         put("hide_after_end", record.hideAfterEnd)
                         record.outcome?.let { put("outcome", it) }
+                        record.periodBackDate?.let { put("period_back_date", it) }
                     }
                 }
             }
@@ -1824,7 +1825,7 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
     }
     val validDays = parsedDays.filter { it.hasData() }.associateBy { it.date }.values.toList()
     root.pregnancies.forEach { record ->
-        listOfNotNull(record.lastPeriodDate, record.dueDate, record.endedDate).forEach { date ->
+        listOfNotNull(record.lastPeriodDate, record.dueDate, record.endedDate, record.periodBackDate).forEach { date ->
             if (runCatching { LocalDate.parse(date) }.isFailure) {
                 return BackupParseResult.Error(R.string.settings_backup_bad_date, date)
             }

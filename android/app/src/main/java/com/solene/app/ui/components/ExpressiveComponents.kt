@@ -491,12 +491,23 @@ fun SoleneDatePickerDialog(
     onDateSelected: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
     confirmLabel: String? = null,
+    title: String? = null,
+    /** Days that can be picked, all of them when null. */
+    allowed: ClosedRange<LocalDate>? = null,
 ) {
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialDate
             .atStartOfDay(ZoneOffset.UTC)
             .toInstant()
             .toEpochMilli(),
+        selectableDates = if (allowed == null) {
+            DatePickerDefaults.AllDates
+        } else {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() in allowed
+            }
+        },
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -514,7 +525,14 @@ fun SoleneDatePickerDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.components_cancel)) }
         },
     ) {
-        DatePicker(state = datePickerState)
+        if (title == null) {
+            DatePicker(state = datePickerState)
+        } else {
+            DatePicker(
+                state = datePickerState,
+                title = { Text(title, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
+            )
+        }
     }
 }
 

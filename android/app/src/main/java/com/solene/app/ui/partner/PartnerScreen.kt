@@ -449,6 +449,7 @@ fun PartnerScreen(
                     subtitle = when {
                         state.canShare -> stringResource(R.string.partner_share_update_ready, settings.partnerLabel)
                         state.isPregnant -> stringResource(R.string.partner_share_need_week)
+                        state.awaitingPeriod -> stringResource(R.string.partner_share_period_back)
                         else -> stringResource(R.string.partner_share_need_period)
                     },
                     badgeShape = MaterialShapes.Burst,
