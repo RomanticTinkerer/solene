@@ -14,15 +14,18 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 
 data class ContractionTimerUiState(
     val isContractionActive: Boolean = false,
     val activeElapsedMs: Long = 0L,
+    val currentSession: ContractionSession? = null,
     val currentSessionEntries: List<ContractionStats.ContractionSummary> = emptyList(),
     val pastSessions: List<ContractionSession> = emptyList(),
     val oneHourSummary: ContractionStats.OneHourSummary = ContractionStats.OneHourSummary(0, null, null),
@@ -30,6 +33,7 @@ data class ContractionTimerUiState(
     val alertRuleMatched: Boolean = false,
     val canStartNewSession: Boolean = false,
     val announcement: Spoken = Spoken(),
+    val today: LocalDate = LocalDate.now(),
     val zoneId: ZoneId = ZoneId.systemDefault(),
 )
 
@@ -41,7 +45,6 @@ class ContractionTimerViewModel @Inject constructor(
 
     private val nowEpochMs = MutableStateFlow(clock.millis())
     private val announcement = MutableStateFlow(Spoken())
-    private var lastAlertMatched = false
 
     private val _uiState = MutableStateFlow(ContractionTimerUiState(zoneId = clock.zone))
     val uiState: StateFlow<ContractionTimerUiState> = _uiState.asStateFlow()
@@ -59,24 +62,18 @@ class ContractionTimerViewModel @Inject constructor(
                 val active = ContractionStats.activeEntry(sessions)
                 val summaries = ContractionStats.summarizeEntries(entries).reversed()
                 val oneHour = ContractionStats.oneHourSummary(entries, now)
-                val matched = ContractionStats.matchesAlertRule(entries, rule, now)
-                val effectiveAnnouncement = if (matched && !lastAlertMatched) {
-                    Spoken(res = R.string.pregnancy_alert_matched_spoken)
-                } else {
-                    note
-                }
-                lastAlertMatched = matched
-
                 ContractionTimerUiState(
                     isContractionActive = active != null,
                     activeElapsedMs = active?.let { ContractionStats.durationMs(it, now) } ?: 0L,
+                    currentSession = current,
                     currentSessionEntries = summaries,
                     pastSessions = ContractionStats.pastSessions(sessions),
                     oneHourSummary = oneHour,
                     alertRule = rule,
-                    alertRuleMatched = matched,
+                    alertRuleMatched = ContractionStats.matchesAlertRule(entries, rule, now),
                     canStartNewSession = active == null && entries.isNotEmpty(),
-                    announcement = effectiveAnnouncement,
+                    announcement = note,
+                    today = LocalDate.now(clock),
                     zoneId = clock.zone,
                 )
             }.collect { _uiState.value = it }
@@ -94,19 +91,33 @@ class ContractionTimerViewModel @Inject constructor(
         val now = clock.millis()
         nowEpochMs.value = now
         val wasActive = _uiState.value.isContractionActive
-        val activeElapsed = _uiState.value.activeElapsedMs
         viewModelScope.launch(NonCancellable) {
             if (wasActive) {
+                val active = ContractionStats.activeEntry(userPrefs.contractionSessions.first())
+                val elapsed = active?.let { ContractionStats.durationMs(it, now) } ?: 0L
                 userPrefs.stopActiveContraction(now)
-                announcement.value = Spoken(
-                    res = R.string.pregnancy_contraction_stopped,
-                    args = listOf(ContractionStats.formatDurationSpoken(activeElapsed)),
-                )
+                announcement.value = if (elapsed < ContractionStats.MIN_CONTRACTION_MS) {
+                    Spoken(res = R.string.pregnancy_contraction_too_short)
+                } else {
+                    Spoken(
+                        res = R.string.pregnancy_contraction_stopped,
+                        args = listOf(ContractionStats.formatDurationSpoken(elapsed)),
+                    )
+                }
             } else {
                 userPrefs.startContraction(now)
                 announcement.value = Spoken(res = R.string.pregnancy_contraction_started)
             }
         }
+    }
+
+    /** Deletes the contractions in [part], which carries the id of the session they're in. */
+    fun delete(part: ContractionSession) {
+        viewModelScope.launch(NonCancellable) { userPrefs.deleteContractions(part) }
+    }
+
+    fun undoDelete(part: ContractionSession) {
+        viewModelScope.launch(NonCancellable) { userPrefs.restoreContractions(part) }
     }
 
     fun startNewSession() {

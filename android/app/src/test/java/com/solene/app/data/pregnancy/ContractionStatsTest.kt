@@ -3,6 +3,7 @@ package com.solene.app.data.pregnancy
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionEntry
+import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.datastore.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +138,54 @@ class ContractionStatsTest {
         // Continues matching if a new contraction is actively running within X min of the last one.
         val withActive = matchingRun + ContractionEntry(startEpochMs = t0 + min(24), endEpochMs = null)
         assertTrue(ContractionStats.matchesAlertRule(withActive, rule, nowEpochMs = t0 + min(24) + sec(30)))
+    }
+
+    @Test
+    fun aNewSessionStartsMoreThanTwoHoursAfterTheLastContraction() {
+        val old = ContractionSession("old", t0, listOf(ContractionEntry(t0, t0 + min(1))))
+        val sameSession = ContractionStats.startContraction(listOf(old), "new", t0 + min(121))
+        assertEquals(listOf("old"), sameSession.map { it.id })
+        assertEquals(2, sameSession.single().entries.size)
+
+        val split = ContractionStats.startContraction(listOf(old), "new", t0 + min(121) + 1)
+        assertEquals(listOf("old", "new"), split.map { it.id })
+        assertEquals(old, split.first())
+
+        // An empty session opened long ago is dated by its first contraction.
+        val empty = ContractionSession("empty", t0)
+        assertEquals(t0 + min(500), ContractionStats.startContraction(listOf(empty), "new", t0 + min(500)).single().startedAtEpochMs)
+    }
+
+    @Test
+    fun aMisTapIsNotKept() {
+        val first = ContractionEntry(t0 - min(5), t0 - min(4))
+        val running = listOf(ContractionSession("s", t0 - min(5), listOf(first, ContractionEntry(t0))))
+        assertEquals(listOf(first), ContractionStats.stopActiveContraction(running, t0 + sec(5) - 1).single().entries)
+        assertEquals(
+            listOf(first, ContractionEntry(t0, t0 + sec(5))),
+            ContractionStats.stopActiveContraction(running, t0 + sec(5)).single().entries,
+        )
+    }
+
+    @Test
+    fun undoPutsADeletedContractionBackNextToNewerOnes() {
+        val entries = (0L..2L).map { ContractionEntry(t0 + min(it * 5), t0 + min(it * 5 + 1)) }
+        val session = ContractionSession("s", t0, entries)
+        val other = ContractionSession("other", t0 - min(600), listOf(ContractionEntry(t0 - min(600), t0 - min(599))))
+        val part = session.copy(entries = listOf(entries[1]))
+
+        val deleted = ContractionStats.delete(listOf(other, session), part)
+        assertEquals(listOf(other, session.copy(entries = listOf(entries[0], entries[2]))), deleted)
+
+        val newer = ContractionStats.startContraction(deleted, "new", t0 + min(15))
+        assertEquals(entries + ContractionEntry(t0 + min(15)), ContractionStats.restore(newer, part).last().entries)
+
+        // The whole session, with a new contraction before the undo.
+        val cleared = ContractionStats.startContraction(ContractionStats.delete(listOf(session), session), "new", t0 + min(20))
+        assertEquals(
+            session.copy(entries = entries + ContractionEntry(t0 + min(20))),
+            ContractionStats.restore(cleared, session).single(),
+        )
     }
 
     @Test

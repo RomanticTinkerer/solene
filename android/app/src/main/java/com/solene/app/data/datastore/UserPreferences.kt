@@ -1172,6 +1172,14 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun deleteContractions(part: ContractionSession) {
+        editContractionSessions { ContractionStats.delete(it, part) }
+    }
+
+    suspend fun restoreContractions(part: ContractionSession) {
+        editContractionSessions { ContractionStats.restore(it, part) }
+    }
+
     suspend fun startNewContractionSession(nowEpochMs: Long) {
         editContractionSessions { sessions ->
             ContractionStats.startNewSession(sessions, UUID.randomUUID().toString(), nowEpochMs)

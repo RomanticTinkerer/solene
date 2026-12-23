@@ -146,7 +146,6 @@
     <string name="pregnancy_contraction_disclaimer">"This is a personal log, not medical advice. Ask your midwife or doctor if you have questions."</string>
     <string name="pregnancy_alert_matched">"Alert rule matched"</string>
     <string name="pregnancy_alert_matched_detail">"Contractions are %1$d min apart or less, lasting %2$d sec or more, for %3$d min. Contact your midwife or doctor."</string>
-    <string name="pregnancy_alert_matched_spoken">"Custom contraction alert rule matched."</string>
     <string name="pregnancy_screen_stays_on">"Screen stays on while timing"</string>
     <string name="pregnancy_tap_to_start_contraction">"Tap below when a contraction starts"</string>
     <string name="pregnancy_contraction_active">"Contraction active"</string>
@@ -170,6 +169,11 @@
     <string name="pregnancy_first_in_session">"First in session"</string>
     <string name="pregnancy_contraction_number">"#%1$d"</string>
     <string name="pregnancy_contraction_stopped">"Contraction stopped, duration %1$s"</string>
+    <string name="pregnancy_contraction_too_short">"That was under 5 seconds, so it wasn't saved"</string>
+    <string name="pregnancy_contraction_deleted">"Contraction deleted"</string>
+    <string name="pregnancy_session_deleted">"Session deleted"</string>
+    <string name="pregnancy_delete_contraction">"Delete contraction"</string>
+    <string name="pregnancy_delete_session">"Delete session"</string>
     <string name="pregnancy_contraction_started">"Contraction started"</string>
     <string name="pregnancy_new_contraction_session">"Started a new contraction session"</string>
     <string name="pregnancy_alert_rule_saved">"Alert rule saved"</string>

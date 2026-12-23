@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Timer
@@ -31,18 +33,25 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -65,9 +76,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.R
 import com.solene.app.data.datastore.ContractionAlertRule
+import com.solene.app.data.datastore.ContractionSession
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.text.resText
 import com.solene.app.ui.components.FitText
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -81,6 +94,36 @@ fun ContractionTimerScreen(
     DisposableEffect(uiState.isContractionActive) {
         view.keepScreenOn = uiState.isContractionActive
         onDispose { view.keepScreenOn = false }
+    }
+
+    val listState = rememberLazyListState()
+    val haptic = LocalHapticFeedback.current
+    val alertText = uiState.alertRule?.let { stringResource(R.string.pregnancy_alert_matched) + ". " + alertDetail(it) }
+    var alerted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(uiState.alertRuleMatched) {
+        val turnedOn = uiState.alertRuleMatched && !alerted
+        alerted = uiState.alertRuleMatched
+        if (turnedOn) {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            // A live region speaks when its text changes, not when it first shows up.
+            @Suppress("DEPRECATION")
+            view.announceForAccessibility(alertText)
+            listState.animateScrollToItem(0)
+        }
+    }
+
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undo = stringResource(R.string.calendar_undo)
+    val contractionDeleted = stringResource(R.string.pregnancy_contraction_deleted)
+    val sessionDeleted = stringResource(R.string.pregnancy_session_deleted)
+    fun delete(part: ContractionSession, message: String) {
+        viewModel.delete(part)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(message, actionLabel = undo, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(part)
+        }
     }
 
     var showRuleDialog by rememberSaveable { mutableStateOf(false) }
@@ -99,132 +142,151 @@ fun ContractionTimerScreen(
     val timeFormatter = remember(uiState.zoneId) {
         DateTimeFormatter.ofPattern("h:mm:ss a").withZone(uiState.zoneId)
     }
+    val datedTimeFormatter = remember(uiState.zoneId) {
+        DateTimeFormatter.ofPattern("MMM d, h:mm:ss a").withZone(uiState.zoneId)
+    }
     val sessionDateFormatter = remember(uiState.zoneId) {
         DateTimeFormatter.ofPattern("MMM d, h:mm a").withZone(uiState.zoneId)
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        if (uiState.alertRuleMatched && uiState.alertRule != null) {
-            item(key = "alert_banner") {
-                AlertMatchedCard(rule = uiState.alertRule!!)
-            }
-        }
-
-        item(key = "hero_timer") {
-            HeroTimerCard(
-                isActive = uiState.isContractionActive,
-                elapsedMs = uiState.activeElapsedMs,
-                announcement = uiState.announcement,
-                onToggle = viewModel::toggleContraction,
-            )
-        }
-
-        item(key = "one_hour_summary") {
-            OneHourSummaryCard(summary = uiState.oneHourSummary)
-        }
-
-        item(key = "alert_rule") {
-            AlertRuleCard(
-                rule = uiState.alertRule,
-                onEditClick = { showRuleDialog = true },
-                onClearClick = viewModel::clearAlertRule,
-            )
-        }
-
-        item(key = "current_session_header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(R.string.pregnancy_current_session),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f).semantics { heading() },
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "hero_timer") {
+                HeroTimerCard(
+                    isActive = uiState.isContractionActive,
+                    elapsedMs = uiState.activeElapsedMs,
+                    announcement = uiState.announcement,
+                    onToggle = viewModel::toggleContraction,
                 )
-                if (uiState.canStartNewSession) {
-                    TextButton(
-                        onClick = viewModel::startNewSession,
-                        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                    ) {
-                        Text(stringResource(R.string.pregnancy_new_session))
+            }
+
+            // Below the timer, so the list doesn't keep it out of sight above the top edge.
+            if (uiState.alertRuleMatched && uiState.alertRule != null) {
+                item(key = "alert_banner") {
+                    AlertMatchedCard(rule = uiState.alertRule!!)
+                }
+            }
+
+            item(key = "one_hour_summary") {
+                OneHourSummaryCard(summary = uiState.oneHourSummary)
+            }
+
+            item(key = "alert_rule") {
+                AlertRuleCard(
+                    rule = uiState.alertRule,
+                    onEditClick = { showRuleDialog = true },
+                    onClearClick = viewModel::clearAlertRule,
+                )
+            }
+
+            item(key = "current_session_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.pregnancy_current_session),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    if (uiState.canStartNewSession) {
+                        TextButton(
+                            onClick = viewModel::startNewSession,
+                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                        ) {
+                            Text(stringResource(R.string.pregnancy_new_session))
+                        }
                     }
                 }
             }
-        }
 
-        if (uiState.currentSessionEntries.isEmpty()) {
-            item(key = "no_entries") {
+            if (uiState.currentSessionEntries.isEmpty()) {
+                item(key = "no_entries") {
+                    Text(
+                        text = stringResource(R.string.pregnancy_no_contractions),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                val total = uiState.currentSessionEntries.size
+                itemsIndexed(
+                    items = uiState.currentSessionEntries,
+                    key = { index, item -> "${total - index}:${item.entry.startEpochMs}" },
+                ) { index, summary ->
+                    val day = Instant.ofEpochMilli(summary.entry.startEpochMs).atZone(uiState.zoneId).toLocalDate()
+                    ContractionRowCard(
+                        number = total - index,
+                        summary = summary,
+                        timeFormatter = if (day == uiState.today) timeFormatter else datedTimeFormatter,
+                        onDelete = {
+                            uiState.currentSession?.let { delete(it.copy(entries = listOf(summary.entry)), contractionDeleted) }
+                        },
+                    )
+                }
+            }
+
+            if (uiState.pastSessions.isNotEmpty()) {
+                item(key = "past_sessions_header") {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.pregnancy_past_sessions),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                }
+                items(
+                    items = uiState.pastSessions,
+                    key = { it.id },
+                ) { session ->
+                    PastContractionSessionCard(
+                        startedAtEpochMs = session.startedAtEpochMs,
+                        count = session.entries.size,
+                        dateFormatter = sessionDateFormatter,
+                        onDelete = { delete(session, sessionDeleted) },
+                    )
+                }
+            }
+
+            item(key = "disclaimer") {
                 Text(
-                    text = stringResource(R.string.pregnancy_no_contractions),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(R.string.pregnancy_contraction_disclaimer),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            val total = uiState.currentSessionEntries.size
-            itemsIndexed(
-                items = uiState.currentSessionEntries,
-                key = { index, item -> "${total - index}:${item.entry.startEpochMs}" },
-            ) { index, summary ->
-                ContractionRowCard(
-                    number = total - index,
-                    summary = summary,
-                    timeFormatter = timeFormatter,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
                 )
             }
         }
-
-        if (uiState.pastSessions.isNotEmpty()) {
-            item(key = "past_sessions_header") {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(R.string.pregnancy_past_sessions),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.semantics { heading() },
-                )
-            }
-            items(
-                items = uiState.pastSessions,
-                key = { it.id },
-            ) { session ->
-                PastContractionSessionCard(
-                    startedAtEpochMs = session.startedAtEpochMs,
-                    count = session.entries.size,
-                    dateFormatter = sessionDateFormatter,
-                )
-            }
-        }
-
-        item(key = "disclaimer") {
-            Text(
-                text = stringResource(R.string.pregnancy_contraction_disclaimer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-            )
-        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
+
+@Composable
+private fun alertDetail(rule: ContractionAlertRule) = stringResource(
+    R.string.pregnancy_alert_matched_detail,
+    rule.maxIntervalMinutes,
+    rule.minDurationSeconds,
+    rule.sustainedMinutes,
+)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AlertMatchedCard(rule: ContractionAlertRule) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Assertive },
+        modifier = Modifier.fillMaxWidth(),
         shape = PregnancyCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -249,12 +311,7 @@ private fun AlertMatchedCard(rule: ContractionAlertRule) {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = stringResource(
-                        R.string.pregnancy_alert_matched_detail,
-                        rule.maxIntervalMinutes,
-                        rule.minDurationSeconds,
-                        rule.sustainedMinutes,
-                    ),
+                    text = alertDetail(rule),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -528,6 +585,7 @@ private fun ContractionRowCard(
     number: Int,
     summary: ContractionStats.ContractionSummary,
     timeFormatter: DateTimeFormatter,
+    onDelete: () -> Unit,
 ) {
     val startLabel = timeFormatter.format(Instant.ofEpochMilli(summary.entry.startEpochMs))
     val durationLabel = summary.durationMs?.let { resText(ContractionStats.formatDurationWords(it)) }
@@ -595,7 +653,15 @@ private fun ContractionRowCard(
                     MaterialTheme.colorScheme.onSurface
                 },
             )
+            if (!isActive) DeleteButton(stringResource(R.string.pregnancy_delete_contraction), onDelete)
         }
+    }
+}
+
+@Composable
+private fun DeleteButton(description: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.Outlined.Delete, contentDescription = description, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -605,6 +671,7 @@ private fun PastContractionSessionCard(
     startedAtEpochMs: Long,
     count: Int,
     dateFormatter: DateTimeFormatter,
+    onDelete: () -> Unit,
 ) {
     val countLabel = pluralStringResource(R.plurals.pregnancy_contraction_count, count, count)
     Card(
@@ -639,6 +706,7 @@ private fun PastContractionSessionCard(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
             )
+            DeleteButton(stringResource(R.string.pregnancy_delete_session), onDelete)
         }
     }
 }

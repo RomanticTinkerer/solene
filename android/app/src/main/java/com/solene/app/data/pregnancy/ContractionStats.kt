@@ -12,6 +12,12 @@ object ContractionStats {
 
     const val ONE_HOUR_MS = 3_600_000L
 
+    /** Anything shorter is a mis-tap. */
+    const val MIN_CONTRACTION_MS = 5_000L
+
+    /** This long after the last contraction, the next one starts a new session. */
+    private const val SESSION_GAP_MS = 2 * ONE_HOUR_MS
+
     data class ContractionSummary(
         val entry: ContractionEntry,
         val durationMs: Long?,
@@ -144,7 +150,8 @@ object ContractionStats {
         if (activeEntry(sessions) != null) return sessions
         val entry = ContractionEntry(startEpochMs = nowEpochMs, endEpochMs = null)
         val current = currentSession(sessions)
-        if (current == null) {
+        val lastEnd = current?.entries?.mapNotNull { it.endEpochMs }?.maxOrNull()
+        if (current == null || (lastEnd != null && nowEpochMs - lastEnd > SESSION_GAP_MS)) {
             return sessions + ContractionSession(
                 id = newSessionId,
                 startedAtEpochMs = nowEpochMs,
@@ -153,13 +160,18 @@ object ContractionStats {
         }
         return sessions.map { session ->
             if (session.id == current.id) {
-                session.copy(entries = session.entries + entry)
+                // An empty session starts now, however long ago it was opened.
+                session.copy(
+                    startedAtEpochMs = if (session.entries.isEmpty()) nowEpochMs else session.startedAtEpochMs,
+                    entries = session.entries + entry,
+                )
             } else {
                 session
             }
         }
     }
 
+    /** Ends the running contraction, or drops it when it was shorter than [MIN_CONTRACTION_MS]. */
     fun stopActiveContraction(
         sessions: List<ContractionSession>,
         nowEpochMs: Long,
@@ -171,17 +183,34 @@ object ContractionStats {
             if (session.id != current.id) {
                 session
             } else {
-                val updatedEntries = session.entries.mapIndexed { idx, entry ->
-                    if (idx == activeIndex) {
-                        entry.copy(endEpochMs = maxOf(entry.startEpochMs, nowEpochMs))
-                    } else {
-                        entry
+                val updatedEntries = session.entries.mapIndexedNotNull { idx, entry ->
+                    when {
+                        idx != activeIndex -> entry
+                        nowEpochMs - entry.startEpochMs < MIN_CONTRACTION_MS -> null
+                        else -> entry.copy(endEpochMs = nowEpochMs)
                     }
                 }
                 session.copy(entries = updatedEntries)
             }
         }
     }
+
+    /** Takes the contractions in [part] out of the session they belong to. */
+    fun delete(sessions: List<ContractionSession>, part: ContractionSession): List<ContractionSession> =
+        sessions.map { if (it.id == part.id) it.copy(entries = it.entries - part.entries.toSet()) else it }
+
+    /** Puts back what [delete] took out, next to anything timed since. */
+    fun restore(sessions: List<ContractionSession>, part: ContractionSession): List<ContractionSession> =
+        sessions.map {
+            if (it.id != part.id) {
+                it
+            } else {
+                it.copy(
+                    startedAtEpochMs = minOf(it.startedAtEpochMs, part.startedAtEpochMs),
+                    entries = (it.entries + part.entries).distinct().sortedBy { entry -> entry.startEpochMs },
+                )
+            }
+        }
 
     fun startNewSession(
         sessions: List<ContractionSession>,
