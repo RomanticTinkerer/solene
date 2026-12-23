@@ -284,7 +284,7 @@ class JsonBackupRestoreTest {
         val day = CycleDay(date = LocalDate.of(2025, 1, 2), bleeding = BleedingIntensity.LIGHT)
         val pregnancies = listOf(
             PregnancyRecord("p1", "2025-01-10", "2025-10-17", endedDate = "2025-10-12", hideAfterEnd = true, outcome = "birth", periodBackDate = "2025-12-01"),
-            PregnancyRecord("p2", "2026-06-01", "2027-03-08"),
+            PregnancyRecord("p2", "2026-06-01", "2027-03-08", lastPeriodCounted = true),
         )
         val contractions = listOf(
             ContractionSession("c1", 1_000L, listOf(ContractionEntry(1_000L, 61_000L), ContractionEntry(300_000L))),

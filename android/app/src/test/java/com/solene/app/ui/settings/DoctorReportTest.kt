@@ -271,6 +271,18 @@ class DoctorReportTest {
     }
 
     @Test
+    fun aLastPeriodCountedFromTheDueDateIsNotPrinted() {
+        val active = PregnancyRecord("now", "2026-03-10", "2026-12-15", lastPeriodCounted = true)
+        val born = PregnancyRecord("born", "2026-01-05", "2026-10-12", "2026-09-20", outcome = Postpartum.BIRTH, lastPeriodCounted = true)
+        val ended = PregnancyRecord("ended", "2026-02-01", "2026-11-08", "2026-09-02", lastPeriodCounted = true)
+        val text = texts(buildDoctorReport(emptyList(), emptyList(), from, today, null, pregnancies = listOf(active, born, ended)))
+        assertTrue(resPhrase(R.string.settings_report_due, "Dec 15, 2026") in text)
+        assertTrue(resPhrase(R.string.settings_report_ended_only_outcome, "Sep 20, 2026", resPhrase(R.string.settings_outcome_birth)) in text)
+        assertTrue(resPhrase(R.string.settings_report_ended_only, "Sep 2, 2026") in text)
+        assertFalse(text.any { it.mentions(R.string.settings_report_last_period) })
+    }
+
+    @Test
     fun endedPregnancyInRangeIncludesOutcomeAndEmptyDaysStillReport() {
         val born = PregnancyRecord(
             "born",

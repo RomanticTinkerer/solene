@@ -14,6 +14,7 @@ import com.solene.app.data.pregnancy.Appointments
 import com.solene.app.data.pregnancy.BodyFrame
 import com.solene.app.data.pregnancy.ContractionStats
 import com.solene.app.data.pregnancy.KickSessions
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.BleedingIntensity
@@ -187,6 +188,8 @@ data class PregnancyRecord(
     val outcome: String? = null,
     /** First day of the first period after this pregnancy, when she told Solene it was back. ISO LocalDate. */
     val periodBackDate: String? = null,
+    /** True when [lastPeriodDate] was counted back from a due date instead of picked. Older records don't know. */
+    val lastPeriodCounted: Boolean = false,
 ) {
     val isActive: Boolean get() = endedDate == null
 }
@@ -1099,21 +1102,30 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun startPregnancy(lastPeriodDate: LocalDate, dueDate: LocalDate) {
+    suspend fun startPregnancy(lastPeriodDate: LocalDate, dueDate: LocalDate, lastPeriodCounted: Boolean = false) {
         val record = PregnancyRecord(
             id = UUID.randomUUID().toString(),
             lastPeriodDate = lastPeriodDate.format(dateFormatter),
             dueDate = dueDate.format(dateFormatter),
+            lastPeriodCounted = lastPeriodCounted,
         )
         editPregnancyRecords { records ->
             if (records.any { it.endedDate == null }) records else records + record
         }
     }
 
+    /** A last period that was counted back from the old due date moves along. One she picked stays. */
     suspend fun updatePregnancyDueDate(dueDate: LocalDate) {
         val formatted = dueDate.format(dateFormatter)
+        val counted = PregnancyDates.lastPeriodFromDueDate(dueDate).format(dateFormatter)
         editPregnancyRecords { records ->
-            records.map { if (it.endedDate == null) it.copy(dueDate = formatted) else it }
+            records.map {
+                when {
+                    it.endedDate != null -> it
+                    it.lastPeriodCounted -> it.copy(dueDate = formatted, lastPeriodDate = counted)
+                    else -> it.copy(dueDate = formatted)
+                }
+            }
         }
     }
 

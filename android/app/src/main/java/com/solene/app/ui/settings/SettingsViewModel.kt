@@ -1237,6 +1237,7 @@ internal fun buildJsonExport(
                         put("hide_after_end", record.hideAfterEnd)
                         record.outcome?.let { put("outcome", it) }
                         record.periodBackDate?.let { put("period_back_date", it) }
+                        put("last_period_counted", record.lastPeriodCounted)
                     }
                 }
             }

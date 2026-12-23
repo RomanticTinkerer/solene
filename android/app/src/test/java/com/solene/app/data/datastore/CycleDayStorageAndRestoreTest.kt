@@ -190,6 +190,20 @@ class CycleDayStorageAndRestoreTest {
     }
 
     @Test
+    fun aCountedLastPeriodMovesWithTheDueDateAndAPickedOneStays() = withPrefs("counted_period") { prefs, _ ->
+        val lastPeriod = LocalDate.of(2026, 6, 1)
+        val due = lastPeriod.plusDays(280)
+        for (counted in listOf(true, false)) {
+            prefs.startPregnancy(lastPeriod, due, lastPeriodCounted = counted)
+            prefs.updatePregnancyDueDate(due.plusDays(6))
+            val record = prefs.userProfile.first().activePregnancy!!
+            assertEquals(due.plusDays(6).toString(), record.dueDate)
+            assertEquals(lastPeriod.plusDays(if (counted) 6 else 0).toString(), record.lastPeriodDate)
+            prefs.endPregnancy(due, hideAfterEnd = false)
+        }
+    }
+
+    @Test
     fun restorePregnancyDataMergesByIdSortsAndKeepsExisting() = withPrefs("restore_pregnancy") { prefs, _ ->
         val existingP1 = PregnancyRecord("p1", "2024-05-01", "2025-02-05")
         val existingP2 = PregnancyRecord("p2", "2026-01-10", "2026-10-17")

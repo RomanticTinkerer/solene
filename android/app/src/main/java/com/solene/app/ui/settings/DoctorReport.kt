@@ -230,16 +230,21 @@ private fun pregnancyLines(pregnancies: List<PregnancyRecord>, from: LocalDate, 
             lines += ReportLine.Text(age)
             lines += ReportLine.Text(resPhrase(R.string.settings_report_due, due.format(reportDate)))
         }
-        lmp?.let { lines += ReportLine.Text(resPhrase(R.string.settings_report_last_period, it.format(reportDate))) }
+        lmp?.takeUnless { record.lastPeriodCounted }?.let { lines += ReportLine.Text(resPhrase(R.string.settings_report_last_period, it.format(reportDate))) }
         if (lines.size == before) lines += ReportLine.Text(resPhrase(R.string.settings_report_dates_unreadable))
     }
     ended.sortedByDescending { it.endedDate.orEmpty() }.forEach { record ->
         val lmp = PregnancyDates.parseDate(record.lastPeriodDate)?.format(reportDate) ?: record.lastPeriodDate
         val end = PregnancyDates.parseDate(record.endedDate)?.format(reportDate) ?: record.endedDate.orEmpty()
         val outcome = outcomePhrase(record.outcome)
+        // A counted last period is a guess from the due date, so a doctor doesn't get to see it as a fact.
         lines += ReportLine.Text(
-            if (outcome == null) resPhrase(R.string.settings_report_ended, lmp, end)
-            else resPhrase(R.string.settings_report_ended_outcome, lmp, end, outcome),
+            when {
+                record.lastPeriodCounted && outcome == null -> resPhrase(R.string.settings_report_ended_only, end)
+                record.lastPeriodCounted -> resPhrase(R.string.settings_report_ended_only_outcome, end, outcome!!)
+                outcome == null -> resPhrase(R.string.settings_report_ended, lmp, end)
+                else -> resPhrase(R.string.settings_report_ended_outcome, lmp, end, outcome)
+            },
         )
     }
     return lines

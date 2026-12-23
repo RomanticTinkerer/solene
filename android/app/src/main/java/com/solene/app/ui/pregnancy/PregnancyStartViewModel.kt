@@ -114,10 +114,12 @@ class PregnancyStartViewModel @Inject constructor(
 
     fun setLastPeriod(date: LocalDate) {
         savedState[KEY_LAST_PERIOD] = date.toString()
+        savedState[KEY_COUNTED] = false
     }
 
     fun setDueDate(date: LocalDate) {
         savedState[KEY_LAST_PERIOD] = PregnancyDates.lastPeriodFromDueDate(date).toString()
+        savedState[KEY_COUNTED] = true
     }
 
     fun setUseDueDate(on: Boolean) {
@@ -136,7 +138,7 @@ class PregnancyStartViewModel @Inject constructor(
         starting = true
         viewModelScope.launch {
             if (PregnancyStartStep.PARTNER in state.steps) partnerStore.setShared(ShareField.PREGNANCY, state.shareWeek)
-            userPrefs.startPregnancy(state.lastPeriod, state.dueDate)
+            userPrefs.startPregnancy(state.lastPeriod, state.dueDate, lastPeriodCounted = savedState[KEY_COUNTED] ?: false)
             // Only now, because leaving the screen clears this scope and would cancel the writes.
             savedState[KEY_STARTED] = true
         }
@@ -152,6 +154,7 @@ class PregnancyStartViewModel @Inject constructor(
 
     private companion object {
         const val KEY_LAST_PERIOD = "last_period"
+        const val KEY_COUNTED = "last_period_counted"
         const val KEY_PAGE = "page"
         const val KEY_DUE_MODE = "due_mode"
         const val KEY_SHARE = "share_week"

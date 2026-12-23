@@ -434,6 +434,8 @@
     <string name="settings_report_before_week">Before week 0</string>
     <string name="settings_report_due">Estimated due date: %1$s</string>
     <string name="settings_report_dates_unreadable">Pregnancy dates could not be read</string>
+    <string name="settings_report_ended_only">Ended %1$s</string>
+    <string name="settings_report_ended_only_outcome">Ended %1$s, %2$s</string>
     <string name="settings_report_ended">Last period start: %1$s, ended %2$s</string>
     <string name="settings_report_ended_outcome">Last period start: %1$s, ended %2$s, %3$s</string>
     <string name="settings_report_appointments">Appointments</string>
