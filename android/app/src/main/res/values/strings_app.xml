@@ -392,6 +392,7 @@
     <string name="stats_shortest">Shortest cycle</string>
     <string name="stats_longest">Longest cycle</string>
     <string name="stats_days_value">%1$d days</string>
+    <string name="stats_average_days_value">%1$s days</string>
     <string name="stats_std_dev">Standard deviation</string>
     <string name="stats_std_dev_value">±%1$s days</string>
     <string name="stats_average_period">Average period</string>
@@ -413,9 +414,9 @@
     <string name="stats_bar_length">%1$d days</string>
     <string name="stats_avg_cycle">Avg cycle</string>
     <string name="stats_days">days</string>
-    <string name="stats_avg_cycle_cd">Average cycle length %1$d days</string>
+    <string name="stats_avg_cycle_cd">Average cycle length %1$s days</string>
     <string name="stats_avg_period">Avg period</string>
-    <string name="stats_avg_period_cd">Average period length %1$d days</string>
+    <string name="stats_avg_period_cd">Average period length %1$s days</string>
     <string name="stats_avg_period_missing">Average period length not available</string>
     <plurals name="stats_cycle_unit">
         <item quantity="one">cycle</item>

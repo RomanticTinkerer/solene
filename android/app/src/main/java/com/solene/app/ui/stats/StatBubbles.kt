@@ -137,7 +137,7 @@ internal fun StatBubblesRow(
                 shape = MaterialShapes.Cookie9Sided.toShape(),
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                description = stringResource(R.string.stats_avg_cycle_cd, stats.averageCycleLength),
+                description = stringResource(R.string.stats_avg_cycle_cd, "${stats.averageCycleLength}"),
                 modifier = Modifier.weight(1f),
             )
             val periodText = stats.averagePeriodLength?.let { "$it" } ?: stringResource(R.string.stats_dash)
@@ -150,7 +150,7 @@ internal fun StatBubblesRow(
                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 description = if (stats.averagePeriodLength != null) {
-                    stringResource(R.string.stats_avg_period_cd, stats.averagePeriodLength)
+                    stringResource(R.string.stats_avg_period_cd, periodText)
                 } else {
                     stringResource(R.string.stats_avg_period_missing)
                 },

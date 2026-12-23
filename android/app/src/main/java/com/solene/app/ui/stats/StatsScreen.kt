@@ -225,7 +225,7 @@ private fun DetailsCard(stats: CycleStats) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 StatRow(
                     label = stringResource(R.string.stats_average_period),
-                    value = stringResource(R.string.stats_days_value, it),
+                    value = stringResource(R.string.stats_average_days_value, "$it"),
                 )
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
