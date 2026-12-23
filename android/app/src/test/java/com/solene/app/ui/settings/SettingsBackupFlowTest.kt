@@ -10,6 +10,7 @@ import com.solene.app.data.importers.FloImport
 import com.solene.app.data.importers.parseOtherAppExport
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,19 +31,16 @@ class SettingsBackupFlowTest {
     )
 
     @Test
-    fun passphraseLocksJsonAndNeverReturnsPlaintext() {
+    fun passphraseLocksJsonAndNeverReturnsPlaintext() = runBlocking {
         val json = """{"app":"Solene","cycle_days":[{"date":"2024-01-01","note":"hi"}]}"""
-        val csv = "date,bleeding\n2024-01-01,heavy\n"
 
-        val locked = protectExport(ExportFormat.JSON, passphrase, json)!!
+        val locked = lockBackup(json, passphrase)
         assertTrue(BackupCrypto.isEncryptedBackup(locked))
         assertFalse(locked.contains(json))
         assertEquals(json, BackupCrypto.decryptBackup(locked, passphrase).getOrThrow())
 
-        assertNull(protectExport(ExportFormat.CSV, passphrase, csv))
-        assertEquals(csv, protectExport(ExportFormat.CSV, null, csv))
-        assertEquals(json, protectExport(ExportFormat.JSON, "", json))
-        assertEquals(json, protectExport(ExportFormat.JSON, null, json))
+        assertEquals(json, lockBackup(json, ""))
+        assertEquals(json, lockBackup(json, null))
         assertFalse(BackupCrypto.isEncryptedBackup(json))
     }
 

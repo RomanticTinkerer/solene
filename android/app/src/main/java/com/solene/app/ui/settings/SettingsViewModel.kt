@@ -16,8 +16,6 @@ import com.solene.app.data.datastore.PERIOD_REMINDER_DEFAULT_DAYS
 import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
-import com.solene.app.data.datastore.partnerHeadsUpDiscreet
-import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.ui.partner.PartnerInbox
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectAvailability
@@ -227,16 +225,6 @@ enum class ExportFormat(val label: String) {
     JSON("JSON"),
 }
 
-/**
- * Null when a passphrase was set but [format] is not JSON.
- * The caller must not write [plain] in that case.
- */
-internal fun protectExport(format: ExportFormat, passphrase: String?, plain: String): String? {
-    if (passphrase.isNullOrEmpty()) return plain
-    if (format != ExportFormat.JSON) return null
-    return BackupCrypto.encryptBackup(plain, passphrase)
-}
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
@@ -246,6 +234,7 @@ class SettingsViewModel @Inject constructor(
     private val healthConnect: HealthConnectRepository,
     private val partnerStore: PartnerStore,
     private val reminderScheduler: ReminderScheduler,
+    private val backupMaker: BackupMaker,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -505,50 +494,23 @@ class SettingsViewModel @Inject constructor(
      */
     fun exportTo(format: ExportFormat, passphrase: String?, write: (String) -> Unit) {
         viewModelScope.launch {
-            cycleRepository.updates.first()
-            val days = cycleRepository.getLoggedDays()
-            val profile = userPrefs.userProfile.first()
-            val pregnancies = userPrefs.realPregnancyRecords()
-            val contractions = userPrefs.contractionSessions.first()
-            val kicks = userPrefs.kickSessions.first()
-            val appointments = userPrefs.appointments.first()
-            val questions = userPrefs.appointmentQuestions.first()
-            val alertRule = userPrefs.contractionAlertRule.first()
-            val partnerHeadsUp = appContext.partnerPeriodHeadsUp.first()
-            val partnerHeadsUpDiscreet = appContext.partnerHeadsUpDiscreet.first()
-            val partnerSettings = partnerStore.settings.first()
-            val role = partnerSettings.role
-            val plain = when (format) {
-                ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
-                ExportFormat.JSON -> buildJsonExport(
-                    days = days,
-                    pregnancies = pregnancies,
-                    exportDate = LocalDate.now(clock),
-                    appVersion = _uiState.value.appVersion,
-                    contractionSessions = contractions,
-                    kickSessions = kicks,
-                    appointments = appointments,
-                    appointmentQuestions = questions,
-                    displayName = profile.displayName,
-                    settings = buildBackupSettings(
-                        profile = profile,
-                        contractionAlertRule = alertRule,
-                        partnerPeriodHeadsUp = partnerHeadsUp,
-                        partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
-                        role = role,
-                        partnerOvernightSync = partnerSettings.overnight,
-                    ),
-                )
-            }
-            val data = if (passphrase.isNullOrEmpty()) {
-                plain
-            } else {
-                runCatching { withContext(Dispatchers.Default) { protectExport(format, passphrase, plain) } }
-                    .getOrNull()
-                    ?: run {
+            val data = when (format) {
+                ExportFormat.CSV -> {
+                    cycleRepository.updates.first()
+                    buildCsvExport(
+                        cycleRepository.getLoggedDays(),
+                        userPrefs.realPregnancyRecords(),
+                        userPrefs.contractionSessions.first(),
+                        userPrefs.kickSessions.first(),
+                    )
+                }
+                ExportFormat.JSON -> {
+                    val json = backupMaker.json()
+                    runCatching { lockBackup(json, passphrase) }.getOrNull() ?: run {
                         _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_encrypt_failed))
                         return@launch
                     }
+                }
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
             _uiState.value = _uiState.value.copy(

@@ -1,0 +1,54 @@
+package com.solene.app.ui.settings
+
+import android.content.Context
+import com.solene.app.data.backup.BackupCrypto
+import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.partnerHeadsUpDiscreet
+import com.solene.app.data.datastore.partnerPeriodHeadsUp
+import com.solene.app.data.partner.PartnerStore
+import com.solene.app.domain.repository.CycleRepository
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
+
+/** Builds the JSON backup from everything Solene has saved. */
+class BackupMaker @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val userPrefs: UserPreferencesRepository,
+    private val cycleRepository: CycleRepository,
+    private val partnerStore: PartnerStore,
+    private val clock: Clock,
+) {
+    suspend fun json(): String {
+        cycleRepository.updates.first()
+        val profile = userPrefs.userProfile.first()
+        val partner = partnerStore.settings.first()
+        return buildJsonExport(
+            days = cycleRepository.getLoggedDays(),
+            pregnancies = userPrefs.realPregnancyRecords(),
+            exportDate = LocalDate.now(clock),
+            appVersion = context.appVersion(),
+            contractionSessions = userPrefs.contractionSessions.first(),
+            kickSessions = userPrefs.kickSessions.first(),
+            appointments = userPrefs.appointments.first(),
+            appointmentQuestions = userPrefs.appointmentQuestions.first(),
+            displayName = profile.displayName,
+            settings = buildBackupSettings(
+                profile = profile,
+                contractionAlertRule = userPrefs.contractionAlertRule.first(),
+                partnerPeriodHeadsUp = context.partnerPeriodHeadsUp.first(),
+                partnerHeadsUpDiscreet = context.partnerHeadsUpDiscreet.first(),
+                role = partner.role,
+                partnerOvernightSync = partner.overnight,
+            ),
+        )
+    }
+}
+
+/** [json] locked with [passphrase], or as it is without one. Throws when it can't be locked. */
+internal suspend fun lockBackup(json: String, passphrase: String?): String =
+    if (passphrase.isNullOrEmpty()) json else withContext(Dispatchers.Default) { BackupCrypto.encryptBackup(json, passphrase) }
