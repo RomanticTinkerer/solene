@@ -190,7 +190,7 @@ fun HomeScreen(
                     progress = uiState.cycleProgress,
                     cycleDayNumber = uiState.cycleDayNumber,
                     totalDays = uiState.cycleLength.takeIf { it > 0 },
-                    phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertilityTitle(it, "·") },
+                    phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertilityTitle(it, uiState.fertileToday, "·") },
                     nextPeriodText = uiState.daysUntilNextPeriod?.let { nextPeriodText(it) },
                 )
                 longGap?.let {
@@ -236,7 +236,7 @@ fun HomeScreen(
                     icon = fertilityIcon,
                     iconShape = MaterialShapes.Clover4Leaf.toShape(),
                     overline = stringResource(R.string.home_fertility),
-                    title = fertilityTitle(fertility, "•"),
+                    title = fertilityTitle(fertility, uiState.fertileToday, "•"),
                 ) {
                     Text(
                         text = resText(fertility.statusText),
@@ -423,10 +423,10 @@ private fun EveningCheckInCard(
 
 /** Phase 0 means the rules had nothing to go on, so there is no phase to name. */
 @Composable
-private fun fertilityTitle(status: FertilityStatus, dot: String): String {
-    if (status.phase == 0) return stringResource(R.string.home_fertility_unknown)
+private fun fertilityTitle(status: FertilityStatus, fertileToday: Boolean, dot: String): String {
+    if (status.phase == 0) return stringResource(if (fertileToday) R.string.home_fertile else R.string.home_fertility_unknown)
     val label = when (status.status) {
-        FertilityLevel.FERTILE -> stringResource(R.string.home_fertile)
+        FertilityLevel.FERTILE -> stringResource(if (fertileToday) R.string.home_fertile else R.string.home_possibly_fertile)
         FertilityLevel.INFERTILE -> stringResource(R.string.home_infertile)
         FertilityLevel.UNKNOWN -> stringResource(R.string.home_unknown)
     }

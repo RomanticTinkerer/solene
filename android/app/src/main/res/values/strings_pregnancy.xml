@@ -27,6 +27,7 @@
     <string name="home_log_day">"Log day"</string>
     <string name="home_fertility_unknown">"Fertility unknown"</string>
     <string name="home_fertile">"Fertile"</string>
+    <string name="home_possibly_fertile">"Possibly fertile"</string>
     <string name="home_infertile">"Infertile"</string>
     <string name="home_unknown">"Unknown"</string>
     <string name="home_phase_title">"Phase %1$d %2$s %3$s"</string>

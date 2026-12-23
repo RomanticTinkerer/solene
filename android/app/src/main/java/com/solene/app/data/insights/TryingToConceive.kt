@@ -1,7 +1,9 @@
 package com.solene.app.data.insights
 
 import com.solene.app.R
+import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.domain.model.MucusQuality
 import com.solene.app.text.ResText
 import com.solene.app.text.text
 import com.solene.app.domain.model.TestResult
@@ -20,36 +22,59 @@ private const val MOST_FERTILE_DAYS_BEFORE_OVULATION = 2L
 /** A pregnancy test before the period is due often misses a pregnancy; ovulation + 14 is the usual stand-in. */
 private const val TEST_DAYS_AFTER_OVULATION = 14L
 
+/** Why today counts as a fertile day. */
+enum class FertileSign { OVULATION_TEST, MUCUS, WINDOW }
+
 /**
- * Text lines for the Home "Trying to conceive" card.
+ * Whether today really is a fertile day, and why. Null when it isn't, or when nobody knows.
  *
- * [signsSay] is today's level from the fertility rules: INFERTILE overrides the
- * predicted window (ovulation already confirmed), FERTILE marks today as fertile.
+ * The rules call a day fertile whenever they can't rule it out ([signsSay] is FERTILE), so that alone
+ * isn't enough. INFERTILE does settle it. Otherwise today has to be in the window before the
+ * predicted [ovulation], or [log] has a positive ovulation test or creamy or egg white mucus.
  */
+fun fertileToday(today: LocalDate, ovulation: LocalDate?, signsSay: FertilityLevel, log: CycleDay?): FertileSign? = when {
+    signsSay == FertilityLevel.INFERTILE -> null
+    log?.ovulationTest == TestResult.POSITIVE -> FertileSign.OVULATION_TEST
+    log?.mucus == MucusQuality.CREAMY || log?.mucus == MucusQuality.EGG_WHITE -> FertileSign.MUCUS
+    ovulation != null && today in ovulation.minusDays(FERTILE_DAYS_BEFORE_OVULATION)..ovulation -> FertileSign.WINDOW
+    else -> null
+}
+
+/** [fertileToday] with what [repository] knows. */
+fun fertileToday(repository: CycleRepository, today: LocalDate): FertileSign? = fertileToday(
+    today = today,
+    ovulation = predictedOvulation(repository, today),
+    signsSay = repository.getFertilityStatus().status,
+    log = repository.getTodayCycleDay(),
+)
+
+/** Text lines for the Home "Trying to conceive" card. [fertile] is today's [fertileToday]. */
 fun tryingToConceiveLines(
-    today: LocalDate,
-    windowStart: LocalDate?,
-    windowEnd: LocalDate?,
     ovulation: LocalDate?,
     nextPeriod: LocalDate?,
     isLate: Boolean,
     onHormonalBirthControl: Boolean,
     positiveTest: Boolean,
-    signsSay: FertilityLevel = FertilityLevel.UNKNOWN,
+    fertile: FertileSign? = null,
     signsOff: Boolean = false,
 ): List<ResText> = buildList {
     when {
         onHormonalBirthControl -> add(text(R.string.insight_ttc_hormonal))
         signsOff -> add(text(R.string.insight_ttc_signs))
-        windowStart == null || windowEnd == null || ovulation == null ->
-            add(text(R.string.insight_ttc_log_period))
         else -> {
-            add(text(R.string.insight_ttc_window, windowStart.short(), windowEnd.short()))
-            val mostFertileStart = ovulation.minusDays(MOST_FERTILE_DAYS_BEFORE_OVULATION)
-            add(text(R.string.insight_ttc_most, mostFertileStart.short(), ovulation.short(), ovulation.short()))
-            val inWindow = !today.isBefore(windowStart) && !today.isAfter(windowEnd)
-            if (signsSay == FertilityLevel.FERTILE || (inWindow && signsSay != FertilityLevel.INFERTILE)) {
-                add(text(R.string.insight_ttc_today))
+            if (ovulation == null) {
+                add(text(R.string.insight_ttc_log_period))
+            } else {
+                val windowStart = ovulation.minusDays(FERTILE_DAYS_BEFORE_OVULATION)
+                add(text(R.string.insight_ttc_window, windowStart.short(), ovulation.short()))
+                val mostFertileStart = ovulation.minusDays(MOST_FERTILE_DAYS_BEFORE_OVULATION)
+                add(text(R.string.insight_ttc_most, mostFertileStart.short(), ovulation.short(), ovulation.short()))
+            }
+            when (fertile) {
+                FertileSign.OVULATION_TEST -> add(text(R.string.insight_ttc_today_test))
+                FertileSign.MUCUS -> add(text(R.string.insight_ttc_today_mucus))
+                FertileSign.WINDOW -> add(text(R.string.insight_ttc_today))
+                null -> Unit
             }
         }
     }
@@ -70,20 +95,16 @@ fun tryingToConceiveLines(
 ): List<ResText> {
     val status = repository.getFertilityStatus()
     val cycleStart = repository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) }
-    val ovulation = predictedOvulation(repository, today)
     val positiveTest = cycleStart != null && repository.getLoggedDays().any {
         !it.date.isBefore(cycleStart) && it.pregnancyTest == TestResult.POSITIVE
     }
     return tryingToConceiveLines(
-        today = today,
-        windowStart = ovulation?.minusDays(FERTILE_DAYS_BEFORE_OVULATION),
-        windowEnd = ovulation,
-        ovulation = ovulation,
+        ovulation = predictedOvulation(repository, today),
         nextPeriod = status.predictedNextPeriod,
         isLate = (status.daysUntilNextPeriod ?: 0) <= -1,
         onHormonalBirthControl = onHormonalBirthControl,
         positiveTest = positiveTest,
-        signsSay = status.status,
+        fertile = fertileToday(repository, today),
         signsOff = signsOff,
     )
 }

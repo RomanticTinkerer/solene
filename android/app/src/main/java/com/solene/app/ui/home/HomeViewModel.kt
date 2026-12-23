@@ -7,6 +7,7 @@ import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.data.insights.PerimenopauseSummary
+import com.solene.app.data.insights.fertileToday
 import com.solene.app.data.insights.perimenopauseSummary
 import com.solene.app.data.insights.personalPmsLeadDays
 import com.solene.app.data.insights.pmsWindowMessage
@@ -54,6 +55,8 @@ data class HomeUiState(
     val cycleLength: Int = 0,
     val cycleProgress: Float = 0f,
     val fertilityStatus: FertilityStatus? = null,
+    /** True when today really is a fertile day, not just one the rules can't rule out. */
+    val fertileToday: Boolean = false,
     val daysUntilNextPeriod: Int? = null,
     val predictionNote: com.solene.app.text.ResText? = null,
     val todayLogged: Boolean = false,
@@ -172,6 +175,7 @@ class HomeViewModel @Inject constructor(
             cycleLength = cycleLength,
             cycleProgress = progress,
             fertilityStatus = fertility,
+            fertileToday = fertileToday(cycleRepository, today) != null,
             daysUntilNextPeriod = fertility.daysUntilNextPeriod,
             predictionNote = fertility.statusText,
             todayLogged = todayDay?.hasData() == true,

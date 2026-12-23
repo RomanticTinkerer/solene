@@ -1,7 +1,10 @@
 package com.solene.app.data.insights
 
 import com.solene.app.R
+import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.domain.model.MucusQuality
+import com.solene.app.domain.model.TestResult
 import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,16 +25,14 @@ class TryingToConceiveTest {
         birthControl: Boolean = false,
         positiveTest: Boolean = false,
         signsSay: FertilityLevel = FertilityLevel.UNKNOWN,
+        log: CycleDay? = null,
     ) = tryingToConceiveLines(
-        today = today,
-        windowStart = ovulation?.minusDays(5),
-        windowEnd = ovulation,
         ovulation = ovulation,
         nextPeriod = nextPeriod,
         isLate = isLate,
         onHormonalBirthControl = birthControl,
         positiveTest = positiveTest,
-        signsSay = signsSay,
+        fertile = fertileToday(today, ovulation, signsSay, log),
     )
 
     @Test
@@ -48,8 +49,24 @@ class TryingToConceiveTest {
     }
 
     @Test
-    fun signsSayFertileOutsidePredictedWindow() {
-        assertEquals(text(R.string.insight_ttc_today), lines(signsSay = FertilityLevel.FERTILE)[2])
+    fun rulesAloneDontMakeADayFertile() {
+        // Day 2 of the period: the rules can't rule it out, but nothing says it is.
+        assertEquals(3, lines(signsSay = FertilityLevel.FERTILE).size)
+    }
+
+    @Test
+    fun loggedSignsMakeADayFertileAndSayWhy() {
+        val day = LocalDate.of(2026, 11, 28)
+        fun today(log: CycleDay, signsSay: FertilityLevel = FertilityLevel.FERTILE) =
+            lines(today = day, signsSay = signsSay, log = log).getOrNull(2)
+        val test = CycleDay(day, ovulationTest = TestResult.POSITIVE)
+        assertEquals(text(R.string.insight_ttc_today_test), today(test))
+        assertEquals(text(R.string.insight_ttc_today_mucus), today(CycleDay(day, mucus = MucusQuality.EGG_WHITE)))
+        assertEquals(text(R.string.insight_ttc_today_mucus), today(CycleDay(day, mucus = MucusQuality.CREAMY)))
+        val testDate = text(R.string.insight_ttc_test, "Dec 20")
+        assertEquals(testDate, today(CycleDay(day, mucus = MucusQuality.MOIST, ovulationTest = TestResult.NEGATIVE)))
+        // Once the rules say infertile, Home does too, so the card can't say the opposite.
+        assertEquals(testDate, today(test, FertilityLevel.INFERTILE))
     }
 
     @Test
@@ -89,9 +106,6 @@ class TryingToConceiveTest {
                 text(R.string.insight_ttc_test, "Dec 20"),
             ),
             tryingToConceiveLines(
-                today = LocalDate.of(2026, 11, 28),
-                windowStart = null,
-                windowEnd = null,
                 ovulation = null,
                 nextPeriod = nextPeriod,
                 isLate = false,

@@ -198,6 +198,8 @@
     <string name="insight_ttc_window">Fertile window: %1$s to %2$s (estimated)</string>
     <string name="insight_ttc_most">Most fertile: %1$s to %2$s (estimated ovulation %3$s)</string>
     <string name="insight_ttc_today">Today is a fertile day.</string>
+    <string name="insight_ttc_today_test">Today is a fertile day, because you logged a positive ovulation test.</string>
+    <string name="insight_ttc_today_mucus">Today is a fertile day, because of the cervical mucus you logged.</string>
     <string name="insight_ttc_positive">You logged a positive test. You can start pregnancy mode in Settings.</string>
     <string name="insight_ttc_late">Your period is late. You could take a pregnancy test.</string>
     <string name="insight_ttc_test">Earliest reliable pregnancy test: %1$s</string>
