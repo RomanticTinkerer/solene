@@ -66,6 +66,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
     @Inject constructor(@ApplicationContext context: Context) : this(context.applicationContext.soleneDataStore)
 
     private val identityLock = Mutex()
+    private val keyWrap = KeystoreWrap("solene_partner_wrap")
 
     val settings: Flow<PartnerSettings> = dataStore.data.map { prefs ->
         PartnerSettings(
@@ -111,7 +112,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
     suspend fun myPublicKey(): ByteArray = identityLock.withLock {
         dataStore.data.first()[MY_PUBLIC]?.let { return@withLock decode(it) }
         val pair = withContext(Dispatchers.Default) { PartnerCrypto.newKeyPair() }
-        val wrapped = withContext(Dispatchers.IO) { KeystoreWrap.wrap(pair.private.encoded) }
+        val wrapped = withContext(Dispatchers.IO) { keyWrap.wrap(pair.private.encoded) }
         dataStore.edit {
             it[MY_PUBLIC] = encode(pair.public.encoded)
             it[MY_PRIVATE_WRAPPED] = encode(wrapped)
@@ -139,7 +140,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
      */
     suspend fun unpair() {
         identityLock.withLock {
-            withContext(Dispatchers.IO) { KeystoreWrap.delete() }
+            withContext(Dispatchers.IO) { keyWrap.delete() }
             dataStore.edit {
                 endPreview(it)
                 it.remove(PEER_KEY)
@@ -156,7 +157,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
     /** Deletes every partner key, snapshot, role and setting, plus the AndroidKeyStore wrap key. */
     suspend fun wipe() {
         identityLock.withLock {
-            withContext(Dispatchers.IO) { KeystoreWrap.delete() }
+            withContext(Dispatchers.IO) { keyWrap.delete() }
             dataStore.edit { prefs ->
                 prefs.remove(ROLE)
                 prefs.remove(MY_NAME)
@@ -194,7 +195,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
         val peer = PartnerCrypto.publicKey(peerX509) ?: return null
         val wrapped = prefs[MY_PRIVATE_WRAPPED] ?: return null
         return withContext(Dispatchers.IO) {
-            PartnerCrypto.sharedKey(PartnerCrypto.privateKey(KeystoreWrap.unwrap(decode(wrapped))), peer)
+            PartnerCrypto.sharedKey(PartnerCrypto.privateKey(keyWrap.unwrap(decode(wrapped))), peer)
         }
     }
 
@@ -291,16 +292,14 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
     }
 }
 
-/** AES-GCM key in AndroidKeyStore that wraps the partner private key. Device only, so no JVM test. */
-private object KeystoreWrap {
-    private const val ALIAS = "solene_partner_wrap"
-
+/** AES-GCM key in AndroidKeyStore that wraps something secret, one key per [alias]. Device only, so no JVM test. */
+internal class KeystoreWrap(private val alias: String) {
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
             init(
-                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)
@@ -323,7 +322,7 @@ private object KeystoreWrap {
     fun delete() {
         runCatching {
             val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            if (store.containsAlias(ALIAS)) store.deleteEntry(ALIAS)
+            if (store.containsAlias(alias)) store.deleteEntry(alias)
         }
     }
 }
