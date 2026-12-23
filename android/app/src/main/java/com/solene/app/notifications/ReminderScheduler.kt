@@ -11,6 +11,8 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.healthconnect.TodayActivity
 import com.solene.app.data.datastore.partnerHeadsUpDiscreet
+import com.solene.app.data.insights.FERTILE_DAYS_BEFORE_OVULATION
+import com.solene.app.data.insights.predictedOvulation
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.data.partner.PartnerRole
@@ -138,6 +140,18 @@ class ReminderScheduler @Inject constructor(
                 null
             },
         )
+        val fertileStart = if (
+            active && profile.fertileReminderEnabled && !periodPaused && currentCycleStart() != profile.fertileReminderSentFor
+        ) {
+            fertileStart()
+        } else {
+            null
+        }
+        setAlarm(
+            ACTION_FERTILE,
+            REQUEST_FERTILE,
+            ReminderSchedule.periodReminder(from, fertileStart, ReminderTime.DEFAULT, daysBefore = 0),
+        )
         val wellbeingTime = ReminderTime.parse(profile.wellbeingCheckTime, ReminderTime.WELLBEING_DEFAULT)
         setAlarm(
             ACTION_WELLBEING,
@@ -180,6 +194,10 @@ class ReminderScheduler @Inject constructor(
             partnerHeadsUpAt(now, partnerNextPeriod(), partnerHeadsUpActive),
         )
     }
+
+    /** The first estimated fertile day of this cycle, or null while Solene shows none. */
+    private fun fertileStart(): LocalDate? =
+        predictedOvulation(cycleRepository, LocalDate.now(clock))?.minusDays(FERTILE_DAYS_BEFORE_OVULATION)
 
     /** The predicted period in the partner's newest update. */
     private suspend fun partnerNextPeriod(): LocalDate? =
@@ -247,6 +265,17 @@ class ReminderScheduler @Inject constructor(
                         discreet = profile.discreetNotifications,
                     )
                     cycleStart?.let { userPrefs.markPeriodReminderSent(it) }
+                }
+            }
+            ACTION_FERTILE -> {
+                val cycleStart = currentCycleStart() ?: return
+                // Once the estimate has moved, the new day gets its own reminder.
+                if (profile.fertileReminderEnabled && profile.activePregnancy == null && cycleStart != profile.fertileReminderSentFor && fertileStart() == day) {
+                    notifications.showFertileReminder(
+                        until = day.plusDays(FERTILE_DAYS_BEFORE_OVULATION),
+                        discreet = profile.discreetNotifications,
+                    )
+                    userPrefs.markFertileReminderSent(cycleStart)
                 }
             }
             ACTION_WELLBEING -> {
@@ -426,6 +455,7 @@ class ReminderScheduler @Inject constructor(
     companion object {
         const val ACTION_DAILY = "com.solene.app.action.DAILY_REMINDER"
         const val ACTION_PERIOD = "com.solene.app.action.PERIOD_REMINDER"
+        const val ACTION_FERTILE = "com.solene.app.action.FERTILE_REMINDER"
         const val ACTION_WELLBEING = "com.solene.app.action.WELLBEING_CHECK"
         const val ACTION_PILL = "com.solene.app.action.PILL_REMINDER"
         const val ACTION_METHOD = "com.solene.app.action.METHOD_REMINDER"
@@ -436,6 +466,7 @@ class ReminderScheduler @Inject constructor(
         private const val REQUEST_PILL = 4
         private const val REQUEST_METHOD = 7
         private const val REQUEST_TEMPERATURE = 8
+        private const val REQUEST_FERTILE = 9
         private const val REQUEST_PARTNER_HEADS_UP = 5
         private const val REQUEST_DAILY = 1
         private const val REQUEST_PERIOD = 2

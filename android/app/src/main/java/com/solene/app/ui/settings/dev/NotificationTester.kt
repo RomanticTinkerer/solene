@@ -166,6 +166,11 @@ fun NotificationTester(
                                     toast("Period reminder sent")
                                 }
                             }
+                            TesterChip("Fertile days") {
+                                notifications.createChannels()
+                                notifications.showFertileReminder(LocalDate.now(clock).plusDays(5), discreet = discreet)
+                                toast("Fertile days reminder sent")
+                            }
                             TesterChip("Wellbeing") {
                                 val copy = evaluateEveningCheck(
                                     enabled = true,

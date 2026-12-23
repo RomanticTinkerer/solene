@@ -84,6 +84,18 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
             if (uiState.periodReminderEnabled) {
                 TimeChangeRow(stringResource(R.string.settings_period_reminder_time), uiState.periodReminderTime, TimePickerTarget.PERIOD, viewModel)
             }
+            if (uiState.showsFertileDays) {
+                SettingsToggleRow(
+                    icon = Icons.Outlined.Spa,
+                    title = stringResource(R.string.settings_fertile_reminder),
+                    subtitle = stringResource(if (pregnant) R.string.settings_paused_during_pregnancy else R.string.settings_fertile_reminder_subtitle),
+                    checked = uiState.fertileReminderEnabled,
+                    onCheckedChange = { on ->
+                        if (on) enableReminder { viewModel.setFertileReminder(true) } else viewModel.setFertileReminder(false)
+                    },
+                    badgeShape = MaterialShapes.Flower,
+                )
+            }
         }
         SettingsSection(title = null, tone = Tone.Tertiary) {
             TemperatureReminderRows(uiState, viewModel, enableReminder)

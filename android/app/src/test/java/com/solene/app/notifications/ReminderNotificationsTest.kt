@@ -60,6 +60,15 @@ class ReminderNotificationsTest {
     }
 
     @Test
+    fun fertileDaysReminderSaysNothingWhenDiscreet() {
+        val spec = ReminderNotificationSpec.FertileDays(until = today.plusDays(5))
+        val discreet = selectNotificationCopy(spec, discreet = true)
+        assertEquals(text(R.string.app_name), discreet.title)
+        assertEquals(text(R.string.notif_you_have_a_reminder), discreet.text)
+        assertEquals(text(R.string.notif_fertile_title), selectNotificationCopy(spec, discreet = false).title)
+    }
+
+    @Test
     fun periodReminderKeepsFullCopyWhenNotDiscreet() {
         val twoDays = selectNotificationCopy(
             ReminderNotificationSpec.Period(nextPeriod = today.plusDays(2), today = today),

@@ -47,6 +47,10 @@ class ReminderNotifications @Inject constructor(
                     .setName(context.getString(R.string.notif_channel_period))
                     .setDescription(context.getString(R.string.notif_channel_period_desc))
                     .build(),
+                NotificationChannelCompat.Builder(CHANNEL_FERTILE, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(context.getString(R.string.notif_channel_fertile))
+                    .setDescription(context.getString(R.string.notif_channel_fertile_desc))
+                    .build(),
                 NotificationChannelCompat.Builder(CHANNEL_WELLBEING, NotificationManagerCompat.IMPORTANCE_DEFAULT)
                     .setName(context.getString(R.string.notif_channel_wellbeing))
                     .setDescription(context.getString(R.string.notif_channel_wellbeing_desc))
@@ -92,6 +96,19 @@ class ReminderNotifications @Inject constructor(
         post(
             id = ID_PERIOD,
             notification = builder(CHANNEL_PERIOD, open)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
+                .build(),
+        )
+    }
+
+    fun showFertileReminder(until: LocalDate, discreet: Boolean = true) {
+        val copy = selectNotificationCopy(ReminderNotificationSpec.FertileDays(until), discreet)
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        post(
+            id = ID_FERTILE,
+            notification = builder(CHANNEL_FERTILE, open)
                 .setContentTitle(context.resolve(copy.title))
                 .setContentText(context.resolve(copy.text))
                 .build(),
@@ -223,6 +240,7 @@ class ReminderNotifications @Inject constructor(
     fun cancelTrackerReminders() {
         manager.cancel(ID_DAILY)
         manager.cancel(ID_PERIOD)
+        manager.cancel(ID_FERTILE)
         manager.cancel(ID_WELLBEING)
         manager.cancel(ID_PILL)
         manager.cancel(ID_METHOD)
@@ -288,6 +306,8 @@ class ReminderNotifications @Inject constructor(
         private const val ID_METHOD = 7
         private const val CHANNEL_TEMPERATURE = "temperature"
         private const val ID_TEMPERATURE = 8
+        private const val CHANNEL_FERTILE = "fertile_days"
+        private const val ID_FERTILE = 9
         private const val REQUEST_METHOD_DONE = 105
         private const val CHANNEL_PARTNER = "partner_heads_up"
         private const val ID_PARTNER = 5
@@ -307,6 +327,7 @@ class ReminderNotifications @Inject constructor(
 internal sealed interface ReminderNotificationSpec {
     data object Daily : ReminderNotificationSpec
     data class Period(val nextPeriod: LocalDate, val today: LocalDate) : ReminderNotificationSpec
+    data class FertileDays(val until: LocalDate) : ReminderNotificationSpec
     data class Wellbeing(val copy: WellbeingNotificationCopy) : ReminderNotificationSpec
     data class Pill(val day: PillPackDay) : ReminderNotificationSpec
     data class Method(
@@ -367,6 +388,14 @@ internal fun selectNotificationCopy(
         NotificationCopy(
             title = title,
             text = text(R.string.notif_period_predicted, predicted),
+        )
+    }
+    is ReminderNotificationSpec.FertileDays -> if (discreet) {
+        NotificationCopy(title = neutralTitle, text = reminder)
+    } else {
+        NotificationCopy(
+            title = text(R.string.notif_fertile_title),
+            text = text(R.string.notif_fertile_text, spec.until.format(DateTimeFormatter.ofPattern("MMM d"))),
         )
     }
     is ReminderNotificationSpec.Wellbeing -> if (discreet) {

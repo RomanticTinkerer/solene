@@ -104,6 +104,9 @@ data class UserProfile(
     val periodReminderDays: Int = PERIOD_REMINDER_DEFAULT_DAYS,
     /** Start of the cycle the period reminder was last shown for; it fires once per cycle. */
     val periodReminderSentFor: LocalDate? = null,
+    val fertileReminderEnabled: Boolean = false,
+    /** Start of the cycle the fertile days reminder was last shown for. */
+    val fertileReminderSentFor: LocalDate? = null,
     // Pill reminder
     val pillReminderEnabled: Boolean = false,
     val pillReminderTime: String = "09:00 PM",
@@ -277,6 +280,8 @@ object PreferenceKeys {
     val PERIOD_REMINDER_TIME = stringPreferencesKey("period_reminder_time")
     val PERIOD_REMINDER_DAYS = intPreferencesKey("period_reminder_days")
     val PERIOD_REMINDER_SENT_FOR = stringPreferencesKey("period_reminder_sent_for")
+    val FERTILE_REMINDER_ENABLED = booleanPreferencesKey("fertile_reminder_enabled")
+    val FERTILE_REMINDER_SENT_FOR = stringPreferencesKey("fertile_reminder_sent_for")
     val PILL_REMINDER_ENABLED = booleanPreferencesKey("pill_reminder_enabled")
     val PILL_REMINDER_TIME = stringPreferencesKey("pill_reminder_time")
     val PILL_ACTIVE_DAYS = intPreferencesKey("pill_active_days")
@@ -530,6 +535,8 @@ class UserPreferencesRepository(
             periodReminderSentFor = prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
+            fertileReminderEnabled = prefs[PreferenceKeys.FERTILE_REMINDER_ENABLED] ?: false,
+            fertileReminderSentFor = prefs.localDate(PreferenceKeys.FERTILE_REMINDER_SENT_FOR),
             pillReminderEnabled = prefs[PreferenceKeys.PILL_REMINDER_ENABLED] ?: false,
             pillReminderTime = prefs[PreferenceKeys.PILL_REMINDER_TIME] ?: "09:00 PM",
             pillActiveDays = prefs[PreferenceKeys.PILL_ACTIVE_DAYS] ?: 21,
@@ -789,6 +796,14 @@ class UserPreferencesRepository(
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR] = cycleStart.format(dateFormatter)
         }
+    }
+
+    suspend fun updateFertileReminder(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.FERTILE_REMINDER_ENABLED] = enabled }
+    }
+
+    suspend fun markFertileReminderSent(cycleStart: LocalDate) {
+        dataStore.edit { it[PreferenceKeys.FERTILE_REMINDER_SENT_FOR] = cycleStart.format(dateFormatter) }
     }
 
     suspend fun updatePillReminder(

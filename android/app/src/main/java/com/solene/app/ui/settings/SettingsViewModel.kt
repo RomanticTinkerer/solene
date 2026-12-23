@@ -86,6 +86,9 @@ data class SettingsUiState(
     val periodReminderEnabled: Boolean = false,
     val periodReminderTime: LocalTime = ReminderTime.DEFAULT,
     val periodReminderDays: Int = PERIOD_REMINDER_DEFAULT_DAYS,
+    val fertileReminderEnabled: Boolean = false,
+    /** Solene shows fertile days: not hidden by birth control, and she wants them. */
+    val showsFertileDays: Boolean = false,
     val plainAppIcon: Boolean = true,
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: LocalTime = ReminderTime.WELLBEING_DEFAULT,
@@ -262,7 +265,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             cycleRepository.updates.collect {
                 val lengths = usualLengths(userPrefs.userProfile.first(), cycleRepository.getCycleStats())
-                _uiState.update { it.copy(usualLengths = lengths) }
+                val fertileDays = cycleRepository.getFertilityStatus().fertilityTracked
+                _uiState.update { it.copy(usualLengths = lengths, showsFertileDays = fertileDays) }
             }
         }
         viewModelScope.launch {
@@ -291,6 +295,7 @@ class SettingsViewModel @Inject constructor(
                     periodReminderEnabled = profile.periodReminderEnabled,
                     periodReminderTime = ReminderTime.parse(profile.periodReminderTime),
                     periodReminderDays = profile.periodReminderDays,
+                    fertileReminderEnabled = profile.fertileReminderEnabled,
                     plainAppIcon = profile.plainAppIcon,
                     wellbeingCheckEnabled = profile.wellbeingCheckEnabled,
                     wellbeingCheckTime = ReminderTime.parse(
@@ -384,6 +389,11 @@ class SettingsViewModel @Inject constructor(
                 state.periodReminderDays,
             )
         }
+    }
+
+    fun setFertileReminder(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(fertileReminderEnabled = enabled)
+        viewModelScope.launch { userPrefs.updateFertileReminder(enabled) }
     }
 
     /** Turning it on starts the pack today unless a start date is already saved. */
@@ -1071,6 +1081,7 @@ internal val SettingsUiState.pausableRemindersOn: Int
         listOf(
             dailyReminderEnabled,
             periodReminderEnabled,
+            fertileReminderEnabled && showsFertileDays,
             wellbeingCheckEnabled,
             temperatureReminderEnabled,
         ).count { it }

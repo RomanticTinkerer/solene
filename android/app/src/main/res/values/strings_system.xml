@@ -4,6 +4,8 @@
     <string name="notif_channel_daily_desc">A daily nudge to log bleeding, temperature and symptoms</string>
     <string name="notif_channel_period">Period reminder</string>
     <string name="notif_channel_period_desc">A heads-up a few days before your predicted period</string>
+    <string name="notif_channel_fertile">Fertile days reminder</string>
+    <string name="notif_channel_fertile_desc">On the day your estimated fertile days start</string>
     <string name="notif_channel_wellbeing">Evening well-being check</string>
     <string name="notif_channel_wellbeing_desc">An optional evening nudge based on your daily step goal</string>
     <string name="notif_channel_pill">Pill reminder</string>
@@ -21,6 +23,8 @@
     <string name="notif_period_tomorrow">Your period may start tomorrow</string>
     <string name="notif_period_today">Your period may start today</string>
     <string name="notif_period_predicted">Predicted for %1$s. This is an estimate.</string>
+    <string name="notif_fertile_title">Your fertile days may start today</string>
+    <string name="notif_fertile_text">They may last until %1$s. This is an estimate.</string>
     <string name="notif_pill_title">Time for your pill</string>
     <string name="notif_pill_text">Pill %1$d of %2$d</string>
     <string name="notif_taken">Taken</string>

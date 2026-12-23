@@ -110,6 +110,8 @@
     </plurals>
     <string name="settings_period_reminder_when">How many days before</string>
     <string name="settings_period_reminder_time">Period reminder time</string>
+    <string name="settings_fertile_reminder">Fertile days reminder</string>
+    <string name="settings_fertile_reminder_subtitle">In the morning, on the day your estimated fertile days start</string>
     <string name="settings_wellbeing">Evening check</string>
     <string name="settings_wellbeing_subtitle">Asks how you are when you\'ve moved less than your goal</string>
     <string name="settings_step_goal">Daily step goal</string>

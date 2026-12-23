@@ -342,7 +342,7 @@ data class BackupContractionAlertRule(
  * - partner keys, pairing, share toggles, heads-up target, and snapshots (tied to this phone's keystore)
  * - simulated date, developer options, and partner preview state (device-local debug state)
  * - pregnancy preview undo copy, and the appointment preview file (device-local undo files)
- * - one-time seen/dismissed flags such as period_reminder_sent_for, wellbeing_dismissed_date, and partner_bluetooth_asked
+ * - one-time seen/dismissed flags such as period_reminder_sent_for, fertile_reminder_sent_for, wellbeing_dismissed_date, and partner_bluetooth_asked
  * - a running reminder pause
  * - Health Connect import timestamps (hc_last_import_epoch_ms)
  * - profile photo (stays out of backups on purpose)
@@ -380,6 +380,7 @@ data class BackupSettings(
     val periodReminderEnabled: Boolean? = null,
     val periodReminderTime: String? = null,
     val periodReminderDays: Int? = null,
+    val fertileReminderEnabled: Boolean? = null,
     val wellbeingCheckEnabled: Boolean? = null,
     val wellbeingCheckTime: String? = null,
     val stepGoal: Int? = null,
@@ -466,6 +467,7 @@ internal fun buildBackupSettings(
     periodReminderEnabled = profile.periodReminderEnabled,
     periodReminderTime = profile.periodReminderTime,
     periodReminderDays = profile.periodReminderDays,
+    fertileReminderEnabled = profile.fertileReminderEnabled,
     wellbeingCheckEnabled = profile.wellbeingCheckEnabled,
     wellbeingCheckTime = profile.wellbeingCheckTime,
     stepGoal = profile.stepGoal,
@@ -601,6 +603,7 @@ internal suspend fun restoreBackupSettings(
         // Older backups have one time for both.
         (settings.periodReminderTime ?: settings.reminderTime)?.let { prefs[PreferenceKeys.PERIOD_REMINDER_TIME] = it }
         settings.periodReminderDays?.let { prefs[PreferenceKeys.PERIOD_REMINDER_DAYS] = it }
+        settings.fertileReminderEnabled?.let { prefs[PreferenceKeys.FERTILE_REMINDER_ENABLED] = it }
         settings.wellbeingCheckEnabled?.let { prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] = it }
         settings.wellbeingCheckTime?.let { prefs[PreferenceKeys.WELLBEING_CHECK_TIME] = it }
         settings.stepGoal?.let {
