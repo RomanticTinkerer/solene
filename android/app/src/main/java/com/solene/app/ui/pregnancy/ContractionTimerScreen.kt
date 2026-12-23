@@ -142,9 +142,6 @@ fun ContractionTimerScreen(
     val timeFormatter = remember(uiState.zoneId) {
         DateTimeFormatter.ofPattern("h:mm:ss a").withZone(uiState.zoneId)
     }
-    val datedTimeFormatter = remember(uiState.zoneId) {
-        DateTimeFormatter.ofPattern("MMM d, h:mm:ss a").withZone(uiState.zoneId)
-    }
     val sessionDateFormatter = remember(uiState.zoneId) {
         DateTimeFormatter.ofPattern("MMM d, h:mm a").withZone(uiState.zoneId)
     }
@@ -226,7 +223,7 @@ fun ContractionTimerScreen(
                     ContractionRowCard(
                         number = total - index,
                         summary = summary,
-                        timeFormatter = if (day == uiState.today) timeFormatter else datedTimeFormatter,
+                        timeFormatter = if (day == uiState.today) timeFormatter else sessionDateFormatter,
                         onDelete = {
                             uiState.currentSession?.let { delete(it.copy(entries = listOf(summary.entry)), contractionDeleted) }
                         },
