@@ -77,6 +77,10 @@
     <string name="lock_add_biometric_first">Add a %1$s in your phone\'s settings first.</string>
     <string name="lock_open_settings">Open settings</string>
     <string name="lock_set_pin">Set a PIN</string>
+    <string name="lock_change_pin">Change PIN</string>
+    <string name="lock_new_pin">New PIN</string>
+    <string name="lock_next">Next</string>
+    <string name="lock_save">Save</string>
     <string name="lock_pin_hint">PIN, 4 to 8 digits</string>
     <string name="lock_enter_again">Enter it again</string>
     <string name="lock_pins_dont_match">PINs don\'t match</string>

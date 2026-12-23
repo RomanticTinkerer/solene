@@ -49,6 +49,7 @@ import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Password
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -100,7 +101,7 @@ import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.settings.SettingsRow
-import com.solene.app.ui.settings.SettingsSwitch
+import com.solene.app.ui.settings.SettingsToggleRow
 import com.solene.app.ui.settings.expressiveSpring
 import com.solene.app.ui.settings.morphBackground
 import com.solene.app.ui.settings.springyPress
@@ -586,7 +587,7 @@ private fun PinPadKey(
     }
 }
 
-internal enum class AppLockDialog { SET_PIN, OFFER_BIOMETRIC, TURN_OFF }
+internal enum class AppLockDialog { SET_PIN, OFFER_BIOMETRIC, TURN_OFF, CHANGE_PIN, NEW_PIN }
 
 /** The app lock rows for the Privacy section in Settings. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -601,7 +602,6 @@ fun AppLockSettingsRows() {
     var dialog by rememberSaveable { mutableStateOf<AppLockDialog?>(null) }
     var biometricError by remember { mutableStateOf<String?>(null) }
     val enabled = settings?.enabled == true
-    val appLockLabel = stringResource(R.string.lock_title)
     val unlockWith = stringResource(R.string.lock_unlock_with, bioLabel)
 
     LifecycleResumeEffect(Unit) {
@@ -609,48 +609,37 @@ fun AppLockSettingsRows() {
         onPauseOrDispose {}
     }
 
-    SettingsRow(
+    SettingsToggleRow(
         icon = Icons.Outlined.Lock,
-        title = appLockLabel,
+        title = stringResource(R.string.lock_title),
         subtitle = stringResource(R.string.lock_summary),
         badgeShape = MaterialShapes.Cookie6Sided,
-        trailing = {
-            SettingsSwitch(
-                checked = enabled,
-                onCheckedChange = {
-                    biometricError = null
-                    dialog = if (it) AppLockDialog.SET_PIN else AppLockDialog.TURN_OFF
-                },
-                enabled = settings != null,
-                modifier = Modifier.semantics { contentDescription = appLockLabel },
-            )
+        checked = enabled,
+        onCheckedChange = { on ->
+            biometricError = null
+            if (settings != null) dialog = if (on) AppLockDialog.SET_PIN else AppLockDialog.TURN_OFF
         },
     )
     if (enabled) {
         when (bioStatus) {
-            BiometricStatus.READY -> SettingsRow(
+            BiometricStatus.READY -> SettingsToggleRow(
                 icon = Icons.Outlined.Fingerprint,
                 title = unlockWith,
                 subtitle = biometricError ?: stringResource(R.string.lock_unlock_without_typing),
                 badgeShape = MaterialShapes.Clover4Leaf,
-                trailing = {
-                    SettingsSwitch(
-                        checked = settings?.biometric == true,
-                        onCheckedChange = { on ->
-                            biometricError = null
-                            if (on) {
-                                confirmBiometric(
-                                    context = context,
-                                    label = bioLabel,
-                                    onSuccess = { scope.launch { store.setBiometric(true) } },
-                                    onError = { biometricError = it },
-                                )
-                            } else {
-                                scope.launch { store.setBiometric(false) }
-                            }
-                        },
-                        modifier = Modifier.semantics { contentDescription = unlockWith },
-                    )
+                checked = settings?.biometric == true,
+                onCheckedChange = { on ->
+                    biometricError = null
+                    if (on) {
+                        confirmBiometric(
+                            context = context,
+                            label = bioLabel,
+                            onSuccess = { scope.launch { store.setBiometric(true) } },
+                            onError = { biometricError = it },
+                        )
+                    } else {
+                        scope.launch { store.setBiometric(false) }
+                    }
                 },
             )
             BiometricStatus.NONE_ENROLLED -> SettingsRow(
@@ -666,6 +655,12 @@ fun AppLockSettingsRows() {
             )
             BiometricStatus.UNAVAILABLE -> Unit
         }
+        SettingsRow(
+            icon = Icons.Outlined.Password,
+            title = stringResource(R.string.lock_change_pin),
+            badgeShape = MaterialShapes.Cookie4Sided,
+            onClick = { dialog = AppLockDialog.CHANGE_PIN },
+        )
     }
 
     AppLockDialogs(
@@ -708,20 +703,52 @@ internal fun AppLockDialogs(
             label = biometricLabel,
             onDone = { onDialogChange(null) },
         )
-        AppLockDialog.TURN_OFF -> TurnOffDialog(store = store, onDone = { onDialogChange(null) })
+        AppLockDialog.TURN_OFF -> CurrentPinDialog(
+            store = store,
+            title = R.string.lock_turn_off_title,
+            confirm = R.string.lock_turn_off,
+            onRight = {
+                store.disable()
+                onDialogChange(null)
+            },
+            onDismiss = { onDialogChange(null) },
+        )
+        AppLockDialog.CHANGE_PIN -> CurrentPinDialog(
+            store = store,
+            title = R.string.lock_change_pin,
+            confirm = R.string.lock_next,
+            onRight = { onDialogChange(AppLockDialog.NEW_PIN) },
+            onDismiss = { onDialogChange(null) },
+        )
+        AppLockDialog.NEW_PIN -> SetPinDialog(
+            title = R.string.lock_new_pin,
+            confirm = R.string.lock_save,
+            onDismiss = { onDialogChange(null) },
+            onConfirm = { pin ->
+                scope.launch {
+                    store.setPin(pin)
+                    onDialogChange(null)
+                }
+            },
+        )
         null -> Unit
     }
 }
 
 @Composable
-private fun SetPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun SetPinDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+    @StringRes title: Int = R.string.lock_set_pin,
+    @StringRes confirm: Int = R.string.lock_turn_on,
+) {
     var pin by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
     val mismatch = again.isNotEmpty() && again.length >= pin.length && again != pin
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(stringResource(R.string.lock_set_pin)) },
+        title = { Text(stringResource(title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PinField(pin, { pin = it }, stringResource(R.string.lock_pin_hint))
@@ -746,7 +773,7 @@ private fun SetPinDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
                 },
                 enabled = !saving && pin.length >= MIN_PIN && pin == again,
             ) {
-                Text(stringResource(R.string.lock_turn_on))
+                Text(stringResource(confirm))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.lock_cancel)) } },
@@ -804,8 +831,15 @@ private fun OfferBiometricDialog(store: AppLockStore, label: String, onDone: () 
     )
 }
 
+/** Asks for the PIN she has now, with the same wait after wrong ones as the lock screen. */
 @Composable
-private fun TurnOffDialog(store: AppLockStore, onDone: () -> Unit) {
+private fun CurrentPinDialog(
+    store: AppLockStore,
+    @StringRes title: Int,
+    @StringRes confirm: Int,
+    onRight: suspend () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
@@ -813,8 +847,8 @@ private fun TurnOffDialog(store: AppLockStore, onDone: () -> Unit) {
     val wait = rememberPinWait()
     val waitMs = wait.ms
     AlertDialog(
-        onDismissRequest = onDone,
-        title = { Text(stringResource(R.string.lock_turn_off_title)) },
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
         text = {
             PinField(
                 pin,
@@ -833,8 +867,7 @@ private fun TurnOffDialog(store: AppLockStore, onDone: () -> Unit) {
                     checking = true
                     scope.launch {
                         if (store.tryPin(pin)) {
-                            store.disable()
-                            onDone()
+                            onRight()
                         } else {
                             wait.update()
                             wrong = true
@@ -843,9 +876,9 @@ private fun TurnOffDialog(store: AppLockStore, onDone: () -> Unit) {
                     }
                 },
                 enabled = pin.length >= MIN_PIN && !checking && waitMs == 0L,
-            ) { Text(stringResource(R.string.lock_turn_off)) }
+            ) { Text(stringResource(confirm)) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(R.string.lock_cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.lock_cancel)) } },
     )
 }
 
