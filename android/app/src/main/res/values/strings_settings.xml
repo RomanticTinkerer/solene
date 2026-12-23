@@ -102,7 +102,7 @@
     <string name="settings_format_csv">CSV</string>
     <string name="settings_format_json">JSON</string>
     <string name="settings_restore_subtitle">Bring back days and settings from a Solene JSON file</string>
-    <string name="settings_import_subtitle">Add days from a drip, Clue or Flo export</string>
+    <string name="settings_import_subtitle">Add days from a drip, Clue, Flo or Solene export</string>
     <string name="settings_wipe">Wipe all data</string>
     <string name="settings_wipe_subtitle">Delete everything Solene keeps on this phone</string>
 
@@ -173,7 +173,7 @@
     <string name="settings_backup_not_solene">This file is not a Solene backup</string>
     <string name="settings_backup_bad_date">Invalid date in backup: %1$s</string>
     <string name="settings_backup_no_days">No logged days found in this backup</string>
-    <string name="settings_import_unknown">This file isn\'t a drip, Clue or Flo export.</string>
+    <string name="settings_import_unknown">This file isn\'t a drip, Clue, Flo or Solene export.</string>
     <string name="settings_import_empty">There are no days to import in this %1$s export.</string>
     <string name="settings_restore_days_only">Restore %1$s from this backup, replacing any days logged on the same dates?</string>
     <string name="settings_restore_settings_only">Restore your settings from this backup, replacing your current settings?</string>

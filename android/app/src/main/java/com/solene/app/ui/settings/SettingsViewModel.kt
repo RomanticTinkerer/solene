@@ -40,6 +40,7 @@ import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.importers.AppImport
+import com.solene.app.data.importers.addMissingPregnancyData
 import com.solene.app.data.importers.appImportResult
 import com.solene.app.data.importers.parseOtherAppExport
 import com.solene.app.data.partner.PartnerRole
@@ -1018,6 +1019,10 @@ class SettingsViewModel @Inject constructor(
         val import = _uiState.value.pendingAppImport ?: return
         _uiState.value = _uiState.value.copy(pendingAppImport = null)
         viewModelScope.launch {
+            if (!userPrefs.addMissingPregnancyData(import)) {
+                _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_end_preview))
+                return@launch
+            }
             val saved = cycleRepository.saveMissingCycleDays(import.days)
             _uiState.value = _uiState.value.copy(appImportMessage = ShownText(literal = appImportResult(saved, import)))
         }
@@ -1692,7 +1697,8 @@ internal fun readImportFile(raw: String): IncomingFile {
     val import = parseOtherAppExport(raw)
     return when {
         import == null -> IncomingFile.Notice(R.string.settings_import_unknown)
-        import.days.isEmpty() -> IncomingFile.Notice(R.string.settings_import_empty, import.source)
+        import.days.isEmpty() && !import.hasPregnancyData ->
+            IncomingFile.Notice(R.string.settings_import_empty, import.source)
         else -> IncomingFile.FromApp(import)
     }
 }
