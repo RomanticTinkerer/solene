@@ -1,6 +1,7 @@
 package com.solene.app.ui.pregnancy
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,14 +31,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -184,112 +189,118 @@ fun AppointmentsScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(key = "intro") {
-            Text(
-                text = stringResource(R.string.pregnancy_calendar_handoff),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(state.calendarMessage) {
+        state.calendarMessage?.let {
+            snackbar.showSnackbar(it)
+            viewModel.noteCalendarResult(null)
         }
-        state.calendarMessage?.let { message ->
-            item(key = "calendar_message") {
-                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            }
-        }
-        item(key = "add") {
-            FilledTonalButton(onClick = {
-                draft = Draft(id = null, date = state.today, timeMinutes = null, title = "", note = "")
-            }) {
-                Text(stringResource(R.string.pregnancy_add_appointment))
-            }
-        }
-        item(key = "upcoming_heading") { SectionHeading(stringResource(R.string.pregnancy_upcoming)) }
-        if (state.upcoming.isEmpty()) {
-            item(key = "upcoming_empty") { EmptyLine(stringResource(R.string.pregnancy_no_upcoming)) }
-        } else {
-            items(state.upcoming, key = { "visit-${it.id}" }) { appointment ->
-                AppointmentCard(
-                    appointment = appointment,
-                    onEdit = { draft = appointment.toDraft() },
-                    onDelete = { pendingDelete = appointment.id },
-                    onCalendar = {
-                        viewModel.noteCalendarResult(addAppointmentToCalendar(context, appointment, state.zoneId))
-                    },
-                )
-            }
-        }
-        item(key = "past_heading") { SectionHeading(stringResource(R.string.pregnancy_past)) }
-        if (state.past.isEmpty()) {
-            item(key = "past_empty") { EmptyLine(stringResource(R.string.pregnancy_nothing_past)) }
-        } else {
-            items(state.past, key = { "visit-${it.id}" }) { appointment ->
-                AppointmentCard(
-                    appointment = appointment,
-                    onEdit = { draft = appointment.toDraft() },
-                    onDelete = { pendingDelete = appointment.id },
-                    onCalendar = {
-                        viewModel.noteCalendarResult(addAppointmentToCalendar(context, appointment, state.zoneId))
-                    },
-                )
-            }
-        }
-        item(key = "questions_heading") {
-            SectionHeading(stringResource(R.string.pregnancy_questions_heading))
-            Text(
-                text = if (state.questions.isEmpty()) {
-                    stringResource(R.string.pregnancy_questions_add_one)
-                } else {
-                    openQuestionText(state.openQuestionCount)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item(key = "question_add") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = questionText,
-                    onValueChange = { questionText = it.take(APPOINTMENT_QUESTION_MAX) },
-                    label = { Text(stringResource(R.string.pregnancy_question)) },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f),
-                )
-                FilledTonalButton(
-                    onClick = {
-                        viewModel.addQuestion(questionText)
-                        questionText = ""
-                    },
-                    enabled = questionText.isNotBlank(),
-                ) { Text(stringResource(R.string.pregnancy_add)) }
-            }
-        }
-        items(state.questions, key = { "question-${it.id}" }) { question ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = question.asked,
-                    onCheckedChange = { viewModel.setQuestionAsked(question.id, it) },
-                    modifier = Modifier.semantics { contentDescription = question.text },
-                )
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "intro") {
                 Text(
-                    text = question.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (question.asked) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.pregnancy_calendar_handoff),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                IconButton(onClick = { viewModel.deleteQuestion(question.id) }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.pregnancy_delete_question))
+            }
+            item(key = "add") {
+                FilledTonalButton(onClick = {
+                    draft = Draft(id = null, date = state.today, timeMinutes = null, title = "", note = "")
+                }) {
+                    Text(stringResource(R.string.pregnancy_add_appointment))
+                }
+            }
+            item(key = "upcoming_heading") { SectionHeading(stringResource(R.string.pregnancy_upcoming)) }
+            if (state.upcoming.isEmpty()) {
+                item(key = "upcoming_empty") { EmptyLine(stringResource(R.string.pregnancy_no_upcoming)) }
+            } else {
+                items(state.upcoming, key = { "visit-${it.id}" }) { appointment ->
+                    AppointmentCard(
+                        appointment = appointment,
+                        onEdit = { draft = appointment.toDraft() },
+                        onDelete = { pendingDelete = appointment.id },
+                        onCalendar = {
+                            viewModel.noteCalendarResult(addAppointmentToCalendar(context, appointment, state.zoneId))
+                        },
+                    )
+                }
+            }
+            item(key = "past_heading") { SectionHeading(stringResource(R.string.pregnancy_past)) }
+            if (state.past.isEmpty()) {
+                item(key = "past_empty") { EmptyLine(stringResource(R.string.pregnancy_nothing_past)) }
+            } else {
+                items(state.past, key = { "visit-${it.id}" }) { appointment ->
+                    AppointmentCard(
+                        appointment = appointment,
+                        onEdit = { draft = appointment.toDraft() },
+                        onDelete = { pendingDelete = appointment.id },
+                        onCalendar = {
+                            viewModel.noteCalendarResult(addAppointmentToCalendar(context, appointment, state.zoneId))
+                        },
+                    )
+                }
+            }
+            item(key = "questions_heading") {
+                SectionHeading(stringResource(R.string.pregnancy_questions_heading))
+                Text(
+                    text = if (state.questions.isEmpty()) {
+                        stringResource(R.string.pregnancy_questions_add_one)
+                    } else {
+                        openQuestionText(state.openQuestionCount)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item(key = "question_add") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = questionText,
+                        onValueChange = { questionText = it.take(APPOINTMENT_QUESTION_MAX) },
+                        label = { Text(stringResource(R.string.pregnancy_question)) },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FilledTonalButton(
+                        onClick = {
+                            viewModel.addQuestion(questionText)
+                            questionText = ""
+                        },
+                        enabled = questionText.isNotBlank(),
+                    ) { Text(stringResource(R.string.pregnancy_add)) }
+                }
+            }
+            items(state.questions, key = { "question-${it.id}" }) { question ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = question.asked,
+                        onCheckedChange = { viewModel.setQuestionAsked(question.id, it) },
+                        modifier = Modifier.semantics { contentDescription = question.text },
+                    )
+                    Text(
+                        text = question.text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (question.asked) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { viewModel.deleteQuestion(question.id) }) {
+                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.pregnancy_delete_question))
+                    }
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
 }
 
