@@ -317,12 +317,14 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
-    /** Everything is about the [date] it was planned for. Only "in 3 days" counts from [today]. */
+    /** Everything is about the [date] it was planned for. Only "in 3 days" and "was due" go by [today]. */
     private fun showMethodReminder(profile: UserProfile, date: LocalDate, today: LocalDate) {
         if (profile.activePregnancy != null) return
         val method = profile.birthControlMethod ?: return
         if (birthControlDoneToken(method, date) in profile.birthControlDone) return
         val discreet = profile.discreetNotifications
+        // It can come days late, because the next one is weeks or months away.
+        fun missed(due: LocalDate) = due.takeIf { it.isBefore(today) }
         when (method) {
             BirthControlMethod.NONE, BirthControlMethod.PILL -> Unit
             BirthControlMethod.PATCH -> {
@@ -334,7 +336,7 @@ class ReminderScheduler @Inject constructor(
                     isPatchChangeDay(day) -> BirthControlNotice.PATCH_CHANGE
                     else -> return
                 }
-                notifications.showMethodReminder(notice, date, method, discreet)
+                notifications.showMethodReminder(notice, date, method, discreet, missedOn = missed(date))
             }
             BirthControlMethod.RING -> {
                 if (!profile.ringReminderEnabled) return
@@ -345,19 +347,16 @@ class ReminderScheduler @Inject constructor(
                     isRingInsertionDay(day) -> BirthControlNotice.RING_IN
                     else -> return
                 }
-                notifications.showMethodReminder(notice, date, method, discreet)
+                notifications.showMethodReminder(notice, date, method, discreet, missedOn = missed(date))
             }
             BirthControlMethod.SHOT -> {
                 if (!profile.shotReminderEnabled) return
                 val anchor = profile.shotAnchor ?: return
                 val due = nextShotDue(anchor, profile.shotIntervalWeeks, date) ?: return
-                val notice = when (ChronoUnit.DAYS.between(date, due)) {
-                    0L -> BirthControlNotice.SHOT_TODAY
-                    SHOT_LEAD_DAYS -> BirthControlNotice.SHOT_SOON
-                    else -> return
-                }
+                if (ChronoUnit.DAYS.between(date, due) !in setOf(0L, SHOT_LEAD_DAYS)) return
                 val left = ChronoUnit.DAYS.between(today, due).toInt()
-                notifications.showMethodReminder(notice, date, method, discreet, leadDays = left)
+                val notice = if (left == 0) BirthControlNotice.SHOT_TODAY else BirthControlNotice.SHOT_SOON
+                notifications.showMethodReminder(notice, date, method, discreet, leadDays = left, missedOn = missed(due))
             }
             BirthControlMethod.IMPLANT -> showReplacement(
                 profile,
@@ -390,13 +389,18 @@ class ReminderScheduler @Inject constructor(
         @StringRes device: Int,
     ) {
         if (!enabled || due == null) return
-        val notice = when (ChronoUnit.DAYS.between(date, due)) {
-            0L -> BirthControlNotice.REPLACEMENT_TODAY
-            DEVICE_LEAD_DAYS -> BirthControlNotice.REPLACEMENT_SOON
-            else -> return
-        }
+        if (ChronoUnit.DAYS.between(date, due) !in setOf(0L, DEVICE_LEAD_DAYS)) return
         val left = ChronoUnit.DAYS.between(today, due).toInt()
-        notifications.showMethodReminder(notice, date, method, profile.discreetNotifications, leadDays = left, device = device)
+        val notice = if (left == 0) BirthControlNotice.REPLACEMENT_TODAY else BirthControlNotice.REPLACEMENT_SOON
+        notifications.showMethodReminder(
+            notice,
+            date,
+            method,
+            profile.discreetNotifications,
+            leadDays = left,
+            device = device,
+            missedOn = due.takeIf { left < 0 },
+        )
     }
 
     private fun currentCycleStart(): LocalDate? =

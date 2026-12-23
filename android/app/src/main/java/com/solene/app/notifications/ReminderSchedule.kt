@@ -56,7 +56,8 @@ object ReminderSchedule {
         }
         val useful = when (action) {
             ReminderScheduler.ACTION_TEMPERATURE -> !now.isAfter(at.plusHours(1))
-            ReminderScheduler.ACTION_PILL, ReminderScheduler.ACTION_METHOD -> !now.isAfter(at.plusHours(24))
+            ReminderScheduler.ACTION_PILL -> !now.isAfter(at.plusHours(24))
+            ReminderScheduler.ACTION_METHOD -> !now.isAfter(at.plusDays(7))
             else -> at.toLocalDate() == now.toLocalDate()
         }
         return at.takeIf { useful }

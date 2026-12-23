@@ -192,19 +192,16 @@ class ReminderNotificationsTest {
     }
 
     @Test
-    fun dueDayReminderShownADayLateSaysYesterday() {
-        fun full(notice: BirthControlNotice, leadDays: Int) = selectNotificationCopy(
-            ReminderNotificationSpec.Method(notice, leadDays, R.string.notif_device_iud),
+    fun birthControlReminderThatComesLateSaysWhenItWasDue() {
+        fun full(notice: BirthControlNotice, leadDays: Int, missedOn: LocalDate? = null) = selectNotificationCopy(
+            ReminderNotificationSpec.Method(notice, leadDays, R.string.notif_device_iud, missedOn),
             discreet = false,
         )
-        assertEquals(text(R.string.notif_shot_today_title), full(BirthControlNotice.SHOT_TODAY, 0).title)
-        assertEquals(text(R.string.notif_shot_yesterday_title), full(BirthControlNotice.SHOT_TODAY, -1).title)
-        assertEquals(text(R.string.notif_shot_yesterday_text), full(BirthControlNotice.SHOT_TODAY, -1).text)
-        assertEquals(text(R.string.notif_replacement_today_title), full(BirthControlNotice.REPLACEMENT_TODAY, 0).title)
-        val late = full(BirthControlNotice.REPLACEMENT_TODAY, -1)
-        assertEquals(text(R.string.notif_replacement_yesterday_title), late.title)
-        assertEquals(text(R.string.notif_replacement_yesterday, text(R.string.notif_device_iud)), late.text)
+        assertEquals(text(R.string.notif_shot_today_text), full(BirthControlNotice.SHOT_TODAY, 0).text)
         assertEquals(plural(R.plurals.notif_due_in, 2, 2), full(BirthControlNotice.SHOT_SOON, 2).text)
+        listOf(BirthControlNotice.SHOT_SOON, BirthControlNotice.REPLACEMENT_SOON, BirthControlNotice.PATCH_CHANGE).forEach {
+            assertEquals(text(R.string.notif_was_due, "Oct 5"), full(it, -5, LocalDate.of(2026, 10, 5)).text)
+        }
     }
 
     @Test

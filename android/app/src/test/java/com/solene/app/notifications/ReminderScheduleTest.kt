@@ -52,14 +52,14 @@ class ReminderScheduleTest {
     }
 
     @Test
-    fun lateBirthControlReminderHelpsForADay() {
+    fun lateBirthControlReminderHelpsForADayAndOtherMethodsForAWeek() {
         val planned = at("2026-10-07T21:00")
         listOf(ReminderScheduler.ACTION_PILL, ReminderScheduler.ACTION_METHOD).forEach { action ->
             assertEquals(planned, ReminderSchedule.late(action, planned, at("2026-10-07T21:04")))
             assertEquals(planned, ReminderSchedule.late(action, planned, at("2026-10-08T20:59")))
         }
-        assertEquals(planned, ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, planned, at("2026-10-08T21:00")))
-        assertNull(ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, planned, at("2026-10-08T21:01")))
+        assertEquals(planned, ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, planned, at("2026-10-14T21:00")))
+        assertNull(ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, planned, at("2026-10-14T21:01")))
     }
 
     @Test
@@ -87,7 +87,10 @@ class ReminderScheduleTest {
             at("2026-10-09T21:00"),
             ReminderSchedule.late(ReminderScheduler.ACTION_PILL, at("2026-10-07T21:00"), now),
         )
-        assertNull(ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, at("2026-10-07T21:00"), now))
+        assertEquals(
+            at("2026-10-07T21:00"),
+            ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, at("2026-10-07T21:00"), now),
+        )
         assertNull(ReminderSchedule.late(ReminderScheduler.ACTION_PERIOD, at("2026-10-07T08:00"), now))
     }
 
