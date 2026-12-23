@@ -12,8 +12,6 @@ import androidx.lifecycle.viewModelScope
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.backup.BackupCrypto
-import com.solene.app.privacyFlagsAfterAllowToggle
-import com.solene.app.privacyFlagsAfterHideToggle
 import com.solene.app.data.datastore.PERIOD_REMINDER_DEFAULT_DAYS
 import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.PregnancyRecord
@@ -106,8 +104,7 @@ data class SettingsUiState(
     val fertilitySigns: FertilitySigns = FertilitySigns.MUCUS,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val bodyUnit: BodyUnit = BodyUnit.METRIC,
-    val hideAppContent: Boolean = false,
-    val allowScreenshots: Boolean = true,
+    val blockScreenshots: Boolean = false,
     val appLockOn: Boolean = false,
     val healthConnectWritePeriods: Boolean = false,
     val hiddenDayLogSections: Set<String> = emptySet(),
@@ -316,8 +313,7 @@ class SettingsViewModel @Inject constructor(
                     bodyUnit = profile.bodyUnit,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
-                    hideAppContent = profile.hideAppContent,
-                    allowScreenshots = profile.allowScreenshots,
+                    blockScreenshots = profile.blockScreenshots,
                     healthConnectWritePeriods = profile.healthConnectWritePeriods,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
                     birthControlMethod = profile.birthControlMethod,
@@ -461,28 +457,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setHideAppContent(enabled: Boolean) {
-        viewModelScope.launch {
-            val appLockOn = AppLockStore(appContext).settings.first().enabled
-            val (hide, allow) = privacyFlagsAfterHideToggle(enabled, appLockOn)
-            _uiState.value = _uiState.value.copy(hideAppContent = hide, allowScreenshots = allow)
-            userPrefs.editPreferences { prefs ->
-                prefs[PreferenceKeys.HIDE_APP_CONTENT] = hide
-                prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = allow
-            }
-        }
-    }
-
-    fun setAllowScreenshots(enabled: Boolean) {
-        viewModelScope.launch {
-            val appLockOn = AppLockStore(appContext).settings.first().enabled
-            val (hide, allow) = privacyFlagsAfterAllowToggle(enabled, appLockOn)
-            _uiState.value = _uiState.value.copy(hideAppContent = hide, allowScreenshots = allow)
-            userPrefs.editPreferences { prefs ->
-                prefs[PreferenceKeys.HIDE_APP_CONTENT] = hide
-                prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = allow
-            }
-        }
+    fun setBlockScreenshots(enabled: Boolean) {
+        _uiState.value = _uiState.value.copy(blockScreenshots = enabled)
+        viewModelScope.launch { userPrefs.updateBlockScreenshots(enabled) }
     }
 
     fun setDayLogSectionShown(section: DayLogSection, shown: Boolean) {

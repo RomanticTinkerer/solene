@@ -389,6 +389,8 @@ data class BackupSettings(
     val healthConnectWritePeriods: Boolean? = null,
     val appearance: BackupAppearance? = null,
     val discreetNotifications: Boolean? = null,
+    val blockScreenshots: Boolean? = null,
+    /** Only read, from backups made before there was one switch. */
     val hideAppContent: Boolean? = null,
     val allowScreenshots: Boolean? = null,
     val plainAppIcon: Boolean? = null,
@@ -488,8 +490,7 @@ internal fun buildBackupSettings(
         shapeCustom = profile.appearance.shapeCustom,
     ),
     discreetNotifications = profile.discreetNotifications,
-    hideAppContent = profile.hideAppContent,
-    allowScreenshots = profile.allowScreenshots,
+    blockScreenshots = profile.blockScreenshots,
     plainAppIcon = profile.plainAppIcon,
     partnerPeriodHeadsUp = partnerPeriodHeadsUp,
     partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
@@ -648,8 +649,9 @@ internal suspend fun restoreBackupSettings(
             appearance.shapeCustom?.let { prefs[PreferenceKeys.SHAPE_CUSTOM] = it }
         }
         settings.discreetNotifications?.let { prefs[PreferenceKeys.DISCREET_NOTIFICATIONS] = it }
-        settings.hideAppContent?.let { prefs[PreferenceKeys.HIDE_APP_CONTENT] = it }
-        settings.allowScreenshots?.let { prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = it }
+        (settings.blockScreenshots ?: settings.allowScreenshots?.not() ?: settings.hideAppContent)?.let {
+            prefs[PreferenceKeys.BLOCK_SCREENSHOTS] = it
+        }
         settings.plainAppIcon?.let { prefs[PreferenceKeys.PLAIN_APP_ICON] = it }
         settings.partnerPeriodHeadsUp?.let { prefs[PARTNER_PERIOD_HEADS_UP] = it }
         settings.partnerHeadsUpDiscreet?.let { prefs[PARTNER_HEADS_UP_DISCREET] = it }

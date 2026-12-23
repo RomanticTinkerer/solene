@@ -109,14 +109,10 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
-            val hideAppContent by remember {
-                userPrefsRepo.userProfile.map { it.hideAppContent }.distinctUntilChanged()
+            val secure by remember {
+                userPrefsRepo.userProfile.map { it.blockScreenshots }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = true)
-            val allowScreenshots by remember {
-                userPrefsRepo.userProfile.map { it.allowScreenshots }.distinctUntilChanged()
-            }.collectAsStateWithLifecycle(initialValue = false)
             val appLock by remember { appLockStore.settings }.collectAsStateWithLifecycle(initialValue = null)
-            val secure = blockScreenshots(hideAppContent, appLock?.enabled == true, allowScreenshots)
             LaunchedEffect(secure) {
                 if (secure) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -126,7 +122,7 @@ class MainActivity : FragmentActivity() {
             }
 
             // Hiding the Recents preview doesn't block screenshots, so app lock can hide it on Android 13+.
-            val hideRecents = hideAppContent || appLock?.enabled == true
+            val hideRecents = secure || appLock?.enabled == true
             LaunchedEffect(hideRecents) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!hideRecents)
             }

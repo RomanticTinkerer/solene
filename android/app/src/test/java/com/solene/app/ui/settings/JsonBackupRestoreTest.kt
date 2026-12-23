@@ -404,8 +404,7 @@ class JsonBackupRestoreTest {
                 )
             }
             prefs.updateDiscreetNotifications(false)
-            prefs.updateHideAppContent(true)
-            prefs.updateAllowScreenshots(false)
+            prefs.updateBlockScreenshots(true)
             prefs.updatePlainAppIcon(false)
             store.edit {
                 it[PARTNER_PERIOD_HEADS_UP] = true
@@ -502,8 +501,7 @@ class JsonBackupRestoreTest {
             assertEquals(ShapeColor.CUSTOM, restored.appearance.shapeColor)
             assertEquals(0xFF50FA7B.toInt(), restored.appearance.shapeCustom)
             assertFalse(restored.discreetNotifications)
-            assertTrue(restored.hideAppContent)
-            assertFalse(restored.allowScreenshots)
+            assertTrue(restored.blockScreenshots)
             assertFalse(restored.plainAppIcon)
             assertEquals(true, targetStore.data.first()[PARTNER_PERIOD_HEADS_UP])
             assertEquals(PartnerRole.PARTNER, targetPartner.settings.first().role)

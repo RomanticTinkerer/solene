@@ -78,7 +78,10 @@ import java.util.logging.Logger
  * and app settings. All reads are Flow-based; writes are suspend functions.
  */
 
-val Context.soleneDataStore: DataStore<Preferences> by preferencesDataStore(name = "solene_prefs")
+val Context.soleneDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "solene_prefs",
+    produceMigrations = { listOf(BlockScreenshotsMigration) },
+)
 
 /** How many days before the predicted period the reminder can come. */
 val PERIOD_REMINDER_DAY_CHOICES = listOf(1, 2, 3, 5, 7)
@@ -156,8 +159,8 @@ data class UserProfile(
     val developerOptionsEnabled: Boolean = false,
     /** Developer options "today" override; null means the real date. */
     val simulatedDate: LocalDate? = null,
-    val hideAppContent: Boolean = false,
-    val allowScreenshots: Boolean = true,
+    /** Blocks screenshots and hides Solene in the recent apps. */
+    val blockScreenshots: Boolean = false,
     val pregnancyRecords: List<PregnancyRecord> = emptyList(),
     val predictionPolicy: PredictionPolicy = PredictionPolicy.AUTO,
     val plainAppIcon: Boolean = true,
@@ -307,8 +310,7 @@ object PreferenceKeys {
     val DAY_LOG_CORRUPT_BACKUP = stringPreferencesKey("day_log_corrupt_backup")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
-    val HIDE_APP_CONTENT = booleanPreferencesKey("hide_app_content")
-    val ALLOW_SCREENSHOTS = booleanPreferencesKey("allow_screenshots")
+    val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
     val PREGNANCY_RECORDS = stringPreferencesKey("pregnancy_records")
     val PREGNANCY_RECORDS_CORRUPT_BACKUP = stringPreferencesKey("pregnancy_records_corrupt_backup")
     val PREDICTION_POLICY = stringPreferencesKey("prediction_policy")
@@ -592,9 +594,7 @@ class UserPreferencesRepository(
             simulatedDate = prefs[PreferenceKeys.SIMULATED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
-            hideAppContent = prefs[PreferenceKeys.HIDE_APP_CONTENT] ?: false,
-            // Someone who turned hiding on before screenshots were allowed by default stays hidden.
-            allowScreenshots = prefs[PreferenceKeys.ALLOW_SCREENSHOTS] ?: (prefs[PreferenceKeys.HIDE_APP_CONTENT] != true),
+            blockScreenshots = prefs[PreferenceKeys.BLOCK_SCREENSHOTS] ?: false,
             pregnancyRecords = prefs.decodeJsonOrNull<List<PregnancyRecord>>(PreferenceKeys.PREGNANCY_RECORDS).orEmpty(),
             predictionPolicy = prefs[PreferenceKeys.PREDICTION_POLICY].toEnumOrNull<PredictionPolicy>()
                 ?: PredictionPolicy.AUTO,
@@ -1009,19 +1009,8 @@ class UserPreferencesRepository(
         onWipe?.invoke()
     }
 
-    /** "Allow screenshots" wins over hiding, so turning one on turns the other off. */
-    suspend fun updateHideAppContent(enabled: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[PreferenceKeys.HIDE_APP_CONTENT] = enabled
-            if (enabled) prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = false
-        }
-    }
-
-    suspend fun updateAllowScreenshots(enabled: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[PreferenceKeys.ALLOW_SCREENSHOTS] = enabled
-            if (enabled) prefs[PreferenceKeys.HIDE_APP_CONTENT] = false
-        }
+    suspend fun updateBlockScreenshots(enabled: Boolean) {
+        dataStore.edit { it[PreferenceKeys.BLOCK_SCREENSHOTS] = enabled }
     }
 
     suspend fun updateSimulatedDate(date: LocalDate?) {

@@ -19,18 +19,11 @@ internal fun PrivacyPage(uiState: SettingsUiState, viewModel: SettingsViewModel)
         SettingsSection(title = stringResource(R.string.settings_section_hide), tone = Tone.Tertiary) {
             SettingsToggleRow(
                 icon = Icons.Outlined.VisibilityOff,
-                title = stringResource(R.string.settings_hide_content),
-                subtitle = stringResource(R.string.settings_hide_content_subtitle),
+                title = stringResource(R.string.settings_block_screenshots),
+                subtitle = stringResource(R.string.settings_block_screenshots_subtitle),
                 badgeShape = MaterialShapes.Ghostish,
-                checked = uiState.hideAppContent,
-                onCheckedChange = viewModel::setHideAppContent,
-            )
-            SettingsToggleRow(
-                icon = Icons.Outlined.Screenshot,
-                title = stringResource(R.string.settings_allow_screenshots),
-                subtitle = stringResource(R.string.settings_allow_screenshots_subtitle),
-                checked = uiState.allowScreenshots,
-                onCheckedChange = viewModel::setAllowScreenshots,
+                checked = uiState.blockScreenshots,
+                onCheckedChange = viewModel::setBlockScreenshots,
             )
             SettingsToggleRow(
                 icon = Icons.Outlined.NotificationsOff,
