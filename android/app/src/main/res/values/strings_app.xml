@@ -476,11 +476,6 @@
     <string name="you_birth_date">Birth date</string>
     <string name="you_date_pattern">MMM d, yyyy</string>
     <string name="you_save">Save</string>
-    <string name="you_cycle_prefs">Cycle preferences</string>
-    <string name="you_avg_cycle">Average cycle length (days)</string>
-    <string name="you_avg_cycle_hint">Typically 21 to 45 days</string>
-    <string name="you_avg_period">Average period length (days)</string>
-    <string name="you_avg_period_hint">Typically 2 to 10 days</string>
     <string name="you_partner_links">Partner links</string>
     <string name="you_partner_receive">Pair with your partner\'s phone to receive encrypted updates.</string>
     <string name="you_partner_share">Pair with your partner\'s phone and pick what they see. Updates are encrypted for their phone only.</string>
@@ -535,8 +530,6 @@
     <string name="you_health_read_failed">Could not read health data</string>
     <string name="you_birth_future">Birth date cannot be in the future</string>
     <string name="you_saved">Saved</string>
-    <string name="you_enter_lengths">Enter your real cycle and period lengths first</string>
-    <string name="you_length_range">Cycle length must be 18 to 60 days and period length 1 to 10 days</string>
     <string name="you_trends">Cycle trends</string>
     <string name="you_resting_hr_short">Resting HR</string>
     <string name="you_temperature">Temperature</string>

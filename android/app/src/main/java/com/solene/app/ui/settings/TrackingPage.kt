@@ -28,6 +28,18 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
     val permission = rememberReminderPermission()
     SettingsTimePicker(uiState, viewModel)
 
+    var editingLengths by rememberSaveable { mutableStateOf(false) }
+    if (editingLengths) {
+        UsualLengthsDialog(
+            lengths = uiState.usualLengths,
+            onSave = { cycle, period ->
+                viewModel.setUsualLengths(cycle, period)
+                editingLengths = false
+            },
+            onDismiss = { editingLengths = false },
+        )
+    }
+
     var showDayLogSections by rememberSaveable { mutableStateOf(false) }
     if (showDayLogSections) {
         AlertDialog(
@@ -90,6 +102,13 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
             GoalRows(uiState, viewModel, onStartPregnancy)
         }
         SettingsSection(title = stringResource(R.string.settings_section_cycle), tone = Tone.Secondary) {
+            SettingsRow(
+                icon = Icons.Outlined.Loop,
+                title = stringResource(R.string.settings_lengths),
+                subtitle = uiState.usualLengths.summary(),
+                badgeShape = MaterialShapes.Clover8Leaf,
+                onClick = { editingLengths = true },
+            )
             SettingsRow(
                 icon = Icons.Outlined.Science,
                 title = stringResource(R.string.settings_fertility_signs),

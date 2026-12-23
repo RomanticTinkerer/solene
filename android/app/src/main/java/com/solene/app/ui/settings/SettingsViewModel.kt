@@ -103,6 +103,7 @@ data class SettingsUiState(
     val birthControlMethod: BirthControlMethod? = BirthControlMethod.NONE,
     val hormonalBirthControl: Boolean = false,
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
+    val usualLengths: UsualLengths = UsualLengths(),
     val appVersion: String = "",
     // Dialogs
     val showLicenseDialog: Boolean = false,
@@ -255,6 +256,12 @@ class SettingsViewModel @Inject constructor(
     private val resumeTick = MutableStateFlow(0)
 
     init {
+        viewModelScope.launch {
+            cycleRepository.updates.collect {
+                val lengths = usualLengths(userPrefs.userProfile.first(), cycleRepository.getCycleStats())
+                _uiState.update { it.copy(usualLengths = lengths) }
+            }
+        }
         viewModelScope.launch {
             AppLockStore(appContext).settings.collect { lock -> _uiState.update { it.copy(appLockOn = lock.enabled) } }
         }
@@ -722,6 +729,10 @@ class SettingsViewModel @Inject constructor(
     fun setTrackingGoal(goal: TrackingGoal) {
         _uiState.value = _uiState.value.copy(trackingGoal = goal)
         viewModelScope.launch { userPrefs.updateTrackingGoal(goal) }
+    }
+
+    fun setUsualLengths(cycle: Int, period: Int) {
+        viewModelScope.launch { userPrefs.updateCyclePreferences(cycle, period) }
     }
 
     fun toggleNfpDropdown() {

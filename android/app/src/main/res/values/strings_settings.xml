@@ -47,6 +47,16 @@
     <string name="settings_line_developer">For testing Solene</string>
     <string name="settings_section_goal">What do you use Solene for?</string>
     <string name="settings_section_cycle">Your cycle</string>
+    <string name="settings_lengths">Usual cycle and period length</string>
+    <string name="settings_lengths_unset">Not filled in yet</string>
+    <string name="settings_lengths_typed">Cycle %1$s, period %2$s</string>
+    <string name="settings_lengths_logged">Average from your logs: %1$.1f and %2$.1f</string>
+    <string name="settings_lengths_logged_cycle">Average cycle from your logs: %1$.1f</string>
+    <string name="settings_lengths_rule">Solene uses these until you\'ve logged a whole cycle. After that it goes by your own logs.</string>
+    <string name="settings_length_cycle">Usual cycle length (days)</string>
+    <string name="settings_length_period">Usual period length (days)</string>
+    <string name="settings_length_range">%1$d to %2$d days</string>
+    <string name="settings_length_logged">Average from your logs: %1$.1f</string>
     <string name="settings_section_lock">App lock</string>
     <string name="settings_section_hide">Keep it private</string>
 

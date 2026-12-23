@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.solene.app.R
+import com.solene.app.ui.settings.UsualLengths
+import com.solene.app.ui.settings.usualLengths
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.cleanDisplayName
 import com.solene.app.data.datastore.profilePhotoFile
@@ -58,8 +60,7 @@ data class YouUiState(
     val bodyUnit: BodyUnit = BodyUnit.METRIC,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val birthDate: LocalDate? = null,
-    val averageCycleLength: String = "",
-    val averagePeriodLength: String = "",
+    val usualLengths: UsualLengths = UsualLengths(),
     val isLoading: Boolean = true,
     val showDatePicker: Boolean = false,
     val snackbarMessage: String? = null,
@@ -93,7 +94,6 @@ class YouViewModel @Inject constructor(
     val uiState: StateFlow<YouUiState> = _uiState.asStateFlow()
     private var pendingMenstruationImport = false
     private var personalInfoDirty = false
-    private var cyclePrefsDirty = false
     private var heightEdited = false
     private var weightEdited = false
     private var storedHeightCm: Int? = null
@@ -147,16 +147,6 @@ class YouViewModel @Inject constructor(
                             profile.weightKg?.let { formatWeightNumber(it, profile.bodyUnit) }.orEmpty()
                         },
                         birthDate = if (keepPersonal) state.birthDate else profile.birthDate,
-                        averageCycleLength = if (cyclePrefsDirty) {
-                            state.averageCycleLength
-                        } else {
-                            profile.averageCycleLength.takeIf { it > 0 }?.toString().orEmpty()
-                        },
-                        averagePeriodLength = if (cyclePrefsDirty) {
-                            state.averagePeriodLength
-                        } else {
-                            profile.averagePeriodLength.takeIf { it > 0 }?.toString().orEmpty()
-                        },
                         isLoading = false,
                     )
                 }
@@ -175,6 +165,12 @@ class YouViewModel @Inject constructor(
                         )
                     }
                 }
+            }
+        }
+        viewModelScope.launch {
+            cycleRepository.updates.collect {
+                val lengths = usualLengths(userPrefs.userProfile.first(), cycleRepository.getCycleStats())
+                _uiState.update { it.copy(usualLengths = lengths) }
             }
         }
         viewModelScope.launch {
@@ -413,16 +409,6 @@ class YouViewModel @Inject constructor(
         savePersonalInfo()
     }
 
-    fun updateCycleLength(value: String) {
-        cyclePrefsDirty = true
-        _uiState.value = _uiState.value.copy(averageCycleLength = value)
-    }
-
-    fun updatePeriodLength(value: String) {
-        cyclePrefsDirty = true
-        _uiState.value = _uiState.value.copy(averagePeriodLength = value)
-    }
-
     fun toggleDatePicker() {
         _uiState.value = _uiState.value.copy(showDatePicker = !_uiState.value.showDatePicker)
     }
@@ -453,25 +439,9 @@ class YouViewModel @Inject constructor(
         }
     }
 
-    fun saveCyclePreferences() {
+    fun saveUsualLengths(cycle: Int, period: Int) {
         viewModelScope.launch {
-            val state = _uiState.value
-            val cycleLen = state.averageCycleLength.trim().toIntOrNull()
-            val periodLen = state.averagePeriodLength.trim().toIntOrNull()
-            if (cycleLen == null || periodLen == null) {
-                _uiState.value = _uiState.value.copy(
-                    snackbarMessage = context.getString(R.string.you_enter_lengths),
-                )
-                return@launch
-            }
-            if (cycleLen !in 18..60 || periodLen !in 1..10) {
-                _uiState.value = _uiState.value.copy(
-                    snackbarMessage = context.getString(R.string.you_length_range),
-                )
-                return@launch
-            }
-            cyclePrefsDirty = false
-            userPrefs.updateCyclePreferences(cycleLen, periodLen)
+            userPrefs.updateCyclePreferences(cycle, period)
             _uiState.value = _uiState.value.copy(snackbarMessage = context.getString(R.string.you_saved))
         }
     }

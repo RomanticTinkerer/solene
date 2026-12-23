@@ -56,6 +56,9 @@ import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneWavyLoader
 import com.solene.app.ui.partner.PartnerViewModel
+import com.solene.app.ui.settings.UsualLengths
+import com.solene.app.ui.settings.UsualLengthsDialog
+import com.solene.app.ui.settings.summary
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -174,6 +177,18 @@ fun YouScreen(
         )
     }
 
+    var editingLengths by rememberSaveable { mutableStateOf(false) }
+    if (editingLengths) {
+        UsualLengthsDialog(
+            lengths = uiState.usualLengths,
+            onSave = { cycle, period ->
+                viewModel.saveUsualLengths(cycle, period)
+                editingLengths = false
+            },
+            onDismiss = { editingLengths = false },
+        )
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -186,8 +201,7 @@ fun YouScreen(
                 name = uiState.displayName,
                 photo = uiState.profilePhoto,
                 onEdit = { editingProfile = true },
-                averageCycleLength = if (partnerMode) "" else uiState.averageCycleLength,
-                averagePeriodLength = if (partnerMode) "" else uiState.averagePeriodLength,
+                lengths = if (partnerMode) UsualLengths() else uiState.usualLengths,
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -399,7 +413,7 @@ fun YouScreen(
 
                 // Cycle Preferences card
                 SectionCard(
-                    title = stringResource(R.string.you_cycle_prefs),
+                    title = stringResource(R.string.settings_lengths),
                     icon = Icons.Outlined.Loop,
                     badgeShape = MaterialShapes.Clover8Leaf.toShape(),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -407,34 +421,16 @@ fun YouScreen(
                     badgeContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                     badgeContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ) {
-                    OutlinedTextField(
-                        value = uiState.averageCycleLength,
-                        onValueChange = { viewModel.updateCycleLength(it) },
-                        label = { Text(stringResource(R.string.you_avg_cycle)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = fieldShape,
-                        modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text(stringResource(R.string.you_avg_cycle_hint)) },
+                    Text(
+                        text = uiState.usualLengths.summary(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    OutlinedTextField(
-                        value = uiState.averagePeriodLength,
-                        onValueChange = { viewModel.updatePeriodLength(it) },
-                        label = { Text(stringResource(R.string.you_avg_period)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = fieldShape,
-                        modifier = Modifier.fillMaxWidth(),
-                        supportingText = { Text(stringResource(R.string.you_avg_period_hint)) },
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
                     Button(
-                        onClick = { viewModel.saveCyclePreferences() },
+                        onClick = { editingLengths = true },
                         shape = RoundedCornerShape(percent = 50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.tertiary,
@@ -444,7 +440,7 @@ fun YouScreen(
                             .align(Alignment.End)
                             .heightIn(min = 48.dp),
                     ) {
-                        Text(stringResource(R.string.you_save))
+                        Text(stringResource(R.string.settings_change))
                     }
                 }
             }
@@ -495,8 +491,7 @@ private fun ProfileHeader(
     name: String?,
     photo: ImageBitmap?,
     onEdit: () -> Unit,
-    averageCycleLength: String,
-    averagePeriodLength: String,
+    lengths: UsualLengths,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -537,10 +532,8 @@ private fun ProfileHeader(
             )
         }
 
-        val cycleText = averageCycleLength.takeIf { it.isNotBlank() }
-        val periodText = averagePeriodLength.takeIf { it.isNotBlank() }
-        val cycleSummary = if (cycleText == null) null else stringResource(R.string.you_cycle_pill, cycleText)
-        val periodSummary = if (periodText == null) null else stringResource(R.string.you_period_pill, periodText)
+        val cycleSummary = lengths.cycle?.let { stringResource(R.string.you_cycle_pill, it.toString()) }
+        val periodSummary = lengths.period?.let { stringResource(R.string.you_period_pill, it.toString()) }
         val pills = listOfNotNull(cycleSummary, periodSummary)
         if (pills.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
