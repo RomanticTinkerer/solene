@@ -127,6 +127,9 @@ class MainActivity : FragmentActivity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!hideRecents)
             }
 
+            LaunchedEffect(appLock) {
+                appLock?.let { AppLockSession.relockAfterMs = it.relockSeconds * 1_000L }
+            }
             val locked = appLock?.enabled == true && !AppLockSession.unlocked
 
             // Null until loaded, so the theme doesn't fade in from the defaults at every launch.
@@ -183,7 +186,8 @@ class MainActivity : FragmentActivity() {
 
     override fun onStop() {
         super.onStop()
-        AppLockSession.onStop(SystemClock.elapsedRealtime())
+        // Turning the phone isn't leaving the app.
+        if (!isChangingConfigurations) AppLockSession.onStop(SystemClock.elapsedRealtime())
         partnerSync.stop()
     }
 

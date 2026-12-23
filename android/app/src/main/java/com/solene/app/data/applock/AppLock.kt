@@ -88,14 +88,22 @@ class PinAttempts(private val maxTries: Int = 5, private val waitMs: Long = 30_0
     }
 }
 
-data class AppLockSettings(val enabled: Boolean, val biometric: Boolean)
+/** How long Solene can stay in the background before it asks for the PIN again, in seconds. */
+val RELOCK_CHOICES = listOf(0, 30, 60, 300)
+private const val RELOCK_DEFAULT = 30
+
+data class AppLockSettings(val enabled: Boolean, val biometric: Boolean, val relockSeconds: Int = RELOCK_DEFAULT)
 
 /** App lock keys live here, apart from UserProfile, so the PIN hash stays out of the rest of the app. */
 class AppLockStore(private val dataStore: DataStore<Preferences>) {
     constructor(context: Context) : this(context.applicationContext.soleneDataStore)
 
     val settings: Flow<AppLockSettings> = dataStore.data.map {
-        AppLockSettings(enabled = it[PIN_HASH] != null, biometric = it[BIOMETRIC] ?: false)
+        AppLockSettings(
+            enabled = it[PIN_HASH] != null,
+            biometric = it[BIOMETRIC] ?: false,
+            relockSeconds = it[RELOCK_SECONDS] ?: RELOCK_DEFAULT,
+        )
     }
 
     suspend fun setPin(pin: String) {
@@ -124,6 +132,7 @@ class AppLockStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit {
             it.remove(PIN_HASH)
             it.remove(BIOMETRIC)
+            it.remove(RELOCK_SECONDS)
             it.remove(FAILURES)
             it.remove(BLOCKED_UNTIL)
         }
@@ -146,9 +155,14 @@ class AppLockStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[BIOMETRIC] = enabled }
     }
 
+    suspend fun setRelockSeconds(seconds: Int) {
+        dataStore.edit { it[RELOCK_SECONDS] = seconds }
+    }
+
     private companion object {
         val PIN_HASH = stringPreferencesKey("app_lock_pin_hash")
         val BIOMETRIC = booleanPreferencesKey("app_lock_biometric")
+        val RELOCK_SECONDS = intPreferencesKey("app_lock_relock_seconds")
         val FAILURES = intPreferencesKey("app_lock_failures")
         val BLOCKED_UNTIL = longPreferencesKey("app_lock_blocked_until")
     }
@@ -159,8 +173,9 @@ class AppLockStore(private val dataStore: DataStore<Preferences>) {
  * and a fresh process starts locked.
  */
 object AppLockSession {
-    const val RELOCK_AFTER_MS = 30_000L
-
+    /** From the settings, which can't be read in time when the app comes back. */
+    @Volatile
+    var relockAfterMs = RELOCK_DEFAULT * 1_000L
     var unlocked by mutableStateOf(false)
     val attempts = PinAttempts()
     private var stoppedAt: Long? = null
@@ -170,7 +185,7 @@ object AppLockSession {
     }
 
     fun onStart(now: Long) {
-        if (stoppedAt?.let { now - it >= RELOCK_AFTER_MS } == true) unlocked = false
+        if (stoppedAt?.let { now - it >= relockAfterMs } == true) unlocked = false
         stoppedAt = null
     }
 }

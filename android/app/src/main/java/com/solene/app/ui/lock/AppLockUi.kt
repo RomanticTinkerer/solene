@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.solene.app.R
 import androidx.compose.ui.semantics.Role
@@ -99,7 +101,9 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
+import com.solene.app.data.applock.RELOCK_CHOICES
 import com.solene.app.ui.components.SoleneButtonSmall
+import com.solene.app.ui.settings.ChoicePills
 import com.solene.app.ui.settings.SettingsRow
 import com.solene.app.ui.settings.SettingsToggleRow
 import com.solene.app.ui.settings.expressiveSpring
@@ -660,6 +664,26 @@ fun AppLockSettingsRows() {
             title = stringResource(R.string.lock_change_pin),
             badgeShape = MaterialShapes.Cookie4Sided,
             onClick = { dialog = AppLockDialog.CHANGE_PIN },
+        )
+        SettingsRow(
+            icon = Icons.Outlined.Timer,
+            title = stringResource(R.string.lock_again),
+            subtitle = stringResource(R.string.lock_again_hint),
+            badgeShape = MaterialShapes.Cookie9Sided,
+            below = {
+                ChoicePills(
+                    options = RELOCK_CHOICES,
+                    selected = settings?.relockSeconds,
+                    label = { seconds ->
+                        when {
+                            seconds == 0 -> stringResource(R.string.lock_right_away)
+                            seconds < 60 -> pluralStringResource(R.plurals.lock_seconds, seconds, seconds)
+                            else -> pluralStringResource(R.plurals.lock_minutes, seconds / 60, seconds / 60)
+                        }
+                    },
+                    onSelect = { scope.launch { store.setRelockSeconds(it) } },
+                )
+            },
         )
     }
 

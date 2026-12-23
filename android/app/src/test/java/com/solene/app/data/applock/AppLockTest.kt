@@ -140,6 +140,21 @@ class AppLockTest {
     }
 
     @Test
+    fun `session relocks right away when she chose that`() = runBlocking {
+        store.setPin("2468")
+        store.setRelockSeconds(0)
+        AppLockSession.relockAfterMs = store.settings.first().relockSeconds * 1_000L
+        try {
+            AppLockSession.unlocked = true
+            AppLockSession.onStop(now = 5_000)
+            AppLockSession.onStart(now = 5_000)
+            assertFalse(AppLockSession.unlocked)
+        } finally {
+            AppLockSession.relockAfterMs = 30_000L
+        }
+    }
+
+    @Test
     fun `rotation and a start without a stop keep the session as it was`() {
         AppLockSession.unlocked = true
         // Rotation: the old activity stops and the new one starts right away.
