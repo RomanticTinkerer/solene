@@ -38,8 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
@@ -112,8 +110,7 @@ internal fun BirthControlRows(
         BirthControlMethod.PATCH -> CycleReminder(
             title = stringResource(R.string.settings_patch_reminder),
             offText = stringResource(R.string.settings_patch_off),
-            contentDescription = stringResource(R.string.settings_patch_reminder),
-            icon = Icons.Outlined.Healing,
+                icon = Icons.Outlined.Healing,
             enabled = uiState.patchReminderEnabled,
             pregnant = uiState.activePregnancy != null,
             status = patchStatus(uiState.patchStart, uiState.today),
@@ -130,8 +127,7 @@ internal fun BirthControlRows(
         BirthControlMethod.RING -> CycleReminder(
             title = stringResource(R.string.settings_ring_reminder),
             offText = stringResource(R.string.settings_ring_off),
-            contentDescription = stringResource(R.string.settings_ring_reminder),
-            icon = Icons.Outlined.RadioButtonUnchecked,
+                icon = Icons.Outlined.RadioButtonUnchecked,
             enabled = uiState.ringReminderEnabled,
             pregnant = uiState.activePregnancy != null,
             status = ringStatus(uiState.ringStart, uiState.today),
@@ -191,7 +187,6 @@ internal fun TemperatureReminderRows(
             offText = stringResource(R.string.settings_temperature_off),
         ),
         checked = uiState.temperatureReminderEnabled,
-        contentDescription = stringResource(R.string.settings_temperature_reminder),
         shape = MaterialShapes.Pill,
         onChecked = viewModel::setTemperatureReminder,
         enableReminder = enableReminder,
@@ -205,7 +200,6 @@ internal fun TemperatureReminderRows(
 private fun CycleReminder(
     title: String,
     offText: String,
-    contentDescription: String,
     icon: ImageVector,
     enabled: Boolean,
     pregnant: Boolean,
@@ -225,7 +219,6 @@ private fun CycleReminder(
         title = title,
         subtitle = reminderSubtitle(pregnant, enabled, status, offText),
         checked = enabled,
-        contentDescription = contentDescription,
         shape = MaterialShapes.Pill,
         onChecked = onEnabled,
         enableReminder = enableReminder,
@@ -258,7 +251,6 @@ private fun ShotReminder(
             offText = stringResource(R.string.settings_shot_off),
         ),
         checked = uiState.shotReminderEnabled,
-        contentDescription = stringResource(R.string.settings_shot_reminder),
         shape = MaterialShapes.Pill,
         onChecked = viewModel::setShotReminder,
         enableReminder = enableReminder,
@@ -301,7 +293,6 @@ private fun DeviceReminder(
         title = stringResource(R.string.settings_replace_reminder),
         subtitle = reminderSubtitle(pregnant, enabled, status, stringResource(R.string.settings_replace_off)),
         checked = enabled,
-        contentDescription = stringResource(R.string.settings_replace_reminder),
         shape = MaterialShapes.Pill,
         onChecked = onEnabled,
         enableReminder = enableReminder,
@@ -357,31 +348,23 @@ private fun ReminderToggle(
     title: String,
     subtitle: String,
     checked: Boolean,
-    contentDescription: String,
     shape: RoundedPolygon,
     onChecked: (Boolean) -> Unit,
     enableReminder: (() -> Unit) -> Unit,
 ) {
-    SettingsRow(
+    SettingsToggleRow(
         icon = icon,
         title = title,
         subtitle = subtitle,
         badgeShape = shape,
-        trailing = {
-            SettingsSwitch(
-                checked = checked,
-                onCheckedChange = { on ->
-                    if (on) enableReminder { onChecked(true) } else onChecked(false)
-                },
-                modifier = Modifier.semantics { this.contentDescription = contentDescription },
-            )
-        },
+        checked = checked,
+        onCheckedChange = { on -> if (on) enableReminder { onChecked(true) } else onChecked(false) },
     )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TimeChangeRow(title: String, time: LocalTime, target: TimePickerTarget, viewModel: SettingsViewModel) {
+internal fun TimeChangeRow(title: String, time: LocalTime, target: TimePickerTarget, viewModel: SettingsViewModel) {
     val text = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
     SettingsRow(
         icon = Icons.Outlined.Schedule,

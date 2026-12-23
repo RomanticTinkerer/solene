@@ -92,18 +92,24 @@
     <string name="settings_unit_imperial">Imperial</string>
 
     <string name="settings_daily_reminder">Daily reminder</string>
-    <string name="settings_daily_reminder_subtitle">A nudge at %1$s if you haven\'t logged that day</string>
+    <string name="settings_daily_reminder_subtitle">If you haven\'t logged anything that day</string>
+    <string name="settings_daily_reminder_time">Daily reminder time</string>
     <string name="settings_period_reminder">Period reminder</string>
-    <string name="settings_period_reminder_subtitle">%1$d days before your predicted period</string>
-    <string name="settings_wellbeing">Evening well-being check</string>
-    <string name="settings_wellbeing_subtitle">Optional step and activity check at %1$s</string>
+    <plurals name="settings_period_reminder_days">
+        <item quantity="one">%1$d day before your period is expected</item>
+        <item quantity="other">%1$d days before your period is expected</item>
+    </plurals>
+    <string name="settings_period_reminder_when">How many days before</string>
+    <string name="settings_period_reminder_time">Period reminder time</string>
+    <string name="settings_wellbeing">Evening check</string>
+    <string name="settings_wellbeing_subtitle">Asks how you are when you\'ve moved less than your goal</string>
     <string name="settings_step_goal">Daily step goal</string>
     <string name="settings_step_goal_placeholder">7000</string>
     <string name="settings_step_goal_hint">Leave blank to turn step check off</string>
     <string name="settings_calorie_goal">Daily active calorie goal (kcal)</string>
     <string name="settings_calorie_goal_placeholder">300</string>
     <string name="settings_calorie_goal_hint">Leave blank to turn calorie check off</string>
-    <string name="settings_check_time">Check time</string>
+    <string name="settings_check_time">Evening check time</string>
     <string name="settings_phase_goals">Adjust goals by cycle phase</string>
     <string name="settings_phase_goals_subtitle">Goals are only suggestions. Ease them on days you want to take it slow.</string>
     <string name="settings_hide_phase_goals">Hide phase goals</string>
@@ -180,7 +186,6 @@
     <string name="settings_unlock_backup">Unlock backup</string>
     <string name="settings_backup_locked">This backup is locked with a passphrase.</string>
 
-    <string name="settings_time_reminder">Set reminder time</string>
     <string name="settings_time_check">Set check time</string>
     <string name="settings_time_pill">Set pill time</string>
     <string name="settings_time_patch">Set patch time</string>
@@ -336,7 +341,7 @@
     <string name="settings_ring_off">On the day it comes out, and the day it goes back in</string>
     <string name="settings_temperature_reminder">Temperature reminder</string>
     <string name="settings_temperature_off">Each morning, before you get up. Skipped once you\'ve logged it.</string>
-    <string name="settings_temperature_time">Temperature time</string>
+    <string name="settings_temperature_time">Temperature reminder time</string>
     <string name="settings_shot_due_today">Due today, then every %1$d weeks</string>
     <string name="settings_shot_next">Next one %1$s, every %2$d weeks</string>
     <string name="settings_shot_reminder">Shot reminder</string>

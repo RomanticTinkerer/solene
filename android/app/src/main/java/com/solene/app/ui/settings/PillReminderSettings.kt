@@ -13,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Medication
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -29,8 +28,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
@@ -53,7 +50,7 @@ internal fun PillReminderRows(
     viewModel: SettingsViewModel,
     enableReminder: (() -> Unit) -> Unit,
 ) {
-    SettingsRow(
+    SettingsToggleRow(
         icon = Icons.Outlined.Medication,
         title = stringResource(R.string.settings_pill_reminder),
         subtitle = when {
@@ -62,30 +59,14 @@ internal fun PillReminderRows(
             else -> stringResource(R.string.settings_pill_off)
         },
         badgeShape = MaterialShapes.Pill,
-        trailing = {
-            val describedBy = stringResource(R.string.settings_pill_reminder)
-            SettingsSwitch(
-                checked = uiState.pillReminderEnabled,
-                onCheckedChange = { checked ->
-                    if (checked) enableReminder { viewModel.setPillReminder(true) } else viewModel.setPillReminder(false)
-                },
-                modifier = Modifier.semantics { contentDescription = describedBy },
-            )
+        checked = uiState.pillReminderEnabled,
+        onCheckedChange = { on ->
+            if (on) enableReminder { viewModel.setPillReminder(true) } else viewModel.setPillReminder(false)
         },
     )
     if (!uiState.pillReminderEnabled) return
 
-    val timeText = uiState.pillReminderTime.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-    SettingsRow(
-        icon = Icons.Outlined.Schedule,
-        title = stringResource(R.string.settings_pill_time),
-        subtitle = timeText,
-        badgeShape = MaterialShapes.Cookie6Sided,
-        onClick = { viewModel.openTimePicker(TimePickerTarget.PILL) },
-        trailing = {
-            TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.PILL) }) { Text(stringResource(R.string.settings_change)) }
-        },
-    )
+    TimeChangeRow(stringResource(R.string.settings_pill_time), uiState.pillReminderTime, TimePickerTarget.PILL, viewModel)
 
     val current = uiState.pillActiveDays to uiState.pillBreakDays
     var custom by rememberSaveable { mutableStateOf(pillPacks.none { it.second == current }) }
@@ -97,7 +78,7 @@ internal fun PillReminderRows(
         below = {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 pillPacks.forEach { (label, pack) ->
                     PackChip(stringResource(label), selected = !custom && current == pack) {

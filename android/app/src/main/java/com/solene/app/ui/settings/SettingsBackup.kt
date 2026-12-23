@@ -377,6 +377,8 @@ data class BackupSettings(
     val reminderEnabled: Boolean? = null,
     val reminderTime: String? = null,
     val periodReminderEnabled: Boolean? = null,
+    val periodReminderTime: String? = null,
+    val periodReminderDays: Int? = null,
     val wellbeingCheckEnabled: Boolean? = null,
     val wellbeingCheckTime: String? = null,
     val stepGoal: Int? = null,
@@ -461,6 +463,8 @@ internal fun buildBackupSettings(
     reminderEnabled = profile.reminderEnabled,
     reminderTime = profile.reminderTime,
     periodReminderEnabled = profile.periodReminderEnabled,
+    periodReminderTime = profile.periodReminderTime,
+    periodReminderDays = profile.periodReminderDays,
     wellbeingCheckEnabled = profile.wellbeingCheckEnabled,
     wellbeingCheckTime = profile.wellbeingCheckTime,
     stepGoal = profile.stepGoal,
@@ -593,6 +597,9 @@ internal suspend fun restoreBackupSettings(
         settings.reminderEnabled?.let { prefs[PreferenceKeys.REMINDER_ENABLED] = it }
         settings.reminderTime?.let { prefs[PreferenceKeys.REMINDER_TIME] = it }
         settings.periodReminderEnabled?.let { prefs[PreferenceKeys.PERIOD_REMINDER_ENABLED] = it }
+        // Older backups have one time for both.
+        (settings.periodReminderTime ?: settings.reminderTime)?.let { prefs[PreferenceKeys.PERIOD_REMINDER_TIME] = it }
+        settings.periodReminderDays?.let { prefs[PreferenceKeys.PERIOD_REMINDER_DAYS] = it }
         settings.wellbeingCheckEnabled?.let { prefs[PreferenceKeys.WELLBEING_CHECK_ENABLED] = it }
         settings.wellbeingCheckTime?.let { prefs[PreferenceKeys.WELLBEING_CHECK_TIME] = it }
         settings.stepGoal?.let {

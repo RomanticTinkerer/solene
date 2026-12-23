@@ -9,4 +9,4 @@ private val PARTNER_HEADS_UP_TIME: LocalTime = LocalTime.of(9, 0)
 
 /** When to fire the partner's heads-up, or null to leave it off. */
 fun partnerHeadsUpAt(now: ZonedDateTime, nextPeriod: LocalDate?, enabled: Boolean): ZonedDateTime? =
-    if (enabled) ReminderSchedule.periodReminder(now, nextPeriod, PARTNER_HEADS_UP_TIME) else null
+    if (enabled) ReminderSchedule.periodReminder(now, nextPeriod, PARTNER_HEADS_UP_TIME, ReminderSchedule.PARTNER_HEADS_UP_DAYS_BEFORE) else null

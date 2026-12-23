@@ -112,14 +112,13 @@ class ReminderScheduler @Inject constructor(
         val partner = partnerStore.settings.first()
         val isPartner = partner.role == PartnerRole.PARTNER
         val preview = partnerStore.previewActive.first()
-        val time = ReminderTime.parse(profile.reminderTime)
         val active = ReminderSchedule.remindersActive(profile, partner.role)
         if (isPartner) notifications.cancelTrackerReminders()
 
         setAlarm(
             ACTION_DAILY,
             REQUEST_DAILY,
-            if (active && profile.reminderEnabled) ReminderSchedule.nextDaily(now, time) else null,
+            if (active && profile.reminderEnabled) ReminderSchedule.nextDaily(now, ReminderTime.parse(profile.reminderTime)) else null,
         )
         val sentThisCycle = currentCycleStart()?.let { it == profile.periodReminderSentFor } == true
         val periodPaused = profile.activePregnancy != null
@@ -127,7 +126,12 @@ class ReminderScheduler @Inject constructor(
             ACTION_PERIOD,
             REQUEST_PERIOD,
             if (active && profile.periodReminderEnabled && !periodPaused && !sentThisCycle) {
-                ReminderSchedule.periodReminder(now, cycleRepository.getFertilityStatus().predictedNextPeriod, time)
+                ReminderSchedule.periodReminder(
+                    now,
+                    cycleRepository.getFertilityStatus().predictedNextPeriod,
+                    ReminderTime.parse(profile.periodReminderTime),
+                    profile.periodReminderDays,
+                )
             } else {
                 null
             },
@@ -211,7 +215,7 @@ class ReminderScheduler @Inject constructor(
         val preview = partnerStore.previewActive.first()
         if (action == ACTION_PARTNER_HEADS_UP) {
             // The newest update can have moved the period since this was planned.
-            val stillDue = partnerNextPeriod()?.minusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE) == day
+            val stillDue = partnerNextPeriod()?.minusDays(ReminderSchedule.PARTNER_HEADS_UP_DAYS_BEFORE.toLong()) == day
             if (stillDue && isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()) {
                 notifications.showPartnerHeadsUp(
                     partner.partnerName,

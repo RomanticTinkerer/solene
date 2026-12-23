@@ -141,14 +141,14 @@ class ReminderScheduleTest {
     fun periodReminderComesThreeDaysAhead() {
         assertEquals(
             at("2026-10-12T08:00"),
-            ReminderSchedule.periodReminder(at("2026-10-07T12:00"), LocalDate.of(2026, 10, 15), eight),
+            ReminderSchedule.periodReminder(at("2026-10-07T12:00"), LocalDate.of(2026, 10, 15), eight, 3),
         )
     }
 
     @Test
     fun noPeriodReminderOnceItsMomentHasPassed() {
-        assertNull(ReminderSchedule.periodReminder(at("2026-10-13T09:00"), LocalDate.of(2026, 10, 15), eight))
-        assertNull(ReminderSchedule.periodReminder(at("2026-10-07T09:00"), null, eight))
+        assertNull(ReminderSchedule.periodReminder(at("2026-10-13T09:00"), LocalDate.of(2026, 10, 15), eight, 3))
+        assertNull(ReminderSchedule.periodReminder(at("2026-10-07T09:00"), null, eight, 3))
     }
 
     @Test
@@ -198,6 +198,7 @@ class ReminderScheduleTest {
             at("2026-03-07T12:00", ny),
             LocalDate.of(2026, 3, 11),
             LocalTime.of(2, 30),
+            daysBefore = 3,
         )
         assertEquals(at("2026-03-08T03:30", ny).toInstant(), periodOnGap!!.toInstant())
 

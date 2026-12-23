@@ -11,7 +11,8 @@ import java.util.Locale
 
 /** When reminders fire; kept free of Android types so it can be unit-tested. */
 object ReminderSchedule {
-    const val PERIOD_REMINDER_DAYS_BEFORE = 3L
+    /** How long before the period a partner gets the heads-up. */
+    const val PARTNER_HEADS_UP_DAYS_BEFORE = 3
 
     /**
      * Real alarms stay off before onboarding, while a simulated date is set, and in partner
@@ -26,10 +27,10 @@ object ReminderSchedule {
         return if (today.isAfter(now)) today else now.toLocalDate().plusDays(1).atTime(time).atZone(now.zone)
     }
 
-    /** [PERIOD_REMINDER_DAYS_BEFORE] days before [nextPeriod] at [time], or null once that has passed. */
-    fun periodReminder(now: ZonedDateTime, nextPeriod: LocalDate?, time: LocalTime): ZonedDateTime? {
+    /** [daysBefore] days before [nextPeriod] at [time], or null once that has passed. */
+    fun periodReminder(now: ZonedDateTime, nextPeriod: LocalDate?, time: LocalTime, daysBefore: Int): ZonedDateTime? {
         if (nextPeriod == null) return null
-        val at = nextPeriod.minusDays(PERIOD_REMINDER_DAYS_BEFORE).atTime(time).atZone(now.zone)
+        val at = nextPeriod.minusDays(daysBefore.toLong()).atTime(time).atZone(now.zone)
         return at.takeIf { it.isAfter(now) }
     }
 

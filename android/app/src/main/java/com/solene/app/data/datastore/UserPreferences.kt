@@ -80,6 +80,10 @@ import java.util.logging.Logger
 
 val Context.soleneDataStore: DataStore<Preferences> by preferencesDataStore(name = "solene_prefs")
 
+/** How many days before the predicted period the reminder can come. */
+val PERIOD_REMINDER_DAY_CHOICES = listOf(1, 2, 3, 5, 7)
+const val PERIOD_REMINDER_DEFAULT_DAYS = 3
+
 data class UserProfile(
     val onboardingCompleted: Boolean = false,
     /** Optional name shown on the You tab instead of "Your profile". */
@@ -94,6 +98,8 @@ data class UserProfile(
     val reminderEnabled: Boolean = false,
     val reminderTime: String = "08:00 AM",
     val periodReminderEnabled: Boolean = false,
+    val periodReminderTime: String = "08:00 AM",
+    val periodReminderDays: Int = PERIOD_REMINDER_DEFAULT_DAYS,
     /** Start of the cycle the period reminder was last shown for; it fires once per cycle. */
     val periodReminderSentFor: LocalDate? = null,
     // Pill reminder
@@ -263,6 +269,8 @@ object PreferenceKeys {
     val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
     val REMINDER_TIME = stringPreferencesKey("reminder_time")
     val PERIOD_REMINDER_ENABLED = booleanPreferencesKey("period_reminder_enabled")
+    val PERIOD_REMINDER_TIME = stringPreferencesKey("period_reminder_time")
+    val PERIOD_REMINDER_DAYS = intPreferencesKey("period_reminder_days")
     val PERIOD_REMINDER_SENT_FOR = stringPreferencesKey("period_reminder_sent_for")
     val PILL_REMINDER_ENABLED = booleanPreferencesKey("pill_reminder_enabled")
     val PILL_REMINDER_TIME = stringPreferencesKey("pill_reminder_time")
@@ -509,6 +517,10 @@ class UserPreferencesRepository(
             reminderEnabled = prefs[PreferenceKeys.REMINDER_ENABLED] ?: false,
             reminderTime = prefs[PreferenceKeys.REMINDER_TIME] ?: "08:00 AM",
             periodReminderEnabled = prefs[PreferenceKeys.PERIOD_REMINDER_ENABLED] ?: false,
+            // Both reminders used to share one time.
+            periodReminderTime = prefs[PreferenceKeys.PERIOD_REMINDER_TIME] ?: prefs[PreferenceKeys.REMINDER_TIME] ?: "08:00 AM",
+            periodReminderDays = prefs[PreferenceKeys.PERIOD_REMINDER_DAYS]?.takeIf { it in PERIOD_REMINDER_DAY_CHOICES }
+                ?: PERIOD_REMINDER_DEFAULT_DAYS,
             periodReminderSentFor = prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
@@ -745,14 +757,20 @@ class UserPreferencesRepository(
 
     suspend fun updateReminder(enabled: Boolean, time: String) {
         dataStore.edit { prefs ->
+            // The period reminder used this time too, and keeps it when the daily one moves.
+            if (prefs[PreferenceKeys.PERIOD_REMINDER_TIME] == null) {
+                prefs[PreferenceKeys.PERIOD_REMINDER_TIME] = prefs[PreferenceKeys.REMINDER_TIME] ?: "08:00 AM"
+            }
             prefs[PreferenceKeys.REMINDER_ENABLED] = enabled
             prefs[PreferenceKeys.REMINDER_TIME] = time
         }
     }
 
-    suspend fun updatePeriodReminder(enabled: Boolean) {
+    suspend fun updatePeriodReminder(enabled: Boolean, time: String, daysBefore: Int) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.PERIOD_REMINDER_ENABLED] = enabled
+            prefs[PreferenceKeys.PERIOD_REMINDER_TIME] = time
+            prefs[PreferenceKeys.PERIOD_REMINDER_DAYS] = daysBefore
         }
     }
 

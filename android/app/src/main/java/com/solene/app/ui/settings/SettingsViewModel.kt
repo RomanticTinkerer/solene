@@ -14,6 +14,7 @@ import com.solene.app.data.applock.AppLockStore
 import com.solene.app.data.backup.BackupCrypto
 import com.solene.app.privacyFlagsAfterAllowToggle
 import com.solene.app.privacyFlagsAfterHideToggle
+import com.solene.app.data.datastore.PERIOD_REMINDER_DEFAULT_DAYS
 import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
@@ -67,6 +68,7 @@ import javax.inject.Inject
 
 enum class TimePickerTarget {
     REMINDER,
+    PERIOD,
     WELLBEING,
     PILL,
     PATCH,
@@ -80,6 +82,8 @@ enum class TimePickerTarget {
 data class SettingsUiState(
     val dailyReminderEnabled: Boolean = false,
     val periodReminderEnabled: Boolean = false,
+    val periodReminderTime: LocalTime = ReminderTime.DEFAULT,
+    val periodReminderDays: Int = PERIOD_REMINDER_DEFAULT_DAYS,
     val plainAppIcon: Boolean = true,
     val wellbeingCheckEnabled: Boolean = false,
     val wellbeingCheckTime: LocalTime = ReminderTime.WELLBEING_DEFAULT,
@@ -281,6 +285,8 @@ class SettingsViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     dailyReminderEnabled = profile.reminderEnabled,
                     periodReminderEnabled = profile.periodReminderEnabled,
+                    periodReminderTime = ReminderTime.parse(profile.periodReminderTime),
+                    periodReminderDays = profile.periodReminderDays,
                     plainAppIcon = profile.plainAppIcon,
                     wellbeingCheckEnabled = profile.wellbeingCheckEnabled,
                     wellbeingCheckTime = ReminderTime.parse(
@@ -356,10 +362,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setPeriodReminder(enabled: Boolean) {
-        _uiState.value = _uiState.value.copy(periodReminderEnabled = enabled)
+    fun setPeriodReminder(enabled: Boolean) = savePeriodReminder(_uiState.value.copy(periodReminderEnabled = enabled))
+
+    fun setPeriodReminderDays(days: Int) = savePeriodReminder(_uiState.value.copy(periodReminderDays = days))
+
+    private fun savePeriodReminder(state: SettingsUiState) {
+        _uiState.value = state
         viewModelScope.launch {
-            userPrefs.updatePeriodReminder(enabled)
+            userPrefs.updatePeriodReminder(
+                state.periodReminderEnabled,
+                ReminderTime.format(state.periodReminderTime),
+                state.periodReminderDays,
+            )
         }
     }
 
@@ -553,6 +567,9 @@ class SettingsViewModel @Inject constructor(
                     userPrefs.updateReminder(_uiState.value.dailyReminderEnabled, ReminderTime.format(time))
                 }
             }
+            TimePickerTarget.PERIOD -> savePeriodReminder(
+                _uiState.value.copy(periodReminderTime = time, timePickerTarget = null),
+            )
             TimePickerTarget.WELLBEING -> {
                 _uiState.value = _uiState.value.copy(wellbeingCheckTime = time, timePickerTarget = null)
                 viewModelScope.launch {
@@ -1052,6 +1069,7 @@ internal val SettingsUiState.remindersOn: Int
 
 internal fun SettingsUiState.timeFor(target: TimePickerTarget): LocalTime = when (target) {
     TimePickerTarget.REMINDER -> reminderTime
+    TimePickerTarget.PERIOD -> periodReminderTime
     TimePickerTarget.WELLBEING -> wellbeingCheckTime
     TimePickerTarget.PILL -> pillReminderTime
     TimePickerTarget.PATCH -> patchReminderTime
@@ -1064,7 +1082,8 @@ internal fun SettingsUiState.timeFor(target: TimePickerTarget): LocalTime = when
 
 @StringRes
 internal fun timePickerTitle(target: TimePickerTarget): Int = when (target) {
-    TimePickerTarget.REMINDER -> R.string.settings_time_reminder
+    TimePickerTarget.REMINDER -> R.string.settings_daily_reminder
+    TimePickerTarget.PERIOD -> R.string.settings_period_reminder
     TimePickerTarget.WELLBEING -> R.string.settings_time_check
     TimePickerTarget.PILL -> R.string.settings_time_pill
     TimePickerTarget.PATCH -> R.string.settings_time_patch

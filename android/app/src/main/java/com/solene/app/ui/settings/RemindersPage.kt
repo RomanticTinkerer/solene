@@ -10,15 +10,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import com.solene.app.R
-import com.solene.app.notifications.ReminderSchedule
+import com.solene.app.data.datastore.PERIOD_REMINDER_DAY_CHOICES
 import com.solene.app.notifications.WellbeingPhase
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -32,90 +29,72 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
     }
     SettingsTimePicker(uiState, viewModel)
 
-    val reminderTimeText = uiState.reminderTime.format(shortTime)
+    val pregnant = uiState.activePregnancy != null
     SettingsPageColumn {
         if (!permission.allowed && (uiState.remindersOn > 0 || permission.denied)) {
             SettingsSection(title = null, tone = Tone.Error) { NotificationsOffRow() }
         }
         SettingsSection(title = null, tone = Tone.Secondary) {
-            SettingsRow(
+            SettingsToggleRow(
                 icon = Icons.Outlined.Notifications,
                 title = stringResource(R.string.settings_daily_reminder),
-                subtitle = stringResource(R.string.settings_daily_reminder_subtitle, reminderTimeText),
-                trailing = {
-                    val describedBy = stringResource(R.string.settings_daily_reminder)
-                    SettingsSwitch(
-                        checked = uiState.dailyReminderEnabled,
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                enableReminder { viewModel.setDailyReminder(true) }
-                            } else {
-                                viewModel.setDailyReminder(false)
-                            }
-                        },
-                        modifier = Modifier.semantics { contentDescription = describedBy },
-                    )
+                subtitle = stringResource(R.string.settings_daily_reminder_subtitle),
+                checked = uiState.dailyReminderEnabled,
+                onCheckedChange = { on ->
+                    if (on) enableReminder { viewModel.setDailyReminder(true) } else viewModel.setDailyReminder(false)
                 },
             )
-            SettingsRow(
+            if (uiState.dailyReminderEnabled) {
+                TimeChangeRow(stringResource(R.string.settings_daily_reminder_time), uiState.reminderTime, TimePickerTarget.REMINDER, viewModel)
+            }
+            SettingsToggleRow(
                 icon = Icons.Outlined.WaterDrop,
                 title = stringResource(R.string.settings_period_reminder),
-                subtitle = if (uiState.activePregnancy != null) {
+                subtitle = if (pregnant) {
                     stringResource(R.string.settings_paused_during_pregnancy)
                 } else {
-                    stringResource(R.string.settings_period_reminder_subtitle, ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE.toInt())
+                    pluralStringResource(R.plurals.settings_period_reminder_days, uiState.periodReminderDays, uiState.periodReminderDays)
+                },
+                checked = uiState.periodReminderEnabled,
+                onCheckedChange = { on ->
+                    if (on) enableReminder { viewModel.setPeriodReminder(true) } else viewModel.setPeriodReminder(false)
                 },
                 badgeShape = MaterialShapes.Cookie9Sided,
-                trailing = {
-                    val describedBy = stringResource(R.string.settings_period_reminder)
-                    SettingsSwitch(
-                        checked = uiState.periodReminderEnabled,
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                enableReminder { viewModel.setPeriodReminder(true) }
-                            } else {
-                                viewModel.setPeriodReminder(false)
-                            }
-                        },
-                        modifier = Modifier.semantics { contentDescription = describedBy },
-                    )
+                below = if (uiState.periodReminderEnabled) {
+                    {
+                        Text(stringResource(R.string.settings_period_reminder_when), style = MaterialTheme.typography.bodyMedium)
+                        ChoicePills(
+                            options = PERIOD_REMINDER_DAY_CHOICES,
+                            selected = uiState.periodReminderDays,
+                            label = { it.toString() },
+                            onSelect = viewModel::setPeriodReminderDays,
+                        )
+                    }
+                } else {
+                    null
                 },
             )
-            SettingsRow(
-                icon = Icons.Outlined.Alarm,
-                title = stringResource(R.string.settings_reminder_time),
-                subtitle = reminderTimeText,
-                badgeShape = MaterialShapes.Cookie6Sided,
-                onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) },
-                trailing = {
-                    TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.REMINDER) }) { Text(stringResource(R.string.settings_change)) }
-                },
-            )
-
-            val wellbeingTimeText = uiState.wellbeingCheckTime.format(shortTime)
-            SettingsRow(
+            if (uiState.periodReminderEnabled) {
+                TimeChangeRow(stringResource(R.string.settings_period_reminder_time), uiState.periodReminderTime, TimePickerTarget.PERIOD, viewModel)
+            }
+        }
+        SettingsSection(title = null, tone = Tone.Tertiary) {
+            TemperatureReminderRows(uiState, viewModel, enableReminder)
+            SettingsToggleRow(
                 icon = Icons.AutoMirrored.Outlined.DirectionsWalk,
                 title = stringResource(R.string.settings_wellbeing),
-                subtitle = stringResource(R.string.settings_wellbeing_subtitle, wellbeingTimeText),
-                badgeShape = MaterialShapes.Clover4Leaf,
-                trailing = {
-                    val describedBy = stringResource(R.string.settings_wellbeing)
-                    SettingsSwitch(
-                        checked = uiState.wellbeingCheckEnabled,
-                        onCheckedChange = { checked ->
-                            if (checked) {
-                                enableReminder {
-                                    viewModel.setWellbeingCheckEnabled(true) { missing ->
-                                        healthPermissionLauncher.launch(missing)
-                                    }
-                                }
-                            } else {
-                                viewModel.setWellbeingCheckEnabled(false)
-                            }
-                        },
-                        modifier = Modifier.semantics { contentDescription = describedBy },
-                    )
+                subtitle = stringResource(if (pregnant) R.string.settings_paused_during_pregnancy else R.string.settings_wellbeing_subtitle),
+                checked = uiState.wellbeingCheckEnabled,
+                onCheckedChange = { on ->
+                    if (on) {
+                        enableReminder {
+                            viewModel.setWellbeingCheckEnabled(true) { missing -> healthPermissionLauncher.launch(missing) }
+                        }
+                    } else {
+                        viewModel.setWellbeingCheckEnabled(false)
+                    }
                 },
+                badgeShape = MaterialShapes.Clover4Leaf,
                 below = if (uiState.wellbeingCheckEnabled) {
                     {
                         OutlinedTextField(
@@ -147,16 +126,7 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
             )
 
             if (uiState.wellbeingCheckEnabled) {
-                SettingsRow(
-                    icon = Icons.Outlined.Schedule,
-                    title = stringResource(R.string.settings_check_time),
-                    subtitle = wellbeingTimeText,
-                    badgeShape = MaterialShapes.Cookie6Sided,
-                    onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) },
-                    trailing = {
-                        TextButton(onClick = { viewModel.openTimePicker(TimePickerTarget.WELLBEING) }) { Text(stringResource(R.string.settings_change)) }
-                    },
-                )
+                TimeChangeRow(stringResource(R.string.settings_check_time), uiState.wellbeingCheckTime, TimePickerTarget.WELLBEING, viewModel)
 
                 var phaseGoalsOpen by rememberSaveable { mutableStateOf(false) }
                 SettingsRow(
@@ -197,10 +167,6 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
                     },
                 )
             }
-
-            TemperatureReminderRows(uiState, viewModel, enableReminder)
         }
     }
 }
-
-private val shortTime: DateTimeFormatter = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.solene.app.data.datastore.PERIOD_REMINDER_DEFAULT_DAYS
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.model.BirthControlMethod
@@ -47,7 +48,6 @@ import com.solene.app.notifications.PillPackDay
 import com.solene.app.notifications.RING_ACTIVE_DAYS
 import com.solene.app.notifications.RING_BREAK_DAYS
 import com.solene.app.notifications.ReminderNotifications
-import com.solene.app.notifications.ReminderSchedule
 import com.solene.app.notifications.ReminderScheduler
 import com.solene.app.notifications.SHOT_LEAD_DAYS
 import com.solene.app.notifications.evaluateEveningCheck
@@ -160,7 +160,7 @@ fun NotificationTester(
                                     val nextPeriod = entryPoint.cycleRepository()
                                         .getFertilityStatus()
                                         .predictedNextPeriod
-                                        ?: today.plusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE)
+                                        ?: today.plusDays(PERIOD_REMINDER_DEFAULT_DAYS.toLong())
                                     notifications.createChannels()
                                     notifications.showPeriodReminder(nextPeriod, today, discreet = discreet)
                                     toast("Period reminder sent")
