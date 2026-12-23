@@ -1138,6 +1138,11 @@ class UserPreferencesRepository(
         }
     }
 
+    /** Pregnancy mode was a mistake. Only the record goes, so the cycle runs on as if it had never been there. */
+    suspend fun removeActivePregnancy() {
+        editPregnancyRecords { records -> records.filter { it.endedDate != null } }
+    }
+
     /** Saves the first day of the period that came back on the pregnancy that ended last. */
     suspend fun updatePeriodBackDate(date: LocalDate) {
         val formatted = date.format(dateFormatter)

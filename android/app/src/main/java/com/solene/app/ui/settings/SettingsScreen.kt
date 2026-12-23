@@ -538,6 +538,7 @@ fun SettingsScreen(
             today = uiState.today,
             startDate = PregnancyDates.parseDate(uiState.activePregnancy?.lastPeriodDate),
             onConfirm = { endedDate, hideAfterEnd, outcome -> viewModel.endPregnancy(endedDate, hideAfterEnd, outcome) },
+            onNotPregnant = { viewModel.removePregnancy() },
             onDismiss = { viewModel.dismissEndPregnancyDialog() },
         )
     }

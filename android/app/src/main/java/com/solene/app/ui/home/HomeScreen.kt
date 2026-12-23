@@ -122,6 +122,10 @@ fun HomeScreen(
                     viewModel.endPregnancy(endedDate, hideAfterEnd, outcome)
                     showEndPregnancy = false
                 },
+                onNotPregnant = {
+                    viewModel.removePregnancy()
+                    showEndPregnancy = false
+                },
                 onDismiss = { showEndPregnancy = false },
             )
         }

@@ -250,4 +250,8 @@ class HomeViewModel @Inject constructor(
     fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String?) {
         viewModelScope.launch { userPrefs.endPregnancy(endedDate, hideAfterEnd, outcome) }
     }
+
+    fun removePregnancy() {
+        viewModelScope.launch { userPrefs.removeActivePregnancy() }
+    }
 }

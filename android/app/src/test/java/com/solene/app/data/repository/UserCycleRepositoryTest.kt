@@ -328,6 +328,41 @@ class UserCycleRepositoryTest {
     }
 
     @Test
+    fun removingAMistakenPregnancyBringsTheCycleBack() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("not_pregnant")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val lastPeriod = today.minusDays(10)
+            prefs.completeOnboarding(lastPeriodDate = lastPeriod, avgCycleLength = 28, avgPeriodLength = 5)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+            val before = repo.getFertilityStatus()
+
+            prefs.startPregnancy(lastPeriodDate = lastPeriod, dueDate = lastPeriod.plusDays(280))
+            withTimeout(5_000) {
+                while (repo.getActivePregnancy() == null) repo.updates.first()
+            }
+            assertNull(repo.getCurrentCycleDayNumber())
+
+            prefs.removeActivePregnancy()
+            withTimeout(5_000) {
+                while (repo.getActivePregnancy() != null) repo.updates.first()
+            }
+            assertEquals(11, repo.getCurrentCycleDayNumber())
+            assertEquals(before, repo.getFertilityStatus())
+            assertFalse(repo.isAwaitingPostPregnancyPeriod())
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
     fun markPeriodBackStartsACycleAndLogsFlow() = runBlocking {
         val today = LocalDate.now()
         val dir = tempFolder.newFolder("period_back")

@@ -907,6 +907,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun removePregnancy() {
+        _uiState.value = _uiState.value.copy(showEndPregnancyDialog = false)
+        viewModelScope.launch { userPrefs.removeActivePregnancy() }
+    }
+
     fun onBackupFileSelected(readText: suspend () -> String) {
         viewModelScope.launch {
             val raw = runCatching { withContext(Dispatchers.IO) { readText() } }.getOrNull()

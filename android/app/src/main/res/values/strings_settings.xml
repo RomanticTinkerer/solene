@@ -212,6 +212,8 @@
     <string name="settings_outcome_birth">Baby was born</string>
     <string name="settings_outcome_loss">Pregnancy loss</string>
     <string name="settings_outcome_unstated">Prefer not to say</string>
+    <string name="settings_outcome_not_pregnant">I wasn\'t pregnant</string>
+    <string name="settings_not_pregnant_body">This takes the pregnancy out and your cycle goes on as before. Your appointments, questions and everything you logged stay.</string>
     <string name="settings_hide_pregnancy">Hide pregnancy cards and history</string>
     <string name="settings_confirm">Confirm</string>
 

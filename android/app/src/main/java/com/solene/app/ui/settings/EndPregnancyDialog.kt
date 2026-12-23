@@ -43,15 +43,19 @@ private val outcomeChoices = listOf(
     R.string.settings_outcome_unstated to null,
 )
 
+/** Picked in the dialog only, never stored: the record goes away instead of getting an outcome. */
+private const val NOT_PREGNANT = "not_pregnant"
+
 @Composable
-fun PregnancyOutcomePicker(selected: String?, onSelect: (String?) -> Unit) {
+fun PregnancyOutcomePicker(selected: String?, onSelect: (String?) -> Unit, offerNotPregnant: Boolean = false) {
+    val choices = if (offerNotPregnant) outcomeChoices + (R.string.settings_outcome_not_pregnant to NOT_PREGNANT) else outcomeChoices
     Column(Modifier.selectableGroup()) {
         Text(
             text = stringResource(R.string.settings_outcome_prompt),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        outcomeChoices.forEach { (label, value) ->
+        choices.forEach { (label, value) ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -68,13 +72,15 @@ fun PregnancyOutcomePicker(selected: String?, onSelect: (String?) -> Unit) {
 
 /**
  * Ends the active pregnancy: end date (today by default, never in the future or before the
- * start), an optional outcome and whether to hide it afterwards. Used by Settings and Home.
+ * start), an optional outcome and whether to hide it afterwards. "I wasn't pregnant" needs none of
+ * that and calls [onNotPregnant]. Used by Settings and Home.
  */
 @Composable
 fun EndPregnancyDialog(
     today: LocalDate,
     startDate: LocalDate?,
     onConfirm: (endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String?) -> Unit,
+    onNotPregnant: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var endedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
@@ -88,6 +94,7 @@ fun EndPregnancyDialog(
     }
     var hideAfterEnd by rememberSaveable { mutableStateOf(false) }
     var outcome by rememberSaveable { mutableStateOf<String?>(null) }
+    val notPregnant = outcome == NOT_PREGNANT
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
 
@@ -111,69 +118,75 @@ fun EndPregnancyDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.settings_end_pregnancy_body),
+                    text = stringResource(
+                        if (notPregnant) R.string.settings_not_pregnant_body else R.string.settings_end_pregnancy_body,
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedCard(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                if (!notPregnant) {
+                    OutlinedCard(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.settings_end_date),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = endedDate.format(dateFormatter),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
+                            Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    dateError?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                PregnancyOutcomePicker(selected = outcome, onSelect = { outcome = it }, offerNotPregnant = true)
+                if (!notPregnant) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = hideAfterEnd,
+                                role = Role.Switch,
+                                onValueChange = { hideAfterEnd = it },
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.settings_end_date),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = endedDate.format(dateFormatter),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = stringResource(R.string.settings_hide_pregnancy),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        SettingsSwitch(
+                            checked = hideAfterEnd,
+                            onCheckedChange = null,
+                        )
                     }
-                }
-                dateError?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-                PregnancyOutcomePicker(selected = outcome, onSelect = { outcome = it })
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .toggleable(
-                            value = hideAfterEnd,
-                            role = Role.Switch,
-                            onValueChange = { hideAfterEnd = it },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_hide_pregnancy),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
-                    SettingsSwitch(
-                        checked = hideAfterEnd,
-                        onCheckedChange = null,
-                    )
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(endedDate, hideAfterEnd, outcome)
+                    if (notPregnant) onNotPregnant() else onConfirm(endedDate, hideAfterEnd, outcome)
                 },
-                enabled = dateError == null,
+                enabled = notPregnant || dateError == null,
             ) { Text(stringResource(R.string.settings_confirm)) }
         },
         dismissButton = {
