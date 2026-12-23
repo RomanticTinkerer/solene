@@ -41,7 +41,7 @@
     <string name="settings_line_metric">kg and cm</string>
     <string name="settings_line_imperial">lb and ft</string>
     <string name="settings_line_not_paired">Not paired</string>
-    <string name="settings_line_help">Privacy, license and version</string>
+    <string name="settings_line_help">How Solene works, problems, version</string>
     <string name="settings_line_developer">For testing Solene</string>
     <string name="settings_section_goal">What do you use Solene for?</string>
     <string name="settings_section_cycle">Your cycle</string>
@@ -73,11 +73,11 @@
     <string name="settings_license_name">GNU General Public License v3.0 or later</string>
     <string name="settings_license_body">This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public License along with this program. If not, see https://www.gnu.org/licenses/.</string>
     <string name="settings_license_credits">Original project: drip. by Bloody Health GbR\nFertility rules: Kotlin port of sympto by Julia Friesel, Marie Kochsiek and Tina Baumann, licensed AGPL-3.0-or-later\nHealth library: symptom texts adapted from drip. (GPL-3.0-or-later) and bundled open-licensed articles (see each article for sources and licence)</string>
-    <string name="settings_license_short">GPL-3.0-or-later</string>
+    <string name="settings_license_short">Free and open source, GPL-3.0-or-later</string>
 
-    <string name="settings_privacy">Privacy policy</string>
-    <string name="settings_privacy_title">Your data stays on your device</string>
-    <string name="settings_privacy_body">Solene keeps all your cycle data on your device. It never sends anything to a server, cloud service or third party.\n\n• Everything you log is saved in the app\'s own storage\n• There are no analytics or tracking SDKs\n• The internet permission is only for partner sync over your local Wi-Fi. It never connects to anything outside that network\n• Your data only leaves the app when you export it, share it with a partner you paired, or turn on writing periods to Health Connect\n• Partner updates are encrypted</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_title">Your data stays on your phone</string>
+    <string name="settings_privacy_body">Solene keeps everything you log on this phone. It never sends anything to a server or a company, and it doesn\'t track how you use it.\n\n• Solene only uses the network to share with a partner you paired. That goes straight from your phone to theirs, over Bluetooth or the same Wi-Fi, and it\'s encrypted\n• Your data leaves Solene when you save a backup, a spreadsheet or a report, turn on automatic backup, add an appointment to your calendar app, or turn on writing periods to Health Connect\n• A backup is as private as the place you save it in. If another app copies that folder to the internet, the backup goes along. With a passphrase, nobody can read it there</string>
     <string name="settings_privacy_subtitle">Stays on your phone unless you share it with a partner</string>
 
     <string name="settings_section_appearance">Appearance</string>
@@ -188,8 +188,19 @@
     <string name="settings_wipe">Delete everything</string>
     <string name="settings_wipe_subtitle">Everything Solene keeps on this phone. Backup files you saved stay where they are.</string>
 
-    <string name="settings_about">About Solene</string>
-    <string name="settings_about_subtitle">Free and open-source cycle tracker, forked from drip. Your data stays on your phone unless you share it with a partner.</string>
+    <string name="settings_how">How Solene works</string>
+    <string name="settings_how_subtitle">Where the dates come from</string>
+    <string name="settings_how_period_title">Your next period</string>
+    <string name="settings_how_period">Solene counts from the start of your last period and goes by how long your cycles have been. In the beginning it uses the usual length you typed in. The more cycles you log, the more it has to go on.</string>
+    <string name="settings_how_fertile_title">Your fertile days</string>
+    <string name="settings_how_fertile">They come from the same count. If you log your temperature, cervical mucus, cervix or ovulation tests, Solene uses those too, because they show what\'s happening in this cycle.</string>
+    <string name="settings_how_estimates_title">All of this is an estimate</string>
+    <string name="settings_how_estimates">A period can always come earlier or later. Solene isn\'t birth control and it can\'t replace a doctor, so don\'t rely on these dates alone.</string>
+    <string name="settings_how_data_title">What you log stays on this phone</string>
+    <string name="settings_how_data">Solene sends nothing to a server. Your data only leaves the phone when you want it to, for example when you save a backup or share with your partner.</string>
+    <string name="settings_report_problem">Report a problem</string>
+    <string name="settings_report_problem_subtitle">Opens GitHub in your browser. Everyone can read what you write there, so leave out anything about your health.</string>
+    <string name="settings_no_browser">Solene couldn\'t open the browser</string>
     <string name="settings_version">Version</string>
 
     <string name="settings_im_pregnant">I\'m pregnant</string>
