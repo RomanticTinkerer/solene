@@ -53,6 +53,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -94,6 +97,7 @@ data class SettingsUiState(
     val bodyUnit: BodyUnit = BodyUnit.METRIC,
     val hideAppContent: Boolean = false,
     val allowScreenshots: Boolean = true,
+    val appLockOn: Boolean = false,
     val healthConnectWritePeriods: Boolean = false,
     val hiddenDayLogSections: Set<String> = emptySet(),
     val birthControlMethod: BirthControlMethod? = BirthControlMethod.NONE,
@@ -240,8 +244,10 @@ class SettingsViewModel @Inject constructor(
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private val _predictionInternals = MutableStateFlow<PredictionInternals?>(null)
-    val predictionInternals: StateFlow<PredictionInternals?> = _predictionInternals.asStateFlow()
+    /** Only worked out while the developer page shows it. */
+    val predictionInternals: StateFlow<PredictionInternals?> = cycleRepository.updates
+        .map { cycleRepository.getPredictionInternals() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private var versionTapCount = 0
     private var feedbackSequence = 0
@@ -250,7 +256,7 @@ class SettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            cycleRepository.updates.collect { _predictionInternals.value = cycleRepository.getPredictionInternals() }
+            AppLockStore(appContext).settings.collect { lock -> _uiState.update { it.copy(appLockOn = lock.enabled) } }
         }
         viewModelScope.launch {
             combine(userPrefs.userProfile, resumeTick) { profile, _ -> profile }.collect { profile ->
@@ -773,12 +779,14 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(devTapFeedback = null)
     }
 
-    fun disableDeveloperOptions() {
+    /** [onDone] runs after the last write, since leaving the page would cancel the rest. */
+    fun disableDeveloperOptions(onDone: () -> Unit) {
         versionTapCount = 0
         _uiState.value = _uiState.value.copy(developerOptionsEnabled = false)
         viewModelScope.launch {
             userPrefs.updateDeveloperOptions(false)
             partnerStore.clearPreview()
+            onDone()
         }
     }
 
@@ -1015,6 +1023,32 @@ internal fun restoreConfirmText(backup: BackupParseResult.Success): String {
         else -> stringResource(R.string.settings_restore_both, summary)
     }
 }
+
+/** Which birth control reminder shows for a method, and whether it's on. */
+internal val SettingsUiState.birthControlReminderOn: Boolean
+    get() = when (birthControlMethod) {
+        null, BirthControlMethod.PILL -> pillReminderEnabled
+        BirthControlMethod.NONE -> false
+        BirthControlMethod.PATCH -> patchReminderEnabled
+        BirthControlMethod.RING -> ringReminderEnabled
+        BirthControlMethod.SHOT -> shotReminderEnabled
+        BirthControlMethod.IMPLANT -> implantReminderEnabled
+        BirthControlMethod.HORMONAL_IUD, BirthControlMethod.COPPER_IUD -> iudReminderEnabled
+    }
+
+/** How many reminders can come. During a pregnancy only the daily one does. */
+internal val SettingsUiState.remindersOn: Int
+    get() = if (activePregnancy != null) {
+        if (dailyReminderEnabled) 1 else 0
+    } else {
+        listOf(
+            dailyReminderEnabled,
+            periodReminderEnabled,
+            wellbeingCheckEnabled,
+            temperatureReminderEnabled,
+            birthControlReminderOn,
+        ).count { it }
+    }
 
 internal fun SettingsUiState.timeFor(target: TimePickerTarget): LocalTime = when (target) {
     TimePickerTarget.REMINDER -> reminderTime

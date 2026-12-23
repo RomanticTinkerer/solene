@@ -46,6 +46,7 @@ import com.solene.app.data.partner.PartnerSync
 import com.solene.app.navigation.SoleneNavGraph
 import com.solene.app.navigation.SoleneRoutes
 import com.solene.app.navigation.openLog
+import com.solene.app.navigation.settingsPage
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneBottomNav
@@ -271,6 +272,7 @@ private fun SoleneApp(
         currentRoute == SoleneRoutes.BELLY ||
         currentRoute == SoleneRoutes.APPOINTMENTS ||
         currentRoute == SoleneRoutes.PREGNANCY_START ||
+        currentRoute == SoleneRoutes.SETTINGS_PAGE ||
         currentRoute == SoleneRoutes.APPEARANCE ||
         currentRoute == SoleneRoutes.PARTNER
 
@@ -283,6 +285,7 @@ private fun SoleneApp(
             SoleneRoutes.STATS -> R.string.nav_title_statistics
             SoleneRoutes.YOU -> R.string.nav_title_you
             SoleneRoutes.SETTINGS -> R.string.nav_title_settings
+            SoleneRoutes.SETTINGS_PAGE -> navBackStackEntry?.settingsPage()?.title ?: R.string.nav_title_settings
             SoleneRoutes.LOG -> R.string.nav_title_log
             SoleneRoutes.LIBRARY -> R.string.nav_title_library
             SoleneRoutes.ARTICLE -> R.string.nav_title_article

@@ -3,6 +3,7 @@ package com.solene.app.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -25,6 +26,8 @@ import com.solene.app.ui.pregnancy.ContractionTimerScreen
 import com.solene.app.ui.pregnancy.KickCounterScreen
 import com.solene.app.ui.pregnancy.PregnancyStartScreen
 import com.solene.app.ui.settings.AppearanceScreen
+import com.solene.app.ui.settings.SettingsPage
+import com.solene.app.ui.settings.SettingsPageScreen
 import com.solene.app.ui.settings.SettingsScreen
 import com.solene.app.ui.stats.StatsScreen
 import com.solene.app.ui.you.YouScreen
@@ -40,6 +43,8 @@ object SoleneRoutes {
     const val STATS = "stats"
     const val YOU = "you"
     const val SETTINGS = "settings"
+    const val SETTINGS_PAGE_ARG = "page"
+    const val SETTINGS_PAGE = "settings/{$SETTINGS_PAGE_ARG}"
     const val LOG_DATE_ARG = "date"
     const val LOG = "log/{$LOG_DATE_ARG}"
     const val LIBRARY = "library"
@@ -54,6 +59,7 @@ object SoleneRoutes {
     const val PARTNER_FOCUS_ARG = "focusPairing"
     const val PARTNER = "partner?$PARTNER_FOCUS_ARG={$PARTNER_FOCUS_ARG}"
 
+    fun settingsPage(page: SettingsPage) = "settings/${page.name}"
     fun log(date: LocalDate) = "log/$date"
     fun article(id: String) = "article/${Uri.encode(id)}"
     fun partner(focusPairing: Boolean = false) = "partner?$PARTNER_FOCUS_ARG=$focusPairing"
@@ -69,6 +75,10 @@ fun NavController.openLog(date: LocalDate) {
         top.arguments?.getString(SoleneRoutes.LOG_DATE_ARG) == date.toString()
     if (!alreadyOpen) navigate(SoleneRoutes.log(date))
 }
+
+/** The page a [SoleneRoutes.SETTINGS_PAGE] entry is about. */
+fun NavBackStackEntry.settingsPage(): SettingsPage? =
+    arguments?.getString(SoleneRoutes.SETTINGS_PAGE_ARG)?.let { name -> SettingsPage.entries.find { it.name == name } }
 
 @Composable
 fun SoleneNavGraph(
@@ -182,9 +192,22 @@ fun SoleneNavGraph(
 
         composable(SoleneRoutes.SETTINGS) {
             SettingsScreen(
+                partner = partner,
+                onOpenPage = { navController.navigate(SoleneRoutes.settingsPage(it)) { launchSingleTop = true } },
                 onOpenAppearance = { navController.navigate(SoleneRoutes.APPEARANCE) },
                 onOpenPartner = { openPartner(false) },
+            )
+        }
+
+        composable(
+            route = SoleneRoutes.SETTINGS_PAGE,
+            arguments = listOf(navArgument(SoleneRoutes.SETTINGS_PAGE_ARG) { type = NavType.StringType }),
+        ) { entry ->
+            SettingsPageScreen(
+                page = entry.settingsPage() ?: return@composable,
+                partnerMode = partner.role == PartnerRole.PARTNER,
                 onStartPregnancy = { navController.navigate(SoleneRoutes.PREGNANCY_START) },
+                onClose = { navController.popBackStack() },
             )
         }
 

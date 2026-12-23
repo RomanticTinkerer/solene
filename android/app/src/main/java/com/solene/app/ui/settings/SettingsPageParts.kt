@@ -1,0 +1,255 @@
+package com.solene.app.ui.settings
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import android.text.format.DateFormat
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.solene.app.R
+
+/** The scrolling column every settings page is built in. */
+@Composable
+internal fun SettingsPageColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+        content = content,
+    )
+}
+
+/** A row with a switch at the end. Tapping anywhere on the row flips it. */
+@Composable
+internal fun SettingsToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    badgeShape: RoundedPolygon? = null,
+    below: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    SettingsRow(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        badgeShape = badgeShape,
+        onClick = { onCheckedChange(!checked) },
+        trailing = {
+            SettingsSwitch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.semantics { contentDescription = title },
+            )
+        },
+        below = below,
+    )
+}
+
+/** Spaced pill choices. Two of them share the width, more wrap onto new lines. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun <T> ChoicePills(
+    options: List<T>,
+    selected: T?,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
+    val shape = RoundedCornerShape(percent = 50)
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { option ->
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = { checked -> if (checked) onSelect(option) },
+                shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
+                colors = ToggleButtonDefaults.toggleButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    checkedContainerColor = MaterialTheme.colorScheme.primary,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .then(if (options.size == 2) Modifier.weight(1f) else Modifier)
+                    .heightIn(min = 48.dp),
+            ) {
+                Text(label(option), textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+/** Whether Android lets Solene notify, and a way to ask for that before a reminder is turned on. */
+internal class ReminderPermission(
+    val allowed: Boolean,
+    val denied: Boolean,
+    /** Runs the block at once, or after she allows notifications. */
+    val enable: (() -> Unit) -> Unit,
+)
+
+@Composable
+internal fun rememberReminderPermission(): ReminderPermission {
+    val context = LocalContext.current
+    // Re-read on resume: the user may change this in system settings and come back.
+    var allowed by remember { mutableStateOf(areNotificationsAllowed(context)) }
+    var denied by remember { mutableStateOf(false) }
+    var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
+    LifecycleResumeEffect(Unit) {
+        allowed = areNotificationsAllowed(context)
+        onPauseOrDispose { }
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = areNotificationsAllowed(context)
+        denied = !granted
+        if (granted) afterPermission?.invoke()
+        afterPermission = null
+    }
+    return ReminderPermission(allowed, denied) { enable ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context)) {
+            afterPermission = enable
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            enable()
+        }
+    }
+}
+
+@Composable
+internal fun NotificationsOffRow() {
+    val context = LocalContext.current
+    val open = {
+        context.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+        )
+    }
+    SettingsRow(
+        icon = Icons.Outlined.NotificationsOff,
+        title = stringResource(R.string.settings_notifications_off),
+        subtitle = stringResource(R.string.settings_notifications_off_subtitle),
+        tone = Tone.Error,
+        titleColor = MaterialTheme.colorScheme.error,
+        onClick = open,
+        trailing = { TextButton(onClick = open) { Text(stringResource(R.string.settings_allow)) } },
+    )
+}
+
+private fun hasNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
+internal fun areNotificationsAllowed(context: Context): Boolean =
+    hasNotificationPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+/** The dialog behind every "Change" next to a time. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SettingsTimePicker(uiState: SettingsUiState, viewModel: SettingsViewModel) {
+    val target = uiState.timePickerTarget ?: return
+    val initial = uiState.timeFor(target)
+    val state = rememberTimePickerState(
+        initialHour = initial.hour,
+        initialMinute = initial.minute,
+        is24Hour = DateFormat.is24HourFormat(LocalContext.current),
+    )
+    AlertDialog(
+        onDismissRequest = { viewModel.dismissTimePicker() },
+        confirmButton = {
+            TextButton(onClick = { viewModel.setTimePickerValue(state.hour, state.minute) }) {
+                Text(stringResource(R.string.settings_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { viewModel.dismissTimePicker() }) { Text(stringResource(R.string.settings_cancel)) }
+        },
+        title = { Text(stringResource(timePickerTitle(target))) },
+        text = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TimePicker(state = state)
+            }
+        },
+    )
+}
+
+/** Shows what the view model has to say. A new message replaces the one still on screen. */
+@Composable
+internal fun SettingsToasts(uiState: SettingsUiState, viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    var active by remember { mutableStateOf<Toast?>(null) }
+    fun show(message: String) {
+        active?.cancel()
+        active = Toast.makeText(context, message, Toast.LENGTH_SHORT).also { it.show() }
+    }
+    LaunchedEffect(uiState.toastMessage) {
+        show(uiState.toastMessage ?: return@LaunchedEffect)
+        viewModel.clearToastMessage()
+    }
+    val feedback = uiState.devTapFeedback
+    val feedbackText = when {
+        feedback == null -> null
+        feedback.messagePlural != 0 ->
+            pluralStringResource(feedback.messagePlural, feedback.messageCount, feedback.messageCount)
+        else -> stringResource(feedback.messageRes)
+    }
+    LaunchedEffect(feedback) {
+        show(feedbackText ?: return@LaunchedEffect)
+        viewModel.clearDevTapFeedback()
+    }
+}

@@ -19,6 +19,35 @@
     <string name="settings_reminder_time">Reminder time</string>
     <string name="settings_not_partner_mode">Not used, because this phone only shows what your partner shares</string>
 
+    <string name="settings_page_tracking">Cycle and tracking</string>
+    <string name="settings_page_reminders">Reminders</string>
+    <string name="settings_page_privacy">Privacy and lock</string>
+    <string name="settings_page_units">Units and calendar</string>
+    <string name="settings_page_data">Your data</string>
+    <string name="settings_page_help">Help and about</string>
+    <string name="settings_line_joined">%1$s · %2$s</string>
+    <string name="settings_line_joined_comma">%1$s, %2$s</string>
+    <string name="settings_line_goal_cycle">Tracking my cycle</string>
+    <string name="settings_line_goal_ttc">Trying to get pregnant</string>
+    <string name="settings_line_goal_peri">Following perimenopause</string>
+    <string name="settings_line_pregnant">Pregnancy mode is on</string>
+    <plurals name="settings_line_reminders_on">
+        <item quantity="one">%d on</item>
+        <item quantity="other">%d on</item>
+    </plurals>
+    <string name="settings_line_reminders_off">All off</string>
+    <string name="settings_line_reminders_blocked">Notifications are turned off on this phone</string>
+    <string name="settings_line_lock_on">App lock on</string>
+    <string name="settings_line_lock_off">App lock off</string>
+    <string name="settings_line_metric">kg and cm</string>
+    <string name="settings_line_imperial">lb and ft</string>
+    <string name="settings_line_not_paired">Not paired</string>
+    <string name="settings_line_data">Back up, restore, import and delete</string>
+    <string name="settings_line_help">Privacy, license and version</string>
+    <string name="settings_line_developer">For testing Solene</string>
+    <string name="settings_section_lock">App lock</string>
+    <string name="settings_section_hide">Keep it private</string>
+
     <string name="settings_import_from_source">Import from %1$s</string>
     <string name="settings_import_from_app">Import from another app</string>
     <string name="settings_restore_backup">Restore backup</string>
@@ -43,7 +72,6 @@
 
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_appearance_subtitle">Colours, style and dark mode</string>
-    <string name="settings_section_units">Units</string>
     <string name="settings_temperature">Temperature</string>
     <string name="settings_temperature_subtitle">Day log, charts and search</string>
     <string name="settings_height_weight">Height and weight</string>
@@ -51,7 +79,6 @@
     <string name="settings_unit_metric">Metric</string>
     <string name="settings_unit_imperial">Imperial</string>
 
-    <string name="settings_section_notifications">Notifications</string>
     <string name="settings_daily_reminder">Daily reminder</string>
     <string name="settings_daily_reminder_subtitle">A nudge at %1$s if you haven\'t logged that day</string>
     <string name="settings_period_reminder">Period reminder</string>
@@ -79,7 +106,6 @@
     <string name="settings_notifications_off">Notifications are off for Solene</string>
     <string name="settings_notifications_off_subtitle">Reminders can\'t appear until you allow them in system settings.</string>
 
-    <string name="settings_section_privacy">Privacy</string>
     <string name="settings_discreet">Discreet notifications</string>
     <string name="settings_discreet_subtitle">Hide cycle details and symptom buttons in notifications, and show neutral text on the widget.</string>
     <string name="settings_hide_content">Hide app content</string>
@@ -89,14 +115,10 @@
     <string name="settings_plain_icon">Plain app icon</string>
     <string name="settings_plain_icon_subtitle">Swaps Solene\'s icon for a plain one. Your launcher can take a few seconds to update, and you may need to add home screen shortcuts again.</string>
 
-    <string name="settings_section_cycle">Cycle and tracking</string>
     <string name="settings_fertility_signs">Fertility signs</string>
     <string name="settings_section_partner">Partner</string>
-    <string name="settings_partner_sharing">Partner sharing</string>
     <string name="settings_partner_paired">Paired with %1$s</string>
-    <string name="settings_partner_pair">Pair with your partner\'s phone</string>
 
-    <string name="settings_section_data">Data</string>
     <string name="settings_export_data">Export data</string>
     <string name="settings_export_format">Format: %1$s</string>
     <string name="settings_format_csv">CSV</string>
@@ -106,12 +128,10 @@
     <string name="settings_wipe">Wipe all data</string>
     <string name="settings_wipe_subtitle">Delete everything Solene keeps on this phone</string>
 
-    <string name="settings_section_about">About</string>
     <string name="settings_about">About Solene</string>
     <string name="settings_about_subtitle">Free and open-source cycle tracker, forked from drip. Your data stays on your phone unless you share it with a partner.</string>
     <string name="settings_version">Version</string>
 
-    <string name="settings_section_pregnancy">Pregnancy</string>
     <string name="settings_pregnancy_mode">Pregnancy mode</string>
     <string name="settings_im_pregnant">I\'m pregnant</string>
     <string name="settings_pregnancy_active">Active</string>

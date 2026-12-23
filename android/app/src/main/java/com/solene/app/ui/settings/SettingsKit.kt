@@ -124,24 +124,27 @@ private const val DisabledAlpha = 0.38f
 /**
  * A titled group of rows. Rows sit 2dp apart with small corners, and the group is clipped
  * to 28dp corners, so the first and last rows get the big corners whatever rows show.
+ * Without a [title] it's just the group.
  */
 @Composable
 fun SettingsSection(
-    title: String,
+    title: String?,
     tone: Tone,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = tone.accent(),
-            modifier = Modifier
-                .padding(start = 8.dp)
-                .semantics { heading() },
-        )
+        if (title != null) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = tone.accent(),
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .semantics { heading() },
+            )
+        }
         CompositionLocalProvider(LocalTone provides tone) {
             Column(
                 modifier = Modifier
