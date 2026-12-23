@@ -18,13 +18,9 @@ import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.pregnancy.PregnancyDates
-import com.solene.app.text.resText
-import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneSplitButton
 import com.solene.app.ui.log.DayLogSection
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -90,17 +86,10 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
     }
 
     SettingsPageColumn {
-        SettingsSection(title = null, tone = Tone.Cycle) {
-            TrackingGoalRow(uiState.trackingGoal, viewModel::setTrackingGoal)
-            PregnancySettingsItem(
-                ageText = uiState.activePregnancyAgeText,
-                dueDate = uiState.activePregnancyDueDate,
-                onToggle = { checked ->
-                    if (checked) onStartPregnancy() else viewModel.openEndPregnancyDialog()
-                },
-                onUpdateDueDate = { viewModel.openDueDatePicker() },
-                onEndPregnancy = { viewModel.openEndPregnancyDialog() },
-            )
+        SettingsSection(title = stringResource(R.string.settings_section_goal), tone = Tone.Cycle) {
+            GoalRows(uiState, viewModel, onStartPregnancy)
+        }
+        SettingsSection(title = stringResource(R.string.settings_section_cycle), tone = Tone.Secondary) {
             SettingsRow(
                 icon = Icons.Outlined.Science,
                 title = stringResource(R.string.settings_fertility_signs),
@@ -157,57 +146,4 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
             if (!permission.allowed && (uiState.birthControlReminderOn || permission.denied)) NotificationsOffRow()
         }
     }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
-@Composable
-private fun PregnancySettingsItem(
-    ageText: com.solene.app.text.ResText?,
-    dueDate: LocalDate?,
-    onToggle: (Boolean) -> Unit,
-    onUpdateDueDate: () -> Unit,
-    onEndPregnancy: () -> Unit,
-) {
-    val active = dueDate != null
-    val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-    SettingsRow(
-        icon = Icons.Outlined.ChildCare,
-        title = stringResource(if (active) R.string.settings_pregnancy_mode else R.string.settings_im_pregnant),
-        subtitle = if (active) {
-            stringResource(
-                R.string.settings_pregnancy_due,
-                ageText?.let { resText(it) } ?: stringResource(R.string.settings_pregnancy_active),
-                dueDate!!.format(dateFormatter),
-            )
-        } else {
-            stringResource(R.string.settings_pregnancy_setup)
-        },
-        badgeShape = MaterialShapes.Heart,
-        onClick = { onToggle(!active) },
-        trailing = {
-            val describedBy = stringResource(R.string.settings_pregnancy_mode)
-                    SettingsSwitch(
-                checked = active,
-                onCheckedChange = onToggle,
-                modifier = Modifier.semantics { contentDescription = describedBy },
-            )
-        },
-        below = if (active) {
-            {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SoleneButtonSmall(onClick = onUpdateDueDate) {
-                        Text(stringResource(R.string.settings_update_due))
-                    }
-                    SoleneButtonSmall(onClick = onEndPregnancy) {
-                        Text(stringResource(R.string.settings_pregnancy_ended_button))
-                    }
-                }
-            }
-        } else {
-            null
-        },
-    )
 }

@@ -45,6 +45,8 @@
     <string name="settings_line_data">Back up, restore, import and delete</string>
     <string name="settings_line_help">Privacy, license and version</string>
     <string name="settings_line_developer">For testing Solene</string>
+    <string name="settings_section_goal">What do you use Solene for?</string>
+    <string name="settings_section_cycle">Your cycle</string>
     <string name="settings_section_lock">App lock</string>
     <string name="settings_section_hide">Keep it private</string>
 
@@ -132,12 +134,11 @@
     <string name="settings_about_subtitle">Free and open-source cycle tracker, forked from drip. Your data stays on your phone unless you share it with a partner.</string>
     <string name="settings_version">Version</string>
 
-    <string name="settings_pregnancy_mode">Pregnancy mode</string>
     <string name="settings_im_pregnant">I\'m pregnant</string>
-    <string name="settings_pregnancy_active">Active</string>
-    <string name="settings_pregnancy_due">%1$s · Est. due %2$s</string>
-    <string name="settings_pregnancy_setup">Set up pregnancy mode. Cycle predictions and period reminders pause.</string>
-    <string name="settings_update_due">Update due date</string>
+    <string name="settings_pregnancy_due">%1$s, due %2$s</string>
+    <string name="settings_pregnancy_due_only">Due %1$s</string>
+    <string name="settings_pregnancy_setup">Counts your weeks. Period predictions stop until it ends.</string>
+    <string name="settings_update_due">Change due date</string>
     <string name="settings_pregnancy_ended_button">Pregnancy ended</string>
 
     <string name="settings_section_developer">Developer options</string>
@@ -218,10 +219,9 @@
         <item quantity="other">%d logged days</item>
     </plurals>
 
-    <string name="settings_goal_cycle_hint">Periods, predictions and symptoms.</string>
-    <string name="settings_goal_ttc_hint">Highlights your fertile days and when to test.</string>
-    <string name="settings_goal_peri_hint">Follows irregular cycles and symptoms like hot flashes.</string>
-    <string name="settings_tracking_goal">Tracking goal</string>
+    <string name="settings_goal_cycle_hint">Your periods, when the next one is due, and how you feel.</string>
+    <string name="settings_goal_ttc_hint">Points out your fertile days and when to take a test.</string>
+    <string name="settings_goal_peri_hint">For cycles that change and things like hot flashes.</string>
 
     <string name="settings_end_pregnancy_title">End pregnancy mode</string>
     <string name="settings_end_pregnancy_body">Choose the date the pregnancy ended. Cycle predictions will resume from your next logged period.</string>

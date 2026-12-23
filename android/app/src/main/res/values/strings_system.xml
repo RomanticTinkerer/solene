@@ -114,8 +114,8 @@
     <string name="bc_hormonal_iud">Hormonal IUD</string>
     <string name="bc_copper_iud">Copper IUD</string>
     <string name="goal_cycle">Track my cycle</string>
-    <string name="goal_ttc">Trying to conceive</string>
-    <string name="goal_perimenopause">Perimenopause</string>
+    <string name="goal_ttc">Get pregnant</string>
+    <string name="goal_perimenopause">Follow perimenopause</string>
     <string name="signs_mucus">Temperature + cervical mucus</string>
     <string name="signs_cervix">Temperature + cervix</string>
     <string name="signs_off">Off, periods only</string>
