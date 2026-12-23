@@ -31,7 +31,7 @@ interface CycleRepository {
     /** Get the current cycle day number for today. */
     fun getCurrentCycleDayNumber(): Int?
 
-    /** Get the total cycle length (days in the current cycle). */
+    /** Get the total cycle length (days in the current cycle), or 0 when there's none to go by. */
     fun getCurrentCycleLength(): Int
 
     /** Get cycle progress as a fraction (0.0 to 1.0). */
@@ -64,7 +64,7 @@ interface CycleRepository {
     /** The engine replayed on the user's recent logged cycles, or null before data loads. */
     fun getPredictionBacktest(): PredictionBacktest?
 
-    /** How the current prediction was made, or null when there is none (no period, pregnancy). */
+    /** How the current prediction was made, or null when there is none (no period, a long gap, pregnancy). */
     fun getPredictionInternals(): PredictionInternals?
 
     /** Get all cycle days for a given month (for calendar display). */
@@ -75,7 +75,7 @@ interface CycleRepository {
 
     /**
      * Fertility-rule phase (1, 2 or 3) for each day of the month up to today.
-     * Empty with fertility signs off; days in a cycle that became a pregnancy are left out.
+     * Empty with fertility signs off; days in a long gap or in a cycle that became a pregnancy are left out.
      */
     fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int>
 

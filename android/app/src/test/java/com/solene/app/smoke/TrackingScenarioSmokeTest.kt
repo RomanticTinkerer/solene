@@ -125,6 +125,7 @@ class TrackingScenarioSmokeTest {
                 today = today,
                 history = cycles.map { it.length },
                 periodStarts = starts,
+                gaps = CycleHistory.gapStarts(starts, storedProfile.pregnancyRecords, today),
             )
 
             // Hard sanity invariants

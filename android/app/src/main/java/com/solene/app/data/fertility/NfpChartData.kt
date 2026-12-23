@@ -41,7 +41,7 @@ object NfpChartData {
 
     /**
      * One entry per logged cycle, oldest first.
-     * A period start with no logged days in its span (a setup placeholder) is left out.
+     * A period start with no logged days in its span (a setup placeholder) is left out, and so are [gaps].
      * The last cycle stops at [today].
      */
     fun cycles(
@@ -49,13 +49,15 @@ object NfpChartData {
         periodStarts: List<LocalDate>,
         today: LocalDate,
         secondary: SecondarySymptom,
+        gaps: Set<LocalDate> = emptySet(),
     ): List<NfpChartCycle> {
         val logged = loggedDays.filter { !it.date.isAfter(today) }
         val starts = periodStarts.filter { !it.isAfter(today) }.distinct().sorted()
         if (starts.isEmpty()) return emptyList()
         val byDate = logged.associateBy { it.date }
-        val statuses = FertilityRules.cycleStatuses(logged, starts, secondary)
+        val statuses = FertilityRules.cycleStatuses(logged, starts, secondary, gaps)
         return starts.mapIndexedNotNull { index, start ->
+            if (start in gaps) return@mapIndexedNotNull null
             val endExclusive = starts.getOrNull(index + 1) ?: today.plusDays(1)
             val dayCount = ChronoUnit.DAYS.between(start, endExclusive).toInt()
             if (dayCount <= 0) return@mapIndexedNotNull null

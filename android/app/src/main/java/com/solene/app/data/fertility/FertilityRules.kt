@@ -32,7 +32,13 @@ enum class FertilitySigns(val label: String, val secondary: SecondarySymptom?) {
 /** [phase] is 1 to 3, or 0 when there are no temperatures for the rules to work with. */
 data class DayFertility(val phase: Int, val level: FertilityLevel, val text: com.solene.app.text.ResText)
 
-/** drip's adapter between logged days and [Sympto], with drip's status texts. */
+/**
+ * drip's adapter between logged days and [Sympto], with drip's status texts.
+ *
+ * `gaps` are the period starts that don't open a real cycle ([com.solene.app.data.prediction.CycleHistory.gapStarts]).
+ * Like in drip, such a cycle counts as missing: nothing is said about its days, and later
+ * cycles don't use it as their previous or an earlier one.
+ */
 object FertilityRules {
 
     private val RULE_NAMES = listOf(
@@ -41,22 +47,24 @@ object FertilityRules {
         com.solene.app.R.string.fertility_rule_second,
     )
 
-    /** Null before the first known period start. */
+    /** Null before the first known period start and inside a gap. */
     fun forDay(
         date: LocalDate,
         loggedDays: List<CycleDay>,
         periodStarts: List<LocalDate>,
         secondary: SecondarySymptom,
+        gaps: Set<LocalDate> = emptySet(),
     ): DayFertility? {
         val index = periodStarts.indexOfLast { !it.isAfter(date) }
         if (index < 0) return null
-        val cycles = cyclesUpTo(index, loggedDays, periodStarts)
-        return describe(date, statusAt(index, cycles, secondary), cycles[index])
+        val cycles = cyclesUpTo(index, loggedDays, periodStarts, gaps)
+        val cycle = cycles[index] ?: return null
+        return describe(date, statusAt(index, cycle, cycles, secondary), cycle)
     }
 
     /**
-     * [DayFertility.phase] for every day of [year]/[month] on or after the first
-     * period start, as [forDay] would give it, leaving out phase 0. Builds each cycle once for the month.
+     * [DayFertility.phase] for every day of [year]/[month] on or after the first period
+     * start, as [forDay] would give it, leaving out phase 0 and gaps. Builds each cycle once for the month.
      */
     fun phasesForMonth(
         year: Int,
@@ -64,18 +72,20 @@ object FertilityRules {
         loggedDays: List<CycleDay>,
         periodStarts: List<LocalDate>,
         secondary: SecondarySymptom,
+        gaps: Set<LocalDate> = emptySet(),
     ): Map<LocalDate, Int> {
         val first = LocalDate.of(year, month, 1)
         val last = first.plusMonths(1).minusDays(1)
         val lastIndex = periodStarts.indexOfLast { !it.isAfter(last) }
         if (lastIndex < 0) return emptyMap()
-        val cycles = cyclesUpTo(lastIndex, loggedDays, periodStarts)
+        val cycles = cyclesUpTo(lastIndex, loggedDays, periodStarts, gaps)
         val statuses = mutableMapOf<Int, SymptoStatus>()
         return generateSequence(first) { it.plusDays(1) }.takeWhile { !it.isAfter(last) }
             .mapNotNull { date ->
                 val index = periodStarts.indexOfLast { !it.isAfter(date) }.takeIf { it >= 0 } ?: return@mapNotNull null
-                val status = statuses.getOrPut(index) { statusAt(index, cycles, secondary) }
-                describe(date, status, cycles[index]).phase.takeIf { it > 0 }?.let { date to it }
+                val cycle = cycles[index] ?: return@mapNotNull null
+                val status = statuses.getOrPut(index) { statusAt(index, cycle, cycles, secondary) }
+                describe(date, status, cycle).phase.takeIf { it > 0 }?.let { date to it }
             }
             .toMap()
     }
@@ -91,12 +101,12 @@ object FertilityRules {
         loggedDays: List<CycleDay>,
         periodStarts: List<LocalDate>,
         secondary: SecondarySymptom,
+        gaps: Set<LocalDate> = emptySet(),
     ): Map<LocalDate, Int> {
-        if (periodStarts.isEmpty()) return emptyMap()
-        val cycles = cyclesUpTo(periodStarts.lastIndex, loggedDays, periodStarts)
+        val statuses = cycleStatuses(loggedDays, periodStarts, secondary, gaps)
         return buildMap {
             for (i in periodStarts.indices) {
-                val shift = statusAt(i, cycles, secondary).temperatureShift ?: continue
+                val shift = statuses[i]?.temperatureShift ?: continue
                 // Sensiplan convention: ovulation falls the day before the first high temperature.
                 val day = ChronoUnit.DAYS.between(periodStarts[i], shift.firstHighMeasurementDay.date).toInt()
                 put(periodStarts[i], day.coerceAtLeast(1))
@@ -109,8 +119,13 @@ object FertilityRules {
      * cycle in [periodStarts] that has one. A run of positives that starts on cycle days 1 to 5
      * is skipped as a whole: those are usually bleeding days and the reading is likely false.
      */
-    fun lhOvulationDays(loggedDays: List<CycleDay>, periodStarts: List<LocalDate>): Map<LocalDate, Int> =
+    fun lhOvulationDays(
+        loggedDays: List<CycleDay>,
+        periodStarts: List<LocalDate>,
+        gaps: Set<LocalDate> = emptySet(),
+    ): Map<LocalDate, Int> =
         periodStarts.withIndex().mapNotNull { (i, start) ->
+            if (start in gaps) return@mapNotNull null
             val next = periodStarts.getOrNull(i + 1)
             val positives = loggedDays
                 .filter { it.ovulationTest == TestResult.POSITIVE && !it.date.isBefore(start) }
@@ -124,32 +139,36 @@ object FertilityRules {
             surge?.let { start to it + 1 }
         }.toMap()
 
-    /** One [Sympto.status] per period start, using the same cycles as [forDay]. */
+    /** One [Sympto.status] per period start, using the same cycles as [forDay]; null for a gap. */
     internal fun cycleStatuses(
         loggedDays: List<CycleDay>,
         periodStarts: List<LocalDate>,
         secondary: SecondarySymptom,
-    ): List<SymptoStatus> {
-        if (periodStarts.isEmpty()) return emptyList()
-        val cycles = cyclesUpTo(periodStarts.lastIndex, loggedDays, periodStarts)
-        return List(periodStarts.size) { index -> statusAt(index, cycles, secondary) }
+        gaps: Set<LocalDate> = emptySet(),
+    ): List<SymptoStatus?> {
+        val cycles = cyclesUpTo(periodStarts.lastIndex, loggedDays, periodStarts, gaps)
+        return cycles.mapIndexed { index, cycle -> cycle?.let { statusAt(index, it, cycles, secondary) } }
     }
 
     private fun cyclesUpTo(
         lastIndex: Int,
         loggedDays: List<CycleDay>,
         periodStarts: List<LocalDate>,
-    ): List<List<SymptoDay>> =
-        (0..lastIndex).map { i -> symptoCycle(periodStarts[i], periodStarts.getOrNull(i + 1), loggedDays) }
+        gaps: Set<LocalDate>,
+    ): List<List<SymptoDay>?> = (0..lastIndex).map { i ->
+        val start = periodStarts[i]
+        if (start in gaps) null else symptoCycle(start, periodStarts.getOrNull(i + 1), loggedDays)
+    }
 
     private fun statusAt(
         index: Int,
-        cycles: List<List<SymptoDay>>,
+        cycle: List<SymptoDay>,
+        cycles: List<List<SymptoDay>?>,
         secondary: SecondarySymptom,
     ): SymptoStatus = Sympto.status(
-        cycle = cycles[index],
+        cycle = cycle,
         previousCycle = cycles.getOrNull(index - 1),
-        earlierCycles = cycles.take((index - 1).coerceAtLeast(0)),
+        earlierCycles = cycles.take((index - 1).coerceAtLeast(0)).filterNotNull(),
         secondary = secondary,
     )
 

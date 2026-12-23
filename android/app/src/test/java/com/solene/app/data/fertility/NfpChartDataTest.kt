@@ -288,6 +288,15 @@ class NfpChartDataTest {
 
         assertTrue(
             NfpChartData.cycles(
+                listOf(CycleDay(date = older, temperature = 36.4)),
+                listOf(older),
+                newer,
+                SecondarySymptom.MUCUS,
+                gaps = setOf(older),
+            ).isEmpty(),
+        )
+        assertTrue(
+            NfpChartData.cycles(
                 listOf(CycleDay(date = today.plusDays(1), temperature = 36.5)),
                 listOf(today.minusDays(5)),
                 today,

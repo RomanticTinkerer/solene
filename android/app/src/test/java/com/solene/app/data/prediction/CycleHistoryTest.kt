@@ -148,6 +148,16 @@ class CycleHistoryTest {
     }
 
     @Test
+    fun aCycleOverNinetyNineDaysIsAGapNotACycle() {
+        val starts = listOf(start, start.plusDays(99), start.plusDays(199), start.plusDays(227))
+        assertEquals(listOf(99, 28), CycleHistory.completedCycles(starts, emptyList(), null).map { it.length })
+        fun gaps(daysIntoTheLast: Long) =
+            CycleHistory.gapStarts(starts, emptyList(), starts.last().plusDays(daysIntoTheLast))
+        assertEquals(setOf(starts[1]), gaps(99))
+        assertEquals(setOf(starts[1], starts.last()), gaps(100))
+    }
+
+    @Test
     fun excludedBleedingDoesNotLengthenAPeriod() {
         val days = period(0) + bleeding(5).copy(bleedingExcluded = true) + period(29)
         val starts = listOf(start, start.plusDays(29))

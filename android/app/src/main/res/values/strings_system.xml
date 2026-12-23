@@ -102,6 +102,7 @@
     <string name="preg_week_short">W%1$d</string>
     <string name="preg_predictions_paused">Cycle predictions paused during pregnancy</string>
     <string name="preg_log_next_period">Log your next period to resume predictions</string>
+    <string name="preg_long_gap">It\'s been more than %1$d days since your last logged period. Predictions start again with your next one.</string>
     <string name="preg_add_last_period">Add your last period to get predictions based on your cycle</string>
 
     <string name="bc_none">None</string>

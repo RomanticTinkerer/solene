@@ -214,6 +214,44 @@ class UserCycleRepositoryTest {
     }
 
     @Test
+    fun aCyclePastNinetyNineDaysKeepsItsDayButPredictsNothing() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("long_gap")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            prefs.completeOnboarding(lastPeriodDate = today.minusDays(100), avgCycleLength = 28, avgPeriodLength = 5)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+
+            val status = repo.getFertilityStatus()
+            assertTrue(status.longGap)
+            assertNull(status.predictedNextPeriod)
+            assertNull(status.daysUntilNextPeriod)
+            assertEquals(FertilityLevel.UNKNOWN, status.status)
+            assertEquals(101, repo.getCurrentCycleDayNumber())
+            assertEquals(0, repo.getCurrentCycleLength())
+            assertTrue(repo.getPredictedBleedingDays().isEmpty())
+            assertNull(repo.getPredictionInternals())
+
+            // The next period starts a normal cycle again.
+            repo.saveCycleDay(CycleDay(date = today, bleeding = BleedingIntensity.MEDIUM))
+            withTimeout(5_000) {
+                while (repo.getCurrentCycleDayNumber() != 1) repo.updates.first()
+            }
+            assertFalse(repo.getFertilityStatus().longGap)
+            assertEquals(today.plusDays(28), repo.getFertilityStatus().predictedNextPeriod)
+            assertNull(repo.getCycleStats())
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
     fun pregnancyPausesPredictionsAndResumesOnNextPeriodWithoutGiantCycle() = runBlocking {
         val today = LocalDate.now()
         val p0 = today.minusDays(368)

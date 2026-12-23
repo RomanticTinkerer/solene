@@ -19,6 +19,9 @@ object CycleHistory {
     const val MAX_BREAK_IN_BLEEDING = 1
     const val MIN_CYCLE_LENGTH = 18
 
+    /** Anything longer is a gap: a period went missing or wasn't logged. drip draws the same line. */
+    const val MAX_CYCLE_LENGTH = 99
+
     /** The last period on a pregnancy is often counted back from a scan, so it can be days off the logged one. */
     private const val LAST_PERIOD_SLACK_DAYS = 14L
 
@@ -51,8 +54,8 @@ object CycleHistory {
      * at setup (oldest first, ending at [setupStart]). Entered cycles that end
      * after the first logged period overlap logged data and are dropped; a
      * logged start moved a day or two from [setupStart] is not an overlap.
-     * The cycle a pregnancy began in is left out, so pregnancies never enter
-     * cycle averages or predictions. The one right before it stays.
+     * The cycle a pregnancy began in and anything over [MAX_CYCLE_LENGTH] days are left
+     * out, so they never enter averages or predictions. The one right before stays.
      */
     fun completedCycles(
         starts: List<LocalDate>,
@@ -80,9 +83,20 @@ object CycleHistory {
         }
         val pregnancyStarts = pregnancyCycleStarts(combined.map { it.start } + starts, pregnancies)
         return combined.filterNot { cycle ->
-            cycle.start in pregnancyStarts || pregnancies.any { it.rulesOutPeriod(cycle.start) }
+            cycle.length > MAX_CYCLE_LENGTH ||
+                cycle.start in pregnancyStarts ||
+                pregnancies.any { it.rulesOutPeriod(cycle.start) }
         }
     }
+
+    /**
+     * The ones of [starts] that don't open a real cycle: no new period within [MAX_CYCLE_LENGTH]
+     * days (up to [today] for the last one), or a pregnancy began there.
+     */
+    fun gapStarts(starts: List<LocalDate>, pregnancies: List<PregnancyRecord>, today: LocalDate): Set<LocalDate> =
+        pregnancyCycleStarts(starts, pregnancies) + starts.filterIndexed { i, start ->
+            daysBetween(start, starts.getOrNull(i + 1) ?: today) > MAX_CYCLE_LENGTH
+        }
 
     /** The one of [starts] each pregnancy began in. */
     fun pregnancyCycleStarts(starts: List<LocalDate>, pregnancies: List<PregnancyRecord>): Set<LocalDate> =

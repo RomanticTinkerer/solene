@@ -166,14 +166,24 @@ fun HomeScreen(
             PregnancyTools(onOpenKickCounter, onOpenContractions, onOpenBelly, onOpenAppointments)
         } else {
             // ── Hero: Wavy Circular Progress Ring ──
-            if (uiState.cycleLength > 0 && uiState.cycleDayNumber > 0) {
+            val longGap = uiState.fertilityStatus?.takeIf { it.longGap }
+            if ((uiState.cycleLength > 0 || longGap != null) && uiState.cycleDayNumber > 0) {
                 CycleHero(
                     progress = uiState.cycleProgress,
                     cycleDayNumber = uiState.cycleDayNumber,
-                    totalDays = uiState.cycleLength,
+                    totalDays = uiState.cycleLength.takeIf { it > 0 },
                     phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertilityTitle(it, "·") },
                     nextPeriodText = uiState.daysUntilNextPeriod?.let { nextPeriodText(it) },
                 )
+                longGap?.let {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = resText(it.statusText),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             } else {
                 Text(
                     text = if (uiState.awaitingPostPregnancyPeriod) {
@@ -410,7 +420,7 @@ private fun nextPeriodText(days: Int): String = when {
 private fun CycleHero(
     progress: Float,
     cycleDayNumber: Int,
-    totalDays: Int,
+    totalDays: Int?,
     phaseText: String?,
     nextPeriodText: String?,
 ) {

@@ -169,6 +169,15 @@ fun buildDoctorReport(
         }
     }
 
+    // What the averages and the table leave out, so a long stretch isn't just missing.
+    val gaps = CycleHistory.gapStarts(periodStarts, pregnancies, today)
+    periodStarts.zipWithNext().filter { (start, next) -> start in gaps && !next.isBefore(from) }.forEach { (start, next) ->
+        val days = ChronoUnit.DAYS.between(start, next).toInt()
+        lines += ReportLine.Text(
+            resPhrase(R.string.settings_report_gap, start.format(reportDate), next.format(reportDate), days),
+        )
+    }
+
     lines += ReportLine.Heading(resPhrase(R.string.settings_report_symptoms))
     lines += countLines(rangeDays.flatMap { it.symptoms + it.pain + it.moods }).take(TOP_ENTRIES)
 

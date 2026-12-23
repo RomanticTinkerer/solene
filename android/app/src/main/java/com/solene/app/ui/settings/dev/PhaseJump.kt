@@ -114,6 +114,7 @@ internal fun computePhaseJumps(
     awaitingPostPregnancyPeriod: Boolean,
     typicalPeriodLength: Int,
     pmsLeadDays: Int?,
+    gaps: Set<LocalDate> = emptySet(),
 ): List<PhaseJumpTarget> {
     val globalBlock = when {
         activePregnancy -> "Cycle tracking is paused during pregnancy"
@@ -187,7 +188,7 @@ internal fun computePhaseJumps(
             val searchEnd = limit?.minusDays(1) ?: firstAfter.plusDays(5)
             val phaseOneDay = if (secondary != null && !hormonalBirthControl) {
                 daysInRange(firstAfter, searchEnd).firstOrNull { date ->
-                    FertilityRules.forDay(date, loggedDays, periodStarts, secondary)?.phase == 1
+                    FertilityRules.forDay(date, loggedDays, periodStarts, secondary, gaps)?.phase == 1
                 }
             } else {
                 null
@@ -206,11 +207,11 @@ internal fun computePhaseJumps(
             target(CycleStage.FERTILE_WINDOW, reason = "Period reaches the estimated ovulation day")
         } else {
             val preferred = ovu.minusDays(2).coerceIn(windowStart, windowEnd)
-            val confirmed = if (FertilityRules.forDay(preferred, loggedDays, periodStarts, secondary!!)?.level == FertilityLevel.FERTILE) {
+            val confirmed = if (FertilityRules.forDay(preferred, loggedDays, periodStarts, secondary!!, gaps)?.level == FertilityLevel.FERTILE) {
                 preferred
             } else {
                 daysInRange(windowStart, windowEnd).lastOrNull { date ->
-                    FertilityRules.forDay(date, loggedDays, periodStarts, secondary)?.level == FertilityLevel.FERTILE
+                    FertilityRules.forDay(date, loggedDays, periodStarts, secondary, gaps)?.level == FertilityLevel.FERTILE
                 } ?: preferred
             }
             target(CycleStage.FERTILE_WINDOW, date = confirmed)
@@ -248,11 +249,11 @@ internal fun computePhaseJumps(
             }
             val preferred = nextPeriod.minusDays(lead.toLong()).coerceIn(windowStart, latest)
             val lutealDay = if (secondary != null && !hormonalBirthControl) {
-                if (FertilityRules.forDay(preferred, loggedDays, periodStarts, secondary)?.phase == 3) {
+                if (FertilityRules.forDay(preferred, loggedDays, periodStarts, secondary, gaps)?.phase == 3) {
                     preferred
                 } else {
                     daysInRange(windowStart, latest).lastOrNull { date ->
-                        FertilityRules.forDay(date, loggedDays, periodStarts, secondary)?.phase == 3
+                        FertilityRules.forDay(date, loggedDays, periodStarts, secondary, gaps)?.phase == 3
                     }
                 }
             } else {
@@ -341,6 +342,7 @@ internal class PhaseJumpViewModel @Inject constructor(
                         awaitingPostPregnancyPeriod = awaitingPostPregnancy,
                         typicalPeriodLength = typicalPeriodLength,
                         pmsLeadDays = pmsLead,
+                        gaps = CycleHistory.gapStarts(periodStarts, profile.pregnancyRecords, today),
                     )
 
                     val simulated = profile.simulatedDate

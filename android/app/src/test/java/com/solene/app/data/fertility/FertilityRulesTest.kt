@@ -50,6 +50,19 @@ class FertilityRulesTest {
     }
 
     @Test
+    fun aGapSaysNothingAndIsNobodysPreviousCycle() {
+        val gap = setOf(previousStart)
+        fun inGap(date: LocalDate) = FertilityRules.forDay(date, logged, starts, SecondarySymptom.MUCUS, gap)
+        assertNull(inGap(previousStart.plusDays(20)))
+        assertTrue(FertilityRules.phasesForMonth(2026, 1, logged, starts, SecondarySymptom.MUCUS, gap).keys.all { it >= currentStart })
+        assertEquals(setOf(currentStart), FertilityRules.measuredOvulationDays(logged, starts, SecondarySymptom.MUCUS, gap).keys)
+        // Day 1 is infertile only because of the cycle before it. Without one it isn't.
+        assertEquals(FertilityLevel.INFERTILE, on(1).level)
+        assertEquals(FertilityLevel.FERTILE, inGap(currentStart)?.level)
+        assertEquals(3, inGap(currentStart.plusDays(17))?.phase)
+    }
+
+    @Test
     fun excludedTemperaturesAreLeftOutOfTheRules() {
         val excluded = logged.map { if (it.date >= currentStart) it.copy(temperatureExcluded = true) else it }
         assertEquals(2, on(18, excluded).phase)

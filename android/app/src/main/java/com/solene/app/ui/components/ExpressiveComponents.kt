@@ -179,13 +179,13 @@ fun SoleneButtonXLarge(
 
 // ─── Wavy Progress Hero ──────────────────────────────────────────────
 
-/** Large hero [WavyProgressRing] with the cycle day in the middle. */
+/** Large hero [WavyProgressRing] with the cycle day in the middle. [totalDays] is null when no length is known. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun CycleProgressRing(
     progress: Float,
     cycleDayNumber: Int,
-    totalDays: Int,
+    totalDays: Int?,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -217,11 +217,13 @@ fun CycleProgressRing(
                 fontWeight = FontWeight.ExtraBold,
                 color = textColor,
             )
-            FitText(
-                text = stringResource(R.string.components_of_total, totalDays),
-                style = MaterialTheme.typography.labelLarge,
-                color = labelColor,
-            )
+            totalDays?.let {
+                FitText(
+                    text = stringResource(R.string.components_of_total, it),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = labelColor,
+                )
+            }
         }
     }
 }

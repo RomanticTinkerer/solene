@@ -93,6 +93,8 @@ class CyclePredictionEngine internal constructor(
      * @param history completed cycle lengths, oldest first: the ones entered at
      *   setup followed by the ones logged since.
      * @param periodStarts first day of every known period, oldest first.
+     * @param gaps the ones that don't open a real cycle, see [CycleHistory.gapStarts]. No
+     *   prediction when [cycleStart] is one of them.
      */
     fun predict(
         profile: UserProfile,
@@ -101,8 +103,9 @@ class CyclePredictionEngine internal constructor(
         today: LocalDate,
         history: List<Int> = profile.priorCycleLengths,
         periodStarts: List<LocalDate> = listOfNotNull(cycleStart),
+        gaps: Set<LocalDate> = emptySet(),
     ): CyclePrediction? {
-        val start = cycleStart ?: return null
+        val start = cycleStart?.takeIf { it !in gaps } ?: return null
         val baseLength = recentMedian(history)
             ?: profile.averageCycleLength.takeIf { it > 0 }
             ?: return null
@@ -118,9 +121,9 @@ class CyclePredictionEngine internal constructor(
 
         val allStarts = (periodStarts + start).distinct().sorted()
         val temperature = FertilitySigns.fromSetting(profile.nfpMethod).secondary?.let { secondary ->
-            FertilityRules.measuredOvulationDays(loggedDays, allStarts, secondary)
+            FertilityRules.measuredOvulationDays(loggedDays, allStarts, secondary, gaps)
         }.orEmpty()
-        val lh = FertilityRules.lhOvulationDays(loggedDays, allStarts)
+        val lh = FertilityRules.lhOvulationDays(loggedDays, allStarts, gaps)
         // A temperature shift confirms ovulation after the fact, so it wins over LH in the same cycle.
         val measured = lh + temperature
         val currentMeasured = temperature[start]?.let { it to PredictionSource.MEASURED }
@@ -153,8 +156,9 @@ class CyclePredictionEngine internal constructor(
         history: List<Int>,
         periodStarts: List<LocalDate>,
         backtest: PredictionBacktest? = null,
+        gaps: Set<LocalDate> = emptySet(),
     ): PredictionInternals? {
-        val prediction = predict(profile, loggedDays, cycleStart, today, history, periodStarts) ?: return null
+        val prediction = predict(profile, loggedDays, cycleStart, today, history, periodStarts, gaps) ?: return null
         val features = buildFeatures(profile, loggedDays, cycleStart, history, periodStarts)
         return PredictionInternals(
             policy = profile.predictionPolicy,

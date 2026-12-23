@@ -20,6 +20,8 @@ data class FertilityStatus(
     val fertilityTracked: Boolean = true,
     /** True when fertility estimates are off because the user is on hormonal birth control. */
     val pausedForBirthControl: Boolean = false,
+    /** True once the running cycle is too long to predict anything from; [statusText] says so. */
+    val longGap: Boolean = false,
 )
 
 /** Only the symptothermal rules decide INFERTILE; predictions never do. */

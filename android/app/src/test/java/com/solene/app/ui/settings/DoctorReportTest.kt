@@ -115,6 +115,25 @@ class DoctorReportTest {
     }
 
     @Test
+    fun namesEachGapInsteadOfCountingIt() {
+        val starts = listOf(LocalDate.of(2026, 1, 5), LocalDate.of(2026, 6, 1), LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1))
+        val lines = buildDoctorReport(
+            days = starts.flatMap { period(it) },
+            cycles = listOf(CompletedCycle(starts[2], 31)),
+            from = from,
+            today = today,
+            nextPeriod = null,
+            periodStarts = starts,
+        )
+        // The first gap ended before the range, the second one reaches into it.
+        assertEquals(
+            listOf(resPhrase(R.string.settings_report_gap, "Jun 1, 2026", "Oct 1, 2026", 122)),
+            texts(lines).filter { it.res == R.string.settings_report_gap },
+        )
+        assertTrue(resPhrase(R.string.settings_report_finished_cycles, 1) in texts(lines))
+    }
+
+    @Test
     fun setupCyclesLeftOutOfTableAndAverages() {
         val starts = listOf(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1))
         val cycles = listOf(

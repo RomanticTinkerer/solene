@@ -413,6 +413,7 @@
     </plurals>
     <string name="settings_report_cycles">Cycles</string>
     <string name="settings_report_no_finished">No finished cycles in this range</string>
+    <string name="settings_report_gap">%1$s to %2$s: %3$d days, not counted as a cycle</string>
     <string name="settings_report_col_start">Start</string>
     <string name="settings_report_col_cycle">Cycle length</string>
     <string name="settings_report_col_period">Period length</string>

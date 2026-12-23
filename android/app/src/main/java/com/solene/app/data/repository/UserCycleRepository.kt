@@ -65,6 +65,8 @@ class UserCycleRepository @Inject constructor(
         val profile: UserProfile,
         val loggedDays: List<CycleDay>,
         val periodStarts: List<LocalDate>,
+        /** The period starts that don't open a real cycle, see [CycleHistory.gapStarts]. */
+        val gaps: Set<LocalDate>,
         val cycleStart: LocalDate?,
         val cycles: List<CompletedCycle>,
         val prediction: CyclePrediction?,
@@ -101,6 +103,7 @@ class UserCycleRepository @Inject constructor(
         clock.simulatedDate = profile.simulatedDate
         val today = LocalDate.now(clock)
         val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today, profile.pregnancyRecords)
+        val gaps = CycleHistory.gapStarts(starts, profile.pregnancyRecords, today)
         val activePregnancy = profile.activePregnancy
         val latestEndedPregnancy = profile.pregnancyRecords
             .mapNotNull { PregnancyDates.parseDate(it.endedDate) }
@@ -126,6 +129,7 @@ class UserCycleRepository @Inject constructor(
                 today = today,
                 history = cycles.map { it.length },
                 periodStarts = starts,
+                gaps = gaps,
             )
         }
         // A write here re-runs buildSnapshot through the collector, which then finds nothing to change.
@@ -136,6 +140,7 @@ class UserCycleRepository @Inject constructor(
             profile = profile,
             loggedDays = days,
             periodStarts = starts,
+            gaps = gaps,
             cycleStart = cycleStart,
             cycles = cycles,
             prediction = prediction,
@@ -150,6 +155,11 @@ class UserCycleRepository @Inject constructor(
     override fun getPeriodStarts(): List<LocalDate> = snapshot.value?.periodStarts.orEmpty()
 
     private fun cycleStart(): LocalDate? = snapshot.value?.cycleStart
+
+    private fun gaps(): Set<LocalDate> = snapshot.value?.gaps.orEmpty()
+
+    /** True once the running cycle is too long to be one, so there's nothing to predict from. */
+    private fun inLongGap(): Boolean = cycleStart()?.let { it in gaps() } == true
 
     private fun currentPrediction(): CyclePrediction? = snapshot.value?.prediction
 
@@ -180,7 +190,7 @@ class UserCycleRepository @Inject constructor(
     }
 
     override fun getCurrentCycleLength(): Int {
-        if (cycleStart() == null) return 0
+        if (cycleStart() == null || inLongGap()) return 0
         val prediction = currentPrediction()
         return prediction?.predictedCycleLength
             ?: profile().averageCycleLength.takeIf { it > 0 }
@@ -229,6 +239,16 @@ class UserCycleRepository @Inject constructor(
                 fertilityTracked = false,
             )
         }
+        if (inLongGap()) {
+            return FertilityStatus(
+                phase = 0,
+                status = FertilityLevel.UNKNOWN,
+                statusText = com.solene.app.text.text(com.solene.app.R.string.preg_long_gap, CycleHistory.MAX_CYCLE_LENGTH),
+                fertilityTracked = false,
+                pausedForBirthControl = profile().hormonalBirthControl,
+                longGap = true,
+            )
+        }
         val prediction = currentPrediction()
         val unknown = FertilityStatus(
             phase = 0,
@@ -240,7 +260,7 @@ class UserCycleRepository @Inject constructor(
         )
         val secondary = fertilitySigns()
             ?: return unknown.copy(fertilityTracked = false, pausedForBirthControl = profile().hormonalBirthControl)
-        val day = FertilityRules.forDay(today, loggedDays(), getPeriodStarts(), secondary) ?: return unknown
+        val day = FertilityRules.forDay(today, loggedDays(), getPeriodStarts(), secondary, gaps()) ?: return unknown
         return unknown.copy(phase = day.phase, status = day.level, statusText = day.text)
     }
 
@@ -282,6 +302,7 @@ class UserCycleRepository @Inject constructor(
             history = current.cycles.map { it.length },
             periodStarts = current.periodStarts,
             backtest = current.backtest,
+            gaps = current.gaps,
         )
     }
 
@@ -304,18 +325,14 @@ class UserCycleRepository @Inject constructor(
     override fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int> {
         val secondary = fertilitySigns() ?: return emptyMap()
         val today = LocalDate.now(clock)
-        val starts = getPeriodStarts()
-        val pregnancyStarts = profile().pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.lastPeriodDate) }
-        return FertilityRules.phasesForMonth(year, month, loggedDays(), starts, secondary).filterKeys { date ->
-            val cycleStart = starts.last { !it.isAfter(date) }
-            !date.isAfter(today) && pregnancyStarts.none { !it.isBefore(cycleStart) && !it.isAfter(date) }
-        }
+        return FertilityRules.phasesForMonth(year, month, loggedDays(), getPeriodStarts(), secondary, gaps())
+            .filterKeys { !it.isAfter(today) }
     }
 
     override fun getFertilityCharts(): List<NfpChartCycle> {
         val secondary = fertilitySigns() ?: return emptyList()
         if (profile().activePregnancy != null) return emptyList()
-        return NfpChartData.cycles(getLoggedDays(), getPeriodStarts(), LocalDate.now(clock), secondary)
+        return NfpChartData.cycles(getLoggedDays(), getPeriodStarts(), LocalDate.now(clock), secondary, gaps())
     }
 
     override fun getPredictedBleedingDays(): List<LocalDate> {
