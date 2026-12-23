@@ -3,7 +3,7 @@
     <!-- Home -->
     <string name="home_save">"Save"</string>
     <string name="home_shared_with">"Shared with %1$s"</string>
-    <string name="home_pregnancy_ended">"Pregnancy ended. Log your next period to start tracking your cycle again."</string>
+    <string name="home_cycle_restarts">"Your cycle starts again with your next period."</string>
     <string name="home_period_back">"My period is back"</string>
     <string name="home_period_back_first_day">"First day of your period"</string>
     <string name="home_finish_setup">"Finish setup to see your cycle here"</string>

@@ -205,7 +205,7 @@ fun HomeScreen(
             } else {
                 Text(
                     text = if (uiState.awaitingPostPregnancyPeriod) {
-                        stringResource(R.string.home_pregnancy_ended)
+                        stringResource(R.string.home_cycle_restarts)
                     } else {
                         stringResource(R.string.home_finish_setup)
                     },
@@ -307,18 +307,21 @@ fun HomeScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            // Only when there's a date or a phase on this screen to warn about.
+            if (uiState.daysUntilNextPeriod != null || (uiState.fertilityStatus?.phase ?: 0) > 0) {
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = if (uiState.fertilityStatus?.pausedForBirthControl == true) {
-                    stringResource(R.string.home_dates_estimate_birth_control)
-                } else {
-                    stringResource(R.string.home_dates_estimate_nfp)
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
+                Text(
+                    text = if (uiState.fertilityStatus?.pausedForBirthControl == true) {
+                        stringResource(R.string.home_dates_estimate_birth_control)
+                    } else {
+                        stringResource(R.string.home_dates_estimate_nfp)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(32.dp))

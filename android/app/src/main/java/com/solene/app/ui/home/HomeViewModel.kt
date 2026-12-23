@@ -191,7 +191,9 @@ class HomeViewModel @Inject constructor(
                 CycleHistory.latestBleedStart(cycleRepository.getLoggedDays(), after = it, today = today) ?: today
             },
             pmsWindowText = pmsWindowText,
-            tryingToConceiveLines = if (profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null) {
+            tryingToConceiveLines = if (
+                profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null && !awaitingPeriod
+            ) {
                 tryingToConceiveLines(
                     cycleRepository,
                     today,
