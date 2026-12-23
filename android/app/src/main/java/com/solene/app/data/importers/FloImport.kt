@@ -51,8 +51,10 @@ private val NOTE_KEYS = listOf("note", "notes", "text", "content")
 
 private val SPECIFIC_KINDS = setOf(
     "temperature", "bbt", "basal_temperature", "weight", "notes", "note", "sex", "discharge",
-    "mucus", "symptoms", "symptom", "moods", "mood", "period", "bleeding", "flow", "menstruation",
+    "mucus", "cervical_mucus", "symptoms", "symptom", "moods", "mood", "period", "bleeding", "flow", "menstruation",
 )
+
+private val MUCUS_KINDS = setOf("discharge", "mucus", "cervical_mucus")
 
 private val TEMP_KINDS = setOf("temperature", "bbt", "basal_temperature")
 private val WEIGHT_KINDS = setOf("weight")
@@ -61,7 +63,7 @@ private val PERIOD_KINDS = setOf("period", "bleeding", "flow", "menstruation")
 
 private val TAGGABLE = setOf(
     "symptoms", "symptom", "moods", "mood", "point_events_v2", "point_events", "events",
-    "tags", "tag", "discharge", "mucus", "sex",
+    "tags", "tag", "discharge", "mucus", "cervical_mucus", "sex",
 )
 
 private val GENERIC = setOf(
@@ -72,6 +74,9 @@ private val GENERIC = setOf(
 
 private val YES_WORDS = setOf("yes", "true", "1", "y")
 private val NO_WORDS = setOf("no", "false", "0")
+
+/** How a dry day looks in a mucus column. Anywhere else they mean nothing was logged. */
+private val NOTHING_WORDS = setOf("none", "nothing")
 
 private val LABEL_KEYS = listOf(
     "value", "values", "name", "symptom", "symptoms", "mood", "moods", "subcategory",
@@ -412,6 +417,7 @@ private fun eventKind(parent: String, obj: JsonObject): String {
 /** Second value is false when the label couldn't be stored. */
 private fun CycleDay.withFloLabel(kind: String, label: String): Pair<CycleDay, Boolean> {
     val key = normalize(label)
+    if (key in NOTHING_WORDS && kind !in MUCUS_KINDS) return this to true
     FLO_MOOD[key]?.let { return copy(moods = moods + it) to true }
     FLO_PAIN[key]?.let { return copy(pain = pain + it) to true }
     FLO_SYMPTOM[key]?.let { return copy(symptoms = symptoms + it) to true }
@@ -419,7 +425,7 @@ private fun CycleDay.withFloLabel(kind: String, label: String): Pair<CycleDay, B
     FLO_SEX[key]?.let { return copy(sex = listOfNotNull(sex, it).max()) to true }
     FLO_FLOW[key]?.let { return copy(bleeding = listOfNotNull(bleeding, it).max()) to true }
     FLO_DESIRE[key]?.let { return copy(desire = it) to true }
-    if (kind == "sex" && key in setOf("none", "no", "no_contraception")) {
+    if (kind == "sex" && key in setOf("no", "no_contraception")) {
         return copy(sex = listOfNotNull(sex, SexActivity.UNPROTECTED).max()) to true
     }
     if (key in YES_WORDS && kind in PERIOD_KINDS) {

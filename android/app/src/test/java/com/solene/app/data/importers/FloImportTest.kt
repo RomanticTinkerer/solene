@@ -230,6 +230,41 @@ class FloImportTest {
     }
 
     @Test
+    fun noneOnlyMeansMucusInAMucusColumn() {
+        val csv = """
+            date,period,symptoms,mood,sex,discharge
+            2024-07-01,none,None,nothing,none,
+            2024-07-02,light,none,happy,none,none
+            2024-07-03,,cramps;none,,,creamy
+        """.trimIndent()
+        val result = FloImport.parse(csv)!!
+        assertEquals(
+            listOf(
+                CycleDay(
+                    LocalDate.of(2024, 7, 2),
+                    bleeding = BleedingIntensity.LIGHT,
+                    moods = listOf(Mood.HAPPY),
+                    mucus = MucusQuality.NOTHING,
+                ),
+                CycleDay(LocalDate.of(2024, 7, 3), pain = listOf(PainType.CRAMPS), mucus = MucusQuality.CREAMY),
+            ),
+            result.days,
+        )
+        assertEquals(0, result.skippedEntries)
+
+        val json = """
+            {"operational_data":{"point_events_v2":[
+              {"date":"2024-07-01","category":"symptom","value":"none"},
+              {"date":"2024-07-02","category":"cervical_mucus","value":"none"}
+            ]}}
+        """
+        assertEquals(
+            listOf(CycleDay(LocalDate.of(2024, 7, 2), mucus = MucusQuality.NOTHING)),
+            FloImport.parse(json)!!.days,
+        )
+    }
+
+    @Test
     fun temperatureBoundsStayInTheHumanRange() {
         val raw = """
             {"operational_data":{"temperature":[
