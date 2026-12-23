@@ -379,7 +379,7 @@ internal fun selectNotificationCopy(
         )
     }
     is ReminderNotificationSpec.Pill -> if (discreet) {
-        NotificationCopy(title = neutralTitle, text = checkIn, pillActionLabel = done)
+        NotificationCopy(title = neutralTitle, text = reminder, pillActionLabel = done)
     } else {
         NotificationCopy(
             title = text(R.string.notif_pill_title),
@@ -388,7 +388,7 @@ internal fun selectNotificationCopy(
         )
     }
     is ReminderNotificationSpec.Method -> if (discreet) {
-        NotificationCopy(title = neutralTitle, text = checkIn, pillActionLabel = done)
+        NotificationCopy(title = neutralTitle, text = reminder, pillActionLabel = done)
     } else {
         methodCopy(spec)
     }

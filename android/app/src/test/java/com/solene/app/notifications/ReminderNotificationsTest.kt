@@ -175,7 +175,7 @@ class ReminderNotificationsTest {
 
             val discreet = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet = true)
             assertEquals(text(R.string.app_name), discreet.title)
-            assertEquals(text(R.string.notif_check_in), discreet.text)
+            assertEquals(text(R.string.notif_you_have_a_reminder), discreet.text)
             assertEquals(text(R.string.notif_done), discreet.pillActionLabel)
             assertFalse(discreet.includeWellbeingActions)
             assertNoSensitiveTerms(discreet)
@@ -215,9 +215,14 @@ class ReminderNotificationsTest {
         specs.forEach { spec ->
             val discreet = selectNotificationCopy(spec, discreet = true)
             assertEquals(text(R.string.app_name), discreet.title)
-            assertEquals(text(R.string.notif_check_in), discreet.text)
             assertNoSensitiveTerms(discreet)
-            assertEquals(text(R.string.notif_done), discreet.pillActionLabel)
+            if (spec is ReminderNotificationSpec.Method) {
+                assertEquals(text(R.string.notif_you_have_a_reminder), discreet.text)
+                assertEquals(text(R.string.notif_done), discreet.pillActionLabel)
+            } else {
+                assertEquals(text(R.string.notif_check_in), discreet.text)
+                assertEquals(null, discreet.pillActionLabel)
+            }
         }
         val full = selectNotificationCopy(ReminderNotificationSpec.Temperature, discreet = false)
         assertEquals(text(R.string.notif_temp_title), full.title)
