@@ -192,7 +192,7 @@ class HomeViewModel @Inject constructor(
             awaitingPostPregnancyPeriod = awaitingPeriod,
             periodBackDays = pregnancyEnded?.let { it.plusDays(1)..today },
             periodBackSuggestion = pregnancyEnded?.let {
-                CycleHistory.latestBleedStart(cycleRepository.getLoggedDays(), after = it, today = today) ?: today
+                CycleHistory.latestBleedStart(cycleRepository.getLoggedDays(), ended = it, today = today) ?: today
             },
             pmsWindowText = pmsWindowText,
             tryingToConceiveLines = if (

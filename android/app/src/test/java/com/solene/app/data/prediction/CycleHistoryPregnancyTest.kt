@@ -207,11 +207,12 @@ class CycleHistoryPregnancyTest {
     }
 
     @Test
-    fun latestBleedStartNeverGoesBackBeforeTheEnd() {
+    fun latestBleedStartSkipsBleedingFromTheBirth() {
         val ended = period.plusDays(270)
         val today = ended.plusDays(40)
-        fun latest(days: List<CycleDay>) = CycleHistory.latestBleedStart(days, after = ended, today = today)
-        assertEquals(ended.plusDays(1), latest(bleed(ended.minusDays(1), 10)))
+        fun latest(days: List<CycleDay>) = CycleHistory.latestBleedStart(days, ended = ended, today = today)
+        assertEquals(null, latest(bleed(ended.minusDays(1), 10)))
+        assertEquals(null, latest(bleed(ended.plusDays(1), 10)))
         assertEquals(ended.plusDays(30), latest(bleed(ended, 10) + bleed(ended.plusDays(30))))
         assertEquals(null, latest(bleed(period) + bleed(today.plusDays(1))))
     }

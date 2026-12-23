@@ -132,11 +132,13 @@ object CycleHistory {
         }
     }
 
-    /** First day after [after] of the latest logged bleed, or null when nothing was logged since. */
-    fun latestBleedStart(days: List<CycleDay>, after: LocalDate, today: LocalDate): LocalDate? {
-        val dates = bleedingDays(days, today).map { it.date }.filter { it.isAfter(after) }
+    /**
+     * First day of the latest bleed logged since a pregnancy ended on [ended], or null when there is none.
+     * Bleeding that just goes on from [ended] comes from the birth or loss, so that doesn't count.
+     */
+    fun latestBleedStart(days: List<CycleDay>, ended: LocalDate, today: LocalDate): LocalDate? {
+        val dates = listOf(ended) + bleedingDays(days, today).map { it.date }.filter { it.isAfter(ended) }
         return dates.zipWithNext().lastOrNull { (a, b) -> daysBetween(a, b) > MAX_BREAK_IN_BLEEDING + 1 }?.second
-            ?: dates.firstOrNull()
     }
 
     private fun PregnancyRecord.quietDaysAfter(ended: LocalDate): Int {
