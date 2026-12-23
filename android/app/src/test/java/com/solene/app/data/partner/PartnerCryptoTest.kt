@@ -1,5 +1,6 @@
 package com.solene.app.data.partner
 
+import com.solene.app.data.pregnancy.PregnancyDates.GestationalAge
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityLevel
@@ -31,7 +32,7 @@ class PartnerCryptoTest {
         fertility = FertilityStatus(2, FertilityLevel.FERTILE, com.solene.app.text.text(com.solene.app.R.string.preg_add_last_period), predictedNextPeriod = LocalDate.of(2026, 10, 25)),
         fertileWindow = LocalDate.of(2026, 10, 18)..LocalDate.of(2026, 10, 23),
         today = CycleDay(LocalDate.of(2026, 10, 9), bleeding = BleedingIntensity.LIGHT, pain = listOf(PainType.CRAMPS), note = "private"),
-        pregnancyWeek = null,
+        pregnancy = null,
         shared = shared,
     )
 
@@ -101,7 +102,7 @@ class PartnerCryptoTest {
         val ended = PartnerSnapshotBuilder.build(now, null, null, null, today, null, everything)
         assertTrue(ended.nothingToShow)
         assertEquals("""{"v":1,"at":"2026-10-09T18:00+05:30","day":0}""", PartnerSnapshot.toJson(ended))
-        val hidden = PartnerSnapshotBuilder.build(now, null, null, null, today, 20, everything - ShareField.PREGNANCY)
+        val hidden = PartnerSnapshotBuilder.build(now, null, null, null, today, GestationalAge(20, 5), everything - ShareField.PREGNANCY)
         assertEquals(ended, hidden)
         // It replaces the week that was shown before.
         val week = PartnerSnapshot(at = "2026-10-08T18:00+05:30", day = 141, week = 20)
@@ -123,10 +124,11 @@ class PartnerCryptoTest {
             null,
             null,
             day,
-            20,
+            GestationalAge(20, 5),
             setOf(ShareField.PREGNANCY, ShareField.ON_PERIOD, ShareField.SYMPTOMS),
         )
         assertEquals(20, pregnant.week)
+        assertEquals(20 * 7 + 5 + 1, pregnant.day)
         assertNull(pregnant.bleeding)
         assertEquals(listOf("Tired", "Low motivation", "Heartburn", "Poor sleep"), pregnant.symptoms)
         assertTrue(ShareField.ON_PERIOD in PartnerSettings().shared)
@@ -220,7 +222,7 @@ class PartnerCryptoTest {
         val defaults = ShareField.entries.filter { it.default }.toSet()
 
         val cycleJson = PartnerSnapshot.toJson(
-            PartnerSnapshotBuilder.build(now, 12, fertility, window, day, pregnancyWeek = null, shared = defaults),
+            PartnerSnapshotBuilder.build(now, 12, fertility, window, day, pregnancy = null, shared = defaults),
         )
         assertTrue(cycleJson.contains("\"phase\""))
         assertTrue(cycleJson.contains("\"bleeding\":true"))
@@ -233,7 +235,7 @@ class PartnerCryptoTest {
 
 
         val pregnantJson = PartnerSnapshot.toJson(
-            PartnerSnapshotBuilder.build(now, null, fertility, window, day, pregnancyWeek = 20, shared = setOf(ShareField.PREGNANCY)),
+            PartnerSnapshotBuilder.build(now, null, fertility, window, day, pregnancy = GestationalAge(20, 5), shared = setOf(ShareField.PREGNANCY)),
         )
         assertTrue(pregnantJson.contains("\"week\":20"))
         assertFalse(pregnantJson.contains("bleeding"))
@@ -245,7 +247,7 @@ class PartnerCryptoTest {
         val quiet = PartnerSnapshotBuilder.build(
             now, 3, null, null,
             day.copy(pregnancySymptoms = emptyList(), bleeding = null),
-            pregnancyWeek = null,
+            pregnancy = null,
             shared = setOf(ShareField.SYMPTOMS),
         )
         assertFalse(PartnerSnapshot.toJson(quiet).contains("symptoms"))

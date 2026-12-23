@@ -91,6 +91,26 @@ class PartnerLookaheadTest {
     }
 
     @Test
+    fun weeksCountFromTheRealPregnancyDay() {
+        // Shared at 20w5d, so week 21 starts two days later, not seven.
+        val shared = snapshot(at = "2026-12-14T09:00:00Z", day = 20 * 7 + 5 + 1, week = 20)
+        val now = partnerLookahead(shared, today)!!
+        assertEquals(21, now.pregnancyWeek)
+        assertFalse(day(now, 16).nextWeek)
+        assertEquals(listOf(LocalDate.of(2026, 12, 23)), now.days.filter { it.nextWeek }.map { it.date })
+        val before = partnerLookahead(shared, today.minusDays(1))!!
+        assertEquals(20, before.pregnancyWeek)
+        assertEquals(
+            listOf(LocalDate.of(2026, 12, 16), LocalDate.of(2026, 12, 23)),
+            before.days.filter { it.nextWeek }.map { it.date },
+        )
+        // A share date ahead of this phone keeps the week and still finds the next real one.
+        val ahead = partnerLookahead(shared.copy(at = "2026-12-20T09:00:00Z"), today)!!
+        assertEquals(20, ahead.pregnancyWeek)
+        assertEquals(listOf(LocalDate.of(2026, 12, 22), LocalDate.of(2026, 12, 29)), ahead.days.filter { it.nextWeek }.map { it.date })
+    }
+
+    @Test
     fun periodAlreadyUnderwayStillFillsTheFirstStripDays() {
         val lookahead = partnerLookahead(
             snapshot(period = "2026-12-13", fertile = listOf("2026-12-16", "2026-12-18")),

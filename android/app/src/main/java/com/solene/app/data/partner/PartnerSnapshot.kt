@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 
 /**
  * What the tracker shares, as one moment in time. Fields the tracker didn't share are
@@ -22,7 +23,10 @@ data class PartnerSnapshot(
     val v: Int = VERSION,
     /** When the tracker made it, ISO offset date-time. */
     val at: String,
-    /** Cycle day on [at]. 0 means there's nothing to show right now, and then nothing else is set. */
+    /**
+     * Cycle day on [at], or with a [week] the day of the pregnancy, 1 being the first (2.0.0 sends the week's first day).
+     * 0 means there's nothing to show right now, and then nothing else is set.
+     */
     val day: Int,
     /** 1, 2 or 3 from the fertility rules. */
     val phase: Int? = null,
@@ -41,6 +45,15 @@ data class PartnerSnapshot(
 
     /** The tracker has no cycle day and shares no week, like after a pregnancy. Takes away what was shown before. */
     val nothingToShow: Boolean get() = day < 1
+
+    /** Full days into the pregnancy on [date], counted on from [at]. Null when no week is shared. */
+    fun pregnancyDays(date: LocalDate): Int? {
+        val week = week ?: return null
+        val intoWeek = (day - 1 - week * 7).takeIf { it in 0..6 } ?: 0
+        // This phone's clock can be behind the tracker's. That doesn't make the pregnancy younger.
+        val since = ChronoUnit.DAYS.between(atTime().toLocalDate(), date).coerceAtLeast(0)
+        return week * 7 + intoWeek + since.toInt()
+    }
 
     companion object {
         const val VERSION = 1
@@ -77,14 +90,14 @@ object PartnerSnapshotBuilder {
         fertility: FertilityStatus?,
         fertileWindow: ClosedRange<LocalDate>?,
         today: CycleDay?,
-        pregnancyWeek: Int?,
+        pregnancy: PregnancyDates.GestationalAge?,
         shared: Set<ShareField>,
     ): PartnerSnapshot {
         fun <T> ShareField.take(value: T?): T? = value?.takeIf { this in shared }
         val at = now.withNano(0).toString()
-        val week = ShareField.PREGNANCY.take(pregnancyWeek)
-        // Pregnancy pauses the cycle day, so the shared week stands in for it.
-        val day = cycleDay?.takeIf { it >= 1 } ?: week?.let { it * 7 + 1 } ?: return PartnerSnapshot(at = at, day = 0)
+        val age = ShareField.PREGNANCY.take(pregnancy)
+        // Pregnancy pauses the cycle day, so the day of the pregnancy stands in for it.
+        val day = age?.let { it.weeks * 7 + it.days + 1 } ?: cycleDay?.takeIf { it >= 1 } ?: return PartnerSnapshot(at = at, day = 0)
         val bleeding = today?.bleeding?.takeIf { !today.bleedingExcluded && it != BleedingIntensity.SPOTTING } != null
         return PartnerSnapshot(
             at = at,
@@ -96,8 +109,8 @@ object PartnerSnapshotBuilder {
                 today?.let { (it.pain + it.symptoms + it.moods + it.pregnancySymptoms).map { s -> s.displayLabel() }.distinct() }
                     ?.takeIf { it.isNotEmpty() },
             ),
-            bleeding = if (pregnancyWeek != null) null else ShareField.ON_PERIOD.take(bleeding),
-            week = week,
+            bleeding = if (pregnancy != null) null else ShareField.ON_PERIOD.take(bleeding),
+            week = age?.weeks,
         )
     }
 
@@ -107,8 +120,7 @@ object PartnerSnapshotBuilder {
         val fertility = repository.getFertilityStatus()
         val window = predictedOvulation(repository, date)
             ?.let { it.minusDays(FERTILE_DAYS_BEFORE_OVULATION)..it }
-        val week = PregnancyDates.parseDate(repository.getActivePregnancy()?.dueDate)
-            ?.let { PregnancyDates.gestationalAge(it, date)?.weeks }
-        return build(now, repository.getCurrentCycleDayNumber(), fertility, window, repository.getTodayCycleDay(), week, shared)
+        val pregnancy = repository.getActivePregnancy()?.let { PregnancyDates.gestationalAge(it, date) }
+        return build(now, repository.getCurrentCycleDayNumber(), fertility, window, repository.getTodayCycleDay(), pregnancy, shared)
     }
 }

@@ -108,11 +108,11 @@ fun buildPartnerWidgetText(
     val label = partnerName?.trim()?.takeIf { it.isNotEmpty() }
     val name = label ?: ""
     val daysAgo = ChronoUnit.DAYS.between(snapshot.atTime().toLocalDate(), today).coerceAtLeast(0).toInt()
-    snapshot.week?.let { week ->
+    snapshot.pregnancyDays(today)?.let { days ->
         val title = if (label == null) {
-            text(R.string.widget_partner_week, text(R.string.widget_your_partner), week + daysAgo / 7)
+            text(R.string.widget_partner_week, text(R.string.widget_your_partner), days / 7)
         } else {
-            text(R.string.widget_partner_week, name, week + daysAgo / 7)
+            text(R.string.widget_partner_week, name, days / 7)
         }
         return CycleWidgetText(title = title, subtitle = text(R.string.widget_pregnancy))
     }

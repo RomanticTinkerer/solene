@@ -115,8 +115,8 @@ private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: Loca
         icon = Icons.Outlined.FavoriteBorder,
         iconShape = MaterialShapes.Cookie9Sided.toShape(),
         overline = name,
-        title = snapshot.week?.let {
-            stringResource(R.string.partner_week_of_pregnancy, it + daysAgo / 7)
+        title = snapshot.pregnancyDays(today)?.let {
+            stringResource(R.string.partner_week_of_pregnancy, it / 7)
         } ?: stringResource(R.string.partner_cycle_day, snapshot.day + daysAgo),
     ) {
         snapshot.bleeding?.takeIf { it }?.let { Line(partnerBleedingLine(asOf, today).resolve()) }
@@ -160,7 +160,7 @@ private fun tipsFor(snapshot: PartnerSnapshot, today: LocalDate): List<PartnerTi
         phase = snapshot.phase?.takeIf { sameDay },
         daysUntilPeriod = snapshot.period?.let { runCatching { ChronoUnit.DAYS.between(today, LocalDate.parse(it)).toInt() }.getOrNull() },
         symptoms = snapshot.symptoms?.takeIf { sameDay }.orEmpty().toSet(),
-        pregnancyWeek = snapshot.week?.let { (it + daysAgo / 7).toInt() },
+        pregnancyWeek = snapshot.pregnancyDays(today)?.let { it / 7 },
         today = today,
     )
 }

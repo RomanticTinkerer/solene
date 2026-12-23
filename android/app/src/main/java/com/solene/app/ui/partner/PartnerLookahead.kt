@@ -38,7 +38,6 @@ import com.solene.app.ui.components.ExpressiveCard
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private const val LOOKAHEAD_DAYS = 14
@@ -67,29 +66,26 @@ data class PartnerLookahead(
  */
 fun partnerLookahead(snapshot: PartnerSnapshot, today: LocalDate): PartnerLookahead? {
     val dates = List(LOOKAHEAD_DAYS) { today.plusDays(it.toLong()) }
-    val week = snapshot.week
-    return if (week != null) pregnancyLookahead(snapshot, today, dates, week) else cycleLookahead(snapshot, dates, today)
+    val pregnancyDays = snapshot.pregnancyDays(today)
+    return if (pregnancyDays != null) pregnancyLookahead(snapshot, today, dates, pregnancyDays / 7) else cycleLookahead(snapshot, dates, today)
 }
 
 private fun pregnancyLookahead(
     snapshot: PartnerSnapshot,
     today: LocalDate,
     dates: List<LocalDate>,
-    week: Int,
+    currentWeek: Int,
 ): PartnerLookahead {
     val asOf = snapshot.atTime().toLocalDate()
-    val daysAgo = ChronoUnit.DAYS.between(asOf, today).coerceAtLeast(0)
-    val currentWeek = week + (daysAgo / 7).toInt()
     val trimester = PregnancyDates.trimester(currentWeek)
     val weeksLeft = (40 - currentWeek).coerceAtLeast(0)
     val days = dates.map { date ->
-        val sinceShared = ChronoUnit.DAYS.between(asOf, date)
         LookaheadDay(
             date = date,
             today = date == today,
-            // Week already moved on currentWeek when today itself is a 7-day boundary.
-            // Only later days are "next week", and a future share date (negative gap) is not one.
-            nextWeek = date.isAfter(today) && sinceShared > 0 && sinceShared % 7 == 0L,
+            // currentWeek has already moved on when a week starts today, so only later days are "next week".
+            // Days up to a share date ahead of this phone all count as that date, so none of them is one either.
+            nextWeek = date.isAfter(maxOf(today, asOf)) && snapshot.pregnancyDays(date)!! % 7 == 0,
         )
     }
     return PartnerLookahead(
