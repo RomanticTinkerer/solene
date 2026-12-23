@@ -446,17 +446,20 @@ fun PartnerScreen(
                 SettingsRow(
                     icon = Icons.AutoMirrored.Outlined.Send,
                     title = stringResource(R.string.partner_share_update),
-                    subtitle = when {
-                        state.canShare -> stringResource(R.string.partner_share_update_ready, settings.partnerLabel)
-                        state.isPregnant -> stringResource(R.string.partner_share_need_week)
-                        state.awaitingPeriod -> stringResource(R.string.partner_share_period_back)
-                        else -> stringResource(R.string.partner_share_need_period)
+                    subtitle = if (state.nothingToShow) {
+                        val why = when {
+                            state.isPregnant -> R.string.partner_share_need_week
+                            state.awaitingPeriod -> R.string.partner_share_period_back
+                            else -> R.string.partner_share_need_period
+                        }
+                        stringResource(R.string.partner_share_clears, settings.partnerLabel, stringResource(why))
+                    } else {
+                        stringResource(R.string.partner_share_update_ready, settings.partnerLabel)
                     },
                     badgeShape = MaterialShapes.Burst,
                     below = {
                         SoleneButtonMedium(
                             onClick = { viewModel.shareUpdate() },
-                            enabled = state.canShare,
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(stringResource(R.string.partner_share_update)) }
                     },
@@ -464,12 +467,15 @@ fun PartnerScreen(
                 SettingsRow(
                     icon = Icons.Outlined.Sync,
                     title = stringResource(R.string.partner_sync_now),
-                    subtitle = stringResource(R.string.partner_sync_now_sub, settings.partnerLabel),
+                    subtitle = stringResource(
+                        if (state.nothingToShow) R.string.partner_sync_now_clears else R.string.partner_sync_now_sub,
+                        settings.partnerLabel,
+                    ),
                     badgeShape = MaterialShapes.Cookie9Sided,
                     below = {
                         SoleneButtonMedium(
                             onClick = { withBluetooth { viewModel.syncNow() } },
-                            enabled = state.canShare && !viewModel.syncing,
+                            enabled = !viewModel.syncing,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(

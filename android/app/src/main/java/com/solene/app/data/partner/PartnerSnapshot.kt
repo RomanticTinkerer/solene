@@ -22,7 +22,7 @@ data class PartnerSnapshot(
     val v: Int = VERSION,
     /** When the tracker made it, ISO offset date-time. */
     val at: String,
-    /** Cycle day on [at]. */
+    /** Cycle day on [at]. 0 means there's nothing to show right now, and then nothing else is set. */
     val day: Int,
     /** 1, 2 or 3 from the fertility rules. */
     val phase: Int? = null,
@@ -38,6 +38,9 @@ data class PartnerSnapshot(
     val week: Int? = null,
 ) {
     fun atTime(): OffsetDateTime = OffsetDateTime.parse(at)
+
+    /** The tracker has no cycle day and shares no week, like after a pregnancy. Takes away what was shown before. */
+    val nothingToShow: Boolean get() = day < 1
 
     companion object {
         const val VERSION = 1
@@ -67,7 +70,7 @@ enum class ShareField(val key: String, val default: Boolean, val label: String) 
 }
 
 object PartnerSnapshotBuilder {
-    /** Pure: null without a cycle day or a shared pregnancy week. Only fields in [shared] make it in. */
+    /** Pure. Only fields in [shared] make it in. Without a cycle day or a shared week it's [PartnerSnapshot.nothingToShow]. */
     fun build(
         now: OffsetDateTime,
         cycleDay: Int?,
@@ -76,14 +79,15 @@ object PartnerSnapshotBuilder {
         today: CycleDay?,
         pregnancyWeek: Int?,
         shared: Set<ShareField>,
-    ): PartnerSnapshot? {
+    ): PartnerSnapshot {
         fun <T> ShareField.take(value: T?): T? = value?.takeIf { this in shared }
+        val at = now.withNano(0).toString()
         val week = ShareField.PREGNANCY.take(pregnancyWeek)
         // Pregnancy pauses the cycle day, so the shared week stands in for it.
-        val day = cycleDay?.takeIf { it >= 1 } ?: week?.let { it * 7 + 1 } ?: return null
+        val day = cycleDay?.takeIf { it >= 1 } ?: week?.let { it * 7 + 1 } ?: return PartnerSnapshot(at = at, day = 0)
         val bleeding = today?.bleeding?.takeIf { !today.bleedingExcluded && it != BleedingIntensity.SPOTTING } != null
         return PartnerSnapshot(
-            at = now.withNano(0).toString(),
+            at = at,
             day = day,
             phase = ShareField.PHASE.take(fertility?.takeIf { it.fertilityTracked }?.phase?.takeIf { it in 1..3 }),
             period = ShareField.NEXT_PERIOD.take(fertility?.predictedNextPeriod?.toString()),
@@ -98,7 +102,7 @@ object PartnerSnapshotBuilder {
     }
 
     /** Reads what [repository] knows right now and builds the snapshot to send. */
-    fun current(repository: CycleRepository, now: OffsetDateTime, shared: Set<ShareField>): PartnerSnapshot? {
+    fun current(repository: CycleRepository, now: OffsetDateTime, shared: Set<ShareField>): PartnerSnapshot {
         val date = now.toLocalDate()
         val fertility = repository.getFertilityStatus()
         val window = predictedOvulation(repository, date)

@@ -175,6 +175,10 @@ class CycleWidgetTextTest {
             CycleWidgetText(str(R.string.widget_partner_week, str(R.string.widget_your_partner), 21), str(R.string.widget_pregnancy)),
             buildPartnerWidgetText(null, pregnant, LocalDate.of(2026, 12, 8), discreet = false),
         )
+        assertEquals(
+            CycleWidgetText(str(R.string.app_name), str(R.string.partner_nothing_now)),
+            buildPartnerWidgetText("Sam", PartnerSnapshot(at = "2026-12-01T10:00:00Z", day = 0), LocalDate.of(2026, 12, 8), discreet = false),
+        )
     }
 
     @Test

@@ -38,6 +38,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 /** Home in partner mode: what the tracker last shared, read only. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -58,14 +59,18 @@ fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = h
     ) {
         val latest = state.latest
         val today = state.today
+        val name = state.settings.partnerName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.partner_your_partner)
         if (latest == null) {
             EmptyPartnerCard(paired = state.settings.paired, name = state.settings.partnerLabel, onOpenPartner = onOpenPartner)
-        } else {
-            SharedCycleCard(
-                state.settings.partnerName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.partner_your_partner),
-                latest,
-                today,
+        } else if (latest.nothingToShow) {
+            ExpressiveCard(
+                icon = Icons.Outlined.PeopleAlt,
+                iconShape = MaterialShapes.Flower.toShape(),
+                overline = name,
+                title = stringResource(R.string.partner_nothing_now),
             )
+        } else {
+            SharedCycleCard(name, latest, today)
             partnerLookahead(latest, today)?.let { PartnerLookaheadCard(it) }
             PartnerTipsCard(tipsFor(latest, today))
         }

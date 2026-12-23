@@ -33,7 +33,7 @@ class PartnerCryptoTest {
         today = CycleDay(LocalDate.of(2026, 10, 9), bleeding = BleedingIntensity.LIGHT, pain = listOf(PainType.CRAMPS), note = "private"),
         pregnancyWeek = null,
         shared = shared,
-    )!!
+    )
 
     @Test
     fun bothSidesDeriveTheSameKeyAndRoundTrip() {
@@ -86,7 +86,27 @@ class PartnerCryptoTest {
         assertFalse(full.contains("private"))
         assertTrue(full.contains("\"symptoms\":[\"Cramps\"]"))
         assertTrue(full.contains("\"bleeding\":true"))
-        assertNull(PartnerSnapshotBuilder.build(now, null, null, null, null, null, emptySet()))
+    }
+
+    @Test
+    fun nothingToShowStillGoesOutAndCarriesNothingElse() {
+        // Pregnancy over (or its week not shared): no cycle day, but bleeding and symptoms are logged.
+        val today = CycleDay(
+            LocalDate.of(2026, 10, 9),
+            bleeding = BleedingIntensity.HEAVY,
+            pain = listOf(PainType.CRAMPS),
+            pregnancySymptoms = listOf(PregnancySymptom.HEARTBURN),
+        )
+        val everything = ShareField.entries.toSet()
+        val ended = PartnerSnapshotBuilder.build(now, null, null, null, today, null, everything)
+        assertTrue(ended.nothingToShow)
+        assertEquals("""{"v":1,"at":"2026-10-09T18:00+05:30","day":0}""", PartnerSnapshot.toJson(ended))
+        val hidden = PartnerSnapshotBuilder.build(now, null, null, null, today, 20, everything - ShareField.PREGNANCY)
+        assertEquals(ended, hidden)
+        // It replaces the week that was shown before.
+        val week = PartnerSnapshot(at = "2026-10-08T18:00+05:30", day = 141, week = 20)
+        assertEquals(Opened.Ok(ended), PartnerCrypto.open(PartnerCrypto.seal(ended, trackerKey), partnerKey, week))
+        assertFalse(snapshot().nothingToShow)
     }
 
     @Test
@@ -106,10 +126,9 @@ class PartnerCryptoTest {
             20,
             setOf(ShareField.PREGNANCY, ShareField.ON_PERIOD, ShareField.SYMPTOMS),
         )
-        assertEquals(20, pregnant?.week)
-        assertNull(pregnant?.bleeding)
-        assertEquals(listOf("Tired", "Low motivation", "Heartburn", "Poor sleep"), pregnant?.symptoms)
-        assertNull(PartnerSnapshotBuilder.build(now, null, null, null, null, 20, emptySet()))
+        assertEquals(20, pregnant.week)
+        assertNull(pregnant.bleeding)
+        assertEquals(listOf("Tired", "Low motivation", "Heartburn", "Poor sleep"), pregnant.symptoms)
         assertTrue(ShareField.ON_PERIOD in PartnerSettings().shared)
         assertFalse(ShareField.PREGNANCY in PartnerSettings().shared)
     }
@@ -201,7 +220,7 @@ class PartnerCryptoTest {
         val defaults = ShareField.entries.filter { it.default }.toSet()
 
         val cycleJson = PartnerSnapshot.toJson(
-            PartnerSnapshotBuilder.build(now, 12, fertility, window, day, pregnancyWeek = null, shared = defaults)!!,
+            PartnerSnapshotBuilder.build(now, 12, fertility, window, day, pregnancyWeek = null, shared = defaults),
         )
         assertTrue(cycleJson.contains("\"phase\""))
         assertTrue(cycleJson.contains("\"bleeding\":true"))
@@ -212,15 +231,9 @@ class PartnerCryptoTest {
         assertFalse(cycleJson.contains("week"))
         assertFalse(cycleJson.contains("symptoms"))
 
-        assertNull(
-            PartnerSnapshotBuilder.build(
-                now, null, fertility, window, day, pregnancyWeek = 20,
-                shared = setOf(ShareField.SYMPTOMS, ShareField.ON_PERIOD, ShareField.PHASE),
-            ),
-        )
 
         val pregnantJson = PartnerSnapshot.toJson(
-            PartnerSnapshotBuilder.build(now, null, fertility, window, day, pregnancyWeek = 20, shared = setOf(ShareField.PREGNANCY))!!,
+            PartnerSnapshotBuilder.build(now, null, fertility, window, day, pregnancyWeek = 20, shared = setOf(ShareField.PREGNANCY)),
         )
         assertTrue(pregnantJson.contains("\"week\":20"))
         assertFalse(pregnantJson.contains("bleeding"))
@@ -234,7 +247,7 @@ class PartnerCryptoTest {
             day.copy(pregnancySymptoms = emptyList(), bleeding = null),
             pregnancyWeek = null,
             shared = setOf(ShareField.SYMPTOMS),
-        )!!
+        )
         assertFalse(PartnerSnapshot.toJson(quiet).contains("symptoms"))
     }
 }

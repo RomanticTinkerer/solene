@@ -102,6 +102,9 @@ fun buildPartnerWidgetText(
     if (discreet || snapshot == null) {
         return CycleWidgetText(title = text(R.string.app_name), subtitle = text(R.string.widget_tap_to_open))
     }
+    if (snapshot.nothingToShow) {
+        return CycleWidgetText(title = text(R.string.app_name), subtitle = text(R.string.partner_nothing_now))
+    }
     val label = partnerName?.trim()?.takeIf { it.isNotEmpty() }
     val name = label ?: ""
     val daysAgo = ChronoUnit.DAYS.between(snapshot.atTime().toLocalDate(), today).coerceAtLeast(0).toInt()

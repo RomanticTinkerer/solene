@@ -309,17 +309,19 @@
     <string name="partner_notes_never_shared">"Your notes are never shared"</string>
     <string name="partner_share_update">"Share update"</string>
     <string name="partner_share_update_ready">"Shows an encrypted code for %1$s to scan, or to send as text"</string>
-    <string name="partner_share_need_week">"Turn on Pregnancy week above to share an update during pregnancy"</string>
-    <string name="partner_share_need_period">"Log a period first, so there\'s a cycle day to share"</string>
+    <string name="partner_share_clears">"There\'s nothing to show right now, so this clears what %1$s sees. %2$s"</string>
+    <string name="partner_share_need_week">"To share your week, turn on Pregnancy week above."</string>
+    <string name="partner_share_need_period">"To share your cycle day, log a period first."</string>
     <string name="partner_share_period_back">"Sharing goes on once your period is back. You can tell Solene on Home when it is."</string>
-    <string name="partner_share_need_week_sentence">"Turn on Pregnancy week above to share an update during pregnancy."</string>
-    <string name="partner_share_need_period_sentence">"Log a period first, so there\'s a cycle day to share."</string>
+
     <string name="partner_sync_now">"Sync now"</string>
     <string name="partner_sync_now_sub">"Sends it straight to %1$s\'s phone over Wi-Fi or Bluetooth. Solene needs to be open on their phone."</string>
+    <string name="partner_sync_now_clears">"Goes straight to %1$s\'s phone over Wi-Fi or Bluetooth and clears what they see. Solene needs to be open on their phone."</string>
     <string name="partner_sending">"Sending…"</string>
     <string name="partner_done">"Done"</string>
     <string name="partner_qr_code">"QR code"</string>
     <string name="partner_how_you_can_help">"How you can help"</string>
+    <string name="partner_nothing_now">"Nothing to show right now"</string>
     <string name="partner_nothing_shared">"Nothing shared yet"</string>
     <string name="partner_ask_share">"Ask %1$s to tap Share update in their Solene, then scan or paste the code they send."</string>
     <string name="partner_pair_first_body">"Pair with your partner first. Each of you adds the other\'s pairing code, once."</string>

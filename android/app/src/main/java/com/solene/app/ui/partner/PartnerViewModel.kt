@@ -50,8 +50,8 @@ data class PartnerUiState(
     val myCode: String? = null,
     val safetyNumber: String? = null,
     val latest: PartnerSnapshot? = null,
-    /** False until there's a cycle day or shared pregnancy week to share. */
-    val canShare: Boolean = false,
+    /** No cycle day and no shared pregnancy week, so an update clears what the partner sees. */
+    val nothingToShow: Boolean = false,
     val isPregnant: Boolean = false,
     /** A pregnancy ended and the next period hasn't come yet. */
     val awaitingPeriod: Boolean = false,
@@ -88,7 +88,7 @@ class PartnerViewModel @Inject constructor(
                 myCode = if (onboarded) store.myPairingCode() else null,
                 safetyNumber = if (onboarded) store.safetyNumber() else null,
                 latest = latest,
-                canShare = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared) != null,
+                nothingToShow = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared).nothingToShow,
                 isPregnant = cycleRepository.getActivePregnancy() != null,
                 awaitingPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
                 headsUp = headsUp,
@@ -122,7 +122,6 @@ class PartnerViewModel @Inject constructor(
                 SyncResult.BLUETOOTH -> context.getString(R.string.partner_sent_bluetooth)
                 SyncResult.REJECTED -> context.getString(R.string.partner_sync_rejected, name)
                 SyncResult.UNREACHABLE -> context.getString(R.string.partner_sync_unreachable, name)
-                SyncResult.NOTHING_TO_SEND -> nothingToShareMessage()
                 SyncResult.NOT_PAIRED -> context.getString(R.string.partner_pair_first)
                 SyncResult.PREVIEW -> context.getString(R.string.partner_preview_blocked)
             }
@@ -167,21 +166,10 @@ class PartnerViewModel @Inject constructor(
     fun shareUpdate() = viewModelScope.launch {
         cycleRepository.updates.first()
         val snapshot = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), uiState.value.settings.shared)
-        if (snapshot == null) {
-            message = nothingToShareMessage()
-            return@launch
-        }
         shareCode = runCatching { store.seal(snapshot) }.getOrNull()
         if (shareCode == null) message = context.getString(R.string.partner_pair_first)
     }
 
-    private fun nothingToShareMessage(): String = context.getString(
-        when {
-            uiState.value.isPregnant -> R.string.partner_share_need_week_sentence
-            uiState.value.awaitingPeriod -> R.string.partner_share_period_back
-            else -> R.string.partner_share_need_period_sentence
-        },
-    )
 
     /** Takes any text holding a pairing code or an update, from the scanner, the clipboard or a picture. */
     fun handleCode(text: String?) = viewModelScope.launch {

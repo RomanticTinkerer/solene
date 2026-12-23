@@ -31,7 +31,7 @@ import java.time.OffsetDateTime
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class SyncResult { WIFI, BLUETOOTH, REJECTED, UNREACHABLE, NOTHING_TO_SEND, NOT_PAIRED, PREVIEW }
+enum class SyncResult { WIFI, BLUETOOTH, REJECTED, UNREACHABLE, NOT_PAIRED, PREVIEW }
 
 /**
  * Moves sealed snapshots between paired phones.
@@ -94,9 +94,7 @@ class PartnerSync @Inject constructor(
             return SyncResult.PREVIEW
         }
         cycleRepository.updates.first()
-        val snapshot = runCatching {
-            PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared)
-        }.getOrNull() ?: return SyncResult.NOTHING_TO_SEND
+        val snapshot = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared)
         val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return SyncResult.NOT_PAIRED
         val payload = runCatching { PartnerCrypto.seal(snapshot, sharedKey) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
         val window = PartnerCrypto.timeWindow()
@@ -187,7 +185,6 @@ class PartnerSync @Inject constructor(
             val retry = when (push(PartnerTransport.WIFI)) {
                 SyncResult.WIFI,
                 SyncResult.REJECTED,
-                SyncResult.NOTHING_TO_SEND,
                 SyncResult.NOT_PAIRED,
                 SyncResult.PREVIEW,
                 -> false
@@ -203,9 +200,9 @@ class PartnerSync @Inject constructor(
     /** Pushes once now, then again whenever the snapshot (ignoring its time stamp) changes. */
     private suspend fun pushOnChanges(shared: Set<ShareField>) {
         cycleRepository.updates
-            .map { runCatching { PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), shared) }.getOrNull()?.copy(at = "") }
+            .map { PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), shared).copy(at = "") }
             .distinctUntilChanged()
-            .collectLatest { if (it != null) push() }
+            .collectLatest { push() }
     }
 
     private suspend fun listen(wifiOnly: Boolean = false) {
