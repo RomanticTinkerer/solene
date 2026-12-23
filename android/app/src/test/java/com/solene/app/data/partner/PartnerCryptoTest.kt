@@ -112,6 +112,16 @@ class PartnerCryptoTest {
     }
 
     @Test
+    fun twoChangesInOneSecondBothArrive() {
+        fun at(millis: Long) = PartnerSnapshotBuilder.build(
+            now.plusNanos(millis * 1_000_000), 12, null, false, null, null, null, emptySet(),
+        )
+        val sealed = PartnerCrypto.seal(at(700), trackerKey)
+        assertEquals(Opened.Ok(at(700)), PartnerCrypto.open(sealed, partnerKey, latest = at(100)))
+        assertEquals(Opened.Error.NOT_NEWER, PartnerCrypto.open(sealed, partnerKey, latest = at(700)))
+    }
+
+    @Test
     fun phaseNeverGivesFertileDaysAway() {
         fun sent(phase: Int, fertileToday: Boolean, shared: Set<ShareField>) = PartnerSnapshotBuilder.build(
             now, 13, FertilityStatus(phase, FertilityLevel.FERTILE, com.solene.app.text.text(com.solene.app.R.string.preg_add_last_period)),

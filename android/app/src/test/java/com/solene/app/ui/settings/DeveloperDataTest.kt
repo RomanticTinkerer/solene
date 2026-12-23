@@ -1,8 +1,12 @@
 package com.solene.app.ui.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.solene.app.R
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.partner.PairingCode
+import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.partner.PartnerStore
@@ -24,6 +28,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.LocalDate
+import java.util.Base64
 
 class DeveloperDataTest {
     @get:Rule
@@ -120,6 +125,32 @@ class DeveloperDataTest {
             assertFalse(partner.bluetoothAsked)
             assertNull(partnerStore.latestSnapshot.first())
             assertTrue(dataStore.data.first().asMap().isEmpty())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun pairingDuringThePartnerPreviewPutsTheRealRoleBackFirst() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = scope,
+                produceFile = { File(tempFolder.newFolder("pair_test"), "solene_prefs.preferences_pb") },
+            )
+            // A stored public key keeps the store away from the Keystore, which only exists on a phone.
+            val mine = PartnerCrypto.newKeyPair().public.encoded
+            dataStore.edit { it[stringPreferencesKey("partner_my_public_key")] = Base64.getEncoder().encodeToString(mine) }
+            val store = PartnerStore(dataStore)
+            store.setPreviewSnapshot(PartnerSnapshot(at = "2026-12-06T12:00:00Z", day = 5), "Sam", switchToPartnerRole = true)
+            assertEquals(PartnerRole.PARTNER, store.settings.first().role)
+
+            assertTrue(store.pair(PairingCode(PartnerCrypto.newKeyPair().public.encoded, "Dev")))
+
+            assertEquals(PartnerRole.TRACKER, store.settings.first().role)
+            assertEquals("Dev", store.settings.first().partnerName)
+            assertNull(store.latestSnapshot.first())
+            assertFalse(store.previewActive.first())
         } finally {
             scope.cancel()
         }

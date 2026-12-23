@@ -88,7 +88,7 @@ class PartnerViewModel @Inject constructor(
                 myCode = if (onboarded) store.myPairingCode() else null,
                 safetyNumber = if (onboarded) store.safetyNumber() else null,
                 latest = latest,
-                nothingToShow = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared).nothingToShow,
+                nothingToShow = PartnerSnapshotBuilder.current(context, cycleRepository, OffsetDateTime.now(clock), settings.shared)?.nothingToShow == true,
                 isPregnant = cycleRepository.getActivePregnancy() != null,
                 awaitingPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
                 headsUp = headsUp,
@@ -165,7 +165,11 @@ class PartnerViewModel @Inject constructor(
 
     fun shareUpdate() = viewModelScope.launch {
         cycleRepository.updates.first()
-        val snapshot = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), uiState.value.settings.shared)
+        val snapshot = PartnerSnapshotBuilder.current(context, cycleRepository, OffsetDateTime.now(clock), uiState.value.settings.shared)
+        if (snapshot == null) {
+            message = context.getString(R.string.partner_preview_blocked)
+            return@launch
+        }
         shareCode = runCatching { store.seal(snapshot) }.getOrNull()
         if (shareCode == null) message = context.getString(R.string.partner_pair_first)
     }

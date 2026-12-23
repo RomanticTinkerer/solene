@@ -1,7 +1,9 @@
 package com.solene.app.data.partner
 
+import android.content.Context
 import androidx.annotation.StringRes
 import com.solene.app.R
+import com.solene.app.data.datastore.pregnancyPreviewSnapshotFile
 import com.solene.app.data.insights.FERTILE_DAYS_BEFORE_OVULATION
 import com.solene.app.data.insights.displayLabel
 import com.solene.app.data.insights.fertileToday
@@ -98,7 +100,8 @@ object PartnerSnapshotBuilder {
         shared: Set<ShareField>,
     ): PartnerSnapshot {
         fun <T> ShareField.take(value: T?): T? = value?.takeIf { this in shared }
-        val at = now.withNano(0).toString()
+        // Two changes can fall in the same second, and a phone only takes an update that's newer than its last one.
+        val at = now.truncatedTo(ChronoUnit.MILLIS).toString()
         val age = ShareField.PREGNANCY.take(pregnancy)
         // Pregnancy pauses the cycle day, so the day of the pregnancy stands in for it.
         val day = age?.let { it.weeks * 7 + it.days + 1 } ?: cycleDay?.takeIf { it >= 1 } ?: return PartnerSnapshot(at = at, day = 0)
@@ -121,8 +124,12 @@ object PartnerSnapshotBuilder {
         )
     }
 
-    /** Reads what [repository] knows right now and builds the snapshot to send. */
-    fun current(repository: CycleRepository, now: OffsetDateTime, shared: Set<ShareField>): PartnerSnapshot {
+    /**
+     * Reads what [repository] knows right now and builds the snapshot to send. Null while the developer
+     * pregnancy preview is on, because the repository has a made-up pregnancy then.
+     */
+    fun current(context: Context, repository: CycleRepository, now: OffsetDateTime, shared: Set<ShareField>): PartnerSnapshot? {
+        if (pregnancyPreviewSnapshotFile(context).isFile) return null
         val date = now.toLocalDate()
         val fertility = repository.getFertilityStatus()
         val window = predictedOvulation(repository, date)

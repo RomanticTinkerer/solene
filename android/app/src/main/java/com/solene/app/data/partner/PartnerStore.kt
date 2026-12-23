@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -120,14 +121,14 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
 
     suspend fun myPairingCode(): String = PartnerCrypto.pairingCode(myPublicKey(), settings.first().myName)
 
-    /** False when [code] is this phone's own pairing code. Replaces any earlier partner. */
+    /** False when [code] is this phone's own pairing code. Replaces any earlier partner and ends the preview. */
     suspend fun pair(code: PairingCode): Boolean {
         if (code.publicKey.contentEquals(myPublicKey())) return false
         dataStore.edit {
+            endPreview(it)
             if (it[PEER_KEY] != encode(code.publicKey)) it.remove(LAST_SNAPSHOT)
             it[PEER_KEY] = encode(code.publicKey)
             it[PARTNER_NAME] = code.name
-            clearPreviewBackup(it)
         }
         return true
     }
@@ -140,6 +141,7 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
         identityLock.withLock {
             withContext(Dispatchers.IO) { KeystoreWrap.delete() }
             dataStore.edit {
+                endPreview(it)
                 it.remove(PEER_KEY)
                 it.remove(PARTNER_NAME)
                 it.remove(LAST_SNAPSHOT)
@@ -147,7 +149,6 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
                 it.remove(MY_PRIVATE_WRAPPED)
                 it.remove(PARTNER_HEADS_UP_NAME)
                 it.remove(PARTNER_HEADS_UP_DATE)
-                clearPreviewBackup(it)
             }
         }
     }
@@ -202,14 +203,19 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
 
     /**
      * Partner side: opens [raw] and keeps it when it's newer than what's stored.
-     * The one entry point for every transport.
+     * The one entry point for every transport. While the preview is on, that's the saved copy, so a real
+     * update is there when the preview ends.
      */
     suspend fun receive(raw: String): Opened {
-        val peerBytes = dataStore.data.first()[PEER_KEY]?.let(::decode) ?: return Opened.Error.WRONG_KEY
-        val opened = openWithPeerKey(raw, peerBytes, latestSnapshot.first())
-        if (opened is Opened.Ok) dataStore.edit { it[LAST_SNAPSHOT] = PartnerSnapshot.toJson(opened.snapshot) }
+        val prefs = dataStore.data.first()
+        val peerBytes = prefs[PEER_KEY]?.let(::decode) ?: return Opened.Error.WRONG_KEY
+        val opened = openWithPeerKey(raw, peerBytes, prefs[realSnapshotKey(prefs)]?.let(PartnerSnapshot::fromJson))
+        if (opened is Opened.Ok) dataStore.edit { it[realSnapshotKey(it)] = PartnerSnapshot.toJson(opened.snapshot) }
         return opened
     }
+
+    private fun realSnapshotKey(prefs: Preferences) =
+        if (prefs[DEV_PREVIEW_ACTIVE] == true) DEV_SAVED_SNAPSHOT else LAST_SNAPSHOT
 
     /** Same open path as [receive] against an arbitrary peer key, without modifying stored data. */
     internal suspend fun openWithPeerKey(
@@ -247,16 +253,18 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
 
     /** Developer hook: restores the partner state saved before previewing started. */
     internal suspend fun clearPreview() {
-        dataStore.edit { prefs ->
-            if (prefs[DEV_PREVIEW_ACTIVE] != true) return@edit
-            prefs[DEV_SAVED_ROLE]?.let { prefs[ROLE] = it } ?: prefs.remove(ROLE)
-            prefs[DEV_SAVED_PARTNER_NAME]?.let { prefs[PARTNER_NAME] = it } ?: prefs.remove(PARTNER_NAME)
-            prefs[DEV_SAVED_SNAPSHOT]?.let { prefs[LAST_SNAPSHOT] = it } ?: prefs.remove(LAST_SNAPSHOT)
-            clearPreviewBackup(prefs)
-        }
+        dataStore.edit(::endPreview)
     }
 
-    private fun clearPreviewBackup(prefs: androidx.datastore.preferences.core.MutablePreferences) {
+    private fun endPreview(prefs: MutablePreferences) {
+        if (prefs[DEV_PREVIEW_ACTIVE] != true) return
+        prefs[DEV_SAVED_ROLE]?.let { prefs[ROLE] = it } ?: prefs.remove(ROLE)
+        prefs[DEV_SAVED_PARTNER_NAME]?.let { prefs[PARTNER_NAME] = it } ?: prefs.remove(PARTNER_NAME)
+        prefs[DEV_SAVED_SNAPSHOT]?.let { prefs[LAST_SNAPSHOT] = it } ?: prefs.remove(LAST_SNAPSHOT)
+        clearPreviewBackup(prefs)
+    }
+
+    private fun clearPreviewBackup(prefs: MutablePreferences) {
         prefs.remove(DEV_PREVIEW_ACTIVE)
         prefs.remove(DEV_SAVED_ROLE)
         prefs.remove(DEV_SAVED_PARTNER_NAME)

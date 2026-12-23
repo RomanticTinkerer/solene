@@ -2,7 +2,6 @@ package com.solene.app.data.partner
 
 import android.Manifest
 import android.content.Context
-import com.solene.app.data.datastore.pregnancyPreviewSnapshotFile
 import com.solene.app.data.partner.transport.BluetoothPartnerTransport
 import com.solene.app.data.partner.transport.WifiPartnerTransport
 import com.solene.app.domain.repository.CycleRepository
@@ -88,13 +87,12 @@ class PartnerSync @Inject constructor(
         val settings = store.settings.first()
         val peer = settings.peerPublicKey
         if (peer == null || settings.role != PartnerRole.TRACKER) return SyncResult.NOT_PAIRED
-        // Preview swaps in a fake pregnancy. Never seal that.
-        if (pregnancyPreviewSnapshotFile(context).isFile) {
+        cycleRepository.updates.first()
+        val snapshot = PartnerSnapshotBuilder.current(context, cycleRepository, OffsetDateTime.now(clock), settings.shared)
+        if (snapshot == null) {
             PartnerSyncLog.event(null, "Not sending: pregnancy preview is on")
             return SyncResult.PREVIEW
         }
-        cycleRepository.updates.first()
-        val snapshot = PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), settings.shared)
         val sharedKey = runCatching { store.sharedKey() }.getOrNull() ?: return SyncResult.NOT_PAIRED
         val payload = runCatching { PartnerCrypto.seal(snapshot, sharedKey) }.getOrNull()?.toByteArray() ?: return SyncResult.NOT_PAIRED
         val window = PartnerCrypto.timeWindow()
@@ -200,9 +198,9 @@ class PartnerSync @Inject constructor(
     /** Pushes once now, then again whenever the snapshot (ignoring its time stamp) changes. */
     private suspend fun pushOnChanges(shared: Set<ShareField>) {
         cycleRepository.updates
-            .map { PartnerSnapshotBuilder.current(cycleRepository, OffsetDateTime.now(clock), shared).copy(at = "") }
+            .map { PartnerSnapshotBuilder.current(context, cycleRepository, OffsetDateTime.now(clock), shared)?.copy(at = "") }
             .distinctUntilChanged()
-            .collectLatest { push() }
+            .collectLatest { if (it != null) push() }
     }
 
     private suspend fun listen(wifiOnly: Boolean = false) {
