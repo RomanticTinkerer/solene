@@ -12,7 +12,7 @@ internal const val MAX_PERIOD_DAYS = 15
  * What a calendar period log would change.
  * [dates] is the range that will be saved, earliest first.
  * [toSave] skips days that already have bleeding.
- * [undo] is those days as they were, or an empty day when nothing was logged.
+ * [undo] is those days as they were, or an empty day when nothing was logged. See [withoutAddedBleeding].
  */
 internal data class PeriodRangePlan(
     val dates: List<LocalDate>,
@@ -57,3 +57,14 @@ internal fun planPeriodRange(
     }
     return PeriodRangePlan(dates, toSave, undo, capped, droppedFuture)
 }
+
+/**
+ * Undo for one day of a period log: takes off the [added] bleeding and nothing else. [before] is the day as it
+ * was before that. Bleeding she changed herself since then stays.
+ */
+internal fun CycleDay.withoutAddedBleeding(added: BleedingIntensity, before: CycleDay): CycleDay =
+    if (bleeding != added || bleedingExcluded) {
+        this
+    } else {
+        copy(bleeding = before.bleeding, bleedingExcluded = before.bleedingExcluded)
+    }

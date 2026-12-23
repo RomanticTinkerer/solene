@@ -51,7 +51,7 @@ data class CalendarUiState(
     val periodPick: PeriodPick? = null,
     /** Shown under the calendar hint when the last tap could not start a save. */
     @StringRes val periodMessage: Int? = null,
-    /** Snackbar text. [CalendarNotice.undoToken] is set when Undo can put the days back. */
+    /** Snackbar text. [CalendarNotice.undoToken] is set when Undo can take the bleeding off again. */
     val notice: CalendarNotice? = null,
 )
 
@@ -68,6 +68,9 @@ data class CalendarNotice(
     @StringRes val message: Int,
     val undoToken: Int? = null,
 )
+
+/** What the last period log added: [flow] on each of these days, which looked like [before] until then. */
+private class PeriodUndo(val token: Int, val flow: BleedingIntensity, val before: List<CycleDay>)
 
 /**
  * ViewModel for the Calendar screen.
@@ -91,7 +94,7 @@ class CalendarViewModel @Inject constructor(
     private var loaded = false
     private var noticeId = 0
     private var undoToken = 0
-    private var undo: Pair<Int, List<CycleDay>>? = null
+    private var undo: PeriodUndo? = null
 
     init {
         viewModelScope.launch {
@@ -181,23 +184,25 @@ class CalendarViewModel @Inject constructor(
         }
         plan.toSave.forEach { cycleRepository.saveCycleDay(it) }
         undoToken += 1
-        undo = undoToken to plan.undo
+        undo = PeriodUndo(undoToken, pick.flow, plan.undo)
         showNotice(R.string.calendar_period_logged, undoToken)
     }
 
     fun undoPeriod(token: Int) {
         val pending = undo ?: return
-        if (pending.first != token) return
+        if (pending.token != token) return
         undo = null
         val state = _uiState.value
         _uiState.value = state.copy(notice = state.notice?.takeUnless { it.undoToken == token })
-        pending.second.forEach { cycleRepository.saveCycleDay(it) }
+        pending.before.forEach { before ->
+            cycleRepository.changeCycleDay(before.date) { it.withoutAddedBleeding(pending.flow, before) }
+        }
     }
 
     fun dismissNotice(id: Int) {
         val notice = _uiState.value.notice ?: return
         if (notice.id != id) return
-        if (notice.undoToken != null && undo?.first == notice.undoToken) undo = null
+        if (notice.undoToken != null && undo?.token == notice.undoToken) undo = null
         _uiState.value = _uiState.value.copy(notice = null)
     }
 

@@ -88,6 +88,12 @@ interface CycleRepository {
     fun saveCycleDay(day: CycleDay)
 
     /**
+     * Like [saveCycleDay], but [change] works on the day as it's stored at that moment, under the write lock,
+     * so nothing saved in between gets lost. It gets an empty day when nothing is logged.
+     */
+    fun changeCycleDay(date: LocalDate, change: (CycleDay) -> CycleDay)
+
+    /**
      * Merges a quick-logged [mood] and/or [addPain] into the [CycleDay] for [date], today when null,
      * under the repository write lock without overwriting other fields.
      */

@@ -174,6 +174,21 @@ class PeriodRangeTest {
         assertEquals(BleedingIntensity.MEDIUM, after.first { it.date == start.plusDays(3) }.bleeding)
         assertEquals(logged, loggedAfterUndo(after, plan.undo))
     }
+
+    @Test
+    fun undoKeepsWhatWasLoggedAfterwards() {
+        val before = CycleDay(date = LocalDate.of(2026, 3, 1), note = "before")
+        val added = before.copy(bleeding = BleedingIntensity.MEDIUM)
+        val edited = added.copy(temperature = 36.4, note = "bad day")
+        assertEquals(
+            edited.copy(bleeding = null),
+            edited.withoutAddedBleeding(BleedingIntensity.MEDIUM, before),
+        )
+        val changedBleeding = edited.copy(bleeding = BleedingIntensity.HEAVY)
+        assertEquals(changedBleeding, changedBleeding.withoutAddedBleeding(BleedingIntensity.MEDIUM, before))
+        val excluded = edited.copy(bleedingExcluded = true)
+        assertEquals(excluded, excluded.withoutAddedBleeding(BleedingIntensity.MEDIUM, before))
+    }
 }
 
 /** Same replacement rules as [com.solene.app.domain.repository.CycleRepository.saveCycleDay]. */
@@ -182,8 +197,10 @@ private fun loggedAfter(logged: List<CycleDay>, plan: PeriodRangePlan): List<Cyc
     return (logged.filter { it.date !in replaced } + plan.toSave).sortedBy { it.date }
 }
 
-/** Empty undo days drop out, matching a save of a day with nothing recorded. */
+/** Days left empty drop out, matching a save of a day with nothing recorded. */
 private fun loggedAfterUndo(logged: List<CycleDay>, undo: List<CycleDay>): List<CycleDay> {
-    val touched = undo.map { it.date }.toSet()
-    return (logged.filter { it.date !in touched } + undo.filter { it.hasData() }).sortedBy { it.date }
+    val before = undo.associateBy { it.date }
+    return logged
+        .map { day -> before[day.date]?.let { day.withoutAddedBleeding(BleedingIntensity.MEDIUM, it) } ?: day }
+        .filter { it.hasData() }
 }

@@ -322,11 +322,13 @@ class UserCycleRepository @Inject constructor(
     override fun getLoggedDays(): List<CycleDay> =
         loggedDays().map { it.copy(cycleDayNumber = cycleDayNumber(it.date)) }
 
-    override fun saveCycleDay(day: CycleDay) {
+    override fun saveCycleDay(day: CycleDay) = changeCycleDay(day.date) { day }
+
+    override fun changeCycleDay(date: LocalDate, change: (CycleDay) -> CycleDay) {
         scope.launch {
             writeLock.withLock {
                 val (profile, days) = readPersisted()
-                persistCycleDay(profile, days, day)
+                persistCycleDay(profile, days, change(days.find { it.date == date } ?: CycleDay(date = date)))
             }
         }
     }

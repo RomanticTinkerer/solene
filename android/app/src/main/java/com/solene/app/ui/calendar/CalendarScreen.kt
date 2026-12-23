@@ -1,5 +1,6 @@
 package com.solene.app.ui.calendar
 
+import android.app.Activity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -145,17 +147,21 @@ fun CalendarScreen(
     val notice = uiState.notice
     val noticeText = notice?.let { stringResource(it.message) }
     val undoLabel = stringResource(R.string.calendar_undo)
+    val activity = LocalContext.current as? Activity
     LaunchedEffect(notice?.id, noticeText) {
         val current = notice ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = noticeText.orEmpty(),
-            actionLabel = if (current.undoToken != null) undoLabel else null,
-            duration = if (current.undoToken != null) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
-        if (current.undoToken != null && result == SnackbarResult.ActionPerformed) {
-            viewModel.undoPeriod(current.undoToken)
-        } else {
-            viewModel.dismissNotice(current.id)
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = noticeText.orEmpty(),
+                actionLabel = if (current.undoToken != null) undoLabel else null,
+                duration = if (current.undoToken != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (current.undoToken != null && result == SnackbarResult.ActionPerformed) {
+                viewModel.undoPeriod(current.undoToken)
+            }
+        } finally {
+            // Also when she leaves the calendar, so it isn't there again later. Turning the phone isn't leaving.
+            if (activity?.isChangingConfigurations != true) viewModel.dismissNotice(current.id)
         }
     }
 
