@@ -42,6 +42,13 @@ object ReminderSchedule {
     }
 
     /**
+     * [new], or the [old] plan when it was made in another time zone, is still ahead and comes first.
+     * After flying east tonight's time has already passed here, so [new] would skip tonight.
+     */
+    fun afterFlight(old: ZonedDateTime?, new: ZonedDateTime?, now: ZonedDateTime): ZonedDateTime? =
+        old?.takeIf { it.zone != now.zone && it.isAfter(now) && (new == null || it.isBefore(new)) } ?: new
+
+    /**
      * The time a passed reminder is about, or null once it comes too late to be of use.
      * After days without any alarm (phone off) the daily ones are about the newest day that was missed.
      */
@@ -58,7 +65,7 @@ object ReminderSchedule {
             ReminderScheduler.ACTION_TEMPERATURE -> !now.isAfter(at.plusHours(1))
             ReminderScheduler.ACTION_PILL -> !now.isAfter(at.plusHours(24))
             ReminderScheduler.ACTION_METHOD -> !now.isAfter(at.plusDays(7))
-            else -> at.toLocalDate() == now.toLocalDate()
+            else -> at.withZoneSameInstant(now.zone).toLocalDate() == now.toLocalDate()
         }
         return at.takeIf { useful }
     }

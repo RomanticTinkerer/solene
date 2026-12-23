@@ -63,6 +63,23 @@ class ReminderScheduleTest {
     }
 
     @Test
+    fun flyingEastKeepsTonightsPill() {
+        val berlin = ZoneId.of("Europe/Berlin")
+        val tokyo = ZoneId.of("Asia/Tokyo")
+        val tonight = at("2026-10-07T21:00", berlin)
+        val landed = at("2026-10-07T22:00", tokyo)
+        val tomorrow = ReminderSchedule.nextDaily(landed, LocalTime.of(21, 0))
+        assertEquals(tonight, ReminderSchedule.afterFlight(tonight, tomorrow, landed))
+        assertEquals(tonight, ReminderSchedule.afterFlight(tonight, null, landed))
+        // Rung already, or made in the zone she's in: the new plan counts.
+        assertEquals(tomorrow, ReminderSchedule.afterFlight(at("2026-10-06T21:00", berlin), tomorrow, landed))
+        assertEquals(tomorrow, ReminderSchedule.afterFlight(at("2026-10-07T23:00", tokyo), tomorrow, landed))
+        assertNull(ReminderSchedule.afterFlight(at("2026-10-07T23:00", tokyo), null, landed))
+        // It rings at 4 in the morning there, still about the day it was planned for.
+        assertEquals(tonight, ReminderSchedule.late(ReminderScheduler.ACTION_PERIOD, tonight, at("2026-10-08T04:01", tokyo)))
+    }
+
+    @Test
     fun otherLateRemindersOnlyHelpOnTheSameDay() {
         val planned = at("2026-10-07T19:00")
         listOf(

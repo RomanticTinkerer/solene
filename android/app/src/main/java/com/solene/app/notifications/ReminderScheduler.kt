@@ -95,9 +95,12 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
+    private fun plannedFor(action: String): ZonedDateTime? =
+        runCatching { ZonedDateTime.parse(planned.getString(action, null)) }.getOrNull()
+
     private suspend fun showPassed(now: ZonedDateTime) {
-        planned.all.forEach { (action, text) ->
-            val at = runCatching { ZonedDateTime.parse(text as String) }.getOrNull()
+        planned.all.keys.forEach { action ->
+            val at = plannedFor(action)
             if (at?.isAfter(now) == true) return@forEach
             try {
                 at?.let { ReminderSchedule.late(action, it, now) }
@@ -115,6 +118,9 @@ class ReminderScheduler @Inject constructor(
         val preview = partnerStore.previewActive.first()
         val active = ReminderSchedule.remindersActive(profile, partner.role)
         if (isPartner) notifications.cancelTrackerReminders()
+        // For the pill and the ones that come days or weeks apart, where a skipped one matters.
+        // An old plan that's kept too long does no harm: show() checks that it's still wanted.
+        fun afterFlight(action: String, new: ZonedDateTime?) = ReminderSchedule.afterFlight(plannedFor(action), new, now)
         // Birth control reminders are planned from now, pause or not.
         val from = ReminderSchedule.planFrom(now, profile.remindersPausedUntil(now.toLocalDate()))
 
@@ -128,16 +134,19 @@ class ReminderScheduler @Inject constructor(
         setAlarm(
             ACTION_PERIOD,
             REQUEST_PERIOD,
-            if (active && profile.periodReminderEnabled && !periodPaused && !sentThisCycle) {
-                ReminderSchedule.periodReminder(
-                    from,
-                    cycleRepository.getFertilityStatus().predictedNextPeriod,
-                    ReminderTime.parse(profile.periodReminderTime),
-                    profile.periodReminderDays,
-                )
-            } else {
-                null
-            },
+            afterFlight(
+                ACTION_PERIOD,
+                if (active && profile.periodReminderEnabled && !periodPaused && !sentThisCycle) {
+                    ReminderSchedule.periodReminder(
+                        from,
+                        cycleRepository.getFertilityStatus().predictedNextPeriod,
+                        ReminderTime.parse(profile.periodReminderTime),
+                        profile.periodReminderDays,
+                    )
+                } else {
+                    null
+                },
+            ),
         )
         val fertileStart = if (
             active && profile.fertileReminderEnabled && !periodPaused && currentCycleStart() != profile.fertileReminderSentFor
@@ -149,7 +158,10 @@ class ReminderScheduler @Inject constructor(
         setAlarm(
             ACTION_FERTILE,
             REQUEST_FERTILE,
-            ReminderSchedule.periodReminder(from, fertileStart, ReminderTime.DEFAULT, daysBefore = 0),
+            afterFlight(
+                ACTION_FERTILE,
+                ReminderSchedule.periodReminder(from, fertileStart, ReminderTime.DEFAULT, daysBefore = 0),
+            ),
         )
         val wellbeingTime = ReminderTime.parse(profile.wellbeingCheckTime, ReminderTime.WELLBEING_DEFAULT)
         setAlarm(
@@ -167,13 +179,20 @@ class ReminderScheduler @Inject constructor(
         setAlarm(
             ACTION_PILL,
             REQUEST_PILL,
-            if (active && !periodPaused && pillApplies && profile.pillReminderEnabled && profile.pillPackStart != null) {
-                ReminderSchedule.nextDaily(now, pillTime)
-            } else {
-                null
-            },
+            afterFlight(
+                ACTION_PILL,
+                if (active && !periodPaused && pillApplies && profile.pillReminderEnabled && profile.pillPackStart != null) {
+                    ReminderSchedule.nextDaily(now, pillTime)
+                } else {
+                    null
+                },
+            ),
         )
-        setAlarm(ACTION_METHOD, REQUEST_METHOD, if (active && !periodPaused) nextMethodReminder(profile, now) else null)
+        setAlarm(
+            ACTION_METHOD,
+            REQUEST_METHOD,
+            afterFlight(ACTION_METHOD, if (active && !periodPaused) nextMethodReminder(profile, now) else null),
+        )
         val temperatureTime = ReminderTime.parse(profile.temperatureReminderTime, ReminderTime.TEMPERATURE_DEFAULT)
         setAlarm(
             ACTION_TEMPERATURE,
