@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /** When reminders fire; kept free of Android types so it can be unit-tested. */
@@ -30,6 +31,27 @@ object ReminderSchedule {
         if (nextPeriod == null) return null
         val at = nextPeriod.minusDays(PERIOD_REMINDER_DAYS_BEFORE).atTime(time).atZone(now.zone)
         return at.takeIf { it.isAfter(now) }
+    }
+
+    /**
+     * The time a passed reminder is about, or null once it comes too late to be of use.
+     * After days without any alarm (phone off) the daily ones are about the newest day that was missed.
+     */
+    fun late(action: String, planned: ZonedDateTime, now: ZonedDateTime): ZonedDateTime? {
+        val at = when (action) {
+            ReminderScheduler.ACTION_DAILY,
+            ReminderScheduler.ACTION_WELLBEING,
+            ReminderScheduler.ACTION_PILL,
+            ReminderScheduler.ACTION_TEMPERATURE,
+            -> planned.plusDays(ChronoUnit.DAYS.between(planned, now))
+            else -> planned
+        }
+        val useful = when (action) {
+            ReminderScheduler.ACTION_TEMPERATURE -> !now.isAfter(at.plusHours(1))
+            ReminderScheduler.ACTION_PILL, ReminderScheduler.ACTION_METHOD -> !now.isAfter(at.plusHours(24))
+            else -> at.toLocalDate() == now.toLocalDate()
+        }
+        return at.takeIf { useful }
     }
 }
 

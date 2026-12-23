@@ -32,6 +32,55 @@ class ReminderScheduleTest {
     }
 
     @Test
+    fun lateTemperatureReminderOnlyHelpsForAnHour() {
+        val planned = at("2026-10-07T07:00")
+        val action = ReminderScheduler.ACTION_TEMPERATURE
+        assertEquals(planned, ReminderSchedule.late(action, planned, at("2026-10-07T07:00")))
+        assertEquals(planned, ReminderSchedule.late(action, planned, at("2026-10-07T08:00")))
+        assertNull(ReminderSchedule.late(action, planned, at("2026-10-07T08:01")))
+    }
+
+    @Test
+    fun lateBirthControlReminderHelpsForADay() {
+        val planned = at("2026-10-07T21:00")
+        listOf(ReminderScheduler.ACTION_PILL, ReminderScheduler.ACTION_METHOD).forEach { action ->
+            assertEquals(planned, ReminderSchedule.late(action, planned, at("2026-10-07T21:04")))
+            assertEquals(planned, ReminderSchedule.late(action, planned, at("2026-10-08T20:59")))
+        }
+        assertEquals(planned, ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, planned, at("2026-10-08T21:00")))
+        assertNull(ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, planned, at("2026-10-08T21:01")))
+    }
+
+    @Test
+    fun otherLateRemindersOnlyHelpOnTheSameDay() {
+        val planned = at("2026-10-07T19:00")
+        listOf(
+            ReminderScheduler.ACTION_DAILY,
+            ReminderScheduler.ACTION_PERIOD,
+            ReminderScheduler.ACTION_WELLBEING,
+            ReminderScheduler.ACTION_PARTNER_HEADS_UP,
+        ).forEach { action ->
+            assertEquals(planned, ReminderSchedule.late(action, planned, at("2026-10-07T23:59")))
+            assertNull(ReminderSchedule.late(action, planned, at("2026-10-08T00:01")))
+        }
+    }
+
+    @Test
+    fun afterDaysWithThePhoneOffDailyRemindersAreAboutTheNewestMissedDay() {
+        val now = at("2026-10-10T09:30")
+        assertEquals(
+            at("2026-10-10T08:00"),
+            ReminderSchedule.late(ReminderScheduler.ACTION_DAILY, at("2026-10-07T08:00"), now),
+        )
+        assertEquals(
+            at("2026-10-09T21:00"),
+            ReminderSchedule.late(ReminderScheduler.ACTION_PILL, at("2026-10-07T21:00"), now),
+        )
+        assertNull(ReminderSchedule.late(ReminderScheduler.ACTION_METHOD, at("2026-10-07T21:00"), now))
+        assertNull(ReminderSchedule.late(ReminderScheduler.ACTION_PERIOD, at("2026-10-07T08:00"), now))
+    }
+
+    @Test
     fun dailyReminderAcrossMidnightSchedulesNextEarlyMorning() {
         val fivePastMidnight = LocalTime.of(0, 5)
         assertEquals(

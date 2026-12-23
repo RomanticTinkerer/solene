@@ -20,13 +20,17 @@ import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -39,6 +43,9 @@ import javax.inject.Singleton
  * Keeps one alarm per reminder in step with the settings and the latest
  * prediction. Alarms are inexact but allowed in Doze, so no exact-alarm
  * permission is needed; a reminder can arrive a few minutes late.
+ *
+ * The planned times are also written down. [reschedule] shows the ones that have passed before it
+ * plans new ones, so a late alarm or a phone that was off doesn't lose a reminder.
  */
 @Singleton
 class ReminderScheduler @Inject constructor(
@@ -52,6 +59,10 @@ class ReminderScheduler @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
+    private val oneAtATime = Mutex()
+
+    /** Action to planned time. Not in DataStore, where every change would run [reschedule] again. */
+    private val planned = context.getSharedPreferences("planned_reminders", Context.MODE_PRIVATE)
 
     /** Reschedules whenever settings, partner state or logged data change, for as long as the process lives. */
     fun start() {
@@ -64,12 +75,39 @@ class ReminderScheduler @Inject constructor(
                 // The partner's heads-up. Updates from the air, a QR code or pasted text all end up here.
                 partnerStore.latestSnapshot.map { it?.period }.distinctUntilChanged(),
                 context.partnerPeriodHeadsUp.distinctUntilChanged(),
-            ) { _, _, _, _, _ -> }.collectLatest { reschedule() }
+            ) { _, _, _, _, _ -> }.conflate().collect { reschedule() }
         }
     }
 
-    suspend fun reschedule(now: ZonedDateTime = ZonedDateTime.now(clock)) {
+    /** Shows the reminders whose time has come, then plans the next ones. */
+    suspend fun reschedule() {
         cycleRepository.updates.first()
+        // Always runs to the end. Stopped halfway, a reminder could show twice or never be planned again.
+        withContext(NonCancellable) {
+            oneAtATime.withLock {
+                // The real time: reminders are off while a date is simulated. One reading for both steps,
+                // so no planned time can fall in between.
+                val now = ZonedDateTime.now()
+                showPassed(now)
+                planNext(now)
+            }
+        }
+    }
+
+    private suspend fun showPassed(now: ZonedDateTime) {
+        planned.all.forEach { (action, text) ->
+            val at = runCatching { ZonedDateTime.parse(text as String) }.getOrNull()
+            if (at?.isAfter(now) == true) return@forEach
+            try {
+                at?.let { ReminderSchedule.late(action, it, now) }
+                    ?.let { show(action, day = it.toLocalDate(), today = now.toLocalDate()) }
+            } finally {
+                planned.edit().remove(action).apply()
+            }
+        }
+    }
+
+    private suspend fun planNext(now: ZonedDateTime) {
         val profile = userPrefs.userProfile.first()
         val partner = partnerStore.settings.first()
         val isPartner = partner.role == PartnerRole.PARTNER
@@ -129,11 +167,11 @@ class ReminderScheduler @Inject constructor(
         )
         val partnerHeadsUpActive = isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()
         if (!partnerHeadsUpActive) notifications.cancelPartnerHeadsUp()
-        // Uses the real time, not the simulated date, and doesn't need tracker onboarding.
+        // Doesn't need tracker onboarding.
         setAlarm(
             ACTION_PARTNER_HEADS_UP,
             REQUEST_PARTNER_HEADS_UP,
-            partnerHeadsUpAt(ZonedDateTime.now(), partnerNextPeriod(), partnerHeadsUpActive),
+            partnerHeadsUpAt(now, partnerNextPeriod(), partnerHeadsUpActive),
         )
     }
 
@@ -160,19 +198,21 @@ class ReminderScheduler @Inject constructor(
         setAlarm(ACTION_TEST_DAILY, REQUEST_TEST_DAILY, null)
     }
 
-    /** Posts the reminder for a fired alarm unless it was turned off or is no longer needed. */
-    suspend fun onAlarm(action: String) {
-        cycleRepository.updates.first()
+    /** The alarm from [scheduleTestDailyReminder] has arrived. */
+    suspend fun showTestDailyReminder() {
+        notifications.showDailyReminder(discreet = userPrefs.userProfile.first().discreetNotifications)
+    }
+
+    /** Posts the reminder planned for [day] unless it was turned off or is no longer needed. */
+    private suspend fun show(action: String, day: LocalDate, today: LocalDate) {
         val profile = userPrefs.userProfile.first()
         val partner = partnerStore.settings.first()
         val isPartner = partner.role == PartnerRole.PARTNER
         val preview = partnerStore.previewActive.first()
-        if (action == ACTION_TEST_DAILY) {
-            notifications.showDailyReminder(discreet = profile.discreetNotifications)
-            return
-        }
         if (action == ACTION_PARTNER_HEADS_UP) {
-            if (isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()) {
+            // The newest update can have moved the period since this was planned.
+            val stillDue = partnerNextPeriod()?.minusDays(ReminderSchedule.PERIOD_REMINDER_DAYS_BEFORE) == day
+            if (stillDue && isPartner && partner.paired && !preview && context.partnerPeriodHeadsUp.first()) {
                 notifications.showPartnerHeadsUp(
                     partner.partnerName,
                     discreet = context.partnerHeadsUpDiscreet.first(),
@@ -225,15 +265,14 @@ class ReminderScheduler @Inject constructor(
                 )?.let { notifications.showWellbeingReminder(it, profile.discreetNotifications, LocalDate.now(clock)) }
             }
             ACTION_PILL -> {
-                val today = LocalDate.now(clock)
                 val start = profile.pillPackStart ?: return
-                val day = pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, today) ?: return
+                val pill = pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, day) ?: return
                 val pillApplies = profile.birthControlMethod == null || profile.birthControlMethod == BirthControlMethod.PILL
-                if (pillApplies && profile.pillReminderEnabled && profile.activePregnancy == null && day.isActive && today.toString() !in profile.pillTakenDates) {
-                    notifications.showPillReminder(day, today, discreet = profile.discreetNotifications)
+                if (pillApplies && profile.pillReminderEnabled && profile.activePregnancy == null && pill.isActive && day.toString() !in profile.pillTakenDates) {
+                    notifications.showPillReminder(pill, day, discreet = profile.discreetNotifications)
                 }
             }
-            ACTION_METHOD -> showMethodReminder(profile)
+            ACTION_METHOD -> showMethodReminder(profile, day, today)
             ACTION_TEMPERATURE -> {
                 if (profile.activePregnancy != null || !profile.temperatureReminderEnabled) return
                 val logged = cycleRepository.getTodayCycleDay()?.temperature != null
@@ -275,50 +314,51 @@ class ReminderScheduler @Inject constructor(
         }
     }
 
-    private fun showMethodReminder(profile: UserProfile) {
+    /** Everything is about the [date] it was planned for. Only "in 3 days" counts from [today]. */
+    private fun showMethodReminder(profile: UserProfile, date: LocalDate, today: LocalDate) {
         if (profile.activePregnancy != null) return
-        val today = LocalDate.now(clock)
         val method = profile.birthControlMethod ?: return
-        if (birthControlDoneToken(method, today) in profile.birthControlDone) return
+        if (birthControlDoneToken(method, date) in profile.birthControlDone) return
         val discreet = profile.discreetNotifications
         when (method) {
             BirthControlMethod.NONE, BirthControlMethod.PILL -> Unit
             BirthControlMethod.PATCH -> {
                 if (!profile.patchReminderEnabled) return
                 val start = profile.patchStart ?: return
-                val day = pillPackDay(start, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, today) ?: return
+                val day = pillPackDay(start, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, date) ?: return
                 val notice = when {
                     isPatchRemovalDay(day) -> BirthControlNotice.PATCH_OUT
                     isPatchChangeDay(day) -> BirthControlNotice.PATCH_CHANGE
                     else -> return
                 }
-                notifications.showMethodReminder(notice, today, method, discreet)
+                notifications.showMethodReminder(notice, date, method, discreet)
             }
             BirthControlMethod.RING -> {
                 if (!profile.ringReminderEnabled) return
                 val start = profile.ringStart ?: return
-                val day = pillPackDay(start, RING_ACTIVE_DAYS, RING_BREAK_DAYS, today) ?: return
+                val day = pillPackDay(start, RING_ACTIVE_DAYS, RING_BREAK_DAYS, date) ?: return
                 val notice = when {
                     isRingRemovalDay(day) -> BirthControlNotice.RING_OUT
                     isRingInsertionDay(day) -> BirthControlNotice.RING_IN
                     else -> return
                 }
-                notifications.showMethodReminder(notice, today, method, discreet)
+                notifications.showMethodReminder(notice, date, method, discreet)
             }
             BirthControlMethod.SHOT -> {
                 if (!profile.shotReminderEnabled) return
                 val anchor = profile.shotAnchor ?: return
-                val due = nextShotDue(anchor, profile.shotIntervalWeeks, today) ?: return
-                val days = ChronoUnit.DAYS.between(today, due).toInt()
-                val notice = when (days) {
-                    0 -> BirthControlNotice.SHOT_TODAY
-                    SHOT_LEAD_DAYS.toInt() -> BirthControlNotice.SHOT_SOON
+                val due = nextShotDue(anchor, profile.shotIntervalWeeks, date) ?: return
+                val notice = when (ChronoUnit.DAYS.between(date, due)) {
+                    0L -> BirthControlNotice.SHOT_TODAY
+                    SHOT_LEAD_DAYS -> BirthControlNotice.SHOT_SOON
                     else -> return
                 }
-                notifications.showMethodReminder(notice, today, method, discreet, leadDays = days)
+                val left = ChronoUnit.DAYS.between(today, due).toInt()
+                notifications.showMethodReminder(notice, date, method, discreet, leadDays = left)
             }
             BirthControlMethod.IMPLANT -> showReplacement(
                 profile,
+                date,
                 today,
                 method,
                 profile.implantReminderEnabled,
@@ -327,6 +367,7 @@ class ReminderScheduler @Inject constructor(
             )
             BirthControlMethod.HORMONAL_IUD, BirthControlMethod.COPPER_IUD -> showReplacement(
                 profile,
+                date,
                 today,
                 method,
                 profile.iudReminderEnabled,
@@ -338,20 +379,21 @@ class ReminderScheduler @Inject constructor(
 
     private fun showReplacement(
         profile: UserProfile,
+        date: LocalDate,
         today: LocalDate,
         method: BirthControlMethod,
         enabled: Boolean,
         due: LocalDate?,
         @StringRes device: Int,
     ) {
-        if (!enabled || due == null || today.isAfter(due)) return
-        val days = ChronoUnit.DAYS.between(today, due).toInt()
-        val notice = when (days) {
-            0 -> BirthControlNotice.REPLACEMENT_TODAY
-            DEVICE_LEAD_DAYS.toInt() -> BirthControlNotice.REPLACEMENT_SOON
+        if (!enabled || due == null) return
+        val notice = when (ChronoUnit.DAYS.between(date, due)) {
+            0L -> BirthControlNotice.REPLACEMENT_TODAY
+            DEVICE_LEAD_DAYS -> BirthControlNotice.REPLACEMENT_SOON
             else -> return
         }
-        notifications.showMethodReminder(notice, today, method, profile.discreetNotifications, leadDays = days, device = device)
+        val left = ChronoUnit.DAYS.between(today, due).toInt()
+        notifications.showMethodReminder(notice, date, method, profile.discreetNotifications, leadDays = left, device = device)
     }
 
     private fun currentCycleStart(): LocalDate? =
@@ -365,8 +407,10 @@ class ReminderScheduler @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         if (at == null) {
+            planned.edit().remove(action).apply()
             alarmManager.cancel(pending)
         } else {
+            planned.edit().putString(action, at.toString()).apply()
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending)
         }
     }

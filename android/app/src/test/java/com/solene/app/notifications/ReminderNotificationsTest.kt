@@ -183,6 +183,22 @@ class ReminderNotificationsTest {
     }
 
     @Test
+    fun dueDayReminderShownADayLateSaysYesterday() {
+        fun full(notice: BirthControlNotice, leadDays: Int) = selectNotificationCopy(
+            ReminderNotificationSpec.Method(notice, leadDays, R.string.notif_device_iud),
+            discreet = false,
+        )
+        assertEquals(text(R.string.notif_shot_today_title), full(BirthControlNotice.SHOT_TODAY, 0).title)
+        assertEquals(text(R.string.notif_shot_yesterday_title), full(BirthControlNotice.SHOT_TODAY, -1).title)
+        assertEquals(text(R.string.notif_shot_yesterday_text), full(BirthControlNotice.SHOT_TODAY, -1).text)
+        assertEquals(text(R.string.notif_replacement_today_title), full(BirthControlNotice.REPLACEMENT_TODAY, 0).title)
+        val late = full(BirthControlNotice.REPLACEMENT_TODAY, -1)
+        assertEquals(text(R.string.notif_replacement_yesterday_title), late.title)
+        assertEquals(text(R.string.notif_replacement_yesterday, text(R.string.notif_device_iud)), late.text)
+        assertEquals(plural(R.plurals.notif_due_in, 2, 2), full(BirthControlNotice.SHOT_SOON, 2).text)
+    }
+
+    @Test
     fun methodAndTemperatureRemindersStayNeutralWhenDiscreet() {
         val specs = listOf(
             ReminderNotificationSpec.Method(BirthControlNotice.PATCH_CHANGE),

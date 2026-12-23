@@ -410,6 +410,8 @@ internal fun selectNotificationCopy(
 
 private fun methodCopy(spec: ReminderNotificationSpec.Method): NotificationCopy {
     val action = done
+    // The due day's own reminder, shown the day after.
+    val late = spec.leadDays < 0
     return when (spec.notice) {
         BirthControlNotice.PATCH_CHANGE -> NotificationCopy(
             title = text(R.string.notif_patch_change_title),
@@ -437,8 +439,8 @@ private fun methodCopy(spec: ReminderNotificationSpec.Method): NotificationCopy 
             pillActionLabel = action,
         )
         BirthControlNotice.SHOT_TODAY -> NotificationCopy(
-            title = text(R.string.notif_shot_today_title),
-            text = text(R.string.notif_shot_today_text),
+            title = text(if (late) R.string.notif_shot_yesterday_title else R.string.notif_shot_today_title),
+            text = text(if (late) R.string.notif_shot_yesterday_text else R.string.notif_shot_today_text),
             pillActionLabel = action,
         )
         BirthControlNotice.REPLACEMENT_SOON -> NotificationCopy(
@@ -447,8 +449,8 @@ private fun methodCopy(spec: ReminderNotificationSpec.Method): NotificationCopy 
             pillActionLabel = action,
         )
         BirthControlNotice.REPLACEMENT_TODAY -> NotificationCopy(
-            title = text(R.string.notif_replacement_today_title),
-            text = text(R.string.notif_replacement_today, text(spec.device)),
+            title = text(if (late) R.string.notif_replacement_yesterday_title else R.string.notif_replacement_today_title),
+            text = text(if (late) R.string.notif_replacement_yesterday else R.string.notif_replacement_today, text(spec.device)),
             pillActionLabel = action,
         )
     }

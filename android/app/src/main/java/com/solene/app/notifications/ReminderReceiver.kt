@@ -75,7 +75,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                     else -> {
                         val scheduler = entryPoint.reminderScheduler()
-                        intent.action?.let { scheduler.onAlarm(it) }
+                        if (intent.action == ReminderScheduler.ACTION_TEST_DAILY) scheduler.showTestDailyReminder()
                         scheduler.reschedule()
                         // A clock or zone change moves "today" without touching the data the widget watches,
                         // and its midnight alarm was set in the old zone.

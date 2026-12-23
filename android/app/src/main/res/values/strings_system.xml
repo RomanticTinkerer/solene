@@ -44,9 +44,13 @@
     <string name="notif_shot_title">Shot reminder</string>
     <string name="notif_shot_today_title">Shot due today</string>
     <string name="notif_shot_today_text">Today is the day</string>
+    <string name="notif_shot_yesterday_title">Shot was due yesterday</string>
+    <string name="notif_shot_yesterday_text">Yesterday was the day</string>
     <string name="notif_replacement_title">Replacement reminder</string>
     <string name="notif_replacement_today_title">Replacement due today</string>
     <string name="notif_replacement_today">The date you set for your %1$s is today</string>
+    <string name="notif_replacement_yesterday_title">Replacement was due yesterday</string>
+    <string name="notif_replacement_yesterday">The date you set for your %1$s was yesterday</string>
     <string name="notif_device_implant">implant</string>
     <string name="notif_device_iud">IUD</string>
     <string name="notif_how_was_today">How was today?</string>
