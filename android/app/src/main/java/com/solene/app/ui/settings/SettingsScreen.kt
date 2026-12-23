@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -247,9 +248,18 @@ fun SettingsScreen(
     var showPassphrase by remember { mutableStateOf(false) }
     var pendingExportPassphrase by remember { mutableStateOf("") }
     var exportLocked by rememberSaveable { mutableStateOf(false) }
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(if (uiState.exportFormat == ExportFormat.CSV) "text/csv" else "application/json"),
-    ) { uri ->
+    val exportTo = { uri: Uri, format: ExportFormat, passphrase: String? ->
+        viewModel.exportTo(format, passphrase) { data ->
+            // "wt" truncates. Plain "w" can leave the tail of a longer old file behind, which breaks the backup.
+            val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
+            out.bufferedWriter().use { it.write(data) }
+        }
+    }
+    // One launcher per format, so the file always holds what was asked for, also after the screen was rebuilt.
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) exportTo(uri, ExportFormat.CSV, null)
+    }
+    val jsonLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val passphrase = pendingExportPassphrase.takeIf { it.isNotEmpty() }
         val locked = exportLocked
         pendingExportPassphrase = ""
@@ -259,25 +269,22 @@ fun SettingsScreen(
             showShortToast(context.getString(R.string.settings_export_cancelled))
             return@rememberLauncherForActivityResult
         }
-        viewModel.exportTo(passphrase = passphrase) { data ->
-            // "wt" truncates. Plain "w" can leave the tail of a longer old file behind, which breaks the backup.
-            val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
-            out.bufferedWriter().use { it.write(data) }
-        }
+        exportTo(uri, ExportFormat.JSON, passphrase)
     }
     val launchJsonFile = {
-        exportLauncher.launch("solene-backup-${uiState.today}.json")
+        jsonLauncher.launch("solene-backup-${uiState.today}.json")
+    }
+    val launchBackup = {
+        jsonPassphrase = ""
+        jsonPassphraseConfirm = ""
+        showPassphrase = false
+        showJsonExportDialog = true
     }
     val launchExport = {
         if (uiState.exportFormat == ExportFormat.JSON) {
-            jsonPassphrase = ""
-            jsonPassphraseConfirm = ""
-            showPassphrase = false
-            showJsonExportDialog = true
+            launchBackup()
         } else {
-            pendingExportPassphrase = ""
-            exportLocked = false
-            exportLauncher.launch("solene-export-${uiState.today}.csv")
+            csvLauncher.launch("solene-export-${uiState.today}.csv")
         }
     }
     if (showJsonExportDialog) {
@@ -410,7 +417,8 @@ fun SettingsScreen(
             },
             onExportFirst = {
                 devDataAction = null
-                launchExport()
+                // Only the JSON backup can be restored.
+                launchBackup()
             },
             onDismiss = { devDataAction = null },
         )

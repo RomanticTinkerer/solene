@@ -265,11 +265,6 @@ enum class ExportFormat(val label: String) {
     JSON("JSON"),
 }
 
-/** A passphrase means the user asked for a locked JSON file, even if storage still says CSV. */
-internal fun exportFormatFor(storedLabel: String?, passphrase: String?): ExportFormat =
-    if (!passphrase.isNullOrEmpty()) ExportFormat.JSON
-    else ExportFormat.entries.find { it.label == storedLabel } ?: ExportFormat.CSV
-
 /**
  * Null when a passphrase was set but [format] is not JSON.
  * The caller must not write [plain] in that case.
@@ -524,9 +519,9 @@ class SettingsViewModel @Inject constructor(
 
     /**
      * Builds the export and hands it to [write], which runs on the IO dispatcher.
-     * A [passphrase] forces encrypted JSON. Nothing is written if that lock fails.
+     * A [passphrase] locks the JSON. Nothing is written if that lock fails.
      */
-    fun exportTo(passphrase: String? = null, write: (String) -> Unit) {
+    fun exportTo(format: ExportFormat, passphrase: String?, write: (String) -> Unit) {
         viewModelScope.launch {
             cycleRepository.updates.first()
             val days = cycleRepository.getLoggedDays()
@@ -541,9 +536,6 @@ class SettingsViewModel @Inject constructor(
             val partnerHeadsUpDiscreet = appContext.partnerHeadsUpDiscreet.first()
             val partnerSettings = partnerStore.settings.first()
             val role = partnerSettings.role
-            // Storage wins for a plain export: after a process death the screen state may not be loaded yet.
-            // A passphrase forces JSON so a lagging "CSV" value cannot write the file in the clear.
-            val format = exportFormatFor(profile.exportFormat, passphrase)
             val plain = when (format) {
                 ExportFormat.CSV -> buildCsvExport(days, pregnancies, contractions, kicks)
                 ExportFormat.JSON -> buildJsonExport(

@@ -30,20 +30,11 @@ class SettingsBackupFlowTest {
     )
 
     @Test
-    fun passphraseForcesEncryptedJsonAndNeverReturnsPlaintext() {
+    fun passphraseLocksJsonAndNeverReturnsPlaintext() {
         val json = """{"app":"Solene","cycle_days":[{"date":"2024-01-01","note":"hi"}]}"""
         val csv = "date,bleeding\n2024-01-01,heavy\n"
 
-        assertEquals(ExportFormat.JSON, exportFormatFor("CSV", passphrase))
-        assertEquals(ExportFormat.JSON, exportFormatFor("CSV", "  secret"))
-        assertEquals(ExportFormat.CSV, exportFormatFor("CSV", null))
-        assertEquals(ExportFormat.CSV, exportFormatFor("CSV", ""))
-        assertEquals(ExportFormat.CSV, exportFormatFor("nope", null))
-        assertEquals(ExportFormat.JSON, exportFormatFor("JSON", null))
-
-        val format = exportFormatFor("CSV", passphrase)
-        val body = if (format == ExportFormat.JSON) json else csv
-        val locked = protectExport(format, passphrase, body)!!
+        val locked = protectExport(ExportFormat.JSON, passphrase, json)!!
         assertTrue(BackupCrypto.isEncryptedBackup(locked))
         assertFalse(locked.contains(json))
         assertEquals(json, BackupCrypto.decryptBackup(locked, passphrase).getOrThrow())
