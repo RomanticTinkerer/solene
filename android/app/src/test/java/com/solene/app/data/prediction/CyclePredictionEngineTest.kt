@@ -75,7 +75,7 @@ class CyclePredictionEngineTest {
             val prediction = predict(profile(average = 30, history = history))
             assertEquals(PredictionSource.MODEL, prediction.lengthSource)
             assertEquals(PredictionSource.LUTEAL_ESTIMATE, prediction.ovulationSource)
-            assertTrue(prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CyclePredictionEngine.MAX_CYCLE_LENGTH)
+            assertTrue(prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CycleHistory.MAX_CYCLE_LENGTH)
         }
     }
 
@@ -369,12 +369,33 @@ class CyclePredictionEngineTest {
     }
 
     @Test
+    fun longCyclesCountAsTheyAreAndSkipTheModel() {
+        // One and two cycles would normally go to the model, which stops at 60.
+        for (history in listOf(listOf(75), listOf(75, 77), listOf(75, 74, 76))) {
+            val prediction = predict(profile(history = history))
+            assertEquals(history.average().roundToInt(), prediction.predictedCycleLength)
+            assertEquals(PredictionSource.USER_AVERAGE, prediction.lengthSource)
+        }
+        assertEquals(80, predict(profile(average = 80)).predictedCycleLength)
+
+        fun model(score: Double) = CyclePredictionEngine {
+            XgbOnDeviceModel(
+                XgbModelPayload("test", score, emptyList(), emptyList()),
+                XgbModelMeta("cycle_length", emptyList(), emptyMap(), ClampRange(18.0, 99.0)),
+            )
+        }
+        val capped = requireNotNull(model(80.0).predict(profile(history = listOf(55)), emptyList(), start, today, listOf(55)))
+        assertEquals(PredictionSource.MODEL, capped.lengthSource)
+        assertEquals(60, capped.predictedCycleLength)
+    }
+
+    @Test
     fun extremeLengthsAndABrokenModelStayFinite() {
         val plain = CyclePredictionEngine { null }
         val huge = requireNotNull(
             plain.predict(profile(), emptyList(), start, today, history = List(4) { 1_500_000_000 }),
         )
-        assertEquals(60, huge.predictedCycleLength)
+        assertEquals(99, huge.predictedCycleLength)
 
         val histories = listOf(
             listOf(15),
@@ -390,7 +411,7 @@ class CyclePredictionEngineTest {
             val prediction = requireNotNull(
                 plain.predict(profile(average = 0), emptyList(), start, today, history = history),
             )
-            assertTrue(prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CyclePredictionEngine.MAX_CYCLE_LENGTH)
+            assertTrue(prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CycleHistory.MAX_CYCLE_LENGTH)
             assertTrue(prediction.predictedOvulationDay in CyclePredictionEngine.MIN_OVULATION_DAY until prediction.predictedCycleLength)
         }
         assertEquals(30, predict(profile()).predictedCycleLength)

@@ -63,6 +63,8 @@ data class PredictionInternals(
             prediction.lengthSource == PredictionSource.MODEL ->
                 "Auto: the model covers 1 or 2 completed cycles, you have $completedCycles"
             completedCycles == 0 -> "No completed cycle yet, so your stated average is used"
+            (recentMedian ?: 0) > CyclePredictionEngine.MODEL_MAX_CYCLE_LENGTH ->
+                "Your cycles are longer than the ${CyclePredictionEngine.MODEL_MAX_CYCLE_LENGTH} days the model knows, so your recent median is used"
             policy == PredictionPolicy.PREFER_MEAN ->
                 "Backtest picked your recent median: it was closer on your own cycles"
             policy == PredictionPolicy.AUTO && completedCycles >= CyclePredictionEngine.MIN_CYCLES_FOR_PERSONAL_MEAN ->
@@ -77,7 +79,8 @@ data class PredictionInternals(
  * Person-grouped cross-validation (export_ondevice_models.py) shows the
  * cycle-length model beats recentMedian while the user has one or two
  * completed cycles; from MIN_CYCLES_FOR_PERSONAL_MEAN on, recentMedian wins.
- * With no completed cycle the stated average is used.
+ * With no completed cycle the stated average is used. The model only knows cycles up
+ * to MODEL_MAX_CYCLE_LENGTH days, so longer ones always go by the user's own lengths.
  */
 @Singleton
 class CyclePredictionEngine internal constructor(
@@ -116,7 +119,8 @@ class CyclePredictionEngine internal constructor(
             ?.predict(features)
             ?.takeIf { it.isFinite() }
             ?.roundToInt()
-        val usualLength = (modelLength ?: baseLength).coerceIn(MIN_CYCLE_LENGTH, MAX_CYCLE_LENGTH)
+            ?.coerceIn(MIN_CYCLE_LENGTH, MODEL_MAX_CYCLE_LENGTH)
+        val usualLength = modelLength ?: baseLength.coerceIn(MIN_CYCLE_LENGTH, CycleHistory.MAX_CYCLE_LENGTH)
         val lengthSource = if (modelLength != null) PredictionSource.MODEL else PredictionSource.USER_AVERAGE
 
         val allStarts = (periodStarts + start).distinct().sorted()
@@ -208,10 +212,11 @@ class CyclePredictionEngine internal constructor(
             PredictionSource.LUTEAL_ESTIMATE
     }
 
-    private fun usesModel(history: List<Int>, policy: PredictionPolicy) = when (policy) {
-        PredictionPolicy.AUTO -> history.size in 1 until MIN_CYCLES_FOR_PERSONAL_MEAN
-        PredictionPolicy.PREFER_MODEL -> history.isNotEmpty()
-        PredictionPolicy.PREFER_MEAN -> false
+    private fun usesModel(history: List<Int>, policy: PredictionPolicy) = when {
+        (recentMedian(history) ?: 0) > MODEL_MAX_CYCLE_LENGTH -> false
+        policy == PredictionPolicy.AUTO -> history.size in 1 until MIN_CYCLES_FOR_PERSONAL_MEAN
+        policy == PredictionPolicy.PREFER_MODEL -> history.isNotEmpty()
+        else -> false
     }
 
     fun buildFeatures(
@@ -256,7 +261,7 @@ class CyclePredictionEngine internal constructor(
         const val MIN_CYCLES_FOR_PERSONAL_MEAN = 3
         const val TYPICAL_LUTEAL_LENGTH = 14
         const val MIN_CYCLE_LENGTH = 18
-        const val MAX_CYCLE_LENGTH = 60
+        const val MODEL_MAX_CYCLE_LENGTH = 60
         const val MIN_OVULATION_DAY = 8
 
         private fun loadModel(context: Context, modelAsset: String, metaAsset: String): XgbOnDeviceModel? {

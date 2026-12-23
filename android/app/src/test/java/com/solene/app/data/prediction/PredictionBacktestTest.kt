@@ -42,7 +42,7 @@ class PredictionBacktestTest {
         assertEquals(3, result.checks.size)
         for (check in result.checks) {
             val earliest = check.start.plusDays(CyclePredictionEngine.MIN_CYCLE_LENGTH.toLong())
-            val latest = check.start.plusDays(CyclePredictionEngine.MAX_CYCLE_LENGTH.toLong())
+            val latest = check.start.plusDays(CycleHistory.MAX_CYCLE_LENGTH.toLong())
             assertTrue(check.predictedNextPeriod in earliest..latest)
         }
     }

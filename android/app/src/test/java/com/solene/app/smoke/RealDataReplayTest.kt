@@ -148,7 +148,7 @@ class RealDataReplayTest {
                         assertFalseNaN(prediction)
                         assertTrue(
                             "Cycle length out of clamps for $clientId cycle ${cycle.cycleNumber}: ${prediction.predictedCycleLength}",
-                            prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CyclePredictionEngine.MAX_CYCLE_LENGTH,
+                            prediction.predictedCycleLength in CyclePredictionEngine.MIN_CYCLE_LENGTH..CycleHistory.MAX_CYCLE_LENGTH,
                         )
                         assertTrue(
                             "Ovulation day out of clamps for $clientId cycle ${cycle.cycleNumber}: ${prediction.predictedOvulationDay}",
@@ -546,7 +546,7 @@ class RealDataReplayTest {
 
         val clampedLen = day1.filter {
             it.predictedLength == CyclePredictionEngine.MIN_CYCLE_LENGTH ||
-                it.predictedLength == CyclePredictionEngine.MAX_CYCLE_LENGTH ||
+                it.predictedLength == CyclePredictionEngine.MODEL_MAX_CYCLE_LENGTH ||
                 (it.rawModelLength != null && (it.rawModelLength < 18.0 || it.rawModelLength > 60.0))
         }
         val clampedOv = day1.filter {
