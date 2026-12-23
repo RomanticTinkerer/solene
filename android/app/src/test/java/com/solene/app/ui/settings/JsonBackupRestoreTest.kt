@@ -368,7 +368,6 @@ class JsonBackupRestoreTest {
             prefs.updateDayLogSectionHidden("MOOD", true)
             prefs.updateDayLogSectionHidden("PAIN", true)
             prefs.updateContractionAlertRule(ContractionAlertRule(5, 60, 45))
-            prefs.updateExportFormat("JSON")
             prefs.updatePillReminder(
                 enabled = true,
                 time = "09:30 PM",
@@ -463,7 +462,6 @@ class JsonBackupRestoreTest {
             assertEquals(PredictionPolicy.PREFER_MODEL, restored.predictionPolicy)
             assertEquals(setOf("MOOD", "PAIN"), restored.hiddenDayLogSections)
             assertEquals(ContractionAlertRule(5, 60, 45), targetPrefs.contractionAlertRule.first())
-            assertEquals("JSON", restored.exportFormat)
             assertTrue(restored.pillReminderEnabled)
             assertEquals("09:30 PM", restored.pillReminderTime)
             assertEquals(24, restored.pillActiveDays)

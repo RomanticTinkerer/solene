@@ -115,7 +115,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Outlined.Save,
                 title = stringResource(SettingsPage.DATA.title),
-                subtitle = stringResource(R.string.settings_line_data),
+                subtitle = if (partnerMode) stringResource(R.string.settings_wipe_subtitle) else lastBackupText(uiState.lastBackupDate),
                 onClick = { onOpenPage(SettingsPage.DATA) },
             )
         }

@@ -96,8 +96,7 @@ data class SettingsUiState(
     val stepGoalInput: String = "",
     val calorieGoalInput: String = "",
     val phaseMultipliers: Map<WellbeingPhase, Float> = emptyMap(),
-    val exportFormat: ExportFormat = ExportFormat.CSV,
-    val isExportDropdownExpanded: Boolean = false,
+    val lastBackupDate: LocalDate? = null,
     val reminderTime: LocalTime = ReminderTime.DEFAULT,
     val timePickerTarget: TimePickerTarget? = null,
     val fertilitySigns: FertilitySigns = FertilitySigns.MUCUS,
@@ -220,11 +219,6 @@ internal fun evaluateDeveloperTap(currentCount: Int, alreadyUnlocked: Boolean): 
     }
 }
 
-enum class ExportFormat(val label: String) {
-    CSV("CSV"),
-    JSON("JSON"),
-}
-
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
@@ -247,6 +241,9 @@ class SettingsViewModel @Inject constructor(
     val predictionInternals: StateFlow<PredictionInternals?> = cycleRepository.updates
         .map { cycleRepository.getPredictionInternals() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Lives here so turning the phone doesn't empty the fields. */
+    internal val passphrase = PassphraseDraft()
 
     private var versionTapCount = 0
     private var feedbackSequence = 0
@@ -303,8 +300,7 @@ class SettingsViewModel @Inject constructor(
                     temperatureUnit = profile.temperatureUnit,
                     bodyUnit = profile.bodyUnit,
                     weekStart = profile.weekStart,
-                    exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
-                        ?: ExportFormat.CSV,
+                    lastBackupDate = profile.lastBackupDate,
                     blockScreenshots = profile.blockScreenshots,
                     healthConnectWritePeriods = profile.healthConnectWritePeriods,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
@@ -472,53 +468,37 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun toggleExportDropdown() {
-        _uiState.value = _uiState.value.copy(
-            isExportDropdownExpanded = !_uiState.value.isExportDropdownExpanded,
-        )
-    }
-
-    fun selectExportFormat(format: ExportFormat) {
-        _uiState.value = _uiState.value.copy(
-            exportFormat = format,
-            isExportDropdownExpanded = false,
-        )
+    /** Hands the backup to [write], which runs on the IO dispatcher. Nothing is written if it can't be locked. */
+    fun backUpNow(passphrase: String, write: (String) -> Unit) {
         viewModelScope.launch {
-            userPrefs.updateExportFormat(format.label)
-        }
-    }
-
-    /**
-     * Builds the export and hands it to [write], which runs on the IO dispatcher.
-     * A [passphrase] locks the JSON. Nothing is written if that lock fails.
-     */
-    fun exportTo(format: ExportFormat, passphrase: String?, write: (String) -> Unit) {
-        viewModelScope.launch {
-            val data = when (format) {
-                ExportFormat.CSV -> {
-                    cycleRepository.updates.first()
-                    buildCsvExport(
-                        cycleRepository.getLoggedDays(),
-                        userPrefs.realPregnancyRecords(),
-                        userPrefs.contractionSessions.first(),
-                        userPrefs.kickSessions.first(),
-                    )
-                }
-                ExportFormat.JSON -> {
-                    val json = backupMaker.json()
-                    runCatching { lockBackup(json, passphrase) }.getOrNull() ?: run {
-                        _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_encrypt_failed))
-                        return@launch
-                    }
-                }
+            val json = backupMaker.json()
+            val data = runCatching { lockBackup(json, passphrase) }.getOrNull()
+            if (data == null) {
+                toast(R.string.settings_toast_encrypt_failed)
+                return@launch
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
-            _uiState.value = _uiState.value.copy(
-                toastMessage = appContext.getString(
-                    if (saved) R.string.settings_toast_export_saved else R.string.settings_toast_export_failed,
-                ),
-            )
+            if (saved) userPrefs.markBackedUp()
+            toast(if (saved) R.string.settings_toast_backup_saved else R.string.settings_toast_backup_failed)
         }
+    }
+
+    fun exportCsv(write: (String) -> Unit) {
+        viewModelScope.launch {
+            cycleRepository.updates.first()
+            val csv = buildCsvExport(
+                cycleRepository.getLoggedDays(),
+                userPrefs.realPregnancyRecords(),
+                userPrefs.contractionSessions.first(),
+                userPrefs.kickSessions.first(),
+            )
+            val saved = runCatching { withContext(Dispatchers.IO) { write(csv) } }.isSuccess
+            toast(if (saved) R.string.settings_toast_csv_saved else R.string.settings_toast_csv_failed)
+        }
+    }
+
+    private fun toast(@StringRes message: Int) {
+        _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(message))
     }
 
     fun openTimePicker(target: TimePickerTarget) {

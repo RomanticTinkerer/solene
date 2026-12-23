@@ -344,7 +344,7 @@ data class BackupContractionAlertRule(
  * - simulated date, developer options, and partner preview state (device-local debug state)
  * - pregnancy preview undo copy, and the appointment preview file (device-local undo files)
  * - one-time seen/dismissed flags such as period_reminder_sent_for, fertile_reminder_sent_for, wellbeing_dismissed_date, and partner_bluetooth_asked
- * - a running reminder pause
+ * - a running reminder pause, and when the last backup was made
  * - Health Connect import timestamps (hc_last_import_epoch_ms)
  * - profile photo (stays out of backups on purpose)
  */
@@ -369,7 +369,6 @@ data class BackupSettings(
     val predictionPolicy: String? = null,
     val hiddenDayLogSections: List<String>? = null,
     val contractionAlertRule: BackupContractionAlertRule? = null,
-    val exportFormat: String? = null,
     val pillReminderEnabled: Boolean? = null,
     val pillReminderTime: String? = null,
     val pillActiveDays: Int? = null,
@@ -459,7 +458,6 @@ internal fun buildBackupSettings(
             sustainedMinutes = it.sustainedMinutes,
         )
     },
-    exportFormat = profile.exportFormat,
     pillReminderEnabled = profile.pillReminderEnabled,
     pillReminderTime = profile.pillReminderTime,
     pillActiveDays = profile.pillActiveDays,
@@ -568,7 +566,6 @@ internal suspend fun restoreBackupSettings(
                 ),
             )
         }
-        settings.exportFormat?.let { prefs[PreferenceKeys.EXPORT_FORMAT] = it }
         settings.pillReminderEnabled?.let { prefs[PreferenceKeys.PILL_REMINDER_ENABLED] = it }
         settings.pillReminderTime?.let { prefs[PreferenceKeys.PILL_REMINDER_TIME] = it }
         settings.pillActiveDays?.takeIf { it in 1..99 }?.let { prefs[PreferenceKeys.PILL_ACTIVE_DAYS] = it }

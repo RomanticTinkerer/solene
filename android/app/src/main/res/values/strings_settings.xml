@@ -9,7 +9,6 @@
     <string name="settings_allow">Allow</string>
     <string name="settings_import">Import</string>
     <string name="settings_restore">Restore</string>
-    <string name="settings_export">Export</string>
     <string name="settings_unlock">Unlock</string>
     <string name="settings_checking">Checking...</string>
     <string name="settings_paused_during_pregnancy">Paused during pregnancy</string>
@@ -42,7 +41,6 @@
     <string name="settings_line_metric">kg and cm</string>
     <string name="settings_line_imperial">lb and ft</string>
     <string name="settings_line_not_paired">Not paired</string>
-    <string name="settings_line_data">Back up, restore, import and delete</string>
     <string name="settings_line_help">Privacy, license and version</string>
     <string name="settings_line_developer">For testing Solene</string>
     <string name="settings_section_goal">What do you use Solene for?</string>
@@ -62,9 +60,9 @@
 
     <string name="settings_import_from_source">Import from %1$s</string>
     <string name="settings_import_from_app">Import from another app</string>
-    <string name="settings_restore_backup">Restore backup</string>
-    <string name="settings_restore_failed_title">Could not restore backup</string>
-    <string name="settings_export_cancelled">Export cancelled. Set the passphrase again.</string>
+    <string name="settings_restore_backup">Restore a backup</string>
+    <string name="settings_restore_failed_title">Couldn\'t restore the backup</string>
+    <string name="settings_backup_cancelled">Nothing was saved. Set the passphrase again.</string>
     <string name="settings_reset_real_date">Reset to real date</string>
 
     <string name="settings_day_log_sections">What to show in the day log</string>
@@ -156,14 +154,22 @@
     <string name="settings_section_partner">Partner</string>
     <string name="settings_partner_paired">Paired with %1$s</string>
 
-    <string name="settings_export_data">Export data</string>
-    <string name="settings_export_format">Format: %1$s</string>
-    <string name="settings_format_csv">CSV</string>
-    <string name="settings_format_json">JSON</string>
-    <string name="settings_restore_subtitle">Bring back days and settings from a Solene JSON file</string>
+    <string name="settings_back_up_now">Back up now</string>
+    <string name="settings_backup_none">No backup yet</string>
+    <string name="settings_backup_today">Last backup today</string>
+    <string name="settings_backup_yesterday">Last backup yesterday</string>
+    <plurals name="settings_backup_days_ago">
+        <item quantity="one">Last backup %1$d day ago</item>
+        <item quantity="other">Last backup %1$d days ago</item>
+    </plurals>
+    <string name="settings_backup_body">Saves everything in one file you can restore later. If you set a passphrase, nobody can open the file without it. You can\'t either, so keep it somewhere safe.</string>
+    <string name="settings_backup_choose_file">Choose where</string>
+    <string name="settings_csv">Spreadsheet (CSV)</string>
+    <string name="settings_csv_subtitle">To look at your days in a spreadsheet. It doesn\'t replace a backup, because it can\'t be restored completely.</string>
+    <string name="settings_restore_subtitle">Bring everything back from a Solene backup file</string>
     <string name="settings_import_subtitle">Add days from a drip, Clue, Flo or Solene export</string>
-    <string name="settings_wipe">Wipe all data</string>
-    <string name="settings_wipe_subtitle">Delete everything Solene keeps on this phone</string>
+    <string name="settings_wipe">Delete everything</string>
+    <string name="settings_wipe_subtitle">Everything Solene keeps on this phone. Backup files you saved stay where they are.</string>
 
     <string name="settings_about">About Solene</string>
     <string name="settings_about_subtitle">Free and open-source cycle tracker, forked from drip. Your data stays on your phone unless you share it with a partner.</string>
@@ -192,14 +198,10 @@
     <string name="settings_reset_onboarding">Reset onboarding</string>
     <string name="settings_reset_onboarding_subtitle">Run the first-start questions again</string>
 
-    <string name="settings_export_json">Export JSON</string>
-    <string name="settings_export_json_body">Save a plain JSON file, or lock it with a passphrase. You\'ll need that passphrase to restore it.</string>
     <string name="settings_passphrase_short">Use at least 6 characters</string>
-    <string name="settings_confirm_passphrase">Confirm passphrase</string>
-    <string name="settings_passphrase_mismatch">Passphrases don\'t match</string>
-    <string name="settings_passphrase_blank_hint">Leave these blank and tap Export plain JSON.</string>
-    <string name="settings_export_plain">Export plain JSON</string>
-    <string name="settings_export_encrypted">Export encrypted</string>
+    <string name="settings_passphrase_optional">Passphrase (optional)</string>
+    <string name="settings_confirm_passphrase">Passphrase again</string>
+    <string name="settings_passphrase_mismatch">These aren\'t the same</string>
     <string name="settings_unlock_backup">Unlock backup</string>
     <string name="settings_backup_locked">This backup is locked with a passphrase.</string>
 
@@ -212,9 +214,11 @@
     <string name="settings_time_iud">Set IUD time</string>
     <string name="settings_time_temperature">Set temperature time</string>
 
-    <string name="settings_toast_encrypt_failed">Could not encrypt the backup</string>
-    <string name="settings_toast_export_saved">Export saved</string>
-    <string name="settings_toast_export_failed">Could not save the export</string>
+    <string name="settings_toast_encrypt_failed">Couldn\'t lock the backup, so nothing was saved</string>
+    <string name="settings_toast_backup_saved">Backup saved</string>
+    <string name="settings_toast_backup_failed">Couldn\'t save the backup</string>
+    <string name="settings_toast_csv_saved">Spreadsheet saved</string>
+    <string name="settings_toast_csv_failed">Couldn\'t save the spreadsheet</string>
     <string name="settings_toast_demo_loaded">Demo cycles loaded</string>
     <string name="settings_toast_end_preview">End the pregnancy preview first, then restore</string>
     <string name="settings_toast_restored">Restored %1$s</string>
@@ -319,15 +323,15 @@
     <string name="settings_dev_cycle_lengths">Cycle lengths must be whole days between %1$d and %2$d</string>
     <string name="settings_dev_demo_warning">This deletes your %1$s, your onboarding last period date and your prior cycle lengths. %2$d made-up cycles take their place, each day tagged \"%3$s\". Pregnancy records and settings stay.</string>
     <string name="settings_dev_reset_warning">Onboarding opens again. Nothing is deleted until you finish it, but then your answers replace your %1$s, your last period date and your prior cycle lengths. Pregnancy records and settings stay.</string>
-    <string name="settings_dev_wipe_warning">This permanently deletes everything Solene keeps on this phone: your %1$s, your profile and photo, cycle history, pregnancy records, contraction and kick sessions, the pill log, partner pairing keys and updates, reminders, appearance and the app lock PIN. This is permanent and can\'t be undone.</string>
+    <string name="settings_dev_wipe_warning">This deletes everything Solene keeps on this phone: your %1$s, your profile and photo, your pregnancies, contraction and kick timers, the pill log, the connection with your partner, your settings and the app lock PIN. You can\'t undo this. Backup files you saved stay where they are.</string>
     <string name="settings_dev_demo_title">Replace with demo cycles?</string>
     <string name="settings_dev_demo_confirm">Replace</string>
     <string name="settings_dev_reset_title">Reset onboarding?</string>
     <string name="settings_dev_reset_confirm">Reset</string>
-    <string name="settings_dev_wipe_title">Wipe all data?</string>
-    <string name="settings_dev_wipe_confirm">Wipe</string>
-    <string name="settings_dev_export_first_body">Export a backup first if you might want this data back.</string>
-    <string name="settings_dev_export_first">Export first</string>
+    <string name="settings_dev_wipe_title">Delete everything?</string>
+    <string name="settings_dev_wipe_confirm">Delete</string>
+    <string name="settings_dev_export_first_body">Make a backup first if you might want this back.</string>
+    <string name="settings_dev_export_first">Back up first</string>
     <string name="settings_dev_history_title">Onboarding cycle history</string>
     <string name="settings_dev_last_period">Last period started</string>
     <string name="settings_dev_prior_lengths">Prior cycle lengths</string>
@@ -443,9 +447,9 @@
     <string name="settings_saturation">Saturation</string>
     <string name="settings_brightness">Brightness</string>
 
-    <string name="settings_report_title">Doctor report (PDF)</string>
+    <string name="settings_report_title">Doctor\'s report (PDF)</string>
     <string name="settings_report_subtitle">A summary of your cycles, symptoms and notes to share with a doctor</string>
-    <string name="settings_report_dialog">Doctor report</string>
+    <string name="settings_report_dialog">Doctor\'s report</string>
     <string name="settings_report_last_months">Last %1$d months</string>
     <string name="settings_report_include_hidden">Include hidden pregnancies</string>
     <string name="settings_report_saved">Report saved</string>

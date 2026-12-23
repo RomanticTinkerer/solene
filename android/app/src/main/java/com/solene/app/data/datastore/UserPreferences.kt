@@ -150,7 +150,8 @@ data class UserProfile(
     /** Per-phase goal multipliers. A missing phase means 1.0. */
     val wellbeingMultipliers: Map<WellbeingPhase, Float> = emptyMap(),
     val wellbeingDismissedDate: LocalDate? = null,
-    val exportFormat: String = "CSV",
+    /** The real day the newest backup file was saved, by hand or by itself. */
+    val lastBackupDate: LocalDate? = null,
     /** Daily bleeding scores for the most recent period (1=spotting … 4=heavy, 0=none). */
     val lastPeriodDailyScores: List<Int> = emptyList(),
     /** User-entered prior completed cycle lengths — never stock/demo data. */
@@ -301,7 +302,7 @@ object PreferenceKeys {
     val ACTIVE_CALORIE_GOAL = intPreferencesKey("active_calorie_goal")
     fun multiplier(phase: WellbeingPhase) = floatPreferencesKey("wellbeing_multiplier_${phase.name.lowercase()}")
     val WELLBEING_DISMISSED_DATE = stringPreferencesKey("wellbeing_dismissed_date")
-    val EXPORT_FORMAT = stringPreferencesKey("export_format")
+    val LAST_BACKUP_DATE = stringPreferencesKey("last_backup_date")
     val LAST_PERIOD_DAILY_SCORES = stringPreferencesKey("last_period_daily_scores")
     val PRIOR_CYCLE_LENGTHS = stringPreferencesKey("prior_cycle_lengths")
     val TYPICAL_OVULATION_DAY = intPreferencesKey("typical_ovulation_day")
@@ -582,7 +583,7 @@ class UserPreferencesRepository(
             wellbeingDismissedDate = prefs[PreferenceKeys.WELLBEING_DISMISSED_DATE]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
-            exportFormat = prefs[PreferenceKeys.EXPORT_FORMAT] ?: "CSV",
+            lastBackupDate = prefs.localDate(PreferenceKeys.LAST_BACKUP_DATE),
             lastPeriodDailyScores = prefs[PreferenceKeys.LAST_PERIOD_DAILY_SCORES]
                 ?.split(",")
                 ?.mapNotNull { it.trim().toIntOrNull() }
@@ -876,10 +877,8 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun updateExportFormat(format: String) {
-        dataStore.edit { prefs ->
-            prefs[PreferenceKeys.EXPORT_FORMAT] = format
-        }
+    suspend fun markBackedUp() {
+        dataStore.edit { it[PreferenceKeys.LAST_BACKUP_DATE] = LocalDate.now().format(dateFormatter) }
     }
 
     suspend fun updateDeveloperOptions(enabled: Boolean) {
