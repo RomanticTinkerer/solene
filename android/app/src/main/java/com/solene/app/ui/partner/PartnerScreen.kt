@@ -48,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -66,6 +65,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import com.solene.app.R
@@ -112,7 +112,6 @@ fun PartnerScreen(
     val settings = state.settings
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     var pairingSectionTop by remember { mutableIntStateOf(-1) }
     var didFocusPairing by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +122,8 @@ fun PartnerScreen(
         result.contents?.let(viewModel::handleCode)
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) scope.launch {
+        // Not the screen's own scope: that one ends when the app lock comes up after a long pick.
+        if (uri != null) viewModel.viewModelScope.launch {
             val text = withContext(Dispatchers.IO) { decodeQrImage(context, uri) }
             if (text == null) viewModel.message = context.getString(R.string.partner_qr_missing) else viewModel.handleCode(text)
         }

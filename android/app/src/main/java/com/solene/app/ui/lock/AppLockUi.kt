@@ -235,8 +235,8 @@ internal fun confirmBiometric(
 }
 
 /**
- * Full-screen lock. It is a dialog window so it also covers any dialog the app had open,
- * and back closes the app instead of reaching the screens behind it.
+ * Full-screen lock. MainActivity doesn't compose the app while this shows, so nothing is behind it.
+ * It is a dialog window so back closes the app.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

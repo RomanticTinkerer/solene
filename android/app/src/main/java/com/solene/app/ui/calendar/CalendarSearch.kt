@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -245,8 +246,8 @@ internal fun CalendarSearchSheet(
     onDayClick: (LocalDate) -> Unit,
     temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
 ) {
-    var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf(emptySet<CalendarSearchFilter>()) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selected by rememberSaveable { mutableStateOf(emptySet<CalendarSearchFilter>()) }
     val resources = LocalContext.current.resources
     val words = SearchWords(
         ovulation = stringResource(R.string.calendar_search_ovulation),

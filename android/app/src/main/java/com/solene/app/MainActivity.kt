@@ -10,7 +10,6 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,12 +24,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -148,7 +146,8 @@ class MainActivity : FragmentActivity() {
             }
 
             SoleneTheme(appearance, dark) {
-                // Hidden until the lock setting has loaded, and while locked.
+                // Until the lock setting has loaded, and while locked, the app isn't composed at all.
+                // Its dialogs are windows of their own, so drawing something over it can't cover them.
                 val hideContent = appLock == null || locked
                 LifecycleStartEffect(hideContent) {
                     if (!hideContent) partnerSync.start()
@@ -160,15 +159,19 @@ class MainActivity : FragmentActivity() {
                         pendingPartnerCode = null
                     }
                 }
-                Box(if (hideContent) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
-                    CompositionLocalProvider(LocalClock provides clock) {
-                        SoleneApp(
-                            userPrefsRepo = userPrefsRepo,
-                            partnerStore = partnerStore,
-                            clock = clock,
-                            logTodayRequested = logTodayRequested && !hideContent,
-                            onLogTodayHandled = { logTodayRequested = false },
-                        )
+                // Brings people back to the same screen, scroll position and dialog after unlocking.
+                val savedApp = rememberSaveableStateHolder()
+                if (!hideContent) {
+                    savedApp.SaveableStateProvider("app") {
+                        CompositionLocalProvider(LocalClock provides clock) {
+                            SoleneApp(
+                                userPrefsRepo = userPrefsRepo,
+                                partnerStore = partnerStore,
+                                clock = clock,
+                                logTodayRequested = logTodayRequested,
+                                onLogTodayHandled = { logTodayRequested = false },
+                            )
+                        }
                     }
                 }
                 if (locked) AppLockScreen(this, appLockStore, useBiometric = appLock?.biometric == true)

@@ -38,7 +38,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -120,7 +120,7 @@ fun AppointmentsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var draft by remember { mutableStateOf<Draft?>(null) }
+    var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf<Draft?>(null) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
@@ -419,6 +419,11 @@ private data class Draft(
     val timeMinutes: Int?,
     val title: String,
     val note: String,
+)
+
+private val DraftSaver = listSaver<Draft?, Any?>(
+    save = { draft -> draft?.run { listOf(id, date.toString(), timeMinutes, title, note) }.orEmpty() },
+    restore = { Draft(it[0] as String?, LocalDate.parse(it[1] as String), it[2] as Int?, it[3] as String, it[4] as String) },
 )
 
 @Composable
