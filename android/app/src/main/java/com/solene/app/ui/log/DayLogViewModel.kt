@@ -47,7 +47,6 @@ import javax.inject.Inject
 
 data class DayLogUiState(
     val date: LocalDate,
-    val isToday: Boolean = false,
     val cycleDayNumber: Int? = null,
     val bleeding: BleedingIntensity? = null,
     val bleedingExcluded: Boolean = false,
@@ -111,7 +110,7 @@ class DayLogViewModel @Inject constructor(
         if (requested == null || requested.isAfter(today)) today else requested
     }
 
-    private val _uiState = MutableStateFlow(DayLogUiState(date = date, isToday = date == today))
+    private val _uiState = MutableStateFlow(DayLogUiState(date = date))
     val uiState: StateFlow<DayLogUiState> = _uiState.asStateFlow()
 
     /** What was stored when the screen opened, to tell whether leaving would drop edits. */
@@ -139,7 +138,6 @@ class DayLogViewModel @Inject constructor(
             }
             val saved = DayLogUiState(
                 date = date,
-                isToday = date == today,
                 cycleDayNumber = day?.cycleDayNumber,
                 bleeding = day?.bleeding,
                 bleedingExcluded = day?.bleedingExcluded == true,

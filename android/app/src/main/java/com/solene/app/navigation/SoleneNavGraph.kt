@@ -3,6 +3,7 @@ package com.solene.app.navigation
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavController
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -58,6 +59,17 @@ object SoleneRoutes {
     fun partner(focusPairing: Boolean = false) = "partner?$PARTNER_FOCUS_ARG=$focusPairing"
 }
 
+/**
+ * Opens the day log for [date], once. A log that's open for another day stays underneath with its edits.
+ * Not launchSingleTop: that would keep the old day's screen and only swap the arguments.
+ */
+fun NavController.openLog(date: LocalDate) {
+    val top = currentBackStackEntry
+    val alreadyOpen = top?.destination?.route == SoleneRoutes.LOG &&
+        top.arguments?.getString(SoleneRoutes.LOG_DATE_ARG) == date.toString()
+    if (!alreadyOpen) navigate(SoleneRoutes.log(date))
+}
+
 @Composable
 fun SoleneNavGraph(
     navController: NavHostController,
@@ -89,7 +101,7 @@ fun SoleneNavGraph(
                 PartnerHomeScreen(onOpenPartner = { openPartner(false) })
             } else {
                 HomeScreen(
-                    onLogDay = { navController.navigate(SoleneRoutes.log(it)) },
+                    onLogDay = navController::openLog,
                     onOpenKickCounter = { navController.navigate(SoleneRoutes.KICK_COUNTER) },
                     onOpenContractions = { navController.navigate(SoleneRoutes.CONTRACTIONS) },
                     onOpenBelly = { navController.navigate(SoleneRoutes.BELLY) },
@@ -103,7 +115,7 @@ fun SoleneNavGraph(
 
         composable(SoleneRoutes.CALENDAR) {
             CalendarScreen(
-                onDayClick = { navController.navigate(SoleneRoutes.log(it)) },
+                onDayClick = navController::openLog,
             )
         }
 

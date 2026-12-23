@@ -65,6 +65,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.data.articles.ArticleRepository
 import com.solene.app.domain.model.BleedingIntensity
@@ -84,6 +85,7 @@ import com.solene.app.domain.model.Symptom
 import com.solene.app.text.resText
 import com.solene.app.domain.model.TestResult
 import com.solene.app.ui.components.ArticleBottomSheet
+import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneWavyLoader
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -105,6 +107,13 @@ fun DayLogScreen(
     val context = LocalContext.current
     val articleRepository = remember(context) { ArticleRepository(context) }
     val unsaved = remember(uiState) { viewModel.hasUnsavedChanges() }
+    // Read again on every return, because a log left open overnight is no longer today's.
+    val clock = LocalClock.current
+    var today by remember { mutableStateOf(LocalDate.now(clock)) }
+    LifecycleResumeEffect(Unit) {
+        today = LocalDate.now(clock)
+        onPauseOrDispose {}
+    }
 
     LaunchedEffect(uiState.isDone) {
         if (uiState.isDone) onDone()
@@ -163,7 +172,7 @@ fun DayLogScreen(
         ) {
             DateHeader(
                 date = uiState.date,
-                isToday = uiState.isToday,
+                isToday = uiState.date == today,
                 cycleDayNumber = uiState.cycleDayNumber,
             )
 
@@ -309,7 +318,7 @@ fun DayLogScreen(
                         style,
                         viewModel::togglePregnancySymptom,
                     )
-                    uiState.sleepMinutes?.let {
+                    uiState.sleepMinutes?.takeIf { uiState.date == today }?.let {
                         SubLabel(stringResource(R.string.log_last_sleep, it / 60, it % 60))
                     }
                     SubLabel(stringResource(R.string.log_pregnancy_hint))

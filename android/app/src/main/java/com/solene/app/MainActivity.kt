@@ -47,6 +47,7 @@ import com.solene.app.data.partner.PartnerStore
 import com.solene.app.data.partner.PartnerSync
 import com.solene.app.navigation.SoleneNavGraph
 import com.solene.app.navigation.SoleneRoutes
+import com.solene.app.navigation.openLog
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneBottomNav
@@ -382,7 +383,7 @@ private fun SoleneApp(
         LaunchedEffect(logTodayRequested) {
             if (!logTodayRequested) return@LaunchedEffect
             if (isOnboardingCompleted == true && !partnerMode) {
-                navController.navigate(SoleneRoutes.log(LocalDate.now(clock))) { launchSingleTop = true }
+                navController.openLog(LocalDate.now(clock))
             }
             onLogTodayHandled()
         }
