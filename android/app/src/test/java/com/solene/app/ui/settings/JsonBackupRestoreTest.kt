@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import com.materialkolor.PaletteStyle
 import com.solene.app.R
 import com.solene.app.data.applock.AppLockStore
+import com.solene.app.data.backup.AUTO_BACKUP_ON
+import com.solene.app.data.backup.AUTO_BACKUP_WEEKLY
 import com.solene.app.data.datastore.Appearance
 import com.solene.app.data.datastore.ContractionAlertRule
 import com.solene.app.data.datastore.ContractionEntry
@@ -612,6 +614,17 @@ class JsonBackupRestoreTest {
         prefs.updateBirthControlMethod(BirthControlMethod.PATCH)
         restoreBackupSettings(BackupSettings(nfpMethod = "Off, periods only"), prefs, partner)
         assertEquals(BirthControlMethod.PATCH, prefs.userProfile.first().birthControlMethod)
+    }
+
+    @Test
+    fun aBackupCanTurnAutomaticBackupOnButNeverOff() = withStore("auto-backup") { prefs, partner, store ->
+        restoreBackupSettings(BackupSettings(autoBackup = false, autoBackupWeekly = true), prefs, partner)
+        assertNull(store.data.first()[AUTO_BACKUP_ON])
+        restoreBackupSettings(BackupSettings(autoBackup = true), prefs, partner)
+        assertEquals(true, store.data.first()[AUTO_BACKUP_ON])
+        assertEquals(true, store.data.first()[AUTO_BACKUP_WEEKLY])
+        restoreBackupSettings(BackupSettings(autoBackup = false), prefs, partner)
+        assertEquals(true, store.data.first()[AUTO_BACKUP_ON])
     }
 
     @Test

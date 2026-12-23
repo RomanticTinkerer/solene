@@ -147,6 +147,7 @@ internal fun DataPage(uiState: SettingsUiState, viewModel: SettingsViewModel, pa
                 enabled = !partnerMode,
                 onClick = backUpNow,
             )
+            if (!partnerMode) AutoBackupRows(uiState, viewModel)
             SettingsRow(
                 icon = Icons.Outlined.SettingsBackupRestore,
                 title = stringResource(R.string.settings_restore_backup),
@@ -266,7 +267,7 @@ internal fun rememberBackUpNow(uiState: SettingsUiState, viewModel: SettingsView
     }
 }
 
-private fun writeText(context: Context, uri: Uri, text: String) {
+internal fun writeText(context: Context, uri: Uri, text: String) {
     // "wt" truncates. Plain "w" can leave the tail of a longer old file behind, which breaks the backup.
     val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("No output stream")
     out.bufferedWriter().use { it.write(text) }

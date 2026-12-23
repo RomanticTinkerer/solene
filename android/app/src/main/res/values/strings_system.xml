@@ -16,6 +16,11 @@
     <string name="notif_channel_temperature_desc">A morning reminder to take your temperature</string>
     <string name="notif_channel_partner">Partner heads-up</string>
     <string name="notif_channel_partner_desc">A heads-up a few days before your partner\'s predicted period</string>
+    <string name="notif_channel_backup">Automatic backup</string>
+    <string name="notif_channel_backup_desc">Tells you when automatic backup stops working</string>
+    <string name="notif_backup_failed_title">Automatic backup isn\'t working</string>
+    <string name="notif_backup_failed_text">Open Settings, then Your data, to see why.</string>
+    <string name="notif_backup_failed_discreet">Take a look at Your data in Settings</string>
     <string name="notif_check_in">Time to check in</string>
     <string name="notif_you_have_a_reminder">You have a reminder</string>
     <string name="notif_log_today_title">Time to log today</string>

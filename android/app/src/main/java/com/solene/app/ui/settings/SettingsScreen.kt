@@ -112,10 +112,16 @@ fun SettingsScreen(
                 badgeShape = MaterialShapes.Puffy,
                 onClick = onOpenPartner,
             )
+            val backupFailed = !partnerMode && uiState.autoBackup.problem != null
             SettingsRow(
                 icon = Icons.Outlined.Save,
                 title = stringResource(SettingsPage.DATA.title),
-                subtitle = if (partnerMode) stringResource(R.string.settings_wipe_subtitle) else lastBackupText(uiState.lastBackupDate),
+                subtitle = when {
+                    partnerMode -> stringResource(R.string.settings_wipe_subtitle)
+                    backupFailed -> stringResource(R.string.settings_auto_backup_failed)
+                    else -> lastBackupText(uiState.lastBackupDate)
+                },
+                tone = if (backupFailed) Tone.Error else Tone.Primary,
                 onClick = { onOpenPage(SettingsPage.DATA) },
             )
         }

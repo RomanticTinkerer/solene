@@ -1,6 +1,8 @@
 package com.solene.app
 
 import android.app.Application
+import com.solene.app.data.backup.AutoBackupJob
+import com.solene.app.data.backup.AutoBackupStore
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerOvernight
 import com.solene.app.data.partner.PartnerStore
@@ -38,6 +40,9 @@ class SoleneApplication : Application() {
     @Inject
     lateinit var partnerStore: PartnerStore
 
+    @Inject
+    lateinit var autoBackupStore: AutoBackupStore
+
     override fun onCreate() {
         super.onCreate()
         reminderScheduler.start()
@@ -56,6 +61,11 @@ class SoleneApplication : Application() {
                 // A widget failure must not stop later updates.
                 runCatching { CycleWidgetProvider.requestUpdate(this@SoleneApplication) }
             }
+        }
+        // Turning it off, a wipe and a restored backup all show up on this flow.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            autoBackupStore.settings.map { it.on }.distinctUntilChanged()
+                .collect { runCatching { AutoBackupJob.apply(this@SoleneApplication, it) } }
         }
         // Pair, unpair, wipe and the overnight switch all show up on this flow.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

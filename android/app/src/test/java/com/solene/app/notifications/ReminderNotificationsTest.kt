@@ -69,6 +69,13 @@ class ReminderNotificationsTest {
     }
 
     @Test
+    fun aFailedBackupIsOnlyNamedWhenNotDiscreet() {
+        val spec = ReminderNotificationSpec.BackupFailed
+        assertEquals(text(R.string.app_name), selectNotificationCopy(spec, discreet = true).title)
+        assertEquals(text(R.string.notif_backup_failed_title), selectNotificationCopy(spec, discreet = false).title)
+    }
+
+    @Test
     fun periodReminderKeepsFullCopyWhenNotDiscreet() {
         val twoDays = selectNotificationCopy(
             ReminderNotificationSpec.Period(nextPeriod = today.plusDays(2), today = today),

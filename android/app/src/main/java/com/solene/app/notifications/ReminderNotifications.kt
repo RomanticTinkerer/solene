@@ -71,6 +71,10 @@ class ReminderNotifications @Inject constructor(
                     .setName(context.getString(R.string.notif_channel_partner))
                     .setDescription(context.getString(R.string.notif_channel_partner_desc))
                     .build(),
+                NotificationChannelCompat.Builder(CHANNEL_BACKUP, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(context.getString(R.string.notif_channel_backup))
+                    .setDescription(context.getString(R.string.notif_channel_backup_desc))
+                    .build(),
             ),
         )
     }
@@ -238,6 +242,23 @@ class ReminderNotifications @Inject constructor(
         manager.cancel(ID_PARTNER)
     }
 
+    fun showBackupFailed(discreet: Boolean = true) {
+        val copy = selectNotificationCopy(ReminderNotificationSpec.BackupFailed, discreet)
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        post(
+            id = ID_BACKUP,
+            notification = builder(CHANNEL_BACKUP, open)
+                .setContentTitle(context.resolve(copy.title))
+                .setContentText(context.resolve(copy.text))
+                .build(),
+        )
+    }
+
+    fun cancelBackupFailed() {
+        manager.cancel(ID_BACKUP)
+    }
+
     fun cancelTrackerReminders() {
         manager.cancel(ID_DAILY)
         manager.cancel(ID_PERIOD)
@@ -312,6 +333,8 @@ class ReminderNotifications @Inject constructor(
         private const val REQUEST_METHOD_DONE = 105
         private const val CHANNEL_PARTNER = "partner_heads_up"
         private const val ID_PARTNER = 5
+        private const val CHANNEL_BACKUP = "automatic_backup"
+        private const val ID_BACKUP = 10
         private const val REQUEST_PILL_TAKEN = 104
         private const val CHANNEL_DAILY = "daily_log"
         private const val CHANNEL_PERIOD = "period"
@@ -340,6 +363,7 @@ internal sealed interface ReminderNotificationSpec {
     ) : ReminderNotificationSpec
     data object Temperature : ReminderNotificationSpec
     data class PartnerHeadsUp(val partnerName: String?) : ReminderNotificationSpec
+    data object BackupFailed : ReminderNotificationSpec
 }
 
 enum class BirthControlNotice {
@@ -400,6 +424,11 @@ internal fun selectNotificationCopy(
             title = text(R.string.notif_fertile_title),
             text = text(R.string.notif_fertile_text, spec.until.format(DateTimeFormatter.ofPattern("MMM d"))),
         )
+    }
+    ReminderNotificationSpec.BackupFailed -> if (discreet) {
+        NotificationCopy(title = neutralTitle, text = text(R.string.notif_backup_failed_discreet))
+    } else {
+        NotificationCopy(title = text(R.string.notif_backup_failed_title), text = text(R.string.notif_backup_failed_text))
     }
     is ReminderNotificationSpec.Wellbeing -> if (discreet) {
         NotificationCopy(title = neutralTitle, text = checkIn, includeWellbeingActions = false)

@@ -164,6 +164,23 @@
     </plurals>
     <string name="settings_backup_body">Saves everything in one file you can restore later. If you set a passphrase, nobody can open the file without it. You can\'t either, so keep it somewhere safe.</string>
     <string name="settings_backup_choose_file">Choose where</string>
+    <string name="settings_auto_backup">Automatic backup</string>
+    <string name="settings_auto_backup_off">Saves a backup file in a folder you pick</string>
+    <string name="settings_auto_backup_on">Only when something changed. The newest 5 files stay.</string>
+    <string name="settings_auto_backup_daily">Every day</string>
+    <string name="settings_auto_backup_weekly">Every week</string>
+    <string name="settings_auto_backup_body">Solene saves a backup file in the folder you pick and keeps the newest 5. If you set a passphrase, nobody can open the files without it. You can\'t either, so keep it somewhere safe.</string>
+    <string name="settings_auto_backup_pick_folder">Pick a folder</string>
+    <string name="settings_auto_backup_folder">Folder</string>
+    <string name="settings_auto_backup_locked">On. You need it to open these files.</string>
+    <string name="settings_auto_backup_not_locked">Off. Anyone who gets a file can read it.</string>
+    <string name="settings_auto_backup_passphrase_body">For the files from now on. Older ones stay as they were saved. Leave it empty to save without a passphrase.\n\nNobody can open a file without its passphrase. You can\'t either, so keep it somewhere safe.</string>
+    <string name="settings_auto_backup_failed">Automatic backup isn\'t working</string>
+    <string name="settings_auto_backup_no_folder">It needs a folder on this phone. Tap to pick one.</string>
+    <string name="settings_auto_backup_folder_gone">Solene can\'t get to the folder. Tap to pick one again.</string>
+    <string name="settings_auto_backup_passphrase_gone">Solene can\'t read the passphrase anymore. Tap to set it again.</string>
+    <string name="settings_auto_backup_not_saved">The file couldn\'t be saved. Maybe the phone is full. Tap to try again.</string>
+    <string name="settings_auto_backup_not_changed">That didn\'t work. Try again.</string>
     <string name="settings_csv">Spreadsheet (CSV)</string>
     <string name="settings_csv_subtitle">To look at your days in a spreadsheet. It doesn\'t replace a backup, because it can\'t be restored completely.</string>
     <string name="settings_restore_subtitle">Bring everything back from a Solene backup file</string>

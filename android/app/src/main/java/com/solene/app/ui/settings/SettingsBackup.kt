@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.materialkolor.PaletteStyle
 import com.solene.app.R
+import com.solene.app.data.backup.AUTO_BACKUP_ON
+import com.solene.app.data.backup.AUTO_BACKUP_WEEKLY
+import com.solene.app.data.backup.AutoBackupSettings
 import com.solene.app.data.backup.BackupCrypto
 import com.solene.app.data.datastore.Appointment
 import com.solene.app.data.datastore.AppointmentQuestion
@@ -397,6 +400,8 @@ data class BackupSettings(
     val partnerPeriodHeadsUp: Boolean? = null,
     val partnerHeadsUpDiscreet: Boolean? = null,
     val partnerOvernightSync: Boolean? = null,
+    val autoBackup: Boolean? = null,
+    val autoBackupWeekly: Boolean? = null,
     val bodyFrame: String? = null,
     val role: String? = null,
     val temperatureUnit: String? = null,
@@ -431,6 +436,7 @@ internal fun buildBackupSettings(
     partnerHeadsUpDiscreet: Boolean = false,
     role: PartnerRole = PartnerRole.TRACKER,
     partnerOvernightSync: Boolean = true,
+    autoBackup: AutoBackupSettings = AutoBackupSettings(),
 ): BackupSettings = BackupSettings(
     version = 1,
     onboardingCompleted = profile.onboardingCompleted,
@@ -495,6 +501,8 @@ internal fun buildBackupSettings(
     partnerPeriodHeadsUp = partnerPeriodHeadsUp,
     partnerHeadsUpDiscreet = partnerHeadsUpDiscreet,
     partnerOvernightSync = partnerOvernightSync,
+    autoBackup = autoBackup.on,
+    autoBackupWeekly = autoBackup.weekly,
     bodyFrame = profile.bodyFrame.name,
     role = role.name,
     temperatureUnit = profile.temperatureUnit.name,
@@ -655,6 +663,9 @@ internal suspend fun restoreBackupSettings(
         settings.plainAppIcon?.let { prefs[PreferenceKeys.PLAIN_APP_ICON] = it }
         settings.partnerPeriodHeadsUp?.let { prefs[PARTNER_PERIOD_HEADS_UP] = it }
         settings.partnerHeadsUpDiscreet?.let { prefs[PARTNER_HEADS_UP_DISCREET] = it }
+        // An older backup, from before she turned it on, must not turn it off without a word.
+        if (settings.autoBackup == true) prefs[AUTO_BACKUP_ON] = true
+        settings.autoBackupWeekly?.let { prefs[AUTO_BACKUP_WEEKLY] = it }
         settings.bodyFrame?.toEnumIgnoreCase<BodyFrame>()?.let { prefs[PreferenceKeys.BODY_FRAME] = it.name }
         settings.temperatureUnit?.toEnumIgnoreCase<TemperatureUnit>()?.let {
             prefs[PreferenceKeys.TEMPERATURE_UNIT] = it.name

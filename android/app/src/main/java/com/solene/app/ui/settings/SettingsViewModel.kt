@@ -1,6 +1,7 @@
 package com.solene.app.ui.settings
 
 import android.content.Context
+import android.net.Uri
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -11,6 +12,9 @@ import com.solene.app.R
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
+import com.solene.app.data.backup.AutoBackup
+import com.solene.app.data.backup.AutoBackupSettings
+import com.solene.app.data.backup.AutoBackupStore
 import com.solene.app.data.backup.BackupCrypto
 import com.solene.app.data.datastore.PERIOD_REMINDER_DEFAULT_DAYS
 import com.solene.app.data.datastore.PreferenceKeys
@@ -97,6 +101,7 @@ data class SettingsUiState(
     val calorieGoalInput: String = "",
     val phaseMultipliers: Map<WellbeingPhase, Float> = emptyMap(),
     val lastBackupDate: LocalDate? = null,
+    val autoBackup: AutoBackupSettings = AutoBackupSettings(),
     val reminderTime: LocalTime = ReminderTime.DEFAULT,
     val timePickerTarget: TimePickerTarget? = null,
     val fertilitySigns: FertilitySigns = FertilitySigns.MUCUS,
@@ -229,6 +234,7 @@ class SettingsViewModel @Inject constructor(
     private val partnerStore: PartnerStore,
     private val reminderScheduler: ReminderScheduler,
     private val backupMaker: BackupMaker,
+    private val autoBackup: AutoBackup,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
 
@@ -257,6 +263,9 @@ class SettingsViewModel @Inject constructor(
                 val fertileDays = cycleRepository.getFertilityStatus().fertilityTracked
                 _uiState.update { it.copy(usualLengths = lengths, showsFertileDays = fertileDays) }
             }
+        }
+        viewModelScope.launch {
+            autoBackup.store.settings.collect { settings -> _uiState.update { it.copy(autoBackup = settings) } }
         }
         viewModelScope.launch {
             AppLockStore(appContext).settings.collect { lock -> _uiState.update { it.copy(appLockOn = lock.enabled) } }
@@ -469,6 +478,33 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Hands the backup to [write], which runs on the IO dispatcher. Nothing is written if it can't be locked. */
+    fun turnOnAutoBackup(folder: Uri, weekly: Boolean, passphrase: String) =
+        changeAutoBackup { turnOn(folder, weekly, passphrase) }
+
+    fun changeAutoBackupFolder(folder: Uri) = changeAutoBackup { changeFolder(folder) }
+
+    fun setAutoBackupPassphrase(passphrase: String) = changeAutoBackup { setPassphrase(passphrase) }
+
+    fun setAutoBackupWeekly(weekly: Boolean) = changeAutoBackup { setWeekly(weekly) }
+
+    fun retryAutoBackup() = changeAutoBackup { }
+
+    fun turnOffAutoBackup() = changeAutoBackup {
+        turnOff()
+        reminderNotifications.cancelBackupFailed()
+    }
+
+    /** Makes the change, then a backup right away if one is due, so she sees at once whether it works. */
+    private fun changeAutoBackup(change: suspend AutoBackupStore.() -> Unit) {
+        viewModelScope.launch {
+            if (runCatching { autoBackup.store.change() }.isSuccess) {
+                autoBackup.run()
+            } else {
+                toast(R.string.settings_auto_backup_not_changed)
+            }
+        }
+    }
+
     fun backUpNow(passphrase: String, write: (String) -> Unit) {
         viewModelScope.launch {
             val json = backupMaker.json()

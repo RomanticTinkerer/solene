@@ -1,6 +1,7 @@
 package com.solene.app.ui.settings
 
 import android.content.Context
+import com.solene.app.data.backup.AutoBackupStore
 import com.solene.app.data.backup.BackupCrypto
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.partnerHeadsUpDiscreet
@@ -21,6 +22,7 @@ class BackupMaker @Inject constructor(
     private val userPrefs: UserPreferencesRepository,
     private val cycleRepository: CycleRepository,
     private val partnerStore: PartnerStore,
+    private val autoBackupStore: AutoBackupStore,
     private val clock: Clock,
 ) {
     suspend fun json(): String {
@@ -44,6 +46,7 @@ class BackupMaker @Inject constructor(
                 partnerHeadsUpDiscreet = context.partnerHeadsUpDiscreet.first(),
                 role = partner.role,
                 partnerOvernightSync = partner.overnight,
+                autoBackup = autoBackupStore.settings.first(),
             ),
         )
     }

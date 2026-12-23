@@ -2,6 +2,7 @@ package com.solene.app.di
 
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
+import com.solene.app.data.backup.AutoBackupStore
 import com.solene.app.data.cycle.CycleDayStore
 import com.solene.app.data.cycle.RoomCycleDayStore
 import com.solene.app.data.datastore.UserPreferencesRepository
@@ -34,6 +35,7 @@ object DataStoreModule {
     fun provideUserPreferencesRepository(
         @ApplicationContext context: Context,
         partnerStore: PartnerStore,
+        autoBackupStore: AutoBackupStore,
         dayStore: CycleDayStore,
     ): UserPreferencesRepository {
         return UserPreferencesRepository(
@@ -41,6 +43,7 @@ object DataStoreModule {
             profilePhoto = profilePhotoFile(context),
             onWipe = {
                 partnerStore.wipe()
+                autoBackupStore.forgetAccess()
                 // A reminder left in the shade shows old details, and its buttons would log into the empty app.
                 NotificationManagerCompat.from(context).cancelAll()
             },
