@@ -55,6 +55,7 @@ import com.solene.app.ui.components.SoleneButtonLarge
 import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneWavyLoader
+import com.solene.app.ui.partner.PartnerViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -460,10 +461,13 @@ fun YouScreen(
                 badgeContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                 badgeContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
+                val partner = hiltViewModel<PartnerViewModel>().uiState.collectAsStateWithLifecycle().value.settings
                 Text(
-                    text = stringResource(
-                        if (partnerMode) R.string.you_partner_receive else R.string.you_partner_share,
-                    ),
+                    text = when {
+                        partner.paired -> stringResource(R.string.settings_partner_paired, partner.partnerLabel)
+                        partnerMode -> stringResource(R.string.you_partner_receive)
+                        else -> stringResource(R.string.you_partner_share)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -40,6 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,12 +53,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -82,23 +88,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-/** The "Partner mode" switch, shared by Settings and the Partner screen. */
+/** Whose phone this is, shared by Settings and the Partner screen. */
 @Composable
 fun PartnerModeRow(role: PartnerRole, onChange: (Boolean) -> Unit) {
-    val mode = stringResource(R.string.partner_mode)
-    SettingsRow(
-        icon = Icons.Outlined.VolunteerActivism,
-        title = mode,
-        subtitle = stringResource(R.string.partner_mode_sub),
-        onClick = { onChange(role != PartnerRole.PARTNER) },
-        trailing = {
-            SettingsSwitch(
-                checked = role == PartnerRole.PARTNER,
-                onCheckedChange = onChange,
-                modifier = Modifier.semantics { contentDescription = mode },
-            )
+    @Composable
+    fun Choice(value: PartnerRole, icon: ImageVector, title: Int, subtitle: Int) = SettingsRow(
+        icon = icon,
+        title = stringResource(title),
+        subtitle = stringResource(subtitle),
+        modifier = Modifier.semantics {
+            this.role = Role.RadioButton
+            selected = value == role
         },
+        onClick = { if (value != role) onChange(value == PartnerRole.PARTNER) },
+        trailing = { RadioButton(selected = value == role, onClick = null) },
     )
+    Choice(PartnerRole.TRACKER, Icons.Outlined.CalendarMonth, R.string.partner_role_tracker, R.string.partner_role_tracker_sub)
+    Choice(PartnerRole.PARTNER, Icons.Outlined.VolunteerActivism, R.string.partner_role_partner, R.string.partner_role_partner_sub)
 }
 
 /** Pairing, what's shared, and adding codes. Both roles use it. */
@@ -251,7 +257,7 @@ fun PartnerScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        SettingsSection(title = stringResource(R.string.partner_mode_section), tone = Tone.Cycle) {
+        SettingsSection(title = stringResource(R.string.partner_which_phone), tone = Tone.Cycle) {
             PartnerModeRow(settings.role) { viewModel.setPartnerMode(it) }
         }
 
@@ -287,6 +293,7 @@ fun PartnerScreen(
                 below = {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SoleneButtonMedium(onClick = { showMyCode = true }) { Text(stringResource(R.string.partner_show_code)) }
+                        SoleneButtonSmall(onClick = { state.myCode?.let { copyText(context, clipboard, it) } }) { Text(stringResource(R.string.partner_copy)) }
                         SoleneButtonSmall(onClick = { state.myCode?.let { shareText(context, it) } }) { Text(stringResource(R.string.partner_send_as_text)) }
                     }
                 },

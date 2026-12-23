@@ -257,8 +257,13 @@
     </plurals>
 
     <!-- Partner -->
-    <string name="partner_mode">"Partner mode"</string>
-    <string name="partner_mode_sub">"For when you\'re supporting a partner who tracks with Solene. Hides logging, the calendar and stats."</string>
+    <string name="partner_which_phone">"Whose phone is this?"</string>
+    <string name="partner_role_tracker">"I track my cycle on this phone"</string>
+    <string name="partner_role_tracker_sub">"You pick what your partner gets to see"</string>
+    <string name="partner_role_partner">"My partner tracks"</string>
+    <string name="partner_role_partner_sub">"This phone only shows what they share, so there\'s no logging, calendar or stats"</string>
+    <string name="partner_copy">"Copy"</string>
+    <string name="partner_copied">"Copied"</string>
     <string name="partner_qr_missing">"Couldn\'t find a QR code in that picture."</string>
     <string name="partner_bluetooth_title">"Use Bluetooth too?"</string>
     <string name="partner_bluetooth_body">"Bluetooth lets Solene reach %1$s\'s phone when you\'re close by but not on the same Wi-Fi. It\'s only used for this, while Solene is open."</string>
@@ -270,15 +275,14 @@
     <string name="partner_unpair">"Unpair"</string>
     <string name="partner_cancel">"Cancel"</string>
     <string name="partner_your_code">"Your pairing code"</string>
-    <string name="partner_your_code_note">"Your partner scans this in Solene, or you send it as text. It holds your name and a public key, nothing about your cycle."</string>
+    <string name="partner_your_code_note">"Your partner scans this in Solene, or you send it to them as text. It only has your name and a key for pairing in it, nothing about your cycle."</string>
     <string name="partner_update_for">"Update for %1$s"</string>
     <string name="partner_update_note">"It\'s encrypted, so only %1$s\'s phone can read it, even if someone else sees or copies it."</string>
-    <string name="partner_mode_section">"Mode"</string>
     <string name="partner_pairing">"Pairing"</string>
     <string name="partner_your_name">"Your name"</string>
     <string name="partner_your_name_sub">"Your partner sees this when they add your code"</string>
     <string name="partner_name_placeholder">"Name or nickname"</string>
-    <string name="partner_pairing_sub">"Pairing works both ways: each phone adds the other\'s code once"</string>
+    <string name="partner_pairing_sub">"Add this code on your partner\'s phone, and add their code on this one. You only do this once."</string>
     <string name="partner_show_code">"Show code"</string>
     <string name="partner_send_as_text">"Send as text"</string>
     <string name="partner_paired_with_title">"Paired with %1$s"</string>
@@ -287,7 +291,7 @@
     <string name="partner_deletes_key">"Deletes %1$s\'s key from this phone"</string>
     <string name="partner_sync">"Sync"</string>
     <string name="partner_overnight">"Catch up overnight while charging"</string>
-    <string name="partner_overnight_sub">"Uses home Wi-Fi only while charging"</string>
+    <string name="partner_overnight_sub">"Updates also go through at night, over your home Wi-Fi, while both phones are charging"</string>
     <string name="partner_reminders">"Reminders"</string>
     <string name="partner_heads_up">"Heads-up 3 days before their period"</string>
     <string name="partner_heads_up_sub">"Uses the latest update from %1$s, so it\'s only as good as that estimate"</string>
@@ -363,7 +367,7 @@
     <string name="partner_code_cut_off">"That pairing code looks cut off. Ask for it again."</string>
     <string name="partner_own_code">"That\'s this phone\'s own code. Scan your partner\'s instead."</string>
     <string name="partner_paired_message">"Paired with %1$s. Make sure they add your code too, then check you both see the same number."</string>
-    <string name="partner_wrong_role">"This phone is set to track a cycle, not receive updates. Turn on Partner mode if this is your partner\'s phone."</string>
+    <string name="partner_wrong_role">"That\'s an update from someone who tracks, but this phone is set to track a cycle itself. If your partner is the one who tracks, change that at the top of this page."</string>
     <string name="partner_updated">"Updated. This is how things were on %1$s."</string>
     <string name="partner_pair_before_updates">"Pair with your partner before adding their updates."</string>
     <string name="partner_coming_up">"Coming up"</string>

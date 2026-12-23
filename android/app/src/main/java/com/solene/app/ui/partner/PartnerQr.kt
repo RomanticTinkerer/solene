@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,10 +31,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -101,6 +105,12 @@ fun shareText(context: Context, text: String) {
     context.startActivity(Intent.createChooser(send, null))
 }
 
+/** Puts [text] on the clipboard, for people who can't scan. */
+fun copyText(context: Context, clipboard: ClipboardManager, text: String) {
+    clipboard.setText(AnnotatedString(text))
+    Toast.makeText(context, R.string.partner_copied, Toast.LENGTH_SHORT).show()
+}
+
 /** Full-screen code at full brightness, restored when it closes. */
 @Composable
 fun CodeDialog(code: String, title: String, note: String, onDismiss: () -> Unit) {
@@ -112,6 +122,7 @@ fun CodeDialog(code: String, title: String, note: String, onDismiss: () -> Unit)
             onDispose { if (before != null) window.attributes = window.attributes.apply { screenBrightness = before } }
         }
         val context = LocalContext.current
+        val clipboard = LocalClipboardManager.current
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -130,6 +141,9 @@ fun CodeDialog(code: String, title: String, note: String, onDismiss: () -> Unit)
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
+            SoleneButtonMedium(onClick = { copyText(context, clipboard, code) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.partner_copy))
+            }
             SoleneButtonMedium(onClick = { shareText(context, code) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.partner_send_as_text))
             }

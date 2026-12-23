@@ -17,7 +17,7 @@
     <string name="settings_hide_passphrase">Hide passphrase</string>
     <string name="settings_show_passphrase">Show passphrase</string>
     <string name="settings_reminder_time">Reminder time</string>
-    <string name="settings_not_partner_mode">Not used in partner mode</string>
+    <string name="settings_not_partner_mode">Not used, because this phone only shows what your partner shares</string>
 
     <string name="settings_import_from_source">Import from %1$s</string>
     <string name="settings_import_from_app">Import from another app</string>
