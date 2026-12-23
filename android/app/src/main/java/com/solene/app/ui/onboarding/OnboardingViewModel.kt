@@ -144,6 +144,7 @@ class OnboardingViewModel @Inject constructor(
                 profile.implantReminderEnabled ||
                 profile.iudReminderEnabled ||
                 profile.temperatureReminderEnabled ||
+                profile.fertileReminderEnabled ||
                 profile.wellbeingCheckEnabled
             _uiState.update {
                 it.copy(
