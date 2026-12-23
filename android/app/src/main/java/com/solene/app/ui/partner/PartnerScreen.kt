@@ -430,15 +430,17 @@ fun PartnerScreen(
                     badgeShape = MaterialShapes.Pentagon,
                 )
                 ShareField.entries.forEach { field ->
+                    val label = stringResource(field.label)
                     SettingsRow(
                         icon = Icons.Outlined.Share,
-                        title = field.label,
+                        title = label,
+                        subtitle = if (field == ShareField.PHASE) stringResource(R.string.partner_field_phase_sub) else null,
                         onClick = { viewModel.setShared(field, field !in settings.shared) },
                         trailing = {
                             SettingsSwitch(
                                 checked = field in settings.shared,
                                 onCheckedChange = { viewModel.setShared(field, it) },
-                                modifier = Modifier.semantics { contentDescription = field.label },
+                                modifier = Modifier.semantics { contentDescription = label },
                             )
                         },
                     )

@@ -30,6 +30,7 @@ class PartnerCryptoTest {
         now = now,
         cycleDay = 12,
         fertility = FertilityStatus(2, FertilityLevel.FERTILE, com.solene.app.text.text(com.solene.app.R.string.preg_add_last_period), predictedNextPeriod = LocalDate.of(2026, 10, 25)),
+        fertileToday = true,
         fertileWindow = LocalDate.of(2026, 10, 18)..LocalDate.of(2026, 10, 23),
         today = CycleDay(LocalDate.of(2026, 10, 9), bleeding = BleedingIntensity.LIGHT, pain = listOf(PainType.CRAMPS), note = "private"),
         pregnancy = null,
@@ -99,15 +100,32 @@ class PartnerCryptoTest {
             pregnancySymptoms = listOf(PregnancySymptom.HEARTBURN),
         )
         val everything = ShareField.entries.toSet()
-        val ended = PartnerSnapshotBuilder.build(now, null, null, null, today, null, everything)
+        val ended = PartnerSnapshotBuilder.build(now, null, null, false, null, today, null, everything)
         assertTrue(ended.nothingToShow)
         assertEquals("""{"v":1,"at":"2026-10-09T18:00+05:30","day":0}""", PartnerSnapshot.toJson(ended))
-        val hidden = PartnerSnapshotBuilder.build(now, null, null, null, today, GestationalAge(20, 5), everything - ShareField.PREGNANCY)
+        val hidden = PartnerSnapshotBuilder.build(now, null, null, false, null, today, GestationalAge(20, 5), everything - ShareField.PREGNANCY)
         assertEquals(ended, hidden)
         // It replaces the week that was shown before.
         val week = PartnerSnapshot(at = "2026-10-08T18:00+05:30", day = 141, week = 20)
         assertEquals(Opened.Ok(ended), PartnerCrypto.open(PartnerCrypto.seal(ended, trackerKey), partnerKey, week))
         assertFalse(snapshot().nothingToShow)
+    }
+
+    @Test
+    fun phaseNeverGivesFertileDaysAway() {
+        fun sent(phase: Int, fertileToday: Boolean, shared: Set<ShareField>) = PartnerSnapshotBuilder.build(
+            now, 13, FertilityStatus(phase, FertilityLevel.FERTILE, com.solene.app.text.text(com.solene.app.R.string.preg_add_last_period)),
+            fertileToday, null, null, null, shared,
+        ).phase
+        val both = setOf(ShareField.PHASE, ShareField.FERTILE_WINDOW)
+        // Fertile window off: the same every day of the cycle.
+        for (phase in 0..3) assertNull(sent(phase, phase == 2, setOf(ShareField.PHASE)))
+        assertEquals(1, sent(1, false, both))
+        assertEquals(3, sent(3, false, both))
+        assertEquals(2, sent(2, true, both))
+        // The rules can't rule it out, but nothing says today is fertile either.
+        assertNull(sent(2, false, both))
+        assertNull(sent(2, true, setOf(ShareField.FERTILE_WINDOW)))
     }
 
     @Test
@@ -122,6 +140,7 @@ class PartnerCryptoTest {
             now,
             null,
             null,
+            false,
             null,
             day,
             GestationalAge(20, 5),
@@ -222,9 +241,9 @@ class PartnerCryptoTest {
         val defaults = ShareField.entries.filter { it.default }.toSet()
 
         val cycleJson = PartnerSnapshot.toJson(
-            PartnerSnapshotBuilder.build(now, 12, fertility, window, day, pregnancy = null, shared = defaults),
+            PartnerSnapshotBuilder.build(now, 12, fertility, true, window, day, pregnancy = null, shared = defaults),
         )
-        assertTrue(cycleJson.contains("\"phase\""))
+        assertFalse(cycleJson.contains("phase"))
         assertTrue(cycleJson.contains("\"bleeding\":true"))
         assertFalse(cycleJson.contains("secret"))
         assertFalse(cycleJson.contains("36.55"))
@@ -235,7 +254,7 @@ class PartnerCryptoTest {
 
 
         val pregnantJson = PartnerSnapshot.toJson(
-            PartnerSnapshotBuilder.build(now, null, fertility, window, day, pregnancy = GestationalAge(20, 5), shared = setOf(ShareField.PREGNANCY)),
+            PartnerSnapshotBuilder.build(now, null, fertility, true, window, day, pregnancy = GestationalAge(20, 5), shared = setOf(ShareField.PREGNANCY)),
         )
         assertTrue(pregnantJson.contains("\"week\":20"))
         assertFalse(pregnantJson.contains("bleeding"))
@@ -245,7 +264,7 @@ class PartnerCryptoTest {
         assertFalse(pregnantJson.contains("36.55"))
 
         val quiet = PartnerSnapshotBuilder.build(
-            now, 3, null, null,
+            now, 3, null, false, null,
             day.copy(pregnancySymptoms = emptyList(), bleeding = null),
             pregnancy = null,
             shared = setOf(ShareField.SYMPTOMS),

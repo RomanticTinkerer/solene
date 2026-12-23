@@ -1,7 +1,10 @@
 package com.solene.app.data.partner
 
+import androidx.annotation.StringRes
+import com.solene.app.R
 import com.solene.app.data.insights.FERTILE_DAYS_BEFORE_OVULATION
 import com.solene.app.data.insights.displayLabel
+import com.solene.app.data.insights.fertileToday
 import com.solene.app.data.insights.predictedOvulation
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
@@ -28,7 +31,7 @@ data class PartnerSnapshot(
      * 0 means there's nothing to show right now, and then nothing else is set.
      */
     val day: Int,
-    /** 1, 2 or 3 from the fertility rules. */
+    /** 1, 2 or 3 from the fertility rules, 2 only on a day Home calls fertile. */
     val phase: Int? = null,
     /** Predicted next period start, ISO date. */
     val period: String? = null,
@@ -73,13 +76,13 @@ data class PartnerSnapshot(
 }
 
 /** The per-field toggles on the tracker's phone. Cycle day always goes out. */
-enum class ShareField(val key: String, val default: Boolean, val label: String) {
-    PHASE("partner_share_phase", true, "Cycle phase"),
-    NEXT_PERIOD("partner_share_next_period", true, "Next period estimate"),
-    ON_PERIOD("partner_share_on_period", true, "Whether you're on your period"),
-    FERTILE_WINDOW("partner_share_fertile_window", false, "Fertile window"),
-    SYMPTOMS("partner_share_symptoms", false, "Today's symptoms"),
-    PREGNANCY("partner_share_pregnancy", false, "Pregnancy week"),
+enum class ShareField(val key: String, val default: Boolean, @StringRes val label: Int) {
+    PHASE("partner_share_phase", true, R.string.partner_field_phase),
+    NEXT_PERIOD("partner_share_next_period", true, R.string.partner_field_next_period),
+    ON_PERIOD("partner_share_on_period", true, R.string.partner_field_on_period),
+    FERTILE_WINDOW("partner_share_fertile_window", false, R.string.partner_field_fertile_window),
+    SYMPTOMS("partner_share_symptoms", false, R.string.partner_field_symptoms),
+    PREGNANCY("partner_share_pregnancy", false, R.string.partner_field_pregnancy),
 }
 
 object PartnerSnapshotBuilder {
@@ -88,6 +91,7 @@ object PartnerSnapshotBuilder {
         now: OffsetDateTime,
         cycleDay: Int?,
         fertility: FertilityStatus?,
+        fertileToday: Boolean,
         fertileWindow: ClosedRange<LocalDate>?,
         today: CycleDay?,
         pregnancy: PregnancyDates.GestationalAge?,
@@ -98,11 +102,14 @@ object PartnerSnapshotBuilder {
         val age = ShareField.PREGNANCY.take(pregnancy)
         // Pregnancy pauses the cycle day, so the day of the pregnancy stands in for it.
         val day = age?.let { it.weeks * 7 + it.days + 1 } ?: cycleDay?.takeIf { it >= 1 } ?: return PartnerSnapshot(at = at, day = 0)
+        // Any phase gives the fertile days away, even the last one: the day it starts, they've just ended.
+        val phase = fertility?.takeIf { it.fertilityTracked && ShareField.FERTILE_WINDOW in shared }?.phase
+            ?.takeIf { it == 1 || it == 3 || (it == 2 && fertileToday) }
         val bleeding = today?.bleeding?.takeIf { !today.bleedingExcluded && it != BleedingIntensity.SPOTTING } != null
         return PartnerSnapshot(
             at = at,
             day = day,
-            phase = ShareField.PHASE.take(fertility?.takeIf { it.fertilityTracked }?.phase?.takeIf { it in 1..3 }),
+            phase = ShareField.PHASE.take(phase),
             period = ShareField.NEXT_PERIOD.take(fertility?.predictedNextPeriod?.toString()),
             fertile = ShareField.FERTILE_WINDOW.take(fertileWindow?.let { listOf(it.start.toString(), it.endInclusive.toString()) }),
             symptoms = ShareField.SYMPTOMS.take(
@@ -121,6 +128,15 @@ object PartnerSnapshotBuilder {
         val window = predictedOvulation(repository, date)
             ?.let { it.minusDays(FERTILE_DAYS_BEFORE_OVULATION)..it }
         val pregnancy = repository.getActivePregnancy()?.let { PregnancyDates.gestationalAge(it, date) }
-        return build(now, repository.getCurrentCycleDayNumber(), fertility, window, repository.getTodayCycleDay(), pregnancy, shared)
+        return build(
+            now = now,
+            cycleDay = repository.getCurrentCycleDayNumber(),
+            fertility = fertility,
+            fertileToday = fertileToday(repository, date) != null,
+            fertileWindow = window,
+            today = repository.getTodayCycleDay(),
+            pregnancy = pregnancy,
+            shared = shared,
+        )
     }
 }

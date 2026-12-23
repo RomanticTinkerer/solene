@@ -307,6 +307,13 @@
     <string name="partner_what_they_see">"What %1$s sees"</string>
     <string name="partner_cycle_day_plus">"Cycle day, plus what you pick here"</string>
     <string name="partner_notes_never_shared">"Your notes are never shared"</string>
+    <string name="partner_field_phase">"Cycle phase"</string>
+    <string name="partner_field_phase_sub">"Only shows with \"Fertile window\" on too, because the phase tells them when your fertile days are"</string>
+    <string name="partner_field_next_period">"Next period estimate"</string>
+    <string name="partner_field_on_period">"Whether you\'re on your period"</string>
+    <string name="partner_field_fertile_window">"Fertile window"</string>
+    <string name="partner_field_symptoms">"Today\'s symptoms"</string>
+    <string name="partner_field_pregnancy">"Pregnancy week"</string>
     <string name="partner_share_update">"Share update"</string>
     <string name="partner_share_update_ready">"Shows an encrypted code for %1$s to scan, or to send as text"</string>
     <string name="partner_share_clears">"There\'s nothing to show right now, so this clears what %1$s sees. %2$s"</string>
