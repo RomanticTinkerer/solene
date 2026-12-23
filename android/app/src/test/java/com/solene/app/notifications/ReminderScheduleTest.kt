@@ -32,6 +32,17 @@ class ReminderScheduleTest {
     }
 
     @Test
+    fun pausedRemindersComeBackOnTheDayThePauseEnds() {
+        val now = at("2026-12-23T07:00")
+        val from = ReminderSchedule.planFrom(now, LocalDate.of(2026, 12, 26))
+        assertEquals(at("2026-12-26T08:00"), ReminderSchedule.nextDaily(from, eight))
+        assertEquals(at("2026-12-26T00:00"), ReminderSchedule.nextDaily(from, LocalTime.MIDNIGHT))
+        assertNull(ReminderSchedule.periodReminder(from, LocalDate.of(2026, 12, 28), eight, 3))
+        assertEquals(at("2026-12-26T08:00"), ReminderSchedule.periodReminder(from, LocalDate.of(2026, 12, 29), eight, 3))
+        assertEquals(now, ReminderSchedule.planFrom(now, null))
+    }
+
+    @Test
     fun lateTemperatureReminderOnlyHelpsForAnHour() {
         val planned = at("2026-10-07T07:00")
         val action = ReminderScheduler.ACTION_TEMPERATURE

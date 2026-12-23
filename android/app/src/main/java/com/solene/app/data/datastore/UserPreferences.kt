@@ -95,6 +95,8 @@ data class UserProfile(
     val heightCm: Int? = null,
     val weightKg: Float? = null,
     val nfpMethod: String = "Symptothermal",
+    /** The day all reminders but birth control come back. Use [remindersPausedUntil], this can be long past. */
+    val reminderPauseEnd: LocalDate? = null,
     val reminderEnabled: Boolean = false,
     val reminderTime: String = "08:00 AM",
     val periodReminderEnabled: Boolean = false,
@@ -178,6 +180,8 @@ data class UserProfile(
 ) {
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
+
+    fun remindersPausedUntil(today: LocalDate): LocalDate? = reminderPauseEnd?.takeIf { it.isAfter(today) }
 
     val hasWellbeingGoal: Boolean
         get() = (stepGoal ?: 0) > 0 || (activeCalorieGoal ?: 0) > 0
@@ -266,6 +270,7 @@ object PreferenceKeys {
     val HEIGHT_CM = intPreferencesKey("height_cm")
     val WEIGHT_KG = floatPreferencesKey("weight_kg")
     val NFP_METHOD = stringPreferencesKey("nfp_method")
+    val REMINDER_PAUSE_END = stringPreferencesKey("reminder_pause_end")
     val REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
     val REMINDER_TIME = stringPreferencesKey("reminder_time")
     val PERIOD_REMINDER_ENABLED = booleanPreferencesKey("period_reminder_enabled")
@@ -514,6 +519,7 @@ class UserPreferencesRepository(
             heightCm = prefs[PreferenceKeys.HEIGHT_CM],
             weightKg = prefs[PreferenceKeys.WEIGHT_KG],
             nfpMethod = prefs[PreferenceKeys.NFP_METHOD] ?: "Symptothermal",
+            reminderPauseEnd = prefs.localDate(PreferenceKeys.REMINDER_PAUSE_END),
             reminderEnabled = prefs[PreferenceKeys.REMINDER_ENABLED] ?: false,
             reminderTime = prefs[PreferenceKeys.REMINDER_TIME] ?: "08:00 AM",
             periodReminderEnabled = prefs[PreferenceKeys.PERIOD_REMINDER_ENABLED] ?: false,
@@ -753,6 +759,11 @@ class UserPreferencesRepository(
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.NFP_METHOD] = method
         }
+    }
+
+    /** Null turns them back on. */
+    suspend fun updateReminderPause(until: LocalDate?) {
+        dataStore.edit { it.setOrRemove(PreferenceKeys.REMINDER_PAUSE_END, until?.format(dateFormatter)) }
     }
 
     suspend fun updateReminder(enabled: Boolean, time: String) {

@@ -343,6 +343,7 @@ data class BackupContractionAlertRule(
  * - simulated date, developer options, and partner preview state (device-local debug state)
  * - pregnancy preview undo copy, and the appointment preview file (device-local undo files)
  * - one-time seen/dismissed flags such as period_reminder_sent_for, wellbeing_dismissed_date, and partner_bluetooth_asked
+ * - a running reminder pause
  * - Health Connect import timestamps (hc_last_import_epoch_ms)
  * - profile photo (stays out of backups on purpose)
  */

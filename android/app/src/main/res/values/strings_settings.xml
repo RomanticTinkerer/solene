@@ -91,6 +91,15 @@
     <string name="settings_unit_metric">Metric</string>
     <string name="settings_unit_imperial">Imperial</string>
 
+    <string name="settings_pause_reminders">Pause reminders</string>
+    <string name="settings_pause_hint">Birth control reminders keep coming.</string>
+    <string name="settings_reminders_paused_until">Paused until %1$s</string>
+    <string name="settings_paused_hint">Your reminders come back by themselves that day. Birth control reminders keep coming.</string>
+    <string name="settings_pause_3_days">3 days</string>
+    <string name="settings_pause_week">A week</string>
+    <string name="settings_pause_2_weeks">2 weeks</string>
+    <string name="settings_pause_month">A month</string>
+    <string name="settings_pause_end">Turn back on</string>
     <string name="settings_daily_reminder">Daily reminder</string>
     <string name="settings_daily_reminder_subtitle">If you haven\'t logged anything that day</string>
     <string name="settings_daily_reminder_time">Daily reminder time</string>

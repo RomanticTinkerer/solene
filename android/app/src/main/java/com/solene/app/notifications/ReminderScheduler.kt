@@ -114,11 +114,13 @@ class ReminderScheduler @Inject constructor(
         val preview = partnerStore.previewActive.first()
         val active = ReminderSchedule.remindersActive(profile, partner.role)
         if (isPartner) notifications.cancelTrackerReminders()
+        // Birth control reminders are planned from now, pause or not.
+        val from = ReminderSchedule.planFrom(now, profile.remindersPausedUntil(now.toLocalDate()))
 
         setAlarm(
             ACTION_DAILY,
             REQUEST_DAILY,
-            if (active && profile.reminderEnabled) ReminderSchedule.nextDaily(now, ReminderTime.parse(profile.reminderTime)) else null,
+            if (active && profile.reminderEnabled) ReminderSchedule.nextDaily(from, ReminderTime.parse(profile.reminderTime)) else null,
         )
         val sentThisCycle = currentCycleStart()?.let { it == profile.periodReminderSentFor } == true
         val periodPaused = profile.activePregnancy != null
@@ -127,7 +129,7 @@ class ReminderScheduler @Inject constructor(
             REQUEST_PERIOD,
             if (active && profile.periodReminderEnabled && !periodPaused && !sentThisCycle) {
                 ReminderSchedule.periodReminder(
-                    now,
+                    from,
                     cycleRepository.getFertilityStatus().predictedNextPeriod,
                     ReminderTime.parse(profile.periodReminderTime),
                     profile.periodReminderDays,
@@ -141,7 +143,7 @@ class ReminderScheduler @Inject constructor(
             ACTION_WELLBEING,
             REQUEST_WELLBEING,
             if (active && !periodPaused && profile.wellbeingCheckEnabled && profile.hasWellbeingGoal) {
-                ReminderSchedule.nextDaily(now, wellbeingTime)
+                ReminderSchedule.nextDaily(from, wellbeingTime)
             } else {
                 null
             },
@@ -164,7 +166,7 @@ class ReminderScheduler @Inject constructor(
             ACTION_TEMPERATURE,
             REQUEST_TEMPERATURE,
             if (active && !periodPaused && profile.temperatureReminderEnabled) {
-                ReminderSchedule.nextDaily(now, temperatureTime)
+                ReminderSchedule.nextDaily(from, temperatureTime)
             } else {
                 null
             },
@@ -225,6 +227,8 @@ class ReminderScheduler @Inject constructor(
             return
         }
         if (!ReminderSchedule.remindersActive(profile, partner.role)) return
+        val birthControl = action == ACTION_PILL || action == ACTION_METHOD
+        if (!birthControl && profile.remindersPausedUntil(today) != null) return
         when (action) {
             ACTION_DAILY -> {
                 val alreadyLogged = cycleRepository.getTodayCycleDay()?.hasData() == true

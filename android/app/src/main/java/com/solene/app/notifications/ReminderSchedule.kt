@@ -21,6 +21,13 @@ object ReminderSchedule {
     fun remindersActive(profile: UserProfile, role: PartnerRole = PartnerRole.TRACKER): Boolean =
         profile.onboardingCompleted && profile.simulatedDate == null && role != PartnerRole.PARTNER
 
+    /**
+     * The moment to plan from. During a pause that's just before the day it ends, so the reminders
+     * come back that day by themselves.
+     */
+    fun planFrom(now: ZonedDateTime, pausedUntil: LocalDate?): ZonedDateTime =
+        pausedUntil?.atStartOfDay(now.zone)?.minusNanos(1) ?: now
+
     /** The next time-of-day [time] strictly after [now]. */
     fun nextDaily(now: ZonedDateTime, time: LocalTime): ZonedDateTime {
         val today = now.toLocalDate().atTime(time).atZone(now.zone)

@@ -52,6 +52,10 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Partner mode has no cycle of its own, so its reminders and tracking options stay hidden.
     val partnerMode = partner.role == PartnerRole.PARTNER
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshToday()
+        onPauseOrDispose { }
+    }
 
     SettingsPageColumn {
         if (!partnerMode) {
@@ -146,7 +150,7 @@ fun SettingsPageScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
-        viewModel.refreshPillStatus()
+        viewModel.refreshToday()
         onPauseOrDispose { }
     }
     SettingsToasts(uiState, viewModel)
@@ -177,6 +181,8 @@ private fun trackingLine(uiState: SettingsUiState): String {
 private fun remindersLine(uiState: SettingsUiState): String = when {
     uiState.remindersOn == 0 -> stringResource(R.string.settings_line_reminders_off)
     !areNotificationsAllowed(LocalContext.current) -> stringResource(R.string.settings_line_reminders_blocked)
+    uiState.remindersPausedUntil != null && uiState.pausableRemindersOn > 0 ->
+        stringResource(R.string.settings_reminders_paused_until, uiState.remindersPausedUntil.format(shortDay))
     else -> pluralStringResource(R.plurals.settings_line_reminders_on, uiState.remindersOn, uiState.remindersOn)
 }
 

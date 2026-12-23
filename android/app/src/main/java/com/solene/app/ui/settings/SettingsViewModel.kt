@@ -63,6 +63,7 @@ import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.Period
 import kotlin.math.roundToInt
 import javax.inject.Inject
 
@@ -80,6 +81,7 @@ enum class TimePickerTarget {
 }
 
 data class SettingsUiState(
+    val remindersPausedUntil: LocalDate? = null,
     val dailyReminderEnabled: Boolean = false,
     val periodReminderEnabled: Boolean = false,
     val periodReminderTime: LocalTime = ReminderTime.DEFAULT,
@@ -283,6 +285,8 @@ class SettingsViewModel @Inject constructor(
                 val due = PregnancyDates.parseDate(active?.dueDate)
                 val ageText = due?.let { PregnancyDates.gestationalAge(it, today)?.format() }
                 _uiState.value = _uiState.value.copy(
+                    // Reminders go by the real date.
+                    remindersPausedUntil = profile.remindersPausedUntil(LocalDate.now()),
                     dailyReminderEnabled = profile.reminderEnabled,
                     periodReminderEnabled = profile.periodReminderEnabled,
                     periodReminderTime = ReminderTime.parse(profile.periodReminderTime),
@@ -355,6 +359,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Null turns them back on. */
+    fun pauseReminders(length: Period?) {
+        viewModelScope.launch { userPrefs.updateReminderPause(length?.let { LocalDate.now().plus(it) }) }
+    }
+
     fun setDailyReminder(enabled: Boolean) {
         _uiState.value = _uiState.value.copy(dailyReminderEnabled = enabled)
         viewModelScope.launch {
@@ -384,7 +393,8 @@ class SettingsViewModel @Inject constructor(
         savePill(state.copy(pillReminderEnabled = enabled, pillPackStart = state.pillPackStart ?: LocalDate.now(clock)))
     }
 
-    fun refreshPillStatus() {
+    /** Works out again what depends on the date. */
+    fun refreshToday() {
         resumeTick.update { it + 1 }
     }
 
@@ -1053,8 +1063,8 @@ internal val SettingsUiState.birthControlReminderOn: Boolean
         BirthControlMethod.HORMONAL_IUD, BirthControlMethod.COPPER_IUD -> iudReminderEnabled
     }
 
-/** How many reminders can come. During a pregnancy only the daily one does. */
-internal val SettingsUiState.remindersOn: Int
+/** How many of the reminders a pause holds back are on. During a pregnancy only the daily one comes. */
+internal val SettingsUiState.pausableRemindersOn: Int
     get() = if (activePregnancy != null) {
         if (dailyReminderEnabled) 1 else 0
     } else {
@@ -1063,9 +1073,11 @@ internal val SettingsUiState.remindersOn: Int
             periodReminderEnabled,
             wellbeingCheckEnabled,
             temperatureReminderEnabled,
-            birthControlReminderOn,
         ).count { it }
     }
+
+internal val SettingsUiState.remindersOn: Int
+    get() = pausableRemindersOn + if (activePregnancy == null && birthControlReminderOn) 1 else 0
 
 internal fun SettingsUiState.timeFor(target: TimePickerTarget): LocalTime = when (target) {
     TimePickerTarget.REMINDER -> reminderTime

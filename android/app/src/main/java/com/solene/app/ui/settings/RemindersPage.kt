@@ -13,9 +13,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import com.solene.app.data.datastore.PERIOD_REMINDER_DAY_CHOICES
 import com.solene.app.notifications.WellbeingPhase
+import java.time.LocalDate
+import java.time.Period
+import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -33,6 +37,9 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
     SettingsPageColumn {
         if (!permission.allowed && (uiState.remindersOn > 0 || permission.denied)) {
             SettingsSection(title = null, tone = Tone.Error) { NotificationsOffRow() }
+        }
+        if (uiState.pausableRemindersOn > 0) {
+            SettingsSection(title = null, tone = Tone.Neutral) { PauseRow(uiState.remindersPausedUntil, viewModel::pauseReminders) }
         }
         SettingsSection(title = null, tone = Tone.Secondary) {
             SettingsToggleRow(
@@ -170,3 +177,41 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
         }
     }
 }
+
+private val pauses = listOf(
+    R.string.settings_pause_3_days to Period.ofDays(3),
+    R.string.settings_pause_week to Period.ofWeeks(1),
+    R.string.settings_pause_2_weeks to Period.ofWeeks(2),
+    R.string.settings_pause_month to Period.ofMonths(1),
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PauseRow(until: LocalDate?, onPause: (Period?) -> Unit) {
+    SettingsRow(
+        icon = Icons.Outlined.NotificationsPaused,
+        title = if (until == null) {
+            stringResource(R.string.settings_pause_reminders)
+        } else {
+            stringResource(R.string.settings_reminders_paused_until, until.format(shortDay))
+        },
+        subtitle = stringResource(if (until == null) R.string.settings_pause_hint else R.string.settings_paused_hint),
+        badgeShape = MaterialShapes.Cookie12Sided,
+        below = {
+            if (until == null) {
+                ChoicePills(
+                    options = pauses,
+                    selected = null,
+                    label = { stringResource(it.first) },
+                    onSelect = { onPause(it.second) },
+                )
+            } else {
+                Button(onClick = { onPause(null) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_pause_end))
+                }
+            }
+        },
+    )
+}
+
+internal val shortDay: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
