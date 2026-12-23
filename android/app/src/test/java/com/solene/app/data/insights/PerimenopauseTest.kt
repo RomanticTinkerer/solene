@@ -1,7 +1,6 @@
 package com.solene.app.data.insights
 
 import com.solene.app.R
-import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.Symptom
@@ -19,10 +18,10 @@ class PerimenopauseTest {
 
     @Test
     fun onlyBuiltInPerimenopauseMode() {
-        assertNull(perimenopauseSummary(TrackingGoal.CYCLE, emptyList(), null, today))
-        assertNull(perimenopauseSummary(TrackingGoal.TRYING_TO_CONCEIVE, emptyList(), null, today))
-        val days = listOf(CycleDay(today.minusDays(40), bleeding = BleedingIntensity.MEDIUM))
-        assertEquals(40, perimenopauseSummary(TrackingGoal.PERIMENOPAUSE, days, null, today)?.daysSinceLastPeriod)
+        assertNull(perimenopauseSummary(TrackingGoal.CYCLE, emptyList(), emptyList(), today))
+        assertNull(perimenopauseSummary(TrackingGoal.TRYING_TO_CONCEIVE, emptyList(), emptyList(), today))
+        val starts = listOf(today.minusDays(40))
+        assertEquals(40, perimenopauseSummary(TrackingGoal.PERIMENOPAUSE, emptyList(), starts, today)?.daysSinceLastPeriod)
     }
 
     @Test

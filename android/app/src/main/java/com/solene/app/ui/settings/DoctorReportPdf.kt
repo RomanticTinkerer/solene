@@ -145,6 +145,7 @@ class DoctorReportViewModel @Inject constructor(
                 from = today.minusMonths(months.toLong()),
                 today = today,
                 nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod,
+                periodStarts = cycleRepository.getPeriodStarts(),
                 pregnancies = userPreferencesRepository.realPregnancyRecords(),
                 kickSessions = userPreferencesRepository.kickSessions.first(),
                 contractionSessions = userPreferencesRepository.contractionSessions.first(),

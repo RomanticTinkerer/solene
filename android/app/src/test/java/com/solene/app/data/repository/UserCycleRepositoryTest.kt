@@ -262,8 +262,8 @@ class UserCycleRepositoryTest {
             val weekStarts = repo.getPregnancyWeekStartsForMonth(shiftedWeekStart.year, shiftedWeekStart.monthValue)
             assertEquals(0, weekStarts[shiftedWeekStart])
 
-            // End pregnancy 30 days ago: awaiting next period, no 280d cycle, no prediction yet
-            val ended = today.minusDays(30)
+            // End pregnancy 60 days ago: awaiting next period, no 280d cycle, no prediction yet
+            val ended = today.minusDays(60)
             prefs.endPregnancy(endedDate = ended, hideAfterEnd = false)
             withTimeout(5_000) {
                 while (repo.getActivePregnancy() != null) {

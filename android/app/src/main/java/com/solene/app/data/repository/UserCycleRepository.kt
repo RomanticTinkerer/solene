@@ -98,7 +98,7 @@ class UserCycleRepository @Inject constructor(
         // Every screen reads after this snapshot, so syncing the clock here covers them all.
         clock.simulatedDate = profile.simulatedDate
         val today = LocalDate.now(clock)
-        val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today)
+        val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today, profile.pregnancyRecords)
         val activePregnancy = profile.activePregnancy
         val latestEndedPregnancy = profile.pregnancyRecords
             .mapNotNull { PregnancyDates.parseDate(it.endedDate) }
@@ -145,14 +145,14 @@ class UserCycleRepository @Inject constructor(
 
     private fun loggedDays(): List<CycleDay> = snapshot.value?.loggedDays.orEmpty()
 
-    private fun periodStarts(): List<LocalDate> = snapshot.value?.periodStarts.orEmpty()
+    override fun getPeriodStarts(): List<LocalDate> = snapshot.value?.periodStarts.orEmpty()
 
     private fun cycleStart(): LocalDate? = snapshot.value?.cycleStart
 
     private fun currentPrediction(): CyclePrediction? = snapshot.value?.prediction
 
     private fun cycleDayNumber(date: LocalDate): Int? {
-        val start = periodStarts().lastOrNull { !it.isAfter(date) } ?: return null
+        val start = getPeriodStarts().lastOrNull { !it.isAfter(date) } ?: return null
         val suppressedByPregnancy = profile().pregnancyRecords.any { record ->
             val pregStart = PregnancyDates.parseDate(record.lastPeriodDate) ?: return@any false
             val pregEnd = PregnancyDates.parseDate(record.endedDate)
@@ -166,7 +166,7 @@ class UserCycleRepository @Inject constructor(
 
     /** Mean length of finished logged periods, else what the user entered at setup. */
     private fun typicalPeriodLength(): Int {
-        val logged = CycleHistory.periodLengths(loggedDays(), periodStarts(), LocalDate.now(clock)).values
+        val logged = CycleHistory.periodLengths(loggedDays(), getPeriodStarts(), LocalDate.now(clock)).values
         return logged.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
             ?: profile().averagePeriodLength
     }
@@ -238,7 +238,7 @@ class UserCycleRepository @Inject constructor(
         )
         val secondary = fertilitySigns()
             ?: return unknown.copy(fertilityTracked = false, pausedForBirthControl = profile().hormonalBirthControl)
-        val day = FertilityRules.forDay(today, loggedDays(), periodStarts(), secondary) ?: return unknown
+        val day = FertilityRules.forDay(today, loggedDays(), getPeriodStarts(), secondary) ?: return unknown
         return unknown.copy(phase = day.phase, status = day.level, statusText = day.text)
     }
 
@@ -302,7 +302,7 @@ class UserCycleRepository @Inject constructor(
     override fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int> {
         val secondary = fertilitySigns() ?: return emptyMap()
         val today = LocalDate.now(clock)
-        val starts = periodStarts()
+        val starts = getPeriodStarts()
         val pregnancyStarts = profile().pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.lastPeriodDate) }
         return FertilityRules.phasesForMonth(year, month, loggedDays(), starts, secondary).filterKeys { date ->
             val cycleStart = starts.last { !it.isAfter(date) }

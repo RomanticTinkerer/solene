@@ -84,13 +84,13 @@ class StatsViewModel @Inject constructor(
         val today = LocalDate.now(clock)
         val stats = cycleRepository.getCycleStats(range.since(today))
         val loggedDays = cycleRepository.getLoggedDays()
-        val starts = CycleHistory.periodStarts(loggedDays, profile.lastPeriodDate, today)
+        val starts = cycleRepository.getPeriodStarts()
         val periodLengths = CycleHistory.periodLengths(loggedDays, starts, today)
         _uiState.value = _uiState.value.copy(
             stats = stats,
             periodLengths = periodLengths,
             backtest = cycleRepository.getPredictionBacktest(),
-            cycleChanges = cycleChanges(),
+            cycleChanges = cycleChanges(periodLengths),
             patterns = symptomPatterns(),
             nfpCycles = nfpCycles(loggedDays, starts, today),
             temperatureUnit = profile.temperatureUnit,
@@ -115,25 +115,18 @@ class StatsViewModel @Inject constructor(
         return findSymptomPatterns(cycleRepository.getLoggedDays(), cycleRepository.getCycleStats()?.cycles.orEmpty())
     }
 
-    private fun cycleChanges(): List<com.solene.app.text.ResText> {
+    private fun cycleChanges(periodLengths: Map<LocalDate, Int>): List<com.solene.app.text.ResText> {
         if (cycleRepository.getActivePregnancy() != null) return emptyList()
         val all = cycleRepository.getCycleStats()
         return cycleChangeNotices(
             cycleLengths = all?.cycleLengths.orEmpty(),
-            lastPeriodLength = all?.lastPeriodLength ?: firstPeriodLength(),
+            // Falls back to a finished period before any cycle has completed, so a long first one still gets flagged.
+            lastPeriodLength = all?.lastPeriodLength ?: periodLengths.maxByOrNull { it.key }?.value,
             daysSinceLastStart = cycleRepository.getCurrentCycleDayNumber()?.minus(1),
             goal = profile.trackingGoal,
             bleedingDates = cycleRepository.getLoggedDays().filter { it.bleeding != null }.map { it.date } +
                 listOfNotNull(profile.lastPeriodDate),
         )
-    }
-
-    /** A finished period before any cycle has completed, so a long first period still gets flagged. */
-    private fun firstPeriodLength(): Int? {
-        val today = LocalDate.now(clock)
-        val days = cycleRepository.getLoggedDays()
-        return CycleHistory.periodLengths(days, CycleHistory.periodStarts(days, null, today), today)
-            .maxByOrNull { it.key }?.value
     }
 
     fun selectTimeRange(range: TimeRange) {

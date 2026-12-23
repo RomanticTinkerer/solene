@@ -314,7 +314,7 @@ internal class PhaseJumpViewModel @Inject constructor(
                     val awaitingPostPregnancy = cycleRepository.isAwaitingPostPregnancyPeriod()
                     val cycleStart = cycleRepository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) }
                     val loggedDays = cycleRepository.getLoggedDays()
-                    val periodStarts = CycleHistory.periodStarts(loggedDays, profile.lastPeriodDate, today)
+                    val periodStarts = cycleRepository.getPeriodStarts()
                     val prediction = cycleRepository.getPredictionInternals()?.prediction
                     val secondary = if (profile.hormonalBirthControl) {
                         null

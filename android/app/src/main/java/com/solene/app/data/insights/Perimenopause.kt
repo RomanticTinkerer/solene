@@ -1,7 +1,6 @@
 package com.solene.app.data.insights
 
 import com.solene.app.R
-import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.text.ResText
 import com.solene.app.text.plural
 import com.solene.app.text.text
@@ -75,11 +74,11 @@ private val TRACKED = listOf(
 fun perimenopauseSummary(
     goal: TrackingGoal,
     days: List<CycleDay>,
-    setupStart: LocalDate?,
+    periodStarts: List<LocalDate>,
     today: LocalDate,
 ): PerimenopauseSummary? =
     if (goal == TrackingGoal.PERIMENOPAUSE) {
-        perimenopauseSummary(days, CycleHistory.periodStarts(days, setupStart, today), today)
+        perimenopauseSummary(days, periodStarts, today)
     } else {
         null
     }

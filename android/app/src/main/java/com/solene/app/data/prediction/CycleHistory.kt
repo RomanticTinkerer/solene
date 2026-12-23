@@ -1,6 +1,8 @@
 package com.solene.app.data.prediction
 
 import com.solene.app.data.datastore.PregnancyRecord
+import com.solene.app.data.pregnancy.Postpartum
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
@@ -17,15 +19,29 @@ object CycleHistory {
     const val MAX_BREAK_IN_BLEEDING = 1
     const val MIN_CYCLE_LENGTH = 18
 
+    /** The last period on a pregnancy is often counted back from a scan, so it can be days off the logged one. */
+    private const val LAST_PERIOD_SLACK_DAYS = 14L
+
+    /** Bleeding that starts sooner than this after a pregnancy isn't a period yet. */
+    private const val QUIET_DAYS_AFTER_BIRTH = 42
+    private const val QUIET_DAYS_AFTER_LOSS = 28
+
     /**
      * First day of every period, oldest first, ignoring future days.
      * [setupStart] (the last period entered during onboarding) is kept only
      * when it comes before every logged period, so logged data wins.
+     * Bleeding during one of the [pregnancies], or soon after it ended, starts no cycle.
      */
-    fun periodStarts(days: List<CycleDay>, setupStart: LocalDate?, today: LocalDate): List<LocalDate> {
-        val starts = loggedPeriodStarts(days, today)
+    fun periodStarts(
+        days: List<CycleDay>,
+        setupStart: LocalDate?,
+        today: LocalDate,
+        pregnancies: List<PregnancyRecord> = emptyList(),
+    ): List<LocalDate> {
+        val starts = loggedPeriodStarts(days, today, pregnancies)
         val first = starts.firstOrNull()
         val keepSetupStart = setupStart != null && !setupStart.isAfter(today) &&
+            pregnancies.none { it.rulesOutPeriod(setupStart) } &&
             (first == null || setupStart.isBefore(first.minusDays(MAX_BREAK_IN_BLEEDING + 1L)))
         return if (keepSetupStart) listOf(setupStart!!) + starts else starts
     }
@@ -35,8 +51,8 @@ object CycleHistory {
      * at setup (oldest first, ending at [setupStart]). Entered cycles that end
      * after the first logged period overlap logged data and are dropped; a
      * logged start moved a day or two from [setupStart] is not an overlap.
-     * Any interval overlapping a [PregnancyRecord] is skipped so pregnancies
-     * never enter cycle averages or predictions.
+     * The cycle a pregnancy began in is left out, so pregnancies never enter
+     * cycle averages or predictions. The one right before it stays.
      */
     fun completedCycles(
         starts: List<LocalDate>,
@@ -62,21 +78,39 @@ object CycleHistory {
             }
             entered.asReversed() + logged
         }
-        if (pregnancies.isEmpty()) return combined
-        return combined.filterNot { overlapsAnyPregnancy(it, pregnancies) }
+        val pregnancyStarts = pregnancyCycleStarts(combined.map { it.start } + starts, pregnancies)
+        return combined.filterNot { cycle ->
+            cycle.start in pregnancyStarts || pregnancies.any { it.rulesOutPeriod(cycle.start) }
+        }
     }
 
-    private fun overlapsAnyPregnancy(cycle: CompletedCycle, pregnancies: List<PregnancyRecord>): Boolean {
-        val cycleEndExclusive = cycle.start.plusDays(cycle.length.toLong())
-        return pregnancies.any { record ->
-            val pregStart = runCatching { LocalDate.parse(record.lastPeriodDate) }.getOrNull() ?: return@any false
-            val pregEnd = record.endedDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            val endsAfterPregStart = cycleEndExclusive.isAfter(pregStart)
-            val startsBeforePregEnd = pregEnd == null ||
-                cycle.start.isBefore(pregEnd) ||
-                (pregStart == pregEnd && !cycle.start.isAfter(pregEnd))
-            endsAfterPregStart && startsBeforePregEnd
+    /** The one of [starts] each pregnancy began in. */
+    fun pregnancyCycleStarts(starts: List<LocalDate>, pregnancies: List<PregnancyRecord>): Set<LocalDate> =
+        pregnancies.mapNotNullTo(mutableSetOf()) { record ->
+            record.latestOwnPeriodStart()?.let { latest -> starts.filter { !it.isAfter(latest) }.maxOrNull() }
         }
+
+    /** Latest day the period before this pregnancy can have started; null when the date can't be read. */
+    private fun PregnancyRecord.latestOwnPeriodStart(): LocalDate? {
+        val latest = PregnancyDates.parseDate(lastPeriodDate)?.plusDays(LAST_PERIOD_SLACK_DAYS) ?: return null
+        return minOf(latest, PregnancyDates.parseDate(endedDate) ?: latest)
+    }
+
+    /** True for bleeding that starts during this pregnancy or too soon after it. */
+    private fun PregnancyRecord.rulesOutPeriod(start: LocalDate): Boolean {
+        val latest = latestOwnPeriodStart() ?: return false
+        if (!start.isAfter(latest)) return false
+        val ended = PregnancyDates.parseDate(endedDate) ?: return endedDate == null
+        return daysBetween(ended, start) < quietDaysAfter(ended)
+    }
+
+    private fun PregnancyRecord.quietDaysAfter(ended: LocalDate): Int {
+        val likeBirth = when (outcome) {
+            Postpartum.BIRTH -> true
+            Postpartum.LOSS -> false
+            else -> (PregnancyDates.gestationalAge(this, ended)?.weeks ?: 0) >= 24
+        }
+        return if (likeBirth) QUIET_DAYS_AFTER_BIRTH else QUIET_DAYS_AFTER_LOSS
     }
 
     /**
@@ -110,7 +144,11 @@ object CycleHistory {
             start to daysBetween(start, last.date) + 1
         }.toMap()
 
-    private fun loggedPeriodStarts(days: List<CycleDay>, today: LocalDate): List<LocalDate> {
+    private fun loggedPeriodStarts(
+        days: List<CycleDay>,
+        today: LocalDate,
+        pregnancies: List<PregnancyRecord>,
+    ): List<LocalDate> {
         val bleeding = days
             .filter { it.bleeding != null && !it.bleedingExcluded && !it.date.isAfter(today) }
             .sortedBy { it.date }
@@ -122,6 +160,7 @@ object CycleHistory {
 
         fun commitRun() {
             val start = runStart ?: return
+            if (pregnancies.any { it.rulesOutPeriod(start) }) return
             val prevStart = starts.lastOrNull()
             if (runHasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
                 starts += start

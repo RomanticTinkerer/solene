@@ -71,8 +71,8 @@ private const val KICK_SESSION_CAP = 12
 private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 /**
- * The doctor report for [from] up to [today]. [days] is every logged day, since
- * finding period starts needs the history before [from]; [cycles] are the
+ * The doctor report for [from] up to [today]. [days] is every logged day and
+ * [periodStarts] every period start, also before [from]; [cycles] are the
  * completed cycles; ones entered at setup are left out since their dates are
  * counted back, not logged. [nextPeriod] is null when there is no estimate.
  */
@@ -82,6 +82,7 @@ fun buildDoctorReport(
     from: LocalDate,
     today: LocalDate,
     nextPeriod: LocalDate?,
+    periodStarts: List<LocalDate> = emptyList(),
     pregnancies: List<PregnancyRecord> = emptyList(),
     kickSessions: List<KickSession> = emptyList(),
     contractionSessions: List<ContractionSession> = emptyList(),
@@ -109,7 +110,6 @@ fun buildDoctorReport(
         return if (extra.isEmpty()) lines + ReportLine.Text(resPhrase(R.string.settings_report_no_days)) else lines + extra
     }
 
-    val periodStarts = CycleHistory.periodStarts(days, null, today)
     val periodLengths = CycleHistory.periodLengths(days, periodStarts.filter(::inRange), today)
     val rangeCycles = cycles.filter { !it.enteredAtSetup && inRange(it.start) }.sortedBy { it.start }
     val cycleLengths = rangeCycles.map { it.length }

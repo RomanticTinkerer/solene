@@ -45,6 +45,12 @@ interface CycleRepository {
      */
     fun getCycleDay(date: LocalDate): CycleDay?
 
+    /**
+     * First day of every period, oldest first. Every screen uses this list, so
+     * they all agree on which bleeding starts a cycle.
+     */
+    fun getPeriodStarts(): List<LocalDate>
+
     /** Get fertility status for today. */
     fun getFertilityStatus(): FertilityStatus
 

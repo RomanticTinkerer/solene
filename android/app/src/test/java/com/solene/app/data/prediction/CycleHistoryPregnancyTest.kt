@@ -2,6 +2,7 @@ package com.solene.app.data.prediction
 
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.pregnancy.Postpartum
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
@@ -92,7 +93,7 @@ class CycleHistoryPregnancyTest {
             id = "gap-280",
             lastPeriodDate = lmp.toString(),
             dueDate = lmp.plusDays(280).toString(),
-            endedDate = lmp.plusDays(250).toString(),
+            endedDate = lmp.plusDays(230).toString(),
         )
         // The span from `before` to `after` is the pregnancy gap. `lmp` itself is one of the starts.
         val withLmp = CycleHistory.completedCycles(
@@ -111,12 +112,12 @@ class CycleHistoryPregnancyTest {
         val spottingDays = bleed(earlier) + bleed(before) +
             bleed(lmp, BleedingIntensity.SPOTTING) +
             bleed(after) + bleed(later)
-        val spottingStarts = CycleHistory.periodStarts(spottingDays, null, later.plusDays(10))
+        val spottingStarts = CycleHistory.periodStarts(spottingDays, null, later.plusDays(10), listOf(pregnancy))
         val spottingCycles = CycleHistory.completedCycles(spottingStarts, emptyList(), null, listOf(pregnancy))
         assertTrue(spottingCycles.none { it.length >= 90 || it.length == 280 })
 
         val excludedDays = bleed(earlier) + bleed(before) + bleed(lmp, excluded = true) + bleed(after)
-        val excludedStarts = CycleHistory.periodStarts(excludedDays, null, after.plusDays(10))
+        val excludedStarts = CycleHistory.periodStarts(excludedDays, null, after.plusDays(10), listOf(pregnancy))
         val excludedCycles = CycleHistory.completedCycles(excludedStarts, emptyList(), null, listOf(pregnancy))
         assertTrue(excludedCycles.none { it.length >= 90 || it.length == 280 })
 
@@ -128,5 +129,58 @@ class CycleHistoryPregnancyTest {
         )
         assertTrue(scored.checks.none { ChronoUnit.DAYS.between(it.start, it.actualNextStart) >= 90 })
         assertFalse(scored.meanAbsoluteError.isNaN())
+    }
+
+    private val period = LocalDate.of(2025, 3, 1)
+
+    private fun bleed(start: LocalDate, days: Long = 4) =
+        (0 until days).map { CycleDay(start.plusDays(it), bleeding = BleedingIntensity.MEDIUM) }
+
+    private fun pregnancy(lastPeriod: LocalDate, ended: LocalDate? = null, outcome: String? = null) = PregnancyRecord(
+        id = "p",
+        lastPeriodDate = lastPeriod.toString(),
+        dueDate = lastPeriod.plusDays(280).toString(),
+        endedDate = ended?.toString(),
+        outcome = outcome,
+    )
+
+    private fun starts(days: List<CycleDay>, record: PregnancyRecord) =
+        CycleHistory.periodStarts(days, null, period.plusDays(600), listOf(record))
+
+    @Test
+    fun aLastPeriodDaysOffTheLoggedOneStillFindsTheRightCycle() {
+        val before = period.minusDays(28)
+        val days = bleed(before) + bleed(period) + bleed(period.plusDays(40))
+        for (off in listOf(-10L, -3L, 0L, 3L, 10L)) {
+            val record = pregnancy(period.plusDays(off))
+            val starts = starts(days, record)
+            assertEquals("$off", listOf(before, period), starts)
+            assertEquals("$off", setOf(period), CycleHistory.pregnancyCycleStarts(starts, listOf(record)))
+        }
+        // The cycle right before the pregnancy stays, the one it began in goes.
+        val ended = pregnancy(period.minusDays(3), ended = period.plusDays(270), outcome = Postpartum.BIRTH)
+        val next = period.plusDays(400)
+        assertEquals(
+            listOf(CompletedCycle(before, 28)),
+            CycleHistory.completedCycles(starts(days + bleed(next), ended), emptyList(), null, listOf(ended)),
+        )
+    }
+
+    @Test
+    fun bleedingSoonAfterAPregnancyStartsNoCycle() {
+        fun startAfter(days: Long, outcome: String?, endedAt: Long, length: Long = 4): Boolean {
+            val ended = period.plusDays(endedAt)
+            val bleedStart = ended.plusDays(days)
+            return bleedStart in starts(bleed(period) + bleed(bleedStart, length), pregnancy(period, ended, outcome))
+        }
+        // The day itself, a long bleed that runs past the limit, and both sides of the limit.
+        assertFalse(startAfter(0, Postpartum.BIRTH, 275, length = 60))
+        assertFalse(startAfter(41, Postpartum.BIRTH, 275))
+        assertTrue(startAfter(42, Postpartum.BIRTH, 275))
+        assertFalse(startAfter(27, Postpartum.LOSS, 60))
+        assertTrue(startAfter(28, Postpartum.LOSS, 60))
+        // No outcome: week 24 decides.
+        assertFalse(startAfter(41, null, 24 * 7))
+        assertTrue(startAfter(28, null, 24 * 7 - 1))
     }
 }
