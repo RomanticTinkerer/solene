@@ -29,7 +29,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 class UserCycleRepositoryTest {
 
@@ -216,6 +220,12 @@ class UserCycleRepositoryTest {
     @Test
     fun aCyclePastNinetyNineDaysKeepsItsDayButPredictsNothing() = runBlocking {
         val today = LocalDate.now()
+        var daysLater = 0L
+        val clock = object : Clock() {
+            override fun getZone(): ZoneId = ZoneId.systemDefault()
+            override fun withZone(zone: ZoneId): Clock = this
+            override fun instant(): Instant = Instant.now().plus(Duration.ofDays(daysLater))
+        }
         val dir = tempFolder.newFolder("long_gap")
         val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
@@ -224,10 +234,14 @@ class UserCycleRepositoryTest {
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
             )
             val prefs = UserPreferencesRepository(dataStore)
-            prefs.completeOnboarding(lastPeriodDate = today.minusDays(100), avgCycleLength = 28, avgPeriodLength = 5)
-            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            prefs.completeOnboarding(lastPeriodDate = today.minusDays(99), avgCycleLength = 28, avgPeriodLength = 5)
+            val repo = UserCycleRepository(prefs, engine, SoleneClock(clock))
             repo.updates.first()
 
+            assertFalse(repo.getFertilityStatus().longGap)
+
+            // Midnight passes while the app stays open, so nothing new is saved or read.
+            daysLater = 1
             val status = repo.getFertilityStatus()
             assertTrue(status.longGap)
             assertNull(status.predictedNextPeriod)
@@ -239,12 +253,12 @@ class UserCycleRepositoryTest {
             assertNull(repo.getPredictionInternals())
 
             // The next period starts a normal cycle again.
-            repo.saveCycleDay(CycleDay(date = today, bleeding = BleedingIntensity.MEDIUM))
+            repo.saveCycleDay(CycleDay(date = today.plusDays(1), bleeding = BleedingIntensity.MEDIUM))
             withTimeout(5_000) {
                 while (repo.getCurrentCycleDayNumber() != 1) repo.updates.first()
             }
             assertFalse(repo.getFertilityStatus().longGap)
-            assertEquals(today.plusDays(28), repo.getFertilityStatus().predictedNextPeriod)
+            assertEquals(today.plusDays(29), repo.getFertilityStatus().predictedNextPeriod)
             assertNull(repo.getCycleStats())
         } finally {
             dataStoreScope.cancel()

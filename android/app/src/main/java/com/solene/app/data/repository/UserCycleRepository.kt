@@ -65,8 +65,6 @@ class UserCycleRepository @Inject constructor(
         val profile: UserProfile,
         val loggedDays: List<CycleDay>,
         val periodStarts: List<LocalDate>,
-        /** The period starts that don't open a real cycle, see [CycleHistory.gapStarts]. */
-        val gaps: Set<LocalDate>,
         val cycleStart: LocalDate?,
         val cycles: List<CompletedCycle>,
         val prediction: CyclePrediction?,
@@ -103,7 +101,6 @@ class UserCycleRepository @Inject constructor(
         clock.simulatedDate = profile.simulatedDate
         val today = LocalDate.now(clock)
         val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today, profile.pregnancyRecords)
-        val gaps = CycleHistory.gapStarts(starts, profile.pregnancyRecords, today)
         val activePregnancy = profile.activePregnancy
         val latestEndedPregnancy = profile.pregnancyRecords
             .mapNotNull { PregnancyDates.parseDate(it.endedDate) }
@@ -129,7 +126,7 @@ class UserCycleRepository @Inject constructor(
                 today = today,
                 history = cycles.map { it.length },
                 periodStarts = starts,
-                gaps = gaps,
+                gaps = CycleHistory.gapStarts(starts, profile.pregnancyRecords, today),
             )
         }
         // A write here re-runs buildSnapshot through the collector, which then finds nothing to change.
@@ -140,7 +137,6 @@ class UserCycleRepository @Inject constructor(
             profile = profile,
             loggedDays = days,
             periodStarts = starts,
-            gaps = gaps,
             cycleStart = cycleStart,
             cycles = cycles,
             prediction = prediction,
@@ -156,12 +152,17 @@ class UserCycleRepository @Inject constructor(
 
     private fun cycleStart(): LocalDate? = snapshot.value?.cycleStart
 
-    private fun gaps(): Set<LocalDate> = snapshot.value?.gaps.orEmpty()
+    /**
+     * The period starts that don't open a real cycle, see [CycleHistory.gapStarts]. Not in the snapshot,
+     * because the running cycle gets too long at midnight and the app can stay open past that.
+     */
+    private fun gaps(): Set<LocalDate> =
+        CycleHistory.gapStarts(getPeriodStarts(), profile().pregnancyRecords, LocalDate.now(clock))
 
     /** True once the running cycle is too long to be one, so there's nothing to predict from. */
     private fun inLongGap(): Boolean = cycleStart()?.let { it in gaps() } == true
 
-    private fun currentPrediction(): CyclePrediction? = snapshot.value?.prediction
+    private fun currentPrediction(): CyclePrediction? = snapshot.value?.prediction?.takeUnless { inLongGap() }
 
     private fun cycleDayNumber(date: LocalDate): Int? {
         val start = getPeriodStarts().lastOrNull { !it.isAfter(date) } ?: return null
@@ -293,7 +294,7 @@ class UserCycleRepository @Inject constructor(
     override fun getPredictionBacktest(): PredictionBacktest? = snapshot.value?.backtest
 
     override fun getPredictionInternals(): PredictionInternals? {
-        val current = snapshot.value?.takeIf { it.prediction != null } ?: return null
+        val current = snapshot.value?.takeIf { currentPrediction() != null } ?: return null
         return predictionEngine.internals(
             profile = current.profile,
             loggedDays = current.loggedDays,
@@ -302,7 +303,7 @@ class UserCycleRepository @Inject constructor(
             history = current.cycles.map { it.length },
             periodStarts = current.periodStarts,
             backtest = current.backtest,
-            gaps = current.gaps,
+            gaps = gaps(),
         )
     }
 
