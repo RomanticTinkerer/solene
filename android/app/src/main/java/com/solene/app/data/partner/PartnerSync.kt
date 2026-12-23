@@ -9,7 +9,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +24,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Clock
 import java.time.OffsetDateTime
 import javax.inject.Inject
@@ -114,7 +114,8 @@ class PartnerSync @Inject constructor(
     }
 
     /**
-     * Wi-Fi only, for a few minutes. The partner advertises. The tracker also sends.
+     * Wi-Fi only, for a few minutes. The partner advertises and the tracker sends. Never both on one phone:
+     * they'd use the same service name, Android would rename one, and the tracker could end up finding only itself.
      * The app PIN does not lock the keystore or DataStore, so this still runs while locked.
      * If a read fails, this run is skipped.
      */
@@ -160,17 +161,10 @@ class PartnerSync @Inject constructor(
         }
         PartnerSyncLog.event(null, "Overnight sync started")
         try {
-            coroutineScope {
-                val listenJob = launch { listen(wifiOnly = true) }
-                try {
-                    val portDeadline = System.nanoTime() + 2_000_000_000L
-                    while (wifi.listenPort < 0 && System.nanoTime() < portDeadline && isActive) delay(50)
-                    if (settings.role == PartnerRole.TRACKER) pushWifiUntil(deadline)
-                    val left = (deadline - System.nanoTime()) / 1_000_000L
-                    if (left > 0L) delay(left)
-                } finally {
-                    listenJob.cancel()
-                }
+            if (settings.role == PartnerRole.TRACKER) {
+                pushWifiUntil(deadline)
+            } else {
+                withTimeoutOrNull(budgetMs) { listen(wifiOnly = true) }
             }
         } finally {
             PartnerSyncLog.event(null, "Overnight sync stopped")
