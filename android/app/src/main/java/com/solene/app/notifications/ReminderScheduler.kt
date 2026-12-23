@@ -275,8 +275,10 @@ class ReminderScheduler @Inject constructor(
             ACTION_PERIOD -> {
                 val nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod
                 val cycleStart = currentCycleStart()
+                // When it comes late she may have just logged the period it was about. The next one is weeks away.
+                if (nextPeriod == null || ChronoUnit.DAYS.between(today, nextPeriod) > profile.periodReminderDays) return
                 // A later prediction can move the alarm forward again within the same cycle.
-                if (profile.periodReminderEnabled && profile.activePregnancy == null && nextPeriod != null && cycleStart != profile.periodReminderSentFor) {
+                if (profile.periodReminderEnabled && profile.activePregnancy == null && cycleStart != profile.periodReminderSentFor) {
                     notifications.showPeriodReminder(
                         nextPeriod = nextPeriod,
                         today = LocalDate.now(clock),
