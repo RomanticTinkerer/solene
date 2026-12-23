@@ -425,7 +425,7 @@ private fun CycleDay.withFloLabel(kind: String, label: String): Pair<CycleDay, B
     FLO_SEX[key]?.let { return copy(sex = listOfNotNull(sex, it).max()) to true }
     FLO_FLOW[key]?.let { return copy(bleeding = listOfNotNull(bleeding, it).max()) to true }
     FLO_DESIRE[key]?.let { return copy(desire = it) to true }
-    if (kind == "sex" && key in setOf("no", "no_contraception")) {
+    if (kind == "sex" && key == "no_contraception") {
         return copy(sex = listOfNotNull(sex, SexActivity.UNPROTECTED).max()) to true
     }
     if (key in YES_WORDS && kind in PERIOD_KINDS) {
