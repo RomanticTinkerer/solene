@@ -26,7 +26,6 @@
     <string name="settings_page_data">Your data</string>
     <string name="settings_page_help">Help and about</string>
     <string name="settings_line_joined">%1$s · %2$s</string>
-    <string name="settings_line_joined_comma">%1$s, %2$s</string>
     <string name="settings_line_goal_cycle">Tracking my cycle</string>
     <string name="settings_line_goal_ttc">Trying to get pregnant</string>
     <string name="settings_line_goal_peri">Following perimenopause</string>
@@ -39,6 +38,7 @@
     <string name="settings_line_reminders_blocked">Notifications are turned off on this phone</string>
     <string name="settings_line_lock_on">App lock on</string>
     <string name="settings_line_lock_off">App lock off</string>
+    <string name="settings_line_units">%1$s, %2$s, week starts on %3$s</string>
     <string name="settings_line_metric">kg and cm</string>
     <string name="settings_line_imperial">lb and ft</string>
     <string name="settings_line_not_paired">Not paired</string>
@@ -100,6 +100,9 @@
     <string name="settings_pause_2_weeks">2 weeks</string>
     <string name="settings_pause_month">A month</string>
     <string name="settings_pause_end">Turn back on</string>
+    <string name="settings_week_start">First day of the week</string>
+    <string name="settings_week_start_subtitle">For the calendar</string>
+    <string name="settings_same_as_phone">Same as phone</string>
     <string name="settings_daily_reminder">Daily reminder</string>
     <string name="settings_daily_reminder_subtitle">If you haven\'t logged anything that day</string>
     <string name="settings_daily_reminder_time">Daily reminder time</string>

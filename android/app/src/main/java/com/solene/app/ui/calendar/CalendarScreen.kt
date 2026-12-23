@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.columnsTo
 import com.solene.app.ui.log.labelRes
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -193,7 +194,8 @@ fun CalendarScreen(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    WeekdayHeaderRow()
+                    val firstDay = uiState.weekStart.firstDay()
+                    WeekdayHeaderRow(firstDay)
 
                     AnimatedContent(
                         targetState = uiState.currentMonth,
@@ -208,6 +210,7 @@ fun CalendarScreen(
                     ) { month ->
                         CalendarGrid(
                             yearMonth = month,
+                            firstDay = firstDay,
                             today = uiState.today,
                             bleedingDays = uiState.bleedingDays,
                             loggedDays = uiState.loggedDays,
@@ -481,17 +484,13 @@ private fun PillNavButton(
 }
 
 @Composable
-private fun WeekdayHeaderRow() {
+private fun WeekdayHeaderRow(firstDay: DayOfWeek) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        val daysOfWeek = listOf(
-            DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
-            DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY,
-            DayOfWeek.SUNDAY,
-        )
-        daysOfWeek.forEach { day ->
+        repeat(7) { column ->
+            val day = firstDay.plus(column.toLong())
             FitText(
                 text = day.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                 style = MaterialTheme.typography.labelMedium,
@@ -507,6 +506,7 @@ private fun WeekdayHeaderRow() {
 @Composable
 private fun CalendarGrid(
     yearMonth: YearMonth,
+    firstDay: DayOfWeek,
     today: LocalDate,
     bleedingDays: Set<LocalDate>,
     loggedDays: Set<LocalDate>,
@@ -519,8 +519,7 @@ private fun CalendarGrid(
     onDayClick: (LocalDate) -> Unit,
 ) {
     val firstDayOfMonth = yearMonth.atDay(1)
-    // Monday = 1, so offset = dayOfWeek - 1
-    val startOffset = firstDayOfMonth.dayOfWeek.value - 1
+    val startOffset = firstDay.columnsTo(firstDayOfMonth.dayOfWeek)
     val daysInMonth = yearMonth.lengthOfMonth()
 
     val totalCells = startOffset + daysInMonth

@@ -43,6 +43,7 @@ import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.domain.model.WeekStart
 import com.solene.app.ui.theme.ThemePreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -182,6 +183,7 @@ data class UserProfile(
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     /** Display only. Height stays in cm and weight stays in kg. */
     val bodyUnit: BodyUnit = BodyUnit.METRIC,
+    val weekStart: WeekStart = WeekStart.PHONE,
     val appearance: Appearance = Appearance(),
 ) {
     val activePregnancy: PregnancyRecord?
@@ -351,6 +353,7 @@ object PreferenceKeys {
     val BODY_FRAME = stringPreferencesKey("body_frame")
     val TEMPERATURE_UNIT = stringPreferencesKey("temperature_unit")
     val BODY_UNIT = stringPreferencesKey("body_unit")
+    val WEEK_START = stringPreferencesKey("week_start")
     // Appearance
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val PALETTE_STYLE = stringPreferencesKey("palette_style")
@@ -612,6 +615,7 @@ class UserPreferencesRepository(
             temperatureUnit = prefs[PreferenceKeys.TEMPERATURE_UNIT].toEnumOrNull<TemperatureUnit>()
                 ?: TemperatureUnit.CELSIUS,
             bodyUnit = prefs[PreferenceKeys.BODY_UNIT].toEnumOrNull<BodyUnit>() ?: BodyUnit.METRIC,
+            weekStart = prefs[PreferenceKeys.WEEK_START].toEnumOrNull<WeekStart>() ?: WeekStart.PHONE,
             appearance = prefs.appearance(),
         )
     }
@@ -1125,6 +1129,10 @@ class UserPreferencesRepository(
 
     suspend fun updateBodyUnit(unit: BodyUnit) {
         dataStore.edit { prefs -> prefs[PreferenceKeys.BODY_UNIT] = unit.name }
+    }
+
+    suspend fun updateWeekStart(weekStart: WeekStart) {
+        dataStore.edit { prefs -> prefs[PreferenceKeys.WEEK_START] = weekStart.name }
     }
 
     suspend fun updatePredictionPolicy(policy: PredictionPolicy) {

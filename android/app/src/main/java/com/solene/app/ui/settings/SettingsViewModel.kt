@@ -35,6 +35,7 @@ import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.SHOT_WEEK_RANGE
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.domain.model.WeekStart
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.notifications.ReminderScheduler
@@ -104,6 +105,7 @@ data class SettingsUiState(
     val fertilitySigns: FertilitySigns = FertilitySigns.MUCUS,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val bodyUnit: BodyUnit = BodyUnit.METRIC,
+    val weekStart: WeekStart = WeekStart.PHONE,
     val blockScreenshots: Boolean = false,
     val appLockOn: Boolean = false,
     val healthConnectWritePeriods: Boolean = false,
@@ -311,6 +313,7 @@ class SettingsViewModel @Inject constructor(
                     fertilitySigns = FertilitySigns.fromSetting(profile.nfpMethod),
                     temperatureUnit = profile.temperatureUnit,
                     bodyUnit = profile.bodyUnit,
+                    weekStart = profile.weekStart,
                     exportFormat = ExportFormat.entries.find { it.label == profile.exportFormat }
                         ?: ExportFormat.CSV,
                     blockScreenshots = profile.blockScreenshots,
@@ -769,6 +772,11 @@ class SettingsViewModel @Inject constructor(
     fun setBodyUnit(unit: BodyUnit) {
         _uiState.value = _uiState.value.copy(bodyUnit = unit)
         viewModelScope.launch { userPrefs.updateBodyUnit(unit) }
+    }
+
+    fun setWeekStart(weekStart: WeekStart) {
+        _uiState.value = _uiState.value.copy(weekStart = weekStart)
+        viewModelScope.launch { userPrefs.updateWeekStart(weekStart) }
     }
 
     fun toggleLicenseDialog() {

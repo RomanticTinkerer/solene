@@ -12,6 +12,7 @@ import com.solene.app.data.partner.PartnerStore
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.TemperatureUnit
+import com.solene.app.domain.model.WeekStart
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -45,6 +46,7 @@ data class CalendarUiState(
     val phaseDays: Map<LocalDate, Int> = emptyMap(),
     val today: LocalDate,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
+    val weekStart: WeekStart = WeekStart.PHONE,
     /** False in pregnancy mode and for the partner role. */
     val canLogPeriod: Boolean = false,
     /** Non-null while a period range is being picked or confirmed. */
@@ -106,7 +108,7 @@ class CalendarViewModel @Inject constructor(
         viewModelScope.launch {
             userPrefs.userProfile.collect { profile ->
                 temperatureUnit = profile.temperatureUnit
-                _uiState.value = _uiState.value.copy(temperatureUnit = profile.temperatureUnit)
+                _uiState.value = _uiState.value.copy(temperatureUnit = profile.temperatureUnit, weekStart = profile.weekStart)
             }
         }
         viewModelScope.launch {

@@ -189,9 +189,10 @@ private fun remindersLine(uiState: SettingsUiState): String = when {
 
 @Composable
 private fun unitsLine(uiState: SettingsUiState): String = stringResource(
-    R.string.settings_line_joined_comma,
+    R.string.settings_line_units,
     uiState.temperatureUnit.symbol,
     stringResource(
         if (uiState.bodyUnit == BodyUnit.METRIC) R.string.settings_line_metric else R.string.settings_line_imperial,
     ),
+    uiState.weekStart.firstDay().fullName(),
 )

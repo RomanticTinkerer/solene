@@ -48,6 +48,7 @@ import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.domain.model.WeekStart
 import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.ui.theme.ThemePreset
 import kotlinx.coroutines.CoroutineScope
@@ -619,6 +620,7 @@ class JsonBackupRestoreTest {
     fun temperatureAndBodyUnitsRoundTripAndOlderBackupsKeepTheCurrentChoice() = withStore("units") { prefs, _, _ ->
         prefs.updateTemperatureUnit(TemperatureUnit.FAHRENHEIT)
         prefs.updateBodyUnit(BodyUnit.IMPERIAL)
+        prefs.updateWeekStart(WeekStart.SATURDAY)
         val exported = buildJsonExport(
             days = emptyList(),
             pregnancies = emptyList(),
@@ -645,6 +647,7 @@ class JsonBackupRestoreTest {
             restoreBackupSettings(parsed.settings!!, target, targetPartner)
             assertEquals(TemperatureUnit.FAHRENHEIT, target.userProfile.first().temperatureUnit)
             assertEquals(BodyUnit.IMPERIAL, target.userProfile.first().bodyUnit)
+            assertEquals(WeekStart.SATURDAY, target.userProfile.first().weekStart)
         }
     }
 

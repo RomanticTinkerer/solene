@@ -48,6 +48,7 @@ import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.domain.model.WeekStart
 import com.solene.app.domain.model.storedBirthControlMethod
 import com.solene.app.notifications.WellbeingPhase
 import com.solene.app.ui.theme.ThemePreset
@@ -401,6 +402,7 @@ data class BackupSettings(
     val role: String? = null,
     val temperatureUnit: String? = null,
     val bodyUnit: String? = null,
+    val weekStart: String? = null,
     val birthControlMethod: String? = null,
     val patchReminderEnabled: Boolean? = null,
     val patchReminderTime: String? = null,
@@ -499,6 +501,7 @@ internal fun buildBackupSettings(
     role = role.name,
     temperatureUnit = profile.temperatureUnit.name,
     bodyUnit = profile.bodyUnit.name,
+    weekStart = profile.weekStart.name,
     patchReminderEnabled = profile.patchReminderEnabled,
     patchReminderTime = profile.patchReminderTime,
     patchStart = profile.patchStart?.toString(),
@@ -660,6 +663,7 @@ internal suspend fun restoreBackupSettings(
             prefs[PreferenceKeys.TEMPERATURE_UNIT] = it.name
         }
         settings.bodyUnit?.toEnumIgnoreCase<BodyUnit>()?.let { prefs[PreferenceKeys.BODY_UNIT] = it.name }
+        settings.weekStart?.toEnumIgnoreCase<WeekStart>()?.let { prefs[PreferenceKeys.WEEK_START] = it.name }
     }
     settings.role?.toEnumIgnoreCase<PartnerRole>()?.let { partnerStore.setRole(it) }
     settings.partnerOvernightSync?.let { partnerStore.setOvernight(it) }
