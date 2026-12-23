@@ -115,6 +115,9 @@ class DayLogViewModel @Inject constructor(
 
     /** What was stored when the screen opened, to tell whether leaving would drop edits. */
     private var loaded: DayLogUiState? = null
+
+    /** The same as it was stored. Saving only writes what changed since. */
+    private var openedDay = CycleDay(date = date)
     private var formReady = false
 
     init {
@@ -128,6 +131,7 @@ class DayLogViewModel @Inject constructor(
         viewModelScope.launch {
             cycleRepository.updates.first()
             val day = cycleRepository.getCycleDay(date)
+            openedDay = day ?: openedDay
             val profile = userPrefs.userProfile.first()
             val pregnancySymptoms = day?.pregnancySymptoms.orEmpty().toSet()
             val showPregnancy = profile.activePregnancy != null || pregnancySymptoms.isNotEmpty()
@@ -302,7 +306,12 @@ class DayLogViewModel @Inject constructor(
             update { copy(temperatureError = (error as? com.solene.app.text.UserMessage)?.text) }
             return
         }
-        cycleRepository.saveCycleDay(day)
+        val opened = openedDay
+        // The same text is the same reading, even when showing it in °F rounded it.
+        val edited = if (current.temperature == loaded?.temperature) day.copy(temperature = opened.temperature) else day
+        cycleRepository.changeCycleDay(date) { stored ->
+            stored.withEdits(opened, edited, prefilled = current.isTemperaturePrefilled)
+        }
         savedStateHandle.remove<String>(DRAFT_KEY)
         update { copy(isDone = true) }
     }
