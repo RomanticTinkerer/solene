@@ -521,7 +521,7 @@
     <string name="you_heart_rate">Heart rate</string>
     <string name="you_bpm">bpm</string>
     <string name="you_spo2">SpO₂</string>
-    <string name="you_percent">%%</string>
+    <string name="you_percent">%</string>
     <string name="you_body_temp">Body temp</string>
     <string name="you_resp_rate">Resp. Rate</string>
     <string name="you_blood_pressure">Blood pressure</string>
