@@ -272,8 +272,8 @@
     <string name="log_cancel">Cancel</string>
     <string name="log_bleeding">Bleeding</string>
     <string name="log_products">Products</string>
-    <string name="log_exclude_bleeding">Exclude this bleeding from cycle detection</string>
-    <string name="log_exclude_bleeding_sub">Still shown and exported, but it won\'t start or lengthen a period</string>
+    <string name="log_exclude_bleeding">Don\'t count this bleeding as a period</string>
+    <string name="log_exclude_bleeding_sub">It stays in your log, but it won\'t start a period or make one longer</string>
     <string name="log_temperature">Temperature</string>
     <string name="log_bbt">Basal body temperature</string>
     <string name="log_bbt_hint">Taken right after waking, before getting up</string>

@@ -19,9 +19,9 @@ Once you've tracked your cycles, Solene shows you:
 - whether your cycle length changes from cycle to cycle (in Stats)
 - your estimated next period date (on Home and Calendar)
 
-You can log how heavy the bleeding is. The calendar marks bleeding days in red. Solene uses every bleeding entry you haven't excluded to work out fertility and to estimate when your next cycles start.
+You can log how heavy the bleeding is. The calendar marks bleeding days in red. Solene uses all the bleeding you log to work out your fertile days and your next periods, unless you tell it not to count a day.
 
-Exclude a bleeding entry when it doesn't mark the start of a new cycle and isn't a continuation of your period from the day or days before. Bleeding caused by ovulation or by a miscarriage are two examples.
+Turn on "Don't count this bleeding as a period" when it isn't the start of your period and doesn't belong to the one you're having. Bleeding caused by ovulation or by a miscarriage are two examples.
 
 Solene can help you work out where in your cycle you are if you log these every day, or at least regularly:
 
