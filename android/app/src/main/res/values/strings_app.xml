@@ -39,7 +39,7 @@
     <string name="components_review_none">Not yet medically reviewed.</string>
     <string name="components_review_done">Reviewed by %1$s on %2$s.</string>
     <string name="components_review_stale">Reviewed by %1$s on %2$s (due for yearly review).</string>
-    <string name="components_review_disclaimer"> General information only, not medical advice.</string>
+    <string name="components_review_disclaimer">" General information only, not medical advice."</string>
     <string name="components_date_month_day_year">MMM d, yyyy</string>
     <string name="library_none">No articles available.</string>
     <string name="library_topics">Topics</string>
@@ -467,14 +467,13 @@
     <string name="stats_chart_spoken_empty">Cycle starting %1$s, %2$d\u00A0days. No waking temperatures logged.</string>
     <string name="stats_chart_temp_one">%1$s\u00A0%2$s</string>
     <string name="stats_chart_temp_range">from %1$s to %2$s\u00A0%3$s</string>
-    <string name="stats_chart_excluded_one"> 1 temperature excluded.</string>
     <plurals name="stats_chart_excluded">
-        <item quantity="one"> 1 temperature excluded.</item>
-        <item quantity="other"> %1$d temperatures excluded.</item>
+        <item quantity="one">" 1 temperature excluded."</item>
+        <item quantity="other">" %1$d temperatures excluded."</item>
     </plurals>
     <string name="stats_chart_shift">Temperature rise found, above %1$s %2$s.</string>
-    <string name="stats_chart_first_high"> First high temperature on cycle day %1$d.</string>
-    <string name="stats_chart_peak"> Last day of your most fertile mucus or cervix is cycle day %1$d.</string>
+    <string name="stats_chart_first_high">" First high temperature on cycle day %1$d."</string>
+    <string name="stats_chart_peak">" Last day of your most fertile mucus or cervix is cycle day %1$d."</string>
     <string name="stats_chart_no_shift">No temperature rise found.</string>
     <string name="stats_chart_spoken">Cycle starting %1$s, %2$d\u00A0days. Waking temperature %3$s.%4$s %5$s</string>
     <string name="you_ok">OK</string>
