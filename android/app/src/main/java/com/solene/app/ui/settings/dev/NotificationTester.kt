@@ -84,7 +84,7 @@ interface NotificationTesterEntryPoint {
 /**
  * Developer tool: posts every Solene notification through the same builders and
  * channels the scheduler uses. The discreet switch only changes the preview,
- * never the saved setting.
+ * never the saved setting, and the buttons on a test notification log nothing.
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -179,7 +179,7 @@ fun NotificationTester(
                                     stepsToday = null,
                                 ) ?: return@TesterChip
                                 notifications.createChannels()
-                                notifications.showWellbeingReminder(copy, discreet = discreet, date = LocalDate.now(clock))
+                                notifications.showWellbeingReminder(copy, discreet = discreet, date = LocalDate.now(clock), test = true)
                                 toast("Wellbeing check sent")
                             }
                             TesterChip("Pill") {
@@ -191,7 +191,7 @@ fun NotificationTester(
                                         ?.takeIf { it.isActive }
                                         ?: PillPackDay(number = 12, activeDays = 21, breakDays = 7)
                                     notifications.createChannels()
-                                    notifications.showPillReminder(day, today, discreet = discreet)
+                                    notifications.showPillReminder(day, today, discreet = discreet, test = true)
                                     toast("Pill reminder sent")
                                 }
                             }
@@ -208,7 +208,7 @@ fun NotificationTester(
                                         BirthControlNotice.PATCH_CHANGE
                                     }
                                     notifications.createChannels()
-                                    notifications.showMethodReminder(notice, today, BirthControlMethod.PATCH, discreet)
+                                    notifications.showMethodReminder(notice, today, BirthControlMethod.PATCH, discreet, test = true)
                                     toast("Patch reminder sent")
                                 }
                             }
@@ -225,7 +225,7 @@ fun NotificationTester(
                                         BirthControlNotice.RING_IN
                                     }
                                     notifications.createChannels()
-                                    notifications.showMethodReminder(notice, today, BirthControlMethod.RING, discreet)
+                                    notifications.showMethodReminder(notice, today, BirthControlMethod.RING, discreet, test = true)
                                     toast("Ring reminder sent")
                                 }
                             }
@@ -245,6 +245,7 @@ fun NotificationTester(
                                         BirthControlMethod.SHOT,
                                         discreet,
                                         leadDays = if (soon) days else 0,
+                                        test = true,
                                     )
                                     toast("Shot reminder sent")
                                 }
@@ -271,6 +272,7 @@ fun NotificationTester(
                                         method,
                                         discreet,
                                         leadDays = if (soon) days ?: 0 else 0,
+                                        test = true,
                                         device = if (method == BirthControlMethod.IMPLANT) {
                                             com.solene.app.R.string.notif_device_implant
                                         } else {

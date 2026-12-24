@@ -119,7 +119,13 @@ class ReminderNotifications @Inject constructor(
         )
     }
 
-    fun showWellbeingReminder(copy: WellbeingNotificationCopy, discreet: Boolean = true, date: LocalDate = LocalDate.now()) {
+    /** With [test] on, like in the notification tester, the buttons only close the notification. Same for the two below. */
+    fun showWellbeingReminder(
+        copy: WellbeingNotificationCopy,
+        discreet: Boolean = true,
+        date: LocalDate = LocalDate.now(),
+        test: Boolean = false,
+    ) {
         val selected = selectNotificationCopy(ReminderNotificationSpec.Wellbeing(copy), discreet)
         val open = Intent(context, MainActivity::class.java)
             .setAction(ACTION_LOG_TODAY)
@@ -129,9 +135,9 @@ class ReminderNotifications @Inject constructor(
             .setContentText(context.resolve(selected.text))
         if (selected.includeWellbeingActions) {
             notification
-                .addAction(0, context.getString(R.string.notif_action_cramps), quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS, date))
-                .addAction(0, context.getString(R.string.notif_action_tired), quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED, date))
-                .addAction(0, context.getString(R.string.notif_action_low_motivation), quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED, date))
+                .addAction(0, context.getString(R.string.notif_action_cramps), quickLogAction(REQUEST_QUICK_LOG_CRAMPS, ACTION_QUICK_LOG_CRAMPS, date, test))
+                .addAction(0, context.getString(R.string.notif_action_tired), quickLogAction(REQUEST_QUICK_LOG_TIRED, ACTION_QUICK_LOG_TIRED, date, test))
+                .addAction(0, context.getString(R.string.notif_action_low_motivation), quickLogAction(REQUEST_QUICK_LOG_UNMOTIVATED, ACTION_QUICK_LOG_UNMOTIVATED, date, test))
         }
         post(
             id = ID_WELLBEING,
@@ -143,7 +149,7 @@ class ReminderNotifications @Inject constructor(
         manager.cancel(ID_WELLBEING)
     }
 
-    fun showPillReminder(day: PillPackDay, date: LocalDate, discreet: Boolean = true) {
+    fun showPillReminder(day: PillPackDay, date: LocalDate, discreet: Boolean = true, test: Boolean = false) {
         val copy = selectNotificationCopy(ReminderNotificationSpec.Pill(day), discreet)
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -152,7 +158,8 @@ class ReminderNotifications @Inject constructor(
             REQUEST_PILL_TAKEN,
             Intent(context, ReminderReceiver::class.java)
                 .setAction(ACTION_PILL_TAKEN)
-                .putExtra(EXTRA_DATE, date.toString()),
+                .putExtra(EXTRA_DATE, date.toString())
+                .putExtra(EXTRA_TEST, test),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         post(
@@ -177,6 +184,7 @@ class ReminderNotifications @Inject constructor(
         leadDays: Int = 0,
         @StringRes device: Int = 0,
         missedOn: LocalDate? = null,
+        test: Boolean = false,
     ) {
         val copy = selectNotificationCopy(
             ReminderNotificationSpec.Method(notice, leadDays, device, missedOn),
@@ -190,7 +198,8 @@ class ReminderNotifications @Inject constructor(
             Intent(context, ReminderReceiver::class.java)
                 .setAction(ACTION_METHOD_DONE)
                 .putExtra(EXTRA_DATE, date.toString())
-                .putExtra(EXTRA_METHOD, method.name),
+                .putExtra(EXTRA_METHOD, method.name)
+                .putExtra(EXTRA_TEST, test),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         post(
@@ -273,11 +282,14 @@ class ReminderNotifications @Inject constructor(
         manager.cancelAll()
     }
 
-    private fun quickLogAction(requestCode: Int, action: String, date: LocalDate): PendingIntent =
+    private fun quickLogAction(requestCode: Int, action: String, date: LocalDate, test: Boolean): PendingIntent =
         PendingIntent.getBroadcast(
             context,
             requestCode,
-            Intent(context, ReminderReceiver::class.java).setAction(action).putExtra(EXTRA_DATE, date.toString()),
+            Intent(context, ReminderReceiver::class.java)
+                .setAction(action)
+                .putExtra(EXTRA_DATE, date.toString())
+                .putExtra(EXTRA_TEST, test),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
@@ -322,6 +334,7 @@ class ReminderNotifications @Inject constructor(
         const val ACTION_METHOD_DONE = "com.solene.app.action.METHOD_DONE"
         const val EXTRA_DATE = "com.solene.app.extra.DATE"
         const val EXTRA_METHOD = "com.solene.app.extra.METHOD"
+        const val EXTRA_TEST = "com.solene.app.extra.TEST"
         private const val CHANNEL_PILL = "pill"
         private const val ID_PILL = 4
         private const val CHANNEL_METHOD = "birth_control"

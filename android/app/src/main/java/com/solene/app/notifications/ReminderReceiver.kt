@@ -46,29 +46,31 @@ class ReminderReceiver : BroadcastReceiver() {
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                val isPartner = entryPoint.partnerStore().settings.first().role == PartnerRole.PARTNER
+                // Nothing gets logged on a partner's phone, or from a notification the tester posted.
+                val canLog = !intent.getBooleanExtra(ReminderNotifications.EXTRA_TEST, false) &&
+                    entryPoint.partnerStore().settings.first().role != PartnerRole.PARTNER
                 when (intent.action) {
                     ReminderNotifications.ACTION_QUICK_LOG_CRAMPS -> {
-                        if (!isPartner) entryPoint.cycleRepository().mergeTodaySymptom(addPain = PainType.CRAMPS, date = date)
+                        if (canLog) entryPoint.cycleRepository().mergeTodaySymptom(addPain = PainType.CRAMPS, date = date)
                         entryPoint.reminderNotifications().cancelWellbeingReminder()
                     }
                     ReminderNotifications.ACTION_QUICK_LOG_TIRED -> {
-                        if (!isPartner) entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.TIRED, date = date)
+                        if (canLog) entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.TIRED, date = date)
                         entryPoint.reminderNotifications().cancelWellbeingReminder()
                     }
                     ReminderNotifications.ACTION_QUICK_LOG_UNMOTIVATED -> {
-                        if (!isPartner) entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.UNMOTIVATED, date = date)
+                        if (canLog) entryPoint.cycleRepository().mergeTodaySymptom(mood = Mood.UNMOTIVATED, date = date)
                         entryPoint.reminderNotifications().cancelWellbeingReminder()
                     }
                     ReminderNotifications.ACTION_PILL_TAKEN -> {
-                        if (!isPartner) date?.let { entryPoint.userPreferences().markPillTaken(it) }
+                        if (canLog) date?.let { entryPoint.userPreferences().markPillTaken(it) }
                         entryPoint.reminderNotifications().cancelPillReminder()
                     }
                     ReminderNotifications.ACTION_METHOD_DONE -> {
                         val method = storedBirthControlMethod(
                             intent.getStringExtra(ReminderNotifications.EXTRA_METHOD),
                         )
-                        if (!isPartner && method != null) {
+                        if (canLog && method != null) {
                             date?.let { entryPoint.userPreferences().markBirthControlDone(method, it) }
                         }
                         entryPoint.reminderNotifications().cancelMethodReminder()
