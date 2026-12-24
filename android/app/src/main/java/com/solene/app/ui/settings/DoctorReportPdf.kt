@@ -66,10 +66,13 @@ private const val MARGIN = 48f
 /** How far the rest of a wrapped line moves in, so each entry still starts at the margin. */
 private const val WRAP_INDENT = 12f
 
-/** Default strings, so the shared PDF stays English until the report wording is translated. */
+/**
+ * English strings, so the shared PDF stays English until the report wording is translated. Not [Locale.ROOT],
+ * which has no word forms for one and many, so it said "1 days".
+ */
 internal fun englishResources(context: Context): Resources {
     val config = Configuration(context.resources.configuration)
-    config.setLocale(Locale.ROOT)
+    config.setLocale(Locale.ENGLISH)
     return context.createConfigurationContext(config).resources
 }
 
