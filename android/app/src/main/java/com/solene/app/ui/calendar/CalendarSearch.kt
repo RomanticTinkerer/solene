@@ -1,20 +1,17 @@
 package com.solene.app.ui.calendar
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.TemperatureUnit
@@ -242,7 +238,7 @@ private fun clip(text: String, words: SearchWords): String {
     return clean.take(SUMMARY_LIMIT - words.ellipsis.length).trimEnd() + words.ellipsis
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun CalendarSearchSheet(
     days: List<CycleDay>,
@@ -278,66 +274,70 @@ internal fun CalendarSearchSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val listMax = searchListMax(maxHeight)
-            Column(
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.calendar_search_logs),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 20.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.calendar_search_logs),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 56.dp),
-                    placeholder = { Text(stringResource(R.string.calendar_search_placeholder)) },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Search, contentDescription = null)
-                    },
-                    trailingIcon = if (query.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.calendar_search_clear))
-                            }
+                    .defaultMinSize(minHeight = 56.dp),
+                placeholder = { Text(stringResource(R.string.calendar_search_placeholder)) },
+                leadingIcon = {
+                    Icon(Icons.Outlined.Search, contentDescription = null)
+                },
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.calendar_search_clear))
                         }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(28.dp),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    CalendarSearchFilter.entries.forEach { filter ->
-                        FilterChip(
-                            selected = filter in selected,
-                            onClick = {
-                                selected = if (filter in selected) selected - filter else selected + filter
-                            },
-                            label = { Text(stringResource(filter.chipLabelRes)) },
-                            shape = RoundedCornerShape(percent = 50),
-                            modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-                        )
+                    }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            )
+            Spacer(Modifier.height(12.dp))
+            // The chips scroll away with the days, so they never push the days off a small screen.
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                item {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CalendarSearchFilter.entries.forEach { filter ->
+                            FilterChip(
+                                selected = filter in selected,
+                                onClick = {
+                                    selected = if (filter in selected) selected - filter else selected + filter
+                                },
+                                label = { Text(stringResource(filter.chipLabelRes)) },
+                                shape = RoundedCornerShape(percent = 50),
+                                modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                            )
+                        }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                when {
-                    hits.isEmpty() -> {
+                if (hits.isEmpty()) {
+                    item {
                         Text(
                             text = if (days.isEmpty()) {
                                 stringResource(R.string.calendar_search_empty)
@@ -352,37 +352,26 @@ internal fun CalendarSearchSheet(
                                 .padding(vertical = 28.dp),
                         )
                     }
-                    else -> {
-                        if (browsing) {
-                            Text(
-                                text = stringResource(R.string.calendar_search_recent),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 4.dp),
-                            )
-                        }
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = listMax),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            items(hits, key = { it.day.date.toEpochDay() }) { hit ->
-                                SearchResultRow(
-                                    hit = hit,
-                                    onClick = { onDayClick(hit.day.date) },
-                                )
-                            }
-                        }
+                } else if (browsing) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.calendar_search_recent),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
                     }
+                }
+                items(hits, key = { it.day.date.toEpochDay() }) { hit ->
+                    SearchResultRow(
+                        hit = hit,
+                        onClick = { onDayClick(hit.day.date) },
+                    )
                 }
             }
         }
     }
 }
-
-private fun searchListMax(maxHeight: Dp): Dp =
-    if (maxHeight == Dp.Infinity) 420.dp else (maxHeight - 240.dp).coerceAtLeast(180.dp)
 
 @Composable
 private fun SearchResultRow(
