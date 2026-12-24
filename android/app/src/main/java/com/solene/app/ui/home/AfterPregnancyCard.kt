@@ -3,7 +3,6 @@ package com.solene.app.ui.home
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChildCare
@@ -44,7 +43,6 @@ fun AfterPregnancyCard(
 ) {
     var showArticle by rememberSaveable { mutableStateOf(false) }
     ExpressiveCard(
-        modifier = Modifier.padding(bottom = 12.dp),
         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
         icon = Icons.Outlined.ChildCare,
         iconShape = MaterialShapes.Flower.toShape(),

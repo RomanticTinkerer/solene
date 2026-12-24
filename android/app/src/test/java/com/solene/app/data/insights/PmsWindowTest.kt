@@ -123,7 +123,7 @@ class PmsWindowTest {
             plural(R.plurals.insight_pms_lead, 1, 1),
             pmsWindowMessage(LocalDate.of(2026, 5, 14), predicted, 1),
         )
-        assertEquals(text(R.string.insight_pms_around, "May 14"), pmsWindowMessage(LocalDate.of(2026, 5, 11), predicted, 1))
+        assertEquals(text(R.string.insight_pms_around, LocalDate.of(2026, 5, 14)), pmsWindowMessage(LocalDate.of(2026, 5, 11), predicted, 1))
         // period is late: the window is over, nothing shown
         assertNull(pmsWindowMessage(LocalDate.of(2026, 5, 20), predicted, 5))
         assertNull(pmsWindowMessage(LocalDate.of(2026, 5, 14), predicted, 0))
@@ -139,11 +139,11 @@ class PmsWindowTest {
 
         // Within 3 days before window start -> upcoming notice
         assertEquals(
-            text(R.string.insight_pms_around, "May 10"),
+            text(R.string.insight_pms_around, LocalDate.of(2026, 5, 10)),
             pmsWindowMessage(LocalDate.of(2026, 5, 7), predictedStart, leadDays),
         )
         assertEquals(
-            text(R.string.insight_pms_around, "May 10"),
+            text(R.string.insight_pms_around, LocalDate.of(2026, 5, 10)),
             pmsWindowMessage(LocalDate.of(2026, 5, 9), predictedStart, leadDays),
         )
 

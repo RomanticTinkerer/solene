@@ -1,10 +1,12 @@
 package com.solene.app.ui.home
 
-import androidx.compose.animation.core.*
+import android.app.Activity
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
@@ -20,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,10 +34,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.R
 import com.solene.app.data.pregnancy.PregnancyWeekGuide
 import com.solene.app.domain.model.FertilityLevel
-import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.notifications.WellbeingNotificationCopy
+import com.solene.app.text.monthDay
 import com.solene.app.text.resText
 import com.solene.app.ui.components.CycleProgressRing
 import com.solene.app.ui.components.ExpressiveCard
@@ -42,22 +45,18 @@ import com.solene.app.ui.components.HeroBlob
 import com.solene.app.ui.components.ReadMoreLink
 import com.solene.app.ui.theme.contrast
 import com.solene.app.ui.theme.shapeColors
-import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneWavyLoader
+import com.solene.app.ui.components.springyPress
+import com.solene.app.ui.log.labelRes
 import com.solene.app.ui.pregnancy.NextAppointmentCard
 import com.solene.app.ui.settings.EndPregnancyDialog
 import java.time.LocalDate
 
 /**
- * Home screen — the main dashboard of Solene.
- *
- * Features:
- * - CircularWavyProgressIndicator showing cycle progress (M3 Expressive)
- * - Fertility status card
- * - Period prediction card
- * - XLarge "Log Today" hero button (five-size scale)
+ * Home: the circle with the day, one line about today, the buttons people need most, then the cards.
+ * What's about today comes first, then the next period, then the rest.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -76,7 +75,7 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showDueDatePicker by rememberSaveable { mutableStateOf(false) }
     var showEndPregnancy by rememberSaveable { mutableStateOf(false) }
-    var showPeriodBack by rememberSaveable { mutableStateOf(false) }
+    var showPeriodStart by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -97,20 +96,19 @@ fun HomeScreen(
         }
     }
 
-    if (showPeriodBack) {
-        uiState.periodBackSuggestion?.let { suggestion ->
-            SoleneDatePickerDialog(
-                initialDate = suggestion,
-                title = stringResource(R.string.home_period_back_first_day),
-                confirmLabel = stringResource(R.string.home_save),
-                allowed = uiState.periodBackDays,
-                onDateSelected = { picked ->
-                    viewModel.markPeriodBack(picked)
-                    showPeriodBack = false
-                },
-                onDismiss = { showPeriodBack = false },
-            )
-        }
+    val periodStartDays = uiState.periodStartDays
+    if (showPeriodStart && periodStartDays != null) {
+        PeriodStartDialog(
+            today = periodStartDays.endInclusive,
+            allowed = periodStartDays,
+            suggestion = uiState.periodStartSuggestion ?: periodStartDays.endInclusive,
+            loggedFlow = uiState.periodStartFlow,
+            onSave = { date, flow ->
+                viewModel.logPeriodStart(date, flow)
+                showPeriodStart = false
+            },
+            onDismiss = { showPeriodStart = false },
+        )
     }
 
     if (showEndPregnancy && uiState.activePregnancyDueDate != null) {
@@ -141,240 +139,273 @@ fun HomeScreen(
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // ── Date Header ──
-        Text(
-            text = uiState.todayFormatted,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
+    val snackbar = remember { SnackbarHostState() }
+    LoggedPeriodStartMessage(viewModel, snackbar)
 
-        if (sharedWith != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            AssistChip(
-                onClick = onOpenPartner,
-                label = { Text(stringResource(R.string.home_shared_with, sharedWith)) },
-                leadingIcon = { Icon(Icons.Outlined.PeopleAlt, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
-                shape = RoundedCornerShape(percent = 50),
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // ── Date Header ──
+            Text(
+                text = uiState.todayFormatted,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
             )
-        }
+            Spacer(modifier = Modifier.height(24.dp))
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        val activeDueDate = uiState.activePregnancyDueDate
-        if (activeDueDate != null) {
-            PregnancyHero(
-                age = uiState.gestationalAge,
-                trimester = uiState.pregnancyTrimester,
-                progress = uiState.pregnancyProgress,
-                daysUntilDue = uiState.daysUntilDue,
-                bodyParams = uiState.bodyParams,
-                onOpenBelly = onOpenBelly,
-            )
-            Spacer(modifier = Modifier.height(28.dp))
-            val week = uiState.gestationalAge?.weeks ?: 0
-            if (week >= PregnancyWeekGuide.MIN_WEEK) {
-                PregnancyWeekCard(week)
-                Spacer(modifier = Modifier.height(28.dp))
-            }
-            NextAppointmentCard(onOpen = onOpenAppointments)
-            PregnancyTools(onOpenKickCounter, onOpenContractions, onOpenBelly, onOpenAppointments)
-        } else {
-            // ── Hero: Wavy Circular Progress Ring ──
-            val longGap = uiState.fertilityStatus?.takeIf { it.longGap }
-            if ((uiState.cycleLength > 0 || longGap != null) && uiState.cycleDayNumber > 0) {
-                CycleHero(
-                    progress = uiState.cycleProgress,
-                    cycleDayNumber = uiState.cycleDayNumber,
-                    totalDays = uiState.cycleLength.takeIf { it > 0 },
-                    phaseText = uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertilityTitle(it, uiState.fertileToday, "·") },
-                    nextPeriodText = uiState.daysUntilNextPeriod?.let { nextPeriodText(it) },
+            val activeDueDate = uiState.activePregnancyDueDate
+            if (activeDueDate != null) {
+                PregnancyHero(
+                    age = uiState.gestationalAge,
+                    trimester = uiState.pregnancyTrimester,
+                    progress = uiState.pregnancyProgress,
+                    daysUntilDue = uiState.daysUntilDue,
+                    bodyParams = uiState.bodyParams,
+                    onOpenBelly = onOpenBelly,
                 )
-                longGap?.let {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = resText(it.statusText),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+            } else {
+                CycleTop(uiState)
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+            LogTodayButton(logged = uiState.todayLogged, onClick = { uiState.today?.let(onLogDay) })
+            if (periodStartDays != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                PeriodStartButton(
+                    label = stringResource(
+                        if (uiState.awaitingPostPregnancyPeriod) R.string.home_period_back else R.string.home_period_started,
+                    ),
+                    onClick = { showPeriodStart = true },
+                )
+            }
+            Spacer(modifier = Modifier.height(28.dp))
+
+            if (activeDueDate != null) {
+                val week = uiState.gestationalAge?.weeks ?: 0
+                if (week >= PregnancyWeekGuide.MIN_WEEK) {
+                    PregnancyWeekCard(week)
+                    Spacer(modifier = Modifier.height(28.dp))
+                }
+                NextAppointmentCard(onOpen = onOpenAppointments)
+                PregnancyTools(onOpenKickCounter, onOpenContractions, onOpenBelly, onOpenAppointments)
+                Spacer(modifier = Modifier.height(28.dp))
+                PregnancyDueDate(activeDueDate, onUpdateDueDate = { showDueDatePicker = true })
+            } else {
+                CycleCards(uiState, viewModel, onLogDay)
+            }
+
+            if (sharedWith != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                AssistChip(
+                    onClick = onOpenPartner,
+                    label = { Text(stringResource(R.string.home_shared_with, sharedWith)) },
+                    leadingIcon = { Icon(Icons.Outlined.PeopleAlt, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+                    shape = RoundedCornerShape(percent = 50),
+                )
+            }
+
+            // The way into pregnancy mode, or out of it, stays at the very bottom.
+            if (activeDueDate == null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                TextButton(onClick = onStartPregnancy, shapes = ButtonDefaults.shapes()) {
+                    Icon(
+                        imageVector = Icons.Outlined.PregnantWoman,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
                     )
+                    Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.home_im_pregnant))
                 }
             } else {
+                Spacer(modifier = Modifier.height(56.dp))
+                EndPregnancySection(onEnd = { showEndPregnancy = true })
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** Says which period start was logged, with Undo. Gone once she leaves Home, but not when she turns the phone. */
+@Composable
+private fun LoggedPeriodStartMessage(viewModel: HomeViewModel, snackbar: SnackbarHostState) {
+    val logged by viewModel.loggedPeriodStart.collectAsStateWithLifecycle()
+    val message = logged?.let {
+        stringResource(R.string.home_period_logged, it.before.date.monthDay(), stringResource(it.flow.labelRes()).lowercase())
+    }
+    val undo = stringResource(R.string.calendar_undo)
+    val activity = LocalContext.current as? Activity
+    LaunchedEffect(logged) {
+        val current = logged ?: return@LaunchedEffect
+        try {
+            val result = snackbar.showSnackbar(message.orEmpty(), actionLabel = undo, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoPeriodStart(current)
+        } finally {
+            if (activity?.isChangingConfigurations != true) viewModel.dismissLoggedPeriodStart(current)
+        }
+    }
+}
+
+/** The circle with one line about today, or what to do first when there's no cycle to count. */
+@Composable
+private fun CycleTop(uiState: HomeUiState) {
+    val longGap = uiState.fertilityStatus?.takeIf { it.longGap }
+    if (uiState.cycleDayNumber > 0) {
+        CycleHero(
+            progress = uiState.cycleProgress,
+            cycleDayNumber = uiState.cycleDayNumber,
+            totalDays = uiState.cycleLength.takeIf { it > 0 },
+            todayLine = uiState.todayLine?.let { resText(it) },
+        )
+    }
+    val note = when {
+        longGap != null -> resText(longGap.statusText)
+        uiState.cycleDayNumber > 0 -> return
+        uiState.awaitingPostPregnancyPeriod -> stringResource(R.string.home_cycle_restarts)
+        else -> stringResource(R.string.home_log_first_period)
+    }
+    if (longGap != null) Spacer(modifier = Modifier.height(16.dp))
+    Text(
+        text = note,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+}
+
+@Composable
+private fun LogTodayButton(logged: Boolean, onClick: () -> Unit) {
+    SoleneButtonXLarge(onClick = onClick) {
+        Icon(
+            imageVector = if (logged) Icons.Filled.Edit else Icons.Filled.Add,
+            contentDescription = null,
+            modifier = Modifier.size(26.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = stringResource(if (logged) R.string.home_edit_today else R.string.home_log_today),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun PeriodStartButton(label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    FilledTonalButton(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = CircleShape,
+        modifier = Modifier
+            .springyPress(interaction)
+            .fillMaxWidth()
+            .heightIn(min = 56.dp),
+    ) {
+        Icon(Icons.Filled.WaterDrop, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+    }
+}
+
+/** Home's cards outside pregnancy mode: what's about today, then the next period, then the rest. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CycleCards(uiState: HomeUiState, viewModel: HomeViewModel, onLogDay: (LocalDate) -> Unit) {
+    val fertility = uiState.fertilityStatus
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        uiState.afterPregnancy?.let { AfterPregnancyCard(it, onBreastfeedingChange = viewModel::setBreastfeeding) }
+
+        if (fertility?.fertilityTracked == true) {
+            ExpressiveCard(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                icon = if (fertility.status == FertilityLevel.FERTILE) Icons.Filled.FavoriteBorder else Icons.Filled.WaterDrop,
+                iconShape = MaterialShapes.Clover4Leaf.toShape(),
+                title = stringResource(R.string.home_fertility),
+            ) {
+                listOfNotNull(uiState.fertileReason, fertility.statusText).forEach {
+                    Text(text = resText(it), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+
+        uiState.eveningCheckIn?.let { checkIn ->
+            EveningCheckInCard(
+                copy = checkIn,
+                onQuickLogCramps = { viewModel.quickLogWellbeing(pain = PainType.CRAMPS) },
+                onQuickLogTired = { viewModel.quickLogWellbeing(mood = Mood.TIRED) },
+                onQuickLogUnmotivated = { viewModel.quickLogWellbeing(mood = Mood.UNMOTIVATED) },
+                onLogToday = { uiState.today?.let(onLogDay) },
+                onDismiss = viewModel::dismissEveningCheckIn,
+            )
+        }
+        uiState.pmsWindowText?.let { PmsWindowCard(it) }
+
+        NextPeriodCard(uiState)
+
+        uiState.tryingToConceiveLines?.let { TryingToConceiveCard(it) }
+        uiState.perimenopause?.let { PerimenopauseCard(it) }
+        if (fertility?.pausedForBirthControl == true) {
+            ExpressiveCard(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                icon = Icons.Outlined.Medication,
+                iconShape = MaterialShapes.Pill.toShape(),
+                badgeColor = MaterialTheme.colorScheme.secondary,
+                onBadgeColor = MaterialTheme.colorScheme.onSecondary,
+                overline = stringResource(R.string.home_birth_control),
+            ) {
                 Text(
-                    text = if (uiState.awaitingPostPregnancyPeriod) {
-                        stringResource(R.string.home_cycle_restarts)
-                    } else {
-                        stringResource(R.string.home_finish_setup)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                if (uiState.periodBackDays != null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    SoleneButtonMedium(onClick = { showPeriodBack = true }) {
-                        Text(stringResource(R.string.home_period_back))
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            uiState.afterPregnancy?.let { AfterPregnancyCard(it, onBreastfeedingChange = viewModel::setBreastfeeding) }
-
-            // ── Fertility Status Card ──
-            uiState.fertilityStatus?.takeIf { it.fertilityTracked }?.let { fertility ->
-                val fertilityIcon = when (fertility.status) {
-                    FertilityLevel.FERTILE -> Icons.Filled.FavoriteBorder
-                    else -> Icons.Filled.WaterDrop
-                }
-                ExpressiveCard(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    icon = fertilityIcon,
-                    iconShape = MaterialShapes.Clover4Leaf.toShape(),
-                    overline = stringResource(R.string.home_fertility),
-                    title = fertilityTitle(fertility, uiState.fertileToday, "•"),
-                ) {
-                    Text(
-                        text = resText(fertility.statusText),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-
-            if (uiState.fertilityStatus?.pausedForBirthControl == true) {
-                Spacer(modifier = Modifier.height(12.dp))
-                ExpressiveCard(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    icon = Icons.Outlined.Medication,
-                    iconShape = MaterialShapes.Pill.toShape(),
-                    badgeColor = MaterialTheme.colorScheme.secondary,
-                    onBadgeColor = MaterialTheme.colorScheme.onSecondary,
-                    overline = stringResource(R.string.home_birth_control),
-                ) {
-                    Text(
-                        text = stringResource(R.string.home_birth_control_paused),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ── Prediction Card (on-device XGBoost) ──
-            uiState.daysUntilNextPeriod?.let { days ->
-                ExpressiveCard(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    icon = Icons.Outlined.Event,
-                    iconShape = MaterialShapes.Cookie7Sided.toShape(),
-                    overline = stringResource(R.string.home_next_period),
-                    title = nextPeriodText(days),
-                ) {
-                    val predicted = uiState.fertilityStatus?.predictedNextPeriod?.let {
-                        stringResource(R.string.home_predicted_date, it.monthValue, it.dayOfMonth)
-                    }.orEmpty()
-                    val source = stringResource(
-                        if (uiState.fertilityStatus?.usedOnDeviceModel == true) {
-                            R.string.home_on_device_model
-                        } else {
-                            R.string.home_from_cycle_history
-                        },
-                    )
-                    Text(
-                        text = predicted + source,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-
-            uiState.pmsWindowText?.let { PmsWindowCard(it) }
-            uiState.perimenopause?.let { PerimenopauseCard(it) }
-
-            uiState.tryingToConceiveLines?.let { TryingToConceiveCard(it) }
-
-            uiState.eveningCheckIn?.let { checkIn ->
-                Spacer(modifier = Modifier.height(12.dp))
-                EveningCheckInCard(
-                    copy = checkIn,
-                    onQuickLogCramps = { viewModel.quickLogWellbeing(pain = PainType.CRAMPS) },
-                    onQuickLogTired = { viewModel.quickLogWellbeing(mood = Mood.TIRED) },
-                    onQuickLogUnmotivated = { viewModel.quickLogWellbeing(mood = Mood.UNMOTIVATED) },
-                    onLogToday = { uiState.today?.let(onLogDay) },
-                    onDismiss = viewModel::dismissEveningCheckIn,
-                )
-            }
-
-            // Only when there's a date or a phase on this screen to warn about.
-            if (uiState.daysUntilNextPeriod != null || (uiState.fertilityStatus?.phase ?: 0) > 0) {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Text(
-                    text = if (uiState.fertilityStatus?.pausedForBirthControl == true) {
-                        stringResource(R.string.home_dates_estimate_birth_control)
-                    } else {
-                        stringResource(R.string.home_dates_estimate_nfp)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                    text = stringResource(R.string.home_birth_control_paused),
+                    style = MaterialTheme.typography.bodyMedium,
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // ── Hero CTA: Log Today (XLarge button) ──
-        SoleneButtonXLarge(
-            onClick = { uiState.today?.let(onLogDay) },
-        ) {
-            Icon(
-                imageVector = if (uiState.todayLogged) Icons.Filled.Edit else Icons.Filled.Add,
-                contentDescription = null,
-                modifier = Modifier.size(26.dp),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
+        // Only when there's a date or a fertility estimate on this screen to warn about.
+        if (uiState.daysUntilNextPeriod != null || (fertility?.phase ?: 0) > 0) {
             Text(
-                text = if (uiState.todayLogged) {
-                    stringResource(R.string.home_edit_today)
-                } else {
-                    stringResource(R.string.home_log_today)
-                },
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                text = stringResource(
+                    if (fertility?.fertilityTracked == true) R.string.home_dates_estimate else R.string.home_dates_estimate_periods,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
 
-        if (uiState.activePregnancyDueDate == null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(onClick = onStartPregnancy, shapes = ButtonDefaults.shapes()) {
-                Icon(
-                    imageVector = Icons.Outlined.PregnantWoman,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Spacer(modifier = Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.home_im_pregnant))
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Due date, then the way out of pregnancy mode, sit under Log today.
-        if (activeDueDate != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            PregnancyDueDate(activeDueDate, onUpdateDueDate = { showDueDatePicker = true })
-            Spacer(modifier = Modifier.height(56.dp))
-            EndPregnancySection(onEnd = { showEndPregnancy = true })
-            Spacer(modifier = Modifier.height(24.dp))
-        }
+/** When the next period is due, or what Solene still needs to say so. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NextPeriodCard(uiState: HomeUiState) {
+    val fertility = uiState.fertilityStatus ?: return
+    val days = uiState.daysUntilNextPeriod
+    val predicted = fertility.predictedNextPeriod
+    val noLengthYet = uiState.cycleDayNumber > 0 && uiState.cycleLength == 0 && !fertility.longGap
+    if ((days == null || predicted == null) && !noLengthYet) return
+    ExpressiveCard(
+        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        icon = Icons.Outlined.Event,
+        iconShape = MaterialShapes.Cookie7Sided.toShape(),
+        overline = stringResource(R.string.home_next_period),
+        title = days?.let { nextPeriodText(it) },
+    ) {
+        Text(
+            text = when {
+                predicted == null -> stringResource(R.string.home_needs_one_cycle)
+                fertility.usedOnDeviceModel -> stringResource(R.string.home_predicted_estimate, predicted.monthDay())
+                else -> stringResource(R.string.home_predicted_length, predicted.monthDay())
+            },
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
@@ -425,18 +456,6 @@ private fun EveningCheckInCard(
     }
 }
 
-/** Phase 0 means the rules had nothing to go on, so there is no phase to name. */
-@Composable
-private fun fertilityTitle(status: FertilityStatus, fertileToday: Boolean, dot: String): String {
-    if (status.phase == 0) return stringResource(if (fertileToday) R.string.home_fertile else R.string.home_fertility_unknown)
-    val label = when (status.status) {
-        FertilityLevel.FERTILE -> stringResource(if (fertileToday) R.string.home_fertile else R.string.home_possibly_fertile)
-        FertilityLevel.INFERTILE -> stringResource(R.string.home_infertile)
-        FertilityLevel.UNKNOWN -> stringResource(R.string.home_unknown)
-    }
-    return stringResource(R.string.home_phase_title, status.phase, dot, label)
-}
-
 @Composable
 private fun nextPeriodText(days: Int): String = when {
     days > 1 -> stringResource(R.string.home_in_days, days)
@@ -445,16 +464,10 @@ private fun nextPeriodText(days: Int): String = when {
     else -> pluralStringResource(R.plurals.home_days_late, -days, -days)
 }
 
-/** Cycle ring on a slowly turning blob, with the phase and a next period chip under it. */
+/** Cycle ring on a slowly turning blob, with [todayLine] under it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CycleHero(
-    progress: Float,
-    cycleDayNumber: Int,
-    totalDays: Int?,
-    phaseText: String?,
-    nextPeriodText: String?,
-) {
+private fun CycleHero(progress: Float, cycleDayNumber: Int, totalDays: Int?, todayLine: String?) {
     val colors = MaterialTheme.colorScheme
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(modifier = Modifier.size(300.dp), contentAlignment = Alignment.Center) {
@@ -471,7 +484,7 @@ private fun CycleHero(
                 labelColor = onBlob,
             )
         }
-        phaseText?.let {
+        todayLine?.let {
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = it,
@@ -480,23 +493,6 @@ private fun CycleHero(
                 color = colors.onSurface,
                 textAlign = TextAlign.Center,
             )
-        }
-        nextPeriodText?.let {
-            Spacer(modifier = Modifier.height(12.dp))
-            Surface(shape = RoundedCornerShape(24.dp), color = colors.tertiary, contentColor = colors.onTertiary) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.WaterDrop, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.home_next_period_chip, it),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
         }
     }
 }

@@ -1181,9 +1181,9 @@ class UserPreferencesRepository(
         editPregnancyRecords { records -> records.filter { it.endedDate != null } }
     }
 
-    /** Saves the first day of the period that came back on the pregnancy that ended last. */
-    suspend fun updatePeriodBackDate(date: LocalDate) {
-        val formatted = date.format(dateFormatter)
+    /** Saves the first day of the period that came back on the pregnancy that ended last. Null takes it off again. */
+    suspend fun updatePeriodBackDate(date: LocalDate?) {
+        val formatted = date?.format(dateFormatter)
         editPregnancyRecords { records ->
             val last = records.filter { it.endedDate != null }.maxByOrNull { it.endedDate.orEmpty() }
             records.map { if (it.id == last?.id) it.copy(periodBackDate = formatted) else it }

@@ -10,15 +10,12 @@ import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
 import com.solene.app.domain.model.Symptom
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 const val PMS_LOOKBACK_DAYS = 10
 const val MIN_PMS_CYCLES = 3
 const val PMS_UPCOMING_DAYS = 3
-
-private val pmsDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
 
 /** Symptoms, pain, and moods that count as PMS logs before a period. */
 object PmsLogSet {
@@ -100,7 +97,7 @@ fun pmsWindowMessage(
             plural(R.plurals.insight_pms_lead, leadDays, leadDays)
         today.isBefore(windowStart) &&
             ChronoUnit.DAYS.between(today, windowStart) <= PMS_UPCOMING_DAYS ->
-            text(R.string.insight_pms_around, windowStart.format(pmsDateFormatter))
+            text(R.string.insight_pms_around, windowStart)
         else -> null
     }
 }

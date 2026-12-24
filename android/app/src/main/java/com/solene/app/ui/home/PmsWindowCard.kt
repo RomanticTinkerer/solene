@@ -1,6 +1,5 @@
 package com.solene.app.ui.home
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Spa
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -9,9 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import com.solene.app.ui.components.ExpressiveCard
 import com.solene.app.ui.components.ReadMoreLink
@@ -19,12 +16,8 @@ import com.solene.app.ui.components.ReadMoreLink
 /** Compact card shown on Home when the user is near or inside their personal PMS window. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PmsWindowCard(
-    message: com.solene.app.text.ResText,
-    modifier: Modifier = Modifier,
-) {
+fun PmsWindowCard(message: com.solene.app.text.ResText) {
     ExpressiveCard(
-        modifier = modifier.padding(top = 12.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = Icons.Outlined.Spa,
         iconShape = MaterialShapes.SoftBurst.toShape(),

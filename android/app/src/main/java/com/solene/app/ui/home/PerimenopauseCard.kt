@@ -1,6 +1,5 @@
 package com.solene.app.ui.home
 
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -15,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +30,6 @@ import com.solene.app.ui.components.ExpressiveCard
 fun PerimenopauseCard(summary: PerimenopauseSummary) {
     var showArticle by rememberSaveable { mutableStateOf(false) }
     ExpressiveCard(
-        modifier = Modifier.padding(top = 12.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         icon = Icons.Outlined.WbTwilight,
         iconShape = MaterialShapes.Clover8Leaf.toShape(),

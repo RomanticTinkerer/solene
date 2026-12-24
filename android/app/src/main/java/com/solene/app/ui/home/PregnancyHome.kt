@@ -61,6 +61,7 @@ import com.solene.app.ui.theme.contrast
 import com.solene.app.ui.theme.shapeColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /**
  * The bump on a slowly turning blob, ringed by a wave that fills over the 40 weeks,
@@ -212,7 +213,7 @@ internal fun PregnancyDueDate(dueDate: LocalDate, onUpdateDueDate: () -> Unit) {
         SettingsSection(title = stringResource(R.string.home_due_date), tone = Tone.Tertiary, modifier = Modifier.fillMaxWidth()) {
             SettingsRow(
                 icon = Icons.Outlined.Event,
-                title = dueDate.format(DateTimeFormatter.ofPattern("MMM d, yyyy")),
+                title = dueDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
                 subtitle = stringResource(R.string.home_estimated_due_date),
             )
             SettingsRow(

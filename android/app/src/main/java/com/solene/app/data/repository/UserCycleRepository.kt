@@ -442,13 +442,12 @@ class UserCycleRepository @Inject constructor(
             cycleStart() == null &&
             profile().pregnancyRecords.any { it.endedDate != null }
 
-    override fun markPeriodBack(date: LocalDate) {
+    override fun markPeriodBack(date: LocalDate, flow: BleedingIntensity) {
         scope.launch {
             writeLock.withLock {
                 userPrefs.updatePeriodBackDate(date)
                 val (profile, days) = readPersisted()
                 val day = days.find { it.date == date } ?: CycleDay(date = date)
-                val flow = day.bleeding?.takeIf { it != BleedingIntensity.SPOTTING } ?: BleedingIntensity.MEDIUM
                 persistCycleDay(profile, days, day.copy(bleeding = flow, bleedingExcluded = false))
             }
         }

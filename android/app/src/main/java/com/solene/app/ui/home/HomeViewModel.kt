@@ -11,12 +11,16 @@ import com.solene.app.data.insights.fertileToday
 import com.solene.app.data.insights.perimenopauseSummary
 import com.solene.app.data.insights.personalPmsLeadDays
 import com.solene.app.data.insights.pmsWindowMessage
+import com.solene.app.data.insights.predictedOvulation
+import com.solene.app.data.insights.reason
 import com.solene.app.data.insights.tryingToConceiveLines
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.pregnancy.AfterPregnancyInfo
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.data.pregnancy.Postpartum
 import com.solene.app.data.pregnancy.PregnancyDates
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.PainType
@@ -29,6 +33,8 @@ import com.solene.app.notifications.evaluateEveningCheckInCard
 import com.solene.app.notifications.effectiveGoal
 import com.solene.app.notifications.shouldSkipWellbeingCheck
 import com.solene.app.notifications.wellbeingPhase
+import com.solene.app.text.ResText
+import com.solene.app.ui.calendar.withoutAddedBleeding
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +48,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 
@@ -55,10 +62,11 @@ data class HomeUiState(
     val cycleLength: Int = 0,
     val cycleProgress: Float = 0f,
     val fertilityStatus: FertilityStatus? = null,
-    /** True when today really is a fertile day, not just one the rules can't rule out. */
-    val fertileToday: Boolean = false,
+    /** The one line under the circle. */
+    val todayLine: ResText? = null,
+    /** Why today is a fertile day. Null when it isn't, or when the rules just can't rule it out. */
+    val fertileReason: ResText? = null,
     val daysUntilNextPeriod: Int? = null,
-    val predictionNote: com.solene.app.text.ResText? = null,
     val todayLogged: Boolean = false,
     val eveningCheckIn: WellbeingNotificationCopy? = null,
     val activePregnancyDueDate: LocalDate? = null,
@@ -73,16 +81,24 @@ data class HomeUiState(
     val daysUntilDue: Int? = null,
     val bodyParams: BodyParams = BodyParams(),
     val awaitingPostPregnancyPeriod: Boolean = false,
-    /** Days "My period is back" can pick from. Null outside that wait and on the day the pregnancy ended. */
-    val periodBackDays: ClosedRange<LocalDate>? = null,
-    /** Where that picker starts. */
-    val periodBackSuggestion: LocalDate? = null,
-    val pmsWindowText: com.solene.app.text.ResText? = null,
-    val tryingToConceiveLines: List<com.solene.app.text.ResText>? = null,
+    /**
+     * Days "My period started" can pick from, or "My period is back" after a pregnancy.
+     * Null when neither makes sense, so there's no button.
+     */
+    val periodStartDays: ClosedRange<LocalDate>? = null,
+    /** The day that dialog starts on. */
+    val periodStartSuggestion: LocalDate? = null,
+    /** Flow already logged on [periodStartDays], without spotting. */
+    val periodStartFlow: Map<LocalDate, BleedingIntensity> = emptyMap(),
+    val pmsWindowText: ResText? = null,
+    val tryingToConceiveLines: List<ResText>? = null,
     val perimenopause: PerimenopauseSummary? = null,
     val afterPregnancy: AfterPregnancyInfo? = null,
     val isLoading: Boolean = false,
 )
+
+/** The period start that was just logged, for the message with Undo. [before] is that day as it was. */
+data class LoggedPeriodStart(val before: CycleDay, val flow: BleedingIntensity, val afterPregnancy: Boolean)
 
 /**
  * ViewModel for the Home screen — sources data from [CycleRepository].
@@ -98,6 +114,8 @@ class HomeViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+    private val _loggedPeriodStart = MutableStateFlow<LoggedPeriodStart?>(null)
+    val loggedPeriodStart: StateFlow<LoggedPeriodStart?> = _loggedPeriodStart.asStateFlow()
     private val refreshTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     init {
@@ -116,7 +134,7 @@ class HomeViewModel @Inject constructor(
     private suspend fun loadHomeData() {
         val today = LocalDate.now(clock)
         val nowTime = LocalTime.now(clock)
-        val formatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
+        val loggedDays = cycleRepository.getLoggedDays()
         val dayNumber = cycleRepository.getCurrentCycleDayNumber() ?: 0
         val cycleLength = cycleRepository.getCurrentCycleLength()
         val progress = cycleRepository.getCycleProgress()
@@ -151,7 +169,7 @@ class HomeViewModel @Inject constructor(
 
         val pmsLead = if (activePregnancyDueDate == null) {
             personalPmsLeadDays(
-                loggedDays = cycleRepository.getLoggedDays(),
+                loggedDays = loggedDays,
                 completedCycles = cycleRepository.getCycleStats()?.cycles.orEmpty(),
             )
         } else {
@@ -167,17 +185,24 @@ class HomeViewModel @Inject constructor(
         val awaitingPeriod = cycleRepository.isAwaitingPostPregnancyPeriod()
         val pregnancyEnded = profile.pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.endedDate) }.maxOrNull()
             ?.takeIf { awaitingPeriod && it.isBefore(today) }
+        val periodDay = runningPeriodDay(loggedDays, cycleStart = today.minusDays(dayNumber - 1L).takeIf { dayNumber > 0 }, today)
+        val periodStartDays = when {
+            activePregnancy != null -> null
+            awaitingPeriod -> pregnancyEnded?.let { it.plusDays(1)..today }
+            else -> periodStartDays(cycleRepository.getPeriodStarts().lastOrNull(), periodDay, today)
+        }
+        val fertileSign = fertileToday(cycleRepository, today).takeIf { fertility.fertilityTracked }
 
         _uiState.value = HomeUiState(
             today = today,
-            todayFormatted = today.format(formatter),
+            todayFormatted = today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
             cycleDayNumber = dayNumber,
             cycleLength = cycleLength,
             cycleProgress = progress,
             fertilityStatus = fertility,
-            fertileToday = fertileToday(cycleRepository, today) != null,
+            todayLine = todayLine(periodDay, fertility, fertileSign),
+            fertileReason = fertileSign?.reason(predictedOvulation(cycleRepository, today)),
             daysUntilNextPeriod = fertility.daysUntilNextPeriod,
-            predictionNote = fertility.statusText,
             todayLogged = todayDay?.hasData() == true,
             eveningCheckIn = eveningCheckIn,
             activePregnancyDueDate = activePregnancyDueDate,
@@ -190,10 +215,12 @@ class HomeViewModel @Inject constructor(
             daysUntilDue = activePregnancyDueDate?.let { ChronoUnit.DAYS.between(today, it).toInt() },
             bodyParams = BodyParams(profile.heightCm, profile.weightKg, profile.bodyFrame),
             awaitingPostPregnancyPeriod = awaitingPeriod,
-            periodBackDays = pregnancyEnded?.let { it.plusDays(1)..today },
-            periodBackSuggestion = pregnancyEnded?.let {
-                CycleHistory.latestBleedStart(cycleRepository.getLoggedDays(), ended = it, today = today) ?: today
-            },
+            periodStartDays = periodStartDays,
+            periodStartSuggestion = pregnancyEnded?.let { CycleHistory.latestBleedStart(loggedDays, ended = it, today = today) } ?: today,
+            periodStartFlow = periodStartDays?.let { days ->
+                loggedDays.filter { it.date in days && it.bleeding != null && it.bleeding != BleedingIntensity.SPOTTING }
+                    .associate { it.date to it.bleeding!! }
+            }.orEmpty(),
             pmsWindowText = pmsWindowText,
             tryingToConceiveLines = if (
                 profile.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE && activePregnancyDueDate == null && !awaitingPeriod
@@ -209,7 +236,7 @@ class HomeViewModel @Inject constructor(
             },
             perimenopause = perimenopauseSummary(
                 goal = profile.trackingGoal,
-                days = cycleRepository.getLoggedDays(),
+                days = loggedDays,
                 periodStarts = cycleRepository.getPeriodStarts(),
                 today = today,
                 pregnancies = profile.pregnancyRecords,
@@ -235,8 +262,25 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun markPeriodBack(date: LocalDate) {
-        cycleRepository.markPeriodBack(date)
+    fun logPeriodStart(date: LocalDate, flow: BleedingIntensity) {
+        val before = cycleRepository.getLoggedDays().find { it.date == date } ?: CycleDay(date = date)
+        val afterPregnancy = _uiState.value.awaitingPostPregnancyPeriod
+        if (afterPregnancy) {
+            cycleRepository.markPeriodBack(date, flow)
+        } else {
+            cycleRepository.changeCycleDay(date) { it.copy(bleeding = flow, bleedingExcluded = false) }
+        }
+        _loggedPeriodStart.value = LoggedPeriodStart(before, flow, afterPregnancy)
+    }
+
+    /** Takes off only what [logPeriodStart] added, so anything logged on that day since then stays. */
+    fun undoPeriodStart(logged: LoggedPeriodStart) {
+        cycleRepository.changeCycleDay(logged.before.date) { it.withoutAddedBleeding(logged.flow, logged.before) }
+        if (logged.afterPregnancy) viewModelScope.launch { userPrefs.updatePeriodBackDate(null) }
+    }
+
+    fun dismissLoggedPeriodStart(logged: LoggedPeriodStart) {
+        _loggedPeriodStart.compareAndSet(logged, null)
     }
 
     fun setBreastfeeding(enabled: Boolean) {

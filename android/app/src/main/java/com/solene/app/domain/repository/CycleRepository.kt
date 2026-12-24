@@ -4,6 +4,7 @@ import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.data.prediction.PredictionInternals
+import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.CycleStats
 import com.solene.app.domain.model.FertilityStatus
@@ -129,9 +130,9 @@ interface CycleRepository {
 
     /**
      * Her period came back on [date] after a pregnancy, so that day starts the next cycle.
-     * Logs medium flow there when nothing or only spotting is logged.
+     * Logs [flow] on it.
      */
-    fun markPeriodBack(date: LocalDate)
+    fun markPeriodBack(date: LocalDate, flow: BleedingIntensity)
 
     /** Maps week-start dates in the given month to gestational week numbers (e.g. 14 -> "W14"). */
     fun getPregnancyWeekStartsForMonth(year: Int, month: Int): Map<LocalDate, Int>

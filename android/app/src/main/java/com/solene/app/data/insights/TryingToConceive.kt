@@ -9,9 +9,6 @@ import com.solene.app.text.text
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.repository.CycleRepository
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val ttcDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d")
 
 /** Days before ovulation an egg can still be reached: sperm live up to 5 days. */
 internal const val FERTILE_DAYS_BEFORE_OVULATION = 5L
@@ -48,14 +45,20 @@ fun fertileToday(repository: CycleRepository, today: LocalDate): FertileSign? = 
     log = repository.getTodayCycleDay(),
 )
 
-/** Text lines for the Home "Trying to conceive" card. [fertile] is today's [fertileToday]. */
+/** Says why today is fertile, for the fertility card on Home. [ovulation] is the predicted day. */
+fun FertileSign.reason(ovulation: LocalDate?): ResText? = when (this) {
+    FertileSign.OVULATION_TEST -> text(R.string.insight_ttc_today_test)
+    FertileSign.MUCUS -> text(R.string.insight_ttc_today_mucus)
+    FertileSign.WINDOW -> ovulation?.let { text(R.string.insight_ttc_today, it) }
+}
+
+/** Text lines for the Home "Trying to conceive" card. The fertility card above it says how today looks. */
 fun tryingToConceiveLines(
     ovulation: LocalDate?,
     nextPeriod: LocalDate?,
     isLate: Boolean,
     onHormonalBirthControl: Boolean,
     positiveTest: Boolean,
-    fertile: FertileSign? = null,
     signsOff: Boolean = false,
 ): List<ResText> = buildList {
     when {
@@ -66,15 +69,9 @@ fun tryingToConceiveLines(
                 add(text(R.string.insight_ttc_log_period))
             } else {
                 val windowStart = ovulation.minusDays(FERTILE_DAYS_BEFORE_OVULATION)
-                add(text(R.string.insight_ttc_window, windowStart.short(), ovulation.short()))
+                add(text(R.string.insight_ttc_window, windowStart, ovulation))
                 val mostFertileStart = ovulation.minusDays(MOST_FERTILE_DAYS_BEFORE_OVULATION)
-                add(text(R.string.insight_ttc_most, mostFertileStart.short(), ovulation.short(), ovulation.short()))
-            }
-            when (fertile) {
-                FertileSign.OVULATION_TEST -> add(text(R.string.insight_ttc_today_test))
-                FertileSign.MUCUS -> add(text(R.string.insight_ttc_today_mucus))
-                FertileSign.WINDOW -> add(text(R.string.insight_ttc_today))
-                null -> Unit
+                add(text(R.string.insight_ttc_most, mostFertileStart, ovulation, ovulation))
             }
         }
     }
@@ -82,7 +79,7 @@ fun tryingToConceiveLines(
     when {
         positiveTest -> add(text(R.string.insight_ttc_positive))
         isLate -> add(text(R.string.insight_ttc_late))
-        testDate != null -> add(text(R.string.insight_ttc_test, testDate.short()))
+        testDate != null -> add(text(R.string.insight_ttc_test, testDate))
     }
 }
 
@@ -104,7 +101,6 @@ fun tryingToConceiveLines(
         isLate = (status.daysUntilNextPeriod ?: 0) <= -1,
         onHormonalBirthControl = onHormonalBirthControl,
         positiveTest = positiveTest,
-        fertile = fertileToday(repository, today),
         signsOff = signsOff,
     )
 }
@@ -118,5 +114,3 @@ fun predictedOvulation(repository: CycleRepository, today: LocalDate): LocalDate
     val cycleStart = repository.getCurrentCycleDayNumber()?.let { today.minusDays(it - 1L) } ?: return null
     return repository.getPredictionInternals()?.prediction?.predictedOvulationDay?.let { cycleStart.plusDays(it - 1L) }
 }
-
-private fun LocalDate.short(): String = format(ttcDateFormatter)

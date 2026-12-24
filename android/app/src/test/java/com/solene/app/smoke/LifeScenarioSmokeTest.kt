@@ -133,7 +133,7 @@ class LifeScenarioSmokeTest {
         assertEquals(3, lead)
         val next = fertility.predictedNextPeriod!!
         assertNull(pmsWindowMessage(today, next, lead))
-        assertEquals(text(R.string.insight_pms_around, "May 25"), pmsWindowMessage(next.minusDays(5), next, lead))
+        assertEquals(text(R.string.insight_pms_around, LocalDate.of(next.year, 5, 25)), pmsWindowMessage(next.minusDays(5), next, lead))
         assertEquals(
             plural(R.plurals.insight_pms_lead, 3, 3),
             pmsWindowMessage(next.minusDays(2), next, lead),

@@ -399,7 +399,7 @@ class UserCycleRepositoryTest {
             assertTrue(repo.isAwaitingPostPregnancyPeriod())
 
             val back = today.minusDays(3)
-            repo.markPeriodBack(back)
+            repo.markPeriodBack(back, BleedingIntensity.MEDIUM)
             withTimeout(5_000) {
                 while (repo.getCurrentCycleDayNumber() != 4) repo.updates.first()
             }

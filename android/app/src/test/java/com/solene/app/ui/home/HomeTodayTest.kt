@@ -1,0 +1,54 @@
+package com.solene.app.ui.home
+
+import com.solene.app.R
+import com.solene.app.data.insights.FertileSign
+import com.solene.app.domain.model.BleedingIntensity
+import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.FertilityLevel
+import com.solene.app.domain.model.FertilityStatus
+import com.solene.app.domain.model.Mood
+import com.solene.app.text.text
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.LocalDate
+
+class HomeTodayTest {
+    private val start = LocalDate.of(2026, 6, 1)
+
+    private fun bleeding(vararg offsets: Long) =
+        offsets.map { CycleDay(start.plusDays(it), bleeding = BleedingIntensity.MEDIUM) }
+
+    @Test
+    fun periodRunsUntilADayWithoutBleeding() {
+        assertEquals(1, runningPeriodDay(bleeding(0), start, start))
+        assertEquals(2, runningPeriodDay(bleeding(0, 1), start, start.plusDays(1)))
+        // Nothing logged for today yet, so yesterday counts.
+        assertEquals(3, runningPeriodDay(bleeding(0, 1), start, start.plusDays(2)))
+        val noBleeding = bleeding(0, 1) + CycleDay(start.plusDays(2), moods = listOf(Mood.CALM))
+        assertNull(runningPeriodDay(noBleeding, start, start.plusDays(2)))
+        assertNull(runningPeriodDay(bleeding(0, 1), start, start.plusDays(3)))
+        assertNull(runningPeriodDay(emptyList(), null, start))
+    }
+
+    @Test
+    fun periodStartedNeedsEighteenDays() {
+        assertNull(periodStartDays(start, null, start.plusDays(17)))
+        assertEquals(start.plusDays(18)..start.plusDays(18), periodStartDays(start, null, start.plusDays(18)))
+        assertEquals(start.plusDays(18)..start.plusDays(30), periodStartDays(start, null, start.plusDays(30)))
+        assertNull(periodStartDays(start, 20, start.plusDays(19)))
+        assertEquals(start, periodStartDays(null, null, start)?.endInclusive)
+    }
+
+    @Test
+    fun lineSaysTheMostUsefulThing() {
+        fun status(level: FertilityLevel, tracked: Boolean = true) =
+            FertilityStatus(0, level, text(R.string.home_fertility), fertilityTracked = tracked)
+        assertEquals(text(R.string.home_period_day, 2), todayLine(2, status(FertilityLevel.INFERTILE), null))
+        assertEquals(text(R.string.home_fertile_days), todayLine(null, status(FertilityLevel.UNKNOWN), FertileSign.WINDOW))
+        assertEquals(text(R.string.home_possibly_fertile), todayLine(null, status(FertilityLevel.FERTILE), null))
+        assertEquals(text(R.string.home_not_fertile), todayLine(null, status(FertilityLevel.INFERTILE), null))
+        assertNull(todayLine(null, status(FertilityLevel.UNKNOWN), null))
+        assertNull(todayLine(null, status(FertilityLevel.FERTILE, tracked = false), null))
+    }
+}
