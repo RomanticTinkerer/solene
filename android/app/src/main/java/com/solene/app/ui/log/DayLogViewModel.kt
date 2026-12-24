@@ -51,8 +51,6 @@ data class DayLogUiState(
     val bleeding: BleedingIntensity? = null,
     val bleedingExcluded: Boolean = false,
     val periodProducts: Set<PeriodProduct> = emptySet(),
-    /** The bleeding exclude switch shows with developer options on, or when a day is already excluded. */
-    val showBleedingExclude: Boolean = false,
     val temperature: String = "",
     val temperatureUnit: TemperatureUnit = TemperatureUnit.CELSIUS,
     val temperatureError: com.solene.app.text.ResText? = null,
@@ -146,8 +144,6 @@ class DayLogViewModel @Inject constructor(
                 bleeding = day?.bleeding,
                 bleedingExcluded = day?.bleedingExcluded == true,
                 periodProducts = day?.periodProducts.orEmpty().toSet(),
-                showBleedingExclude = day?.bleedingExcluded == true ||
-                    profile.developerOptionsEnabled,
                 temperature = day?.temperature?.let { formatTemperatureNumber(it, profile.temperatureUnit) }.orEmpty(),
                 temperatureUnit = profile.temperatureUnit,
                 temperatureExcluded = day?.temperatureExcluded == true,

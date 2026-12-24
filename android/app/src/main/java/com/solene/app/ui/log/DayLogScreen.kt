@@ -196,7 +196,7 @@ fun DayLogScreen(
                         onToggle = viewModel::togglePeriodProduct,
                     )
                 }
-                if (uiState.showBleedingExclude && uiState.bleeding != null) {
+                if (uiState.bleeding != null) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
