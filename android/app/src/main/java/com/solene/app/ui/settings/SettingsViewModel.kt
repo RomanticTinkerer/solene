@@ -2,6 +2,7 @@ package com.solene.app.ui.settings
 
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -52,6 +53,7 @@ import com.solene.app.widget.CycleWidgetProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,6 +63,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
@@ -139,7 +142,6 @@ data class SettingsUiState(
     val pendingEncryptedBackup: String? = null,
     val encryptedBackupError: ShownText? = null,
     val unlockingBackup: Boolean = false,
-    val toastMessage: String? = null,
     // Import from another app
     val pendingAppImport: AppImport? = null,
     val appImportMessage: ShownText? = null,
@@ -477,7 +479,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Hands the backup to [write], which runs on the IO dispatcher. Nothing is written if it can't be locked. */
     fun turnOnAutoBackup(folder: Uri, weekly: Boolean, passphrase: String) =
         changeAutoBackup { turnOn(folder, weekly, passphrase) }
 
@@ -496,7 +497,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Makes the change, then a backup right away if one is due, so she sees at once whether it works. */
     private fun changeAutoBackup(change: suspend AutoBackupStore.() -> Unit) {
-        viewModelScope.launch {
+        launchToTheEnd {
             if (runCatching { autoBackup.store.change() }.isSuccess) {
                 autoBackup.run()
             } else {
@@ -505,22 +506,23 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Hands the backup to [write], which runs on the IO dispatcher. Nothing is written if it can't be locked. */
     fun backUpNow(passphrase: String, write: (String) -> Unit) {
-        viewModelScope.launch {
+        launchToTheEnd {
             val json = backupMaker.make().json
             val data = runCatching { lockBackup(json, passphrase) }.getOrNull()
             if (data == null) {
                 toast(R.string.settings_toast_encrypt_failed)
-                return@launch
+                return@launchToTheEnd
             }
             val saved = runCatching { withContext(Dispatchers.IO) { write(data) } }.isSuccess
-            if (saved) userPrefs.markBackedUp()
+            if (saved) runCatching { userPrefs.markBackedUp() }
             toast(if (saved) R.string.settings_toast_backup_saved else R.string.settings_toast_backup_failed)
         }
     }
 
     fun exportCsv(write: (String) -> Unit) {
-        viewModelScope.launch {
+        launchToTheEnd {
             cycleRepository.updates.first()
             val csv = buildCsvExport(
                 cycleRepository.getLoggedDays(),
@@ -533,8 +535,11 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun toast(@StringRes message: Int) {
-        _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(message))
+    private fun toast(@StringRes message: Int) = toast(appContext.getString(message))
+
+    /** Not part of the page's state, because by now she may be on another page. */
+    private fun toast(message: String) {
+        Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
     }
 
     fun openTimePicker(target: TimePickerTarget) {
@@ -816,7 +821,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Runs a confirmed [DevDataAction]. The confirm dialog has already said what it deletes. */
     internal fun runDevDataAction(action: DevDataAction) {
-        viewModelScope.launch {
+        launchToTheEnd {
             when (action) {
                 DevDataAction.DEMO -> {
                     val today = LocalDate.now(clock)
@@ -825,7 +830,7 @@ class SettingsViewModel @Inject constructor(
                         priorCycleLengths = emptyList(),
                         loggedDays = DemoCycles.days(today),
                     )
-                    _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_demo_loaded))
+                    toast(R.string.settings_toast_demo_loaded)
                 }
                 DevDataAction.RESET_ONBOARDING -> userPrefs.resetOnboarding()
                 DevDataAction.WIPE -> {
@@ -929,11 +934,11 @@ class SettingsViewModel @Inject constructor(
     fun confirmBackupRestore() {
         val backup = _uiState.value.pendingRestore ?: return
         _uiState.value = _uiState.value.copy(pendingRestore = null)
-        viewModelScope.launch {
+        launchToTheEnd {
             // Ending it later would write over the restored pregnancies.
             if (!userPrefs.endPregnancyPreview()) {
-                _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_end_preview))
-                return@launch
+                toast(R.string.settings_toast_end_preview)
+                return@launchToTheEnd
             }
             backup.settings?.let { restoreBackupSettings(it, userPrefs, partnerStore) }
             userPrefs.restorePregnancyData(
@@ -955,7 +960,7 @@ class SettingsViewModel @Inject constructor(
                 saved == 0 && backup.pregnancies.isEmpty() -> appContext.getString(R.string.settings_restored_settings)
                 else -> appContext.getString(R.string.settings_restored_and_settings, counted)
             }
-            _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_restored, summary))
+            toast(appContext.getString(R.string.settings_toast_restored, summary))
         }
     }
 
@@ -983,23 +988,29 @@ class SettingsViewModel @Inject constructor(
     fun confirmAppImport() {
         val import = _uiState.value.pendingAppImport ?: return
         _uiState.value = _uiState.value.copy(pendingAppImport = null)
-        viewModelScope.launch {
+        launchToTheEnd {
             if (!userPrefs.addMissingPregnancyData(import)) {
-                _uiState.value = _uiState.value.copy(toastMessage = appContext.getString(R.string.settings_toast_end_preview))
-                return@launch
+                toast(R.string.settings_toast_end_preview)
+                return@launchToTheEnd
             }
             val saved = cycleRepository.saveMissingCycleDays(import.days)
-            _uiState.value = _uiState.value.copy(appImportMessage = ShownText(literal = appImportResult(saved, import)))
+            val result = appImportResult(saved, import)
+            if (viewModelScope.isActive) {
+                _uiState.value = _uiState.value.copy(appImportMessage = ShownText(literal = result))
+            } else {
+                toast(result)
+            }
         }
     }
 
     fun dismissAppImport() {
         _uiState.value = _uiState.value.copy(pendingAppImport = null, appImportMessage = null)
     }
+}
 
-    fun clearToastMessage() {
-        _uiState.value = _uiState.value.copy(toastMessage = null)
-    }
+/** For work that saves a file or replaces data. Once it has started it finishes, also when she leaves the page. */
+internal fun ViewModel.launchToTheEnd(work: suspend () -> Unit) {
+    viewModelScope.launch { withContext(NonCancellable) { work() } }
 }
 
 /** Days, plus pregnancies only when the backup has any. */

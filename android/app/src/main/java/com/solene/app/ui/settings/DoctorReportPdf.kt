@@ -31,7 +31,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,23 +39,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.domain.repository.CycleRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.OutputStream
 import java.time.Clock
@@ -168,8 +162,6 @@ class DoctorReportViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val clock: Clock,
 ) : ViewModel() {
-    val message = MutableStateFlow<String?>(null)
-
     fun today(): LocalDate = LocalDate.now(clock)
 
     /** Whether the last [months] have a hidden pregnancy she could put in. */
@@ -178,7 +170,7 @@ class DoctorReportViewModel @Inject constructor(
     }
 
     fun save(uri: Uri, months: Int, includeHidden: Boolean) {
-        viewModelScope.launch {
+        launchToTheEnd {
             cycleRepository.updates.first()
             val today = today()
             val lines = buildDoctorReport(
@@ -204,9 +196,8 @@ class DoctorReportViewModel @Inject constructor(
                 }
             }.isSuccess
             val resources = englishResources(context)
-            message.value = resources.getString(
-                if (saved) R.string.settings_report_saved else R.string.settings_report_save_failed,
-            )
+            val message = if (saved) R.string.settings_report_saved else R.string.settings_report_save_failed
+            Toast.makeText(context, resources.getString(message), Toast.LENGTH_LONG).show()
         }
     }
 }
@@ -215,18 +206,11 @@ class DoctorReportViewModel @Inject constructor(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DoctorReportRow(viewModel: DoctorReportViewModel = hiltViewModel()) {
-    val context = LocalContext.current
     var months by rememberSaveable { mutableIntStateOf(3) }
     var includeHidden by rememberSaveable { mutableStateOf(false) }
     var choosingRange by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) viewModel.save(uri, months, includeHidden)
-    }
-    val message by viewModel.message.collectAsStateWithLifecycle()
-    LaunchedEffect(message) {
-        val text = message ?: return@LaunchedEffect
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
-        viewModel.message.value = null
     }
 
     SettingsRow(

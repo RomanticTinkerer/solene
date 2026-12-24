@@ -277,19 +277,11 @@ internal fun SettingsTimePicker(uiState: SettingsUiState, viewModel: SettingsVie
     )
 }
 
-/** Shows what the view model has to say. A new message replaces the one still on screen. */
+/** Counts down the taps to the developer options. A new message replaces the one still on screen. */
 @Composable
 internal fun SettingsToasts(uiState: SettingsUiState, viewModel: SettingsViewModel) {
     val context = LocalContext.current
     var active by remember { mutableStateOf<Toast?>(null) }
-    fun show(message: String) {
-        active?.cancel()
-        active = Toast.makeText(context, message, Toast.LENGTH_SHORT).also { it.show() }
-    }
-    LaunchedEffect(uiState.toastMessage) {
-        show(uiState.toastMessage ?: return@LaunchedEffect)
-        viewModel.clearToastMessage()
-    }
     val feedback = uiState.devTapFeedback
     val feedbackText = when {
         feedback == null -> null
@@ -298,7 +290,9 @@ internal fun SettingsToasts(uiState: SettingsUiState, viewModel: SettingsViewMod
         else -> stringResource(feedback.messageRes)
     }
     LaunchedEffect(feedback) {
-        show(feedbackText ?: return@LaunchedEffect)
+        if (feedbackText == null) return@LaunchedEffect
+        active?.cancel()
+        active = Toast.makeText(context, feedbackText, Toast.LENGTH_SHORT).also { it.show() }
         viewModel.clearDevTapFeedback()
     }
 }
