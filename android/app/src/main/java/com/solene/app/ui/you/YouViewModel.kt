@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
@@ -76,6 +77,8 @@ data class YouUiState(
     val healthPermissionsGranted: Boolean = false,
     val basalTempPermissionGranted: Boolean = false,
     val healthVitals: HealthVitals = HealthVitals(),
+    /** When [healthVitals] was last read, whatever was in it. */
+    val healthReadAt: Instant? = null,
     val isLoadingHealth: Boolean = false,
     val healthError: String? = null,
     val restingHeartRateTrend: CycleTrend? = null,
@@ -336,6 +339,7 @@ class YouViewModel @Inject constructor(
                 val weightTrend = runCatching { loadWeightTrend() }.getOrNull()
                 _uiState.value = _uiState.value.copy(
                     healthVitals = vitals,
+                    healthReadAt = Instant.now(),
                     restingHeartRateTrend = restingHr,
                     temperatureTrend = temperature,
                     weightTrend = weightTrend,

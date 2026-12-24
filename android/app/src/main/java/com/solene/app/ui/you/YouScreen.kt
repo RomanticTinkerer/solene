@@ -212,6 +212,7 @@ fun YouScreen(
                 permissionsGranted = uiState.healthPermissionsGranted,
                 basalTempPermissionGranted = uiState.basalTempPermissionGranted,
                 vitals = uiState.healthVitals,
+                readAt = uiState.healthReadAt,
                 temperatureUnit = uiState.temperatureUnit,
                 isLoading = uiState.isLoadingHealth,
                 isImportingPeriods = uiState.isImportingPeriods,
@@ -695,6 +696,7 @@ private fun HealthVitalsCard(
     permissionsGranted: Boolean,
     basalTempPermissionGranted: Boolean,
     vitals: HealthVitals,
+    readAt: Instant?,
     temperatureUnit: TemperatureUnit,
     isLoading: Boolean,
     isImportingPeriods: Boolean,
@@ -785,7 +787,7 @@ private fun HealthVitalsCard(
                     )
                 }
                 else -> {
-                    HealthVitalsGrid(vitals = vitals, temperatureUnit = temperatureUnit, onRefresh = onRefresh)
+                    HealthVitalsGrid(vitals = vitals, readAt = readAt, temperatureUnit = temperatureUnit, onRefresh = onRefresh)
                     if (showCycleActions && !basalTempPermissionGranted) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Row(
@@ -841,6 +843,7 @@ private fun HealthVitalsCard(
 @Composable
 private fun HealthVitalsGrid(
     vitals: HealthVitals,
+    readAt: Instant?,
     temperatureUnit: TemperatureUnit,
     onRefresh: () -> Unit,
 ) {
@@ -1003,7 +1006,7 @@ private fun HealthVitalsGrid(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val syncedAt = vitals.heartRateTimestamp?.atZone(ZoneId.systemDefault())
+            val syncedAt = readAt?.atZone(ZoneId.systemDefault())
                 ?.format(DateTimeFormatter.ofPattern(stringResource(R.string.you_time_pattern)))
             Text(
                 text = if (syncedAt == null) {
