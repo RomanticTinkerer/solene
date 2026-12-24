@@ -47,8 +47,9 @@ class AutoBackup @Inject constructor(
             if (problem == null) {
                 notifications.cancelBackupFailed()
             } else {
-                store.failed(settings, problem)
-                if (store.settings.first().failures == FAILURES_BEFORE_NOTIFYING) {
+                // On a phone that's completely full, not even the failure can be saved. Then she hears about it right away.
+                val noted = runCatching { store.failed(settings, problem) }.isSuccess
+                if (!noted || store.settings.first().failures == FAILURES_BEFORE_NOTIFYING) {
                     notifications.showBackupFailed(userPrefs.userProfile.first().discreetNotifications)
                 }
             }
@@ -95,10 +96,12 @@ class AutoBackup @Inject constructor(
     private suspend fun write(folder: Uri, name: String, text: String): Uri {
         val file = DocumentsContract.createDocument(resolver, folder.treeDocument(), "application/json", name)
             ?: error("No file")
-        // If Android kills Solene while it writes, the next run finds the half file here.
-        store.setUnfinishedFile(file)
-        runCatching { writeText(context, file, text) }.onFailure {
-            if (delete(file)) store.setUnfinishedFile(null)
+        runCatching {
+            // If Android kills Solene while it writes, the next run finds the half file here.
+            store.setUnfinishedFile(file)
+            writeText(context, file, text)
+        }.onFailure {
+            if (delete(file)) runCatching { store.setUnfinishedFile(null) }
             throw it
         }
         return file
