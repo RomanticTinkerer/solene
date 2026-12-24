@@ -1,6 +1,5 @@
 package com.solene.app.ui.pregnancy
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,6 +10,8 @@ import com.solene.app.data.partner.ShareField
 import com.solene.app.data.pregnancy.BodyParams
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.text.ResText
+import com.solene.app.text.text
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,20 +39,25 @@ data class PregnancyStartUiState(
     val step: PregnancyStartStep get() = steps[page.coerceIn(steps.indices)]
     val dueDate: LocalDate get() = PregnancyDates.dueDateFromLastPeriod(lastPeriod)
     val age: PregnancyDates.GestationalAge? get() = PregnancyDates.gestationalAge(dueDate, today)
-    val dateError: StartDateError? get() = pregnancyStartDateError(lastPeriod, today, useDueDate)
+    val dateError: ResText? get() = pregnancyStartDateError(lastPeriod, today, useDueDate)
 }
 
-data class StartDateError(@StringRes val res: Int, val weeks: Int? = null)
-
-/** Why these dates can't start a pregnancy, or null when they can. */
-internal fun pregnancyStartDateError(lastPeriod: LocalDate, today: LocalDate, useDueDate: Boolean): StartDateError? = when {
-    lastPeriod.isAfter(today) -> StartDateError(
-        if (useDueDate) R.string.pregnancy_due_too_far else R.string.pregnancy_period_in_future,
-    )
+/** Why these dates can't belong to a pregnancy that's going on [today], or null when they can. */
+internal fun pregnancyStartDateError(lastPeriod: LocalDate, today: LocalDate, useDueDate: Boolean): ResText? = when {
+    lastPeriod.isAfter(today) ->
+        text(if (useDueDate) R.string.pregnancy_due_too_far else R.string.pregnancy_period_in_future)
     lastPeriod.isBefore(today.minusWeeks(PregnancyDates.MAX_GESTATION_WEEKS.toLong())) ->
-        StartDateError(R.string.pregnancy_period_too_old, PregnancyDates.MAX_GESTATION_WEEKS)
+        if (useDueDate) {
+            text(R.string.pregnancy_due_too_old)
+        } else {
+            text(R.string.pregnancy_period_too_old, PregnancyDates.MAX_GESTATION_WEEKS)
+        }
     else -> null
 }
+
+/** Same check for a due date that's changed later on, on Home or in Settings. */
+internal fun dueDateError(dueDate: LocalDate, today: LocalDate): ResText? =
+    pregnancyStartDateError(PregnancyDates.lastPeriodFromDueDate(dueDate), today, useDueDate = true)
 
 /** Nothing is saved until [start], so leaving the flow early changes nothing. */
 @HiltViewModel

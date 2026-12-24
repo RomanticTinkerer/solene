@@ -146,9 +146,7 @@ fun PregnancyStartScreen(
                 }
             }
 
-            val dateError = state.dateError?.let { error ->
-                if (error.weeks != null) stringResource(error.res, error.weeks) else stringResource(error.res)
-            }
+            val dateError = state.dateError?.let { resText(it) }
             ValidationBanner(dateError.takeIf { state.step == PregnancyStartStep.DATES })
 
             val isLast = state.step == PregnancyStartStep.DONE

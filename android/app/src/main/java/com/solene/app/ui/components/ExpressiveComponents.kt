@@ -6,6 +6,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.interaction.InteractionSource
@@ -27,6 +29,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.res.stringResource
 import com.solene.app.R
+import com.solene.app.text.ResText
+import com.solene.app.text.resText
 import com.solene.app.ui.theme.shapeColors
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -446,6 +450,8 @@ fun SoleneDatePickerDialog(
     title: String? = null,
     /** Days that can be picked, all of them when null. */
     allowed: ClosedRange<LocalDate>? = null,
+    /** Why a day can't be right, or null. The reason takes the place of the title, and the day can't be saved. */
+    error: (LocalDate) -> ResText? = { null },
 ) {
     val datePickerState = rememberDatePickerState(
         initialSelectedDateMillis = initialDate
@@ -461,30 +467,34 @@ fun SoleneDatePickerDialog(
             }
         },
     )
+    val picked = datePickerState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+    val reason = picked?.let(error)
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = {
-                datePickerState.selectedDateMillis?.let { millis ->
-                    val date = Instant.ofEpochMilli(millis)
-                        .atZone(ZoneOffset.UTC)
-                        .toLocalDate()
-                    onDateSelected(date)
-                }
-            }) { Text(confirmLabel ?: stringResource(R.string.components_ok)) }
+            TextButton(onClick = { picked?.let(onDateSelected) }, enabled = reason == null) {
+                Text(confirmLabel ?: stringResource(R.string.components_ok))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.components_cancel)) }
         },
     ) {
-        if (title == null) {
-            DatePicker(state = datePickerState)
-        } else {
-            DatePicker(
-                state = datePickerState,
-                title = { Text(title, modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)) },
-            )
-        }
+        val titlePadding = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+        DatePicker(
+            state = datePickerState,
+            title = {
+                when {
+                    reason != null -> Text(
+                        text = resText(reason),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = titlePadding.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    title != null -> Text(title, modifier = titlePadding)
+                    else -> DatePickerDefaults.DatePickerTitle(datePickerState.displayMode, titlePadding)
+                }
+            },
+        )
     }
 }
 

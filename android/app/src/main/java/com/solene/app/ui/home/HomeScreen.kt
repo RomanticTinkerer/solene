@@ -51,6 +51,7 @@ import com.solene.app.ui.components.SoleneWavyLoader
 import com.solene.app.ui.components.springyPress
 import com.solene.app.ui.log.labelRes
 import com.solene.app.ui.pregnancy.NextAppointmentCard
+import com.solene.app.ui.pregnancy.dueDateError
 import com.solene.app.ui.settings.EndPregnancyDialog
 import java.time.LocalDate
 
@@ -92,6 +93,7 @@ fun HomeScreen(
                     showDueDatePicker = false
                 },
                 onDismiss = { showDueDatePicker = false },
+                error = { due -> uiState.today?.let { dueDateError(due, it) } },
             )
         }
     }

@@ -20,6 +20,7 @@ import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.log.DayLogSection
+import com.solene.app.ui.pregnancy.dueDateError
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -82,6 +83,7 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
                 confirmLabel = stringResource(R.string.settings_save),
                 onDateSelected = { viewModel.updatePregnancyDueDate(it) },
                 onDismiss = { viewModel.dismissDueDatePicker() },
+                error = { dueDateError(it, uiState.today) },
             )
         }
     }
