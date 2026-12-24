@@ -92,12 +92,12 @@ fun ArticleBottomSheet(
     }
 }
 
-/** Small "Read more" text button that opens the bundled article [articleId] in [ArticleBottomSheet]. */
+/** Small text button, "Read more" unless [label] says otherwise, that opens the bundled article [articleId] in [ArticleBottomSheet]. */
 @Composable
-fun ReadMoreLink(articleId: String) {
+fun ReadMoreLink(articleId: String, label: String = stringResource(R.string.components_read_more)) {
     var open by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { open = true }) {
-        Text(stringResource(R.string.components_read_more), fontWeight = FontWeight.SemiBold)
+        Text(label, fontWeight = FontWeight.SemiBold)
     }
     if (open) {
         val context = LocalContext.current

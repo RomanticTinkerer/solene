@@ -16,6 +16,7 @@
     <string name="home_log_first_period">"Log your last period to see your cycle here."</string>
     <string name="home_period_day">"Period, day %1$d"</string>
     <string name="home_fertility">"Fertility"</string>
+    <string name="home_how_dates">"How Solene works out your dates"</string>
     <string name="home_birth_control">"Birth control"</string>
     <string name="home_birth_control_paused">"Fertility estimates are off while you\'re on hormonal birth control"</string>
     <string name="home_next_period">"Next period"</string>

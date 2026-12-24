@@ -333,6 +333,7 @@ private fun CycleCards(uiState: HomeUiState, viewModel: HomeViewModel, onLogDay:
                 listOfNotNull(uiState.fertileReason, fertility.statusText).forEach {
                     Text(text = resText(it), style = MaterialTheme.typography.bodyMedium)
                 }
+                ReadMoreLink("how-solene-works", stringResource(R.string.home_how_dates))
             }
         }
 

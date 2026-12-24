@@ -13,8 +13,6 @@ reviewed_on: null
 
 You can log extra symptoms here, such as acne, cravings, or trouble sleeping.
 
-These notes are kept for your own information and are not used in any calculation.
-
-Looking back at them can still help you spot patterns across your cycle.
+Symptoms don't change your period or fertile dates. Solene does use them to look for patterns in Stats, and to tell you on Home when your usual PMS days are coming up.
 
 If you notice unusual discharge, or symptoms that are severe or do not go away, check with a doctor.

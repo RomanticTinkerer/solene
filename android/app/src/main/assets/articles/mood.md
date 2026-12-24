@@ -15,6 +15,6 @@ You can track your mood here.
 
 Your cycle and hormone changes may affect your mood, and your mood may affect them too.
 
-This is just for your own information. The app doesn't use it in any calculation.
+Moods don't change your period or fertile dates. Solene does use them to look for patterns in Stats, and to tell you on Home when your usual PMS days are coming up.
 
 If you want to learn more about how fertility tracking works, see https://gitlab.com/bloodyhealth/drip/wikis/home.
