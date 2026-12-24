@@ -110,7 +110,7 @@ internal fun BirthControlRows(
         BirthControlMethod.PATCH -> CycleReminder(
             title = stringResource(R.string.settings_patch_reminder),
             offText = stringResource(R.string.settings_patch_off),
-                icon = Icons.Outlined.Healing,
+            icon = Icons.Outlined.Healing,
             enabled = uiState.patchReminderEnabled,
             pregnant = uiState.activePregnancy != null,
             status = patchStatus(uiState.patchStart, uiState.today),
@@ -127,7 +127,7 @@ internal fun BirthControlRows(
         BirthControlMethod.RING -> CycleReminder(
             title = stringResource(R.string.settings_ring_reminder),
             offText = stringResource(R.string.settings_ring_off),
-                icon = Icons.Outlined.RadioButtonUnchecked,
+            icon = Icons.Outlined.RadioButtonUnchecked,
             enabled = uiState.ringReminderEnabled,
             pregnant = uiState.activePregnancy != null,
             status = ringStatus(uiState.ringStart, uiState.today),

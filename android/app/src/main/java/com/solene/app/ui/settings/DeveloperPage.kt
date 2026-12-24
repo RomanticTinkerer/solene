@@ -113,7 +113,7 @@ internal fun DeveloperPage(
                 subtitle = stringResource(R.string.settings_developer_off),
                 trailing = {
                     val describedBy = stringResource(R.string.settings_section_developer)
-                        SettingsSwitch(
+                    SettingsSwitch(
                         checked = uiState.developerOptionsEnabled,
                         onCheckedChange = { checked ->
                             if (!checked) viewModel.disableDeveloperOptions(onDone = onClose)
