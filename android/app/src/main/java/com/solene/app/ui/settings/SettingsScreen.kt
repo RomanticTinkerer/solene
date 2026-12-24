@@ -15,6 +15,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -52,7 +55,11 @@ fun SettingsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Partner mode has no cycle of its own, so its reminders and tracking options stay hidden.
     val partnerMode = partner.role == PartnerRole.PARTNER
+    val context = LocalContext.current
+    // Read again on resume, because she may come back from the phone's settings.
+    var notificationsAllowed by remember { mutableStateOf(areNotificationsAllowed(context)) }
     LifecycleResumeEffect(Unit) {
+        notificationsAllowed = areNotificationsAllowed(context)
         viewModel.refreshToday()
         onPauseOrDispose { }
     }
@@ -69,7 +76,7 @@ fun SettingsScreen(
                 SettingsRow(
                     icon = Icons.Outlined.Notifications,
                     title = stringResource(SettingsPage.REMINDERS.title),
-                    subtitle = remindersLine(uiState),
+                    subtitle = remindersLine(uiState, notificationsAllowed),
                     tone = Tone.Secondary,
                     onClick = { onOpenPage(SettingsPage.REMINDERS) },
                 )
@@ -185,9 +192,9 @@ private fun trackingLine(uiState: SettingsUiState): String {
 }
 
 @Composable
-private fun remindersLine(uiState: SettingsUiState): String = when {
+private fun remindersLine(uiState: SettingsUiState, notificationsAllowed: Boolean): String = when {
     uiState.remindersOn == 0 -> stringResource(R.string.settings_line_reminders_off)
-    !areNotificationsAllowed(LocalContext.current) -> stringResource(R.string.settings_line_reminders_blocked)
+    !notificationsAllowed -> stringResource(R.string.settings_line_reminders_blocked)
     uiState.remindersPausedUntil != null && uiState.pausableRemindersOn > 0 ->
         stringResource(R.string.settings_reminders_paused_until, uiState.remindersPausedUntil.format(shortDay))
     else -> pluralStringResource(R.plurals.settings_line_reminders_on, uiState.remindersOn, uiState.remindersOn)
