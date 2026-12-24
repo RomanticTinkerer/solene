@@ -28,11 +28,21 @@ fun fahrenheitToCelsius(f: Double): Double = (f - 32.0) * 5.0 / 9.0
 fun formatTemperatureNumber(celsius: Double, unit: TemperatureUnit): String {
     val shown = when (unit) {
         TemperatureUnit.CELSIUS -> celsius
-        TemperatureUnit.FAHRENHEIT -> celsiusToFahrenheit(celsius)
+        TemperatureUnit.FAHRENHEIT -> shownFahrenheit(celsius)
     }
     val hundredths = (shown * 100.0).roundToInt()
     val pattern = if (hundredths % 10 == 0) "%.1f" else "%.2f"
     return String.format(Locale.US, pattern, hundredths / 100.0)
+}
+
+/**
+ * Older readings were typed in °F but kept as Celsius rounded to 0.01, which turned 97.4 into 97.39.
+ * When a tenth of a degree would have been kept as this same number, that tenth is what was typed.
+ */
+private fun shownFahrenheit(celsius: Double): Double {
+    val exact = celsiusToFahrenheit(celsius)
+    val tenth = (exact * 10.0).roundToInt() / 10.0
+    return if ((fahrenheitToCelsius(tenth) * 100.0).roundToInt() / 100.0 == celsius) tenth else exact
 }
 
 fun formatTemperature(celsius: Double, unit: TemperatureUnit): ResText {
@@ -46,7 +56,8 @@ fun formatTemperature(celsius: Double, unit: TemperatureUnit): ResText {
 
 /**
  * Blank input is a missing reading. Anything else has to fall in 35.0..42.0 °C,
- * or 95.0..107.6 °F, and comes back as Celsius rounded to 0.01.
+ * or 95.0..107.6 °F, and comes back as Celsius rounded to 0.01, or to 0.0001 when it was typed
+ * in °F, so it shows the same number again.
  */
 fun parseTemperatureInput(text: String, unit: TemperatureUnit): Result<Double?> {
     val normalized = text.trim().replace(',', '.')
@@ -60,10 +71,10 @@ fun parseTemperatureInput(text: String, unit: TemperatureUnit): Result<Double?> 
         return Result.failure(UserMessage(text(message)))
     }
     val celsius = when (unit) {
-        TemperatureUnit.CELSIUS -> value
-        TemperatureUnit.FAHRENHEIT -> fahrenheitToCelsius(value)
+        TemperatureUnit.CELSIUS -> (value * 100.0).roundToInt() / 100.0
+        TemperatureUnit.FAHRENHEIT -> (fahrenheitToCelsius(value) * 10_000.0).roundToInt() / 10_000.0
     }
-    return Result.success((celsius * 100.0).roundToInt() / 100.0)
+    return Result.success(celsius)
 }
 
 private const val MIN_HEIGHT_CM = 1

@@ -1,6 +1,7 @@
 package com.solene.app.domain.model
 
 import com.solene.app.R
+import com.solene.app.text.UserMessage
 import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -35,21 +36,23 @@ class UnitsTest {
         assertTrue(parseTemperatureInput("42.1", TemperatureUnit.CELSIUS).isFailure)
         assertTrue(parseTemperatureInput("94.9", TemperatureUnit.FAHRENHEIT).isFailure)
         assertTrue(parseTemperatureInput("107.61", TemperatureUnit.FAHRENHEIT).isFailure)
-        val message = parseTemperatureInput("warm", TemperatureUnit.FAHRENHEIT).exceptionOrNull()!!.message!!
-        assertTrue(message.contains("95.0"))
-        assertTrue(message.contains("107.6 °F"))
-        assertTrue(parseTemperatureInput("98.6", TemperatureUnit.CELSIUS).exceptionOrNull()!!.message!!.contains("35.0 and 42.0 °C"))
+        assertEquals(text(R.string.units_temp_range_f), parseTemperatureInput("warm", TemperatureUnit.FAHRENHEIT).reason())
+        assertEquals(text(R.string.units_temp_range_c), parseTemperatureInput("98.6", TemperatureUnit.CELSIUS).reason())
 
         val shown = formatTemperatureNumber(36.5, TemperatureUnit.FAHRENHEIT)
         assertEquals(36.5, parseTemperatureInput(shown, TemperatureUnit.FAHRENHEIT).getOrThrow()!!, 0.0)
-        listOf(35.0, 36.5, 36.55, 36.67, 37.0, 42.0).forEach { stored ->
-            var current = stored
-            repeat(8) {
-                val text = formatTemperatureNumber(current, TemperatureUnit.FAHRENHEIT)
-                current = parseTemperatureInput(text, TemperatureUnit.FAHRENHEIT).getOrThrow()!!
-                assertEquals(stored, current, 0.0)
-            }
+    }
+
+    @Test
+    fun aFahrenheitReadingComesBackAsTyped() {
+        listOf("95.0", "97.39", "97.4", "97.45", "97.79", "98.0", "98.5", "98.6", "107.6").forEach { typed ->
+            val stored = parseTemperatureInput(typed, TemperatureUnit.FAHRENHEIT).getOrThrow()!!
+            assertEquals(typed, formatTemperatureNumber(stored, TemperatureUnit.FAHRENHEIT))
         }
+        // Kept before °F got two more decimals.
+        assertEquals("97.4", formatTemperatureNumber(36.33, TemperatureUnit.FAHRENHEIT))
+        assertEquals("98.0", formatTemperatureNumber(36.67, TemperatureUnit.FAHRENHEIT))
+        assertEquals("98.5", formatTemperatureNumber(36.94, TemperatureUnit.FAHRENHEIT))
     }
 
     @Test
@@ -81,8 +84,8 @@ class UnitsTest {
         assertTrue(parseImperialHeight("five", "6").isFailure)
         assertTrue(parseMetricHeight("0").isFailure)
         assertTrue(parseMetricHeight("301").isFailure)
-        assertTrue(parseMetricHeight("tall").exceptionOrNull()!!.message!!.contains("numbers"))
-        assertTrue(parseMetricHeight("0").exceptionOrNull()!!.message!!.contains("1 and 300"))
+        assertEquals(text(R.string.units_enter_numbers), parseMetricHeight("tall").reason())
+        assertEquals(text(R.string.units_height_range), parseMetricHeight("0").reason())
     }
 
     @Test
@@ -99,7 +102,9 @@ class UnitsTest {
             pounds = parseWeightInput(text, BodyUnit.IMPERIAL).getOrThrow()!!
         }
         assertEquals(pounds, parseWeightInput(" 150,0 ", BodyUnit.IMPERIAL).getOrThrow()!!, 0.0f)
-        assertTrue(parseWeightInput("-3", BodyUnit.IMPERIAL).exceptionOrNull()!!.message!!.contains("0 or more"))
+        assertEquals(text(R.string.units_weight_non_negative), parseWeightInput("-3", BodyUnit.IMPERIAL).reason())
         assertNull(parseWeightInput("  ", BodyUnit.METRIC).getOrThrow())
     }
+
+    private fun Result<*>.reason() = (exceptionOrNull() as UserMessage).text
 }
