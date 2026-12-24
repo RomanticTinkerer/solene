@@ -31,7 +31,6 @@ import kotlin.math.asin
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // Dragging stops at about 60 degrees either way so the bump stays in front-to-side view.
@@ -75,7 +74,7 @@ fun BellyDotMatrix(
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
     val target = week.coerceIn(BellyDots.MIN_WEEK, BellyDots.MAX_WEEK).toFloat()
-    val description = stringResource(R.string.pregnancy_belly_illustration, target.roundToInt())
+    val description = stringResource(R.string.pregnancy_belly_illustration, week)
     val shownWeek by animateFloatAsState(target, tween(700, easing = FastOutSlowInEasing), label = "bellyWeek")
     val points = remember(shownWeek, params) { BellyDots.bellyPoints(shownWeek, params) }
     val normals = remember(points) { BellyDots.shellNormals(points) }

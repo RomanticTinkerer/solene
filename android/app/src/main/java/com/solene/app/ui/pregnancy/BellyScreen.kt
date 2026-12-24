@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.R
 import com.solene.app.data.pregnancy.BellyDots
 import com.solene.app.data.pregnancy.BodyFrame
+import com.solene.app.data.pregnancy.PregnancyWeekGuide
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -49,9 +50,10 @@ fun BellyScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val state = uiState ?: return
     val currentWeek = state.week ?: return
-    var week by rememberSaveable(currentWeek) {
-        mutableFloatStateOf(currentWeek.coerceIn(BellyDots.MIN_WEEK, BellyDots.MAX_WEEK).toFloat())
-    }
+    // The figure itself is drawn for weeks 6 to 40. Before and after that it stays at its smallest and biggest.
+    val firstWeek = minOf(PregnancyWeekGuide.MIN_WEEK, currentWeek)
+    val lastWeek = maxOf(BellyDots.MAX_WEEK, currentWeek)
+    var week by rememberSaveable(currentWeek) { mutableFloatStateOf(currentWeek.toFloat()) }
     val shownWeek = week.roundToInt()
     val weekLabel = stringResource(R.string.pregnancy_week_number, shownWeek)
 
@@ -101,8 +103,8 @@ fun BellyScreen(
         Slider(
             value = week,
             onValueChange = { week = it },
-            valueRange = BellyDots.MIN_WEEK.toFloat()..BellyDots.MAX_WEEK.toFloat(),
-            steps = BellyDots.MAX_WEEK - BellyDots.MIN_WEEK - 1,
+            valueRange = firstWeek.toFloat()..lastWeek.toFloat(),
+            steps = lastWeek - firstWeek - 1,
             modifier = Modifier.semantics { stateDescription = weekLabel },
         )
 
