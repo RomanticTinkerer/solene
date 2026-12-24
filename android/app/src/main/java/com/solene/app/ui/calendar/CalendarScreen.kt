@@ -269,10 +269,7 @@ fun CalendarScreen(
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    CalendarLegend(
-                        hasPregnancyWeeks = uiState.pregnancyWeekLabels.isNotEmpty(),
-                        hasPhases = uiState.phaseDays.isNotEmpty(),
-                    )
+                    CalendarLegend(uiState)
                 }
             }
         }

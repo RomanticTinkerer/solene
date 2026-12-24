@@ -316,11 +316,9 @@ internal fun phaseColor(phase: Int): Color = when (phase) {
     else -> MaterialTheme.colorScheme.tertiary
 }
 
+/** Only lists what [state] can put on the calendar right now, so no fertile days while pregnant or on the pill. */
 @Composable
-internal fun CalendarLegend(
-    hasPregnancyWeeks: Boolean = false,
-    hasPhases: Boolean = false,
-) {
+internal fun CalendarLegend(state: CalendarUiState) {
     val colors = MaterialTheme.colorScheme
     val periodShape = MaterialShapes.Cookie9Sided.toShape()
     val fertileShape = MaterialShapes.Sunny.toShape()
@@ -331,34 +329,42 @@ internal fun CalendarLegend(
         horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ShapeLegendItem(label = stringResource(R.string.calendar_legend_period)) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .background(colors.error, periodShape),
-            )
+        if (state.bleedingDays.isNotEmpty()) {
+            ShapeLegendItem(label = stringResource(R.string.calendar_legend_period)) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .background(colors.error, periodShape),
+                )
+            }
         }
-        ShapeLegendItem(label = stringResource(R.string.calendar_legend_predicted)) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .dashedShapeOutline(periodShape, colors.error, 1.5.dp)
-                    .background(colors.errorContainer.copy(alpha = 0.42f), periodShape),
-            )
+        if (state.predictedBleedingDays.isNotEmpty()) {
+            ShapeLegendItem(label = stringResource(R.string.calendar_legend_predicted)) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .dashedShapeOutline(periodShape, colors.error, 1.5.dp)
+                        .background(colors.errorContainer.copy(alpha = 0.42f), periodShape),
+                )
+            }
         }
-        ShapeLegendItem(label = stringResource(R.string.calendar_legend_fertile)) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .background(colors.secondaryContainer, fertileShape),
-            )
+        if (state.fertileDays.isNotEmpty()) {
+            ShapeLegendItem(label = stringResource(R.string.calendar_legend_fertile)) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .background(colors.secondaryContainer, fertileShape),
+                )
+            }
         }
-        ShapeLegendItem(label = stringResource(R.string.calendar_legend_ovulation)) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .background(colors.tertiary, ovulationShape),
-            )
+        if (state.estimatedOvulationDay != null) {
+            ShapeLegendItem(label = stringResource(R.string.calendar_legend_ovulation)) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .background(colors.tertiary, ovulationShape),
+                )
+            }
         }
         ShapeLegendItem(label = stringResource(R.string.calendar_legend_today)) {
             Box(
@@ -367,25 +373,25 @@ internal fun CalendarLegend(
                     .border(2.5.dp, colors.primary, CircleShape),
             )
         }
-        ShapeLegendItem(label = stringResource(R.string.calendar_legend_logged)) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .background(colors.primary, CircleShape),
-            )
-        }
-        if (hasPhases) {
-            for (phase in 1..3) {
-                ShapeLegendItem(label = stringResource(phaseLabel(phase))) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 14.dp, height = 3.dp)
-                            .background(phaseColor(phase), CircleShape),
-                    )
-                }
+        if ((state.loggedDays - state.bleedingDays).isNotEmpty()) {
+            ShapeLegendItem(label = stringResource(R.string.calendar_legend_logged)) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .background(colors.primary, CircleShape),
+                )
             }
         }
-        if (hasPregnancyWeeks) {
+        for (phase in state.phaseDays.values.distinct().sorted()) {
+            ShapeLegendItem(label = stringResource(phaseLabel(phase))) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 14.dp, height = 3.dp)
+                        .background(phaseColor(phase), CircleShape),
+                )
+            }
+        }
+        if (state.pregnancyWeekLabels.isNotEmpty()) {
             Text(
                 text = stringResource(R.string.calendar_legend_week),
                 style = MaterialTheme.typography.labelSmall,
