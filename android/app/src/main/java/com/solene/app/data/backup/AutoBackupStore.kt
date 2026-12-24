@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -16,6 +17,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.util.Base64
 import javax.inject.Inject
@@ -23,6 +27,10 @@ import javax.inject.Singleton
 
 /** Why the last automatic backup didn't work. */
 enum class AutoBackupProblem { FOLDER, PASSPHRASE, SAVING }
+
+/** A file this phone saved. The folder is part of [uri]. */
+@Serializable
+data class SavedBackup(val uri: String, val days: Int)
 
 data class AutoBackupSettings(
     val on: Boolean = false,
@@ -37,6 +45,8 @@ data class AutoBackupSettings(
     val lastFile: String? = null,
     /** What was in [lastFile], as a hash. */
     val lastContent: String? = null,
+    /** Every backup this phone saved and hasn't deleted, oldest first, also in folders she used before. */
+    val savedFiles: List<SavedBackup> = emptyList(),
     /** A file Solene started and didn't finish. */
     val unfinishedFile: String? = null,
     val lastProblem: AutoBackupProblem? = null,
@@ -69,6 +79,7 @@ class AutoBackupStore @Inject constructor(@ApplicationContext private val contex
             checkedOn = prefs[CHECKED_ON]?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
             lastFile = prefs[LAST_FILE],
             lastContent = prefs[LAST_CONTENT],
+            savedFiles = prefs.savedFiles(),
             unfinishedFile = prefs[UNFINISHED_FILE],
             lastProblem = AutoBackupProblem.entries.find { it.name == prefs[PROBLEM] },
             failures = prefs[FAILURES] ?: 0,
@@ -125,13 +136,19 @@ class AutoBackupStore @Inject constructor(@ApplicationContext private val contex
         }
     }
 
-    /** [used] is what the backup ran with. If she changed the folder or passphrase meanwhile, this result isn't news. */
-    suspend fun succeeded(used: AutoBackupSettings, file: String?, content: String) {
+    /**
+     * [saved] is the new file, or null when nothing had changed. [used] is what the backup ran with: if she
+     * changed the folder or passphrase meanwhile, this result isn't news.
+     */
+    suspend fun succeeded(used: AutoBackupSettings, saved: SavedBackup?, content: String) {
         dataStore.edit {
             if (!it.stillUses(used)) return@edit
             it[CHECKED_ON] = LocalDate.now().toString()
-            it[LAST_CONTENT] = content
-            if (file == null) it.remove(LAST_FILE) else it[LAST_FILE] = file
+            if (saved != null) {
+                it[LAST_CONTENT] = content
+                it[LAST_FILE] = saved.uri
+                it[SAVED_FILES] = Json.encodeToString(it.savedFiles() + saved)
+            }
             it.remove(UNFINISHED_FILE)
             it.remove(PROBLEM)
             it.remove(FAILURES)
@@ -145,6 +162,14 @@ class AutoBackupStore @Inject constructor(@ApplicationContext private val contex
             it[FAILURES] = (it[FAILURES] ?: 0) + 1
         }
     }
+
+    /** Drops the files that [isGone] says are deleted. */
+    suspend fun forgetFiles(isGone: (SavedBackup) -> Boolean) {
+        dataStore.edit { it[SAVED_FILES] = Json.encodeToString(it.savedFiles().filterNot(isGone)) }
+    }
+
+    private fun Preferences.savedFiles(): List<SavedBackup> =
+        get(SAVED_FILES)?.let { runCatching { Json.decodeFromString<List<SavedBackup>>(it) }.getOrNull() }.orEmpty()
 
     private suspend fun setFolder(folder: Uri, alsoSet: (MutablePreferences) -> Unit) {
         val name = withContext(Dispatchers.IO) {
@@ -192,11 +217,12 @@ class AutoBackupStore @Inject constructor(@ApplicationContext private val contex
         val CHECKED_ON = stringPreferencesKey("auto_backup_checked_on")
         val LAST_FILE = stringPreferencesKey("auto_backup_last_file")
         val LAST_CONTENT = stringPreferencesKey("auto_backup_last_content")
+        val SAVED_FILES = stringPreferencesKey("auto_backup_saved_files")
         val UNFINISHED_FILE = stringPreferencesKey("auto_backup_unfinished_file")
         val PROBLEM = stringPreferencesKey("auto_backup_problem")
         val FAILURES = intPreferencesKey("auto_backup_failures")
 
-        /** Everything that is about one folder. */
+        /** Everything that is about one folder. Not [SAVED_FILES], so coming back to a folder still tidies it up. */
         val FOLDER_KEYS = listOf(
             FOLDER, FOLDER_NAME, CHECKED_ON, LAST_FILE, LAST_CONTENT, UNFINISHED_FILE, PROBLEM, FAILURES,
         )

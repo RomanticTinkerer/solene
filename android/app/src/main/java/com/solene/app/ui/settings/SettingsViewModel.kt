@@ -507,7 +507,7 @@ class SettingsViewModel @Inject constructor(
 
     fun backUpNow(passphrase: String, write: (String) -> Unit) {
         viewModelScope.launch {
-            val json = backupMaker.json()
+            val json = backupMaker.make().json
             val data = runCatching { lockBackup(json, passphrase) }.getOrNull()
             if (data == null) {
                 toast(R.string.settings_toast_encrypt_failed)

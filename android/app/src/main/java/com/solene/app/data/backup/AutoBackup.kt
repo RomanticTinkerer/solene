@@ -66,31 +66,29 @@ class AutoBackup @Inject constructor(
         settings.unfinishedFile?.let { delete(it.toUri()) }
         val files = runCatching { filesIn(folder) }.getOrNull() ?: return AutoBackupProblem.FOLDER
         val passphrase = runCatching { store.passphrase(settings) }.getOrElse { return AutoBackupProblem.PASSPHRASE }
-        val saved = runCatching {
-            val json = backupMaker.json()
-            val content = backupContentHash(json)
-            if (content == settings.lastContent && files.any { it.uri.toString() == settings.lastFile }) {
-                store.succeeded(settings, settings.lastFile, content)
+        runCatching {
+            val backup = backupMaker.make()
+            val content = backupContentHash(backup.json)
+            if (content == settings.lastContent && settings.lastFile in files) {
+                store.succeeded(settings, saved = null, content)
                 return null
             }
-            val name = autoBackupName(LocalDate.now())
-            var file = write(folder, name, lockBackup(json, passphrase))
-            // A second one on the same day takes the place of the first, but only if Solene made that one on this phone.
-            val replaced = files.find { it.name == name && it.uri.toString() == settings.lastFile }
-            if (replaced != null && delete(replaced.uri)) {
-                file = runCatching { DocumentsContract.renameDocument(resolver, file, name) }.getOrNull() ?: file
-            }
-            store.succeeded(settings, file.toString(), content)
+            // If that name is taken, the folder makes it "… (1).json" and leaves the other file alone.
+            val file = write(folder, "solene-auto-${LocalDate.now()}.json", lockBackup(backup.json, passphrase))
+            store.succeeded(settings, SavedBackup(file.toString(), backup.days), content)
             userPrefs.markBackedUp()
-            file
-        }.getOrElse { return AutoBackupProblem.SAVING }
+        }.onFailure { return AutoBackupProblem.SAVING }
         // The backup is safe by now, so an old file that won't go away is no reason to complain.
-        runCatching {
-            val others = filesIn(folder).orEmpty().filter { it.uri != saved }
-            val old = oldAutoBackups(others.map { it.name })
-            others.filter { it.name in old }.forEach { delete(it.uri) }
-        }
+        runCatching { deleteOldFiles(folder) }
         return null
+    }
+
+    /** Only looks at files this phone saved. Anything else in the folder could be all that's left of someone's data. */
+    private suspend fun deleteOldFiles(folder: Uri) {
+        val files = filesIn(folder) ?: return
+        val old = oldBackups(store.settings.first().savedFiles.filter { it.uri in files })
+        val deleted = old.filter { delete(it.uri.toUri()) }
+        store.forgetFiles { it in deleted || (it.uri.startsWith("$folder/") && it.uri !in files) }
     }
 
     /** Throws when it can't be written, and takes the half file away again. */
@@ -108,19 +106,15 @@ class AutoBackup @Inject constructor(
 
     private fun delete(file: Uri): Boolean = runCatching { DocumentsContract.deleteDocument(resolver, file) }.getOrDefault(false)
 
-    private class FolderFile(val uri: Uri, val name: String)
-
     /** Null when the folder is gone. Some phones list a deleted folder as an empty one, so ask for the folder first. */
-    private fun filesIn(folder: Uri): List<FolderFile>? {
+    private fun filesIn(folder: Uri): Set<String>? {
         val there = resolver.query(folder.treeDocument(), arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)
             ?.use { it.moveToFirst() } ?: false
         if (!there) return null
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
-        return resolver.query(children, arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
-            buildList {
-                while (it.moveToNext()) {
-                    add(FolderFile(DocumentsContract.buildDocumentUriUsingTree(folder, it.getString(0)), it.getString(1).orEmpty()))
-                }
+        return resolver.query(children, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)?.use {
+            buildSet {
+                while (it.moveToNext()) add(DocumentsContract.buildDocumentUriUsingTree(folder, it.getString(0)).toString())
             }
         }
     }
@@ -131,13 +125,15 @@ class AutoBackup @Inject constructor(
 }
 
 private const val KEPT_FILES = 5
-private val autoBackupFile = Regex("""solene-auto-\d{4}-\d{2}-\d{2}\.json""")
 
-internal fun autoBackupName(date: LocalDate) = "solene-auto-$date.json"
-
-/** Which of the [others] in the folder can go, next to the one just saved. Only ever files with Solene's own name. */
-internal fun oldAutoBackups(others: List<String>): Set<String> =
-    others.filter { autoBackupFile.matches(it) }.sortedDescending().drop(KEPT_FILES - 1).toSet()
+/**
+ * Which of the [saved] files, oldest first, can go. The newest 5 stay, and so does the one with the most days in it.
+ * If her days ever get lost on the phone, the backups after that hold almost nothing and mustn't push out the last good one.
+ */
+internal fun oldBackups(saved: List<SavedBackup>): List<SavedBackup> {
+    val fullest = saved.asReversed().maxByOrNull { it.days }
+    return saved.dropLast(KEPT_FILES).filter { it != fullest }
+}
 
 /** The same for two backups with the same data in them. The date they were made on doesn't count. */
 internal fun backupContentHash(json: String): String =

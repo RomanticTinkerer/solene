@@ -35,14 +35,25 @@ class AutoBackupTest {
         assertEquals(null, working.copy(on = false, lastProblem = AutoBackupProblem.SAVING).problem)
     }
 
+    private fun saved(vararg days: Int) = days.mapIndexed { i, count -> SavedBackup("content://folder/document/$i", count) }
+
     @Test
-    fun `only the oldest of our own files go`() {
-        val ours = (18..23).map { autoBackupName(LocalDate.of(2026, 12, it)) }
-        val hers = listOf(
-            "solene-backup-2026-01-01.json", "solene-auto-2026-01-01 (1).json", "solene-auto-2026-01-01.json.bak", "notes.txt",
-        )
-        assertEquals(setOf("solene-auto-2026-12-18.json", "solene-auto-2026-12-19.json"), oldAutoBackups(ours.shuffled() + hers))
-        assertEquals(emptySet<String>(), oldAutoBackups(ours.takeLast(4) + hers))
+    fun `the newest five stay`() {
+        val files = saved(10, 11, 12, 13, 14, 15, 16)
+        assertEquals(files.take(2), oldBackups(files))
+        assertEquals(emptyList<SavedBackup>(), oldBackups(files.takeLast(5)))
+    }
+
+    @Test
+    fun `backups made after her days got lost don't push out the last good one`() {
+        val files = saved(298, 299, 300, 1, 2, 3, 4, 5, 6)
+        assertEquals(listOf(files[0], files[1], files[3]), oldBackups(files))
+    }
+
+    @Test
+    fun `a newer file with as many days takes the place of the fullest`() {
+        val files = saved(300, 1, 2, 300, 1, 2, 3)
+        assertEquals(files.take(2), oldBackups(files))
     }
 
     @Test

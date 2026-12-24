@@ -169,7 +169,7 @@
     <string name="settings_auto_backup_on">Only when something changed. The newest 5 files stay.</string>
     <string name="settings_auto_backup_daily">Every day</string>
     <string name="settings_auto_backup_weekly">Every week</string>
-    <string name="settings_auto_backup_body">Solene saves a backup file in the folder you pick and keeps the newest 5. If you set a passphrase, nobody can open the files without it. You can\'t either, so keep it somewhere safe.</string>
+    <string name="settings_auto_backup_body">Solene saves a backup file in the folder you pick and keeps the newest 5. If an older file has more days in it, it keeps that one too. If you set a passphrase, nobody can open the files without it. You can\'t either, so keep it somewhere safe.</string>
     <string name="settings_auto_backup_pick_folder">Pick a folder</string>
     <string name="settings_auto_backup_folder">Folder</string>
     <string name="settings_auto_backup_locked">On. You need it to open these files.</string>

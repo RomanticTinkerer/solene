@@ -16,6 +16,9 @@ import java.time.Clock
 import java.time.LocalDate
 import javax.inject.Inject
 
+/** A whole backup, and how many logged days are in it. */
+data class Backup(val json: String, val days: Int)
+
 /** Builds the JSON backup from everything Solene has saved. */
 class BackupMaker @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -25,12 +28,13 @@ class BackupMaker @Inject constructor(
     private val autoBackupStore: AutoBackupStore,
     private val clock: Clock,
 ) {
-    suspend fun json(): String {
+    suspend fun make(): Backup {
         cycleRepository.updates.first()
         val profile = userPrefs.userProfile.first()
         val partner = partnerStore.settings.first()
-        return buildJsonExport(
-            days = cycleRepository.getLoggedDays(),
+        val days = cycleRepository.getLoggedDays()
+        val json = buildJsonExport(
+            days = days,
             pregnancies = userPrefs.realPregnancyRecords(),
             exportDate = LocalDate.now(clock),
             appVersion = context.appVersion(),
@@ -49,6 +53,7 @@ class BackupMaker @Inject constructor(
                 autoBackup = autoBackupStore.settings.first(),
             ),
         )
+        return Backup(json, days.size)
     }
 }
 
