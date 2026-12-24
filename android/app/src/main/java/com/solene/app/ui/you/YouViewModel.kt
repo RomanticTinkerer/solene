@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.solene.app.R
 import com.solene.app.ui.settings.UsualLengths
 import com.solene.app.ui.settings.usualLengths
+import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.cleanDisplayName
 import com.solene.app.data.datastore.profilePhotoFile
@@ -33,6 +34,8 @@ import com.solene.app.domain.model.parseImperialHeight
 import com.solene.app.domain.model.parseMetricHeight
 import com.solene.app.domain.model.parseWeightInput
 import com.solene.app.domain.repository.CycleRepository
+import com.solene.app.text.ResText
+import com.solene.app.text.text
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -49,10 +52,13 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 data class YouUiState(
     val displayName: String? = null,
     val profilePhoto: ImageBitmap? = null,
+    /** The pills under the name, see [headerFacts]. */
+    val headerFacts: List<ResText> = emptyList(),
     val heightCm: String = "",
     val heightFeet: String = "",
     val heightInches: String = "",
@@ -64,7 +70,7 @@ data class YouUiState(
     val isLoading: Boolean = true,
     val showDatePicker: Boolean = false,
     val snackbarMessage: String? = null,
-    val snackbarRes: com.solene.app.text.ResText? = null,
+    val snackbarRes: ResText? = null,
     // Health Connect
     val healthConnectAvailability: HealthConnectAvailability = HealthConnectAvailability.NOT_SUPPORTED,
     val healthPermissionsGranted: Boolean = false,
@@ -170,7 +176,13 @@ class YouViewModel @Inject constructor(
         viewModelScope.launch {
             cycleRepository.updates.collect {
                 val lengths = usualLengths(userPrefs.userProfile.first(), cycleRepository.getCycleStats())
-                _uiState.update { it.copy(usualLengths = lengths) }
+                val facts = headerFacts(
+                    pregnancy = cycleRepository.getActivePregnancy(),
+                    today = LocalDate.now(clock),
+                    awaitingPeriod = cycleRepository.isAwaitingPostPregnancyPeriod(),
+                    lengths = lengths,
+                )
+                _uiState.update { it.copy(usualLengths = lengths, headerFacts = facts) }
             }
         }
         viewModelScope.launch {
@@ -469,6 +481,26 @@ class YouViewModel @Inject constructor(
         pendingWeightKg = draft.pendingWeightKg
         personalInfoDirty = draft.heightEdited || draft.weightEdited
     }
+}
+
+/**
+ * What You says under the name: the week while pregnant, nothing after a pregnancy until a cycle runs again, and
+ * otherwise the averages from the log. What the user typed in at setup only counts while there's nothing logged.
+ */
+internal fun headerFacts(
+    pregnancy: PregnancyRecord?,
+    today: LocalDate,
+    awaitingPeriod: Boolean,
+    lengths: UsualLengths,
+): List<ResText> {
+    if (pregnancy != null) return listOfNotNull(PregnancyDates.gestationalAge(pregnancy, today)?.format())
+    if (awaitingPeriod) return emptyList()
+    val cycle = lengths.loggedCycle?.roundToInt() ?: lengths.cycle
+    val period = lengths.loggedPeriod?.roundToInt() ?: lengths.period
+    return listOfNotNull(
+        cycle?.let { text(R.string.you_cycle_pill, it) },
+        period?.let { text(R.string.you_period_pill, it) },
+    )
 }
 
 /** Height and weight fields, plus the last saved values, so a unit change can convert without drifting. */

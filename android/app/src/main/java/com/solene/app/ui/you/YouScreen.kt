@@ -47,6 +47,8 @@ import com.solene.app.data.datastore.capDisplayName
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.formatTemperatureNumber
+import com.solene.app.text.ResText
+import com.solene.app.text.resText
 import com.solene.app.text.resolve
 import com.solene.app.data.healthconnect.HealthConnectAvailability
 import com.solene.app.data.healthconnect.HealthVitals
@@ -56,7 +58,6 @@ import com.solene.app.ui.components.SoleneButtonMedium
 import com.solene.app.ui.components.SoleneButtonSmall
 import com.solene.app.ui.components.SoleneWavyLoader
 import com.solene.app.ui.partner.PartnerViewModel
-import com.solene.app.ui.settings.UsualLengths
 import com.solene.app.ui.settings.UsualLengthsDialog
 import com.solene.app.ui.settings.summary
 import java.time.Instant
@@ -201,7 +202,7 @@ fun YouScreen(
                 name = uiState.displayName,
                 photo = uiState.profilePhoto,
                 onEdit = { editingProfile = true },
-                lengths = if (partnerMode) UsualLengths() else uiState.usualLengths,
+                facts = if (partnerMode) emptyList() else uiState.headerFacts,
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -491,7 +492,7 @@ private fun ProfileHeader(
     name: String?,
     photo: ImageBitmap?,
     onEdit: () -> Unit,
-    lengths: UsualLengths,
+    facts: List<ResText>,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -532,16 +533,13 @@ private fun ProfileHeader(
             )
         }
 
-        val cycleSummary = lengths.cycle?.let { stringResource(R.string.you_cycle_pill, it.toString()) }
-        val periodSummary = lengths.period?.let { stringResource(R.string.you_period_pill, it.toString()) }
-        val pills = listOfNotNull(cycleSummary, periodSummary)
-        if (pills.isNotEmpty()) {
+        if (facts.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                pills.forEachIndexed { index, text ->
+                facts.forEachIndexed { index, fact ->
                     val container = if (index == 0) {
                         MaterialTheme.colorScheme.secondaryContainer
                     } else {
@@ -557,7 +555,7 @@ private fun ProfileHeader(
                         color = container,
                     ) {
                         Text(
-                            text = text,
+                            text = resText(fact),
                             style = MaterialTheme.typography.labelLarge,
                             color = content,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),

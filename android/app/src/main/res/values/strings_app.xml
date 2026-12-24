@@ -498,8 +498,8 @@
     <string name="you_partner_sharing">Partner sharing</string>
     <string name="you_edit_profile">Edit profile</string>
     <string name="you_your_profile">Your profile</string>
-    <string name="you_cycle_pill">%1$sd cycle</string>
-    <string name="you_period_pill">%1$sd period</string>
+    <string name="you_cycle_pill">%1$d-day cycle</string>
+    <string name="you_period_pill">%1$d-day period</string>
     <string name="you_profile_photo">Profile photo</string>
     <string name="you_choose_photo">Choose photo</string>
     <string name="you_change_photo">Change photo</string>
