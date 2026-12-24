@@ -80,6 +80,7 @@ internal fun PregnancyHero(
 ) {
     val colors = MaterialTheme.colorScheme
     val week = age?.weeks ?: 0
+    val weekText = age?.format()?.let { resText(it) } ?: stringResource(R.string.home_before_week_0)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         // Shrinks on a narrow phone instead of pushing past the screen edge.
         Box(
@@ -97,7 +98,7 @@ internal fun PregnancyHero(
                 modifier = Modifier.fillMaxSize(0.86f),
                 color = ink,
                 trackColor = onBlob.copy(alpha = 0.24f),
-                stateDescription = stringResource(R.string.home_week_of_40, week),
+                stateDescription = weekText,
             ) {
                 BellyDotMatrix(
                     week = week,
@@ -112,7 +113,7 @@ internal fun PregnancyHero(
         }
         Spacer(Modifier.height(16.dp))
         Text(
-            text = age?.format()?.let { resText(it) } ?: stringResource(R.string.home_before_week_0),
+            text = weekText,
             style = MaterialTheme.typography.displaySmall,
             fontWeight = FontWeight.ExtraBold,
             color = colors.onSurface,
