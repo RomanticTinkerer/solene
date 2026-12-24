@@ -10,9 +10,9 @@ import kotlin.math.abs
 import kotlin.math.round
 
 private const val DAYS_30 = 30L
-private const val MIN_SPAN_30 = 25L
+private val SPAN_30 = 25L..35L
 private const val DAYS_90 = 90L
-private const val MIN_SPAN_90 = 80L
+private val SPAN_90 = 80L..100L
 private const val WEEKLY_BUCKETS = 12
 private const val PREGNANCY_MATCH_WINDOW_DAYS = 14L
 private const val KG_TO_LB = 1.0 / 0.45359237
@@ -53,7 +53,7 @@ data class WeightTrend(
 
 /**
  * Summarizes Health Connect weight [readings] (`(Instant, kg)`): latest value and date,
- * 30/90-day changes when readings span at least 25/80 days before the latest, change since
+ * 30/90-day changes against a reading 25 to 35 / 80 to 100 days before the latest, change since
  * [pregnancyStart] using the closest reading within 14 days, and 12 weekly averages ending at
  * the latest reading's date (null for weeks with no readings).
  */
@@ -68,10 +68,10 @@ fun buildWeightTrend(
     val latestDate = latestTime.atZone(zone).toLocalDate()
     val latestKg = latest.second
 
-    fun periodChange(targetDays: Long, minSpanDays: Long): Double? {
+    fun periodChange(targetDays: Long, span: LongRange): Double? {
         val targetTime = latestTime.minus(targetDays, ChronoUnit.DAYS)
         val baseline = dated
-            .filter { ChronoUnit.DAYS.between(it.second, latestDate) >= minSpanDays }
+            .filter { ChronoUnit.DAYS.between(it.second, latestDate) in span }
             .minByOrNull { abs(Duration.between(it.first, targetTime).seconds) }
             ?: return null
         return latestKg - baseline.third
@@ -107,8 +107,8 @@ fun buildWeightTrend(
     return WeightTrend(
         latestKg = latestKg,
         latestDate = latestDate,
-        change30DaysKg = periodChange(DAYS_30, MIN_SPAN_30),
-        change90DaysKg = periodChange(DAYS_90, MIN_SPAN_90),
+        change30DaysKg = periodChange(DAYS_30, SPAN_30),
+        change90DaysKg = periodChange(DAYS_90, SPAN_90),
         changeSincePregnancyStartKg = changeSincePregnancyStart,
         weeklyAveragesKg = weeklyAverages,
     )

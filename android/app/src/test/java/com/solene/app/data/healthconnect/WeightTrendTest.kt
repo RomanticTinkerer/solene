@@ -34,7 +34,7 @@ class WeightTrendTest {
     }
 
     @Test
-    fun respects25And80DayCutoffsAndPicksClosestToTarget() {
+    fun keepsToTheSpanOnTheLabelAndPicksClosestToTarget() {
         val short30 = buildWeightTrend(
             listOf(reading(anchor.minusDays(24), 62.0), reading(anchor, 61.0)),
             zone = ZoneOffset.UTC,
@@ -58,6 +58,14 @@ class WeightTrendTest {
         )!!
         assertEquals(-1.0, atCutoff.change30DaysKg!!, 0.001)
         assertEquals(-3.0, atCutoff.change90DaysKg!!, 0.001)
+
+        // One reading from last year is no change "over 30 days" or "over 90 days".
+        val tooOld = buildWeightTrend(
+            listOf(reading(anchor.minusDays(300), 70.0), reading(anchor.minusDays(36), 62.0), reading(anchor, 61.0)),
+            zone = ZoneOffset.UTC,
+        )!!
+        assertNull(tooOld.change30DaysKg)
+        assertNull(tooOld.change90DaysKg)
 
         val picksClosest = buildWeightTrend(
             listOf(
