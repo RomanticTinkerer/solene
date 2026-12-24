@@ -322,6 +322,7 @@ internal fun CalendarSearchSheet(
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         CalendarSearchFilter.entries.forEach { filter ->
                             FilterChip(
