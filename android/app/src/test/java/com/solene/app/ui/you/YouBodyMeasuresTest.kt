@@ -1,7 +1,9 @@
 package com.solene.app.ui.you
 
+import com.solene.app.R
 import com.solene.app.domain.model.BodyUnit
 import com.solene.app.domain.model.formatWeightNumber
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -79,7 +81,7 @@ class YouBodyMeasuresTest {
             storedHeightCm = 167,
         )
         val metric = draft.withBodyUnit(BodyUnit.METRIC)
-        assertTrue(metric.error!!.contains("numbers"))
+        assertEquals(text(R.string.units_enter_numbers), metric.error)
         assertEquals("167", metric.draft.heightCmText)
         assertFalse(metric.draft.heightEdited)
         assertEquals("150.0", metric.draft.withBodyUnit(BodyUnit.IMPERIAL).draft.weightText)

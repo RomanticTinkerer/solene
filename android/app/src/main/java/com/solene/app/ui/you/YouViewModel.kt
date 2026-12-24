@@ -35,6 +35,7 @@ import com.solene.app.domain.model.parseMetricHeight
 import com.solene.app.domain.model.parseWeightInput
 import com.solene.app.domain.repository.CycleRepository
 import com.solene.app.text.ResText
+import com.solene.app.text.UserMessage
 import com.solene.app.text.text
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -127,7 +128,7 @@ class YouViewModel @Inject constructor(
                             heightFeet = result.draft.feetText,
                             heightInches = result.draft.inchesText,
                             weightKg = result.draft.weightText,
-                            snackbarMessage = result.error ?: incoming.snackbarMessage,
+                            snackbarRes = result.error ?: incoming.snackbarRes,
                         )
                     } else if (incoming.bodyUnit != profile.bodyUnit) {
                         personalInfoDirty = false
@@ -438,7 +439,7 @@ class YouViewModel @Inject constructor(
             }
             val (heightCm, weightKg) = toBodyDraft(state).toStoredMeasures().getOrElse { error ->
                 _uiState.value = _uiState.value.copy(
-                    snackbarRes = (error as? com.solene.app.text.UserMessage)?.text,
+                    snackbarRes = (error as? UserMessage)?.text,
                 )
                 return@launch
             }
@@ -523,7 +524,7 @@ internal data class BodyMeasureDraft(
 
 internal data class BodyMeasureUpdate(
     val draft: BodyMeasureDraft,
-    val error: String? = null,
+    val error: ResText? = null,
 )
 
 internal fun BodyMeasureDraft.withBodyUnit(newUnit: BodyUnit): BodyMeasureUpdate {
@@ -531,7 +532,7 @@ internal fun BodyMeasureDraft.withBodyUnit(newUnit: BodyUnit): BodyMeasureUpdate
     var heightDirty = heightEdited
     var weightDirty = weightEdited
     var weightKg = pendingWeightKg
-    var error: String? = null
+    var error: ResText? = null
     val heightCm = if (!heightDirty) {
         storedHeightCm
     } else {
@@ -542,7 +543,7 @@ internal fun BodyMeasureDraft.withBodyUnit(newUnit: BodyUnit): BodyMeasureUpdate
         parsed.fold(
             onSuccess = { it },
             onFailure = {
-                error = it.message
+                error = (it as? UserMessage)?.text
                 heightDirty = false
                 storedHeightCm
             },
@@ -552,7 +553,7 @@ internal fun BodyMeasureDraft.withBodyUnit(newUnit: BodyUnit): BodyMeasureUpdate
         parseWeightInput(weightText, unit).fold(
             onSuccess = { weightKg = it },
             onFailure = {
-                if (error == null) error = it.message
+                if (error == null) error = (it as? UserMessage)?.text
                 weightDirty = false
                 weightKg = null
             },
