@@ -41,12 +41,6 @@ data class DayFertility(val phase: Int, val level: FertilityLevel, val text: com
  */
 object FertilityRules {
 
-    private val RULE_NAMES = listOf(
-        com.solene.app.R.string.fertility_rule_regular,
-        com.solene.app.R.string.fertility_rule_first,
-        com.solene.app.R.string.fertility_rule_second,
-    )
-
     /** Null before the first known period start and inside a gap. */
     fun forDay(
         date: LocalDate,
@@ -175,7 +169,6 @@ object FertilityRules {
     private fun describe(date: LocalDate, status: SymptoStatus, cycle: List<SymptoDay>): DayFertility {
         val pre = status.preOvulatory
         val post = status.postOvulatory
-        val rule = status.temperatureShift?.let { text(RULE_NAMES[it.rule]) }
         return when {
             pre != null && pre.end != null && date <= pre.end -> {
                 val lastDay = ChronoUnit.DAYS.between(cycle.first().date, pre.end) + 1
@@ -188,12 +181,12 @@ object FertilityRules {
             post != null && date > post.start -> DayFertility(
                 3,
                 FertilityLevel.INFERTILE,
-                text(R.string.fertility_infertile_after, rule!!),
+                text(R.string.fertility_infertile_after),
             )
             post != null && date == post.start -> DayFertility(
                 2,
                 FertilityLevel.FERTILE,
-                text(R.string.fertility_shift_evening, rule!!),
+                text(R.string.fertility_shift_evening),
             )
             // sympto falls back to the fertile phase from day 1 when it has nothing to go on. Without a
             // single temperature that's a default, not a finding, so don't label the day "Fertile".

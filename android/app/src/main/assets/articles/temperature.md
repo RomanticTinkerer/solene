@@ -27,16 +27,16 @@ Your thermometer must show 2 decimal places.
 
 You can measure rectally, vaginally or orally. For a rectal or vaginal reading, you need to measure for at least 3 minutes. For an oral reading, you should measure for at least 5 minutes. Pick one way and stick with it.
 
-Once Solene has found both a valid temperature shift and a cervical mucus or cervix shift, it marks the end of the peri-ovulatory phase (the days around ovulation) and the start of the post-ovulatory phase (the days after it).
+Once Solene has seen both a clear temperature rise and a change in your cervical mucus or cervix, it marks the end of the days around ovulation and the start of the days after it.
 
 You can exclude readings that something threw off, like a fever, alcohol or a short night's sleep. Solene then leaves them out of every fertility calculation.
 
-Solene can help you work out which phase of your cycle you're in if you log these every day, or at least regularly:
+Solene can help you work out where in your cycle you are if you log these every day, or at least regularly:
 
 - your basal body temperature
 - either your cervical mucus or your cervix
 - your period bleeding
 
-Solene estimates your periods and helps you apply the NFP (natural family planning) fertility awareness rules. But people made this app, and people make mistakes, so always ask yourself: "Does this make sense?" You don't need an app to understand your cycle. Solene is here to support you and to make period tracking easier, clearer and more secure.
+Solene estimates your periods and your fertile days from what you log. But people made this app, and people make mistakes, so always ask yourself: "Does this make sense?" You don't need an app to understand your cycle. Solene is here to support you and to make period tracking easier, clearer and more secure.
 
-You can read more about the symptothermal method in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.
+You can read more about tracking these signs in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.

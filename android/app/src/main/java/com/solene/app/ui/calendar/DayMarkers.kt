@@ -2,6 +2,7 @@
 
 package com.solene.app.ui.calendar
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -103,7 +104,7 @@ internal fun CalendarDayCell(
         if (weekLabel != null) append(stringResource(R.string.calendar_day_extra, weekLabel))
         if (inRange) append(stringResource(R.string.calendar_day_selected))
     }
-    val phaseDescription = phase?.let { stringResource(R.string.calendar_rule_phase, it) }
+    val phaseDescription = phase?.let { stringResource(phaseLabel(it)) }
 
     Column(
         modifier = modifier,
@@ -299,6 +300,14 @@ private fun Modifier.dashedShapeOutline(
     }
 }
 
+/** What the line under a day says. 2 also covers days the rules just can't rule out. */
+@StringRes
+private fun phaseLabel(phase: Int): Int = when (phase) {
+    1 -> R.string.calendar_before_fertile
+    2 -> R.string.calendar_possibly_fertile
+    else -> R.string.calendar_after_ovulation
+}
+
 /** Underline tint for a rule phase; the legend and cell state description carry the meaning too. */
 @Composable
 internal fun phaseColor(phase: Int): Color = when (phase) {
@@ -367,7 +376,7 @@ internal fun CalendarLegend(
         }
         if (hasPhases) {
             for (phase in 1..3) {
-                ShapeLegendItem(label = stringResource(R.string.calendar_rule_phase, phase)) {
+                ShapeLegendItem(label = stringResource(phaseLabel(phase))) {
                     Box(
                         modifier = Modifier
                             .size(width = 14.dp, height = 3.dp)

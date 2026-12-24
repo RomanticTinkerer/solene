@@ -23,12 +23,12 @@ You can log how heavy the bleeding is. The calendar marks bleeding days in red. 
 
 Exclude a bleeding entry when it doesn't mark the start of a new cycle and isn't a continuation of your period from the day or days before. Bleeding caused by ovulation or by a miscarriage are two examples.
 
-Solene can help you work out which phase of your cycle you're in if you log these every day, or at least regularly:
+Solene can help you work out where in your cycle you are if you log these every day, or at least regularly:
 
 - your basal body temperature
 - either your cervical mucus or your cervix
 - your period bleeding
 
-Solene estimates your periods and helps you apply the NFP (natural family planning) fertility awareness rules. But people made this app, and people make mistakes, so always ask yourself: "Does this make sense?" You don't need an app to understand your cycle. Solene is here to support you and to make period tracking easier, clearer and more secure.
+Solene estimates your periods and your fertile days from what you log. But people made this app, and people make mistakes, so always ask yourself: "Does this make sense?" You don't need an app to understand your cycle. Solene is here to support you and to make period tracking easier, clearer and more secure.
 
-You can read more about the symptothermal method in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.
+You can read more about tracking these signs in the drip. wiki: https://gitlab.com/bloodyhealth/drip/wikis/home.

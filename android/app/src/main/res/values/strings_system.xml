@@ -152,15 +152,12 @@
     <string name="pill_taken_today">Pill %1$d of %2$d today, taken</string>
     <string name="pill_today">Pill %1$d of %2$d today</string>
 
-    <string name="fertility_rule_regular">regular</string>
-    <string name="fertility_rule_first">1st exception</string>
-    <string name="fertility_rule_second">2nd exception</string>
-    <string name="fertility_infertile_until">By NFP rules, you may assume infertility through cycle day %1$d, as long as you don\'t notice any fertile cervical mucus or cervix signs.</string>
-    <string name="fertility_infertile_after">NFP rules found a temperature shift (%1$s temperature rule) and a cervical mucus or cervix shift. You may assume infertility, but always double-check it yourself and make sure the data makes sense to you.</string>
-    <string name="fertility_shift_evening">Fertile phase ends in the evening. NFP rules found a temperature shift (%1$s temperature rule) and a cervical mucus or cervix shift. From this evening you may assume infertility, but always double-check it yourself and make sure the data makes sense to you.</string>
-    <string name="fertility_no_temps">No temperatures logged this cycle, so the NFP rules can\'t tell fertile from infertile days yet. Until they can, treat every day as possibly fertile. Log your waking temperature each morning, plus cervical mucus or cervix.</string>
-    <string name="fertility_no_shift">We couldn\'t detect both a temperature shift and a cervical mucus or cervix shift.</string>
-    <string name="fertility_no_shift_log">We couldn\'t detect both a temperature shift and a cervical mucus or cervix shift. Log your waking temperature each morning so the rules can find infertile days.</string>
+    <string name="fertility_infertile_until">You\'re probably not fertile through cycle day %1$d, as long as you don\'t notice any fertile cervical mucus or cervix signs.</string>
+    <string name="fertility_infertile_after">Solene saw your temperature rise and your cervical mucus or cervix change, so ovulation is probably over. You\'re probably not fertile now, but always double-check it yourself and make sure the data makes sense to you.</string>
+    <string name="fertility_shift_evening">Your fertile days probably end this evening. Solene saw your temperature rise and your cervical mucus or cervix change. From this evening you\'re probably not fertile, but always double-check it yourself and make sure the data makes sense to you.</string>
+    <string name="fertility_no_temps">Log your waking temperature and your cervical mucus or cervix every morning so Solene can tell which days are fertile, and until it can, treat every day as possibly fertile.</string>
+    <string name="fertility_no_shift">Treat today as possibly fertile, because Solene hasn\'t seen both a temperature rise and a change in your cervical mucus or cervix yet.</string>
+    <string name="fertility_no_shift_log">Treat today as possibly fertile, and log your waking temperature every morning, because Solene hasn\'t seen both a temperature rise and a change in your cervical mucus or cervix yet.</string>
 
     <string name="contraction_clock_hms">%1$d:%2$02d:%3$02d</string>
     <string name="contraction_clock_ms">%1$02d:%2$02d</string>

@@ -46,7 +46,7 @@ class FertilityRulesTest {
         assertEquals(FertilityLevel.FERTILE, on(6).level)
         assertEquals(com.solene.app.R.string.fertility_shift_evening, on(17).text.id)
         assertEquals(3, on(18).phase)
-        assertEquals(com.solene.app.R.string.fertility_rule_regular, (on(18).text.args.single() as com.solene.app.text.ResText).id)
+        assertEquals(com.solene.app.R.string.fertility_infertile_after, on(18).text.id)
     }
 
     @Test
