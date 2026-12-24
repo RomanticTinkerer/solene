@@ -124,7 +124,7 @@ fun SettingsScreen(
                 icon = Icons.Outlined.Save,
                 title = stringResource(SettingsPage.DATA.title),
                 subtitle = when {
-                    partnerMode -> stringResource(R.string.settings_wipe_subtitle)
+                    partnerMode -> stringResource(R.string.settings_wipe)
                     backupFailed -> stringResource(R.string.settings_auto_backup_failed)
                     else -> lastBackupText(uiState.lastBackupDate)
                 },
