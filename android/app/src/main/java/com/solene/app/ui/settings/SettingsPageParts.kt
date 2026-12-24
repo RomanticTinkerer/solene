@@ -140,7 +140,7 @@ internal fun RadioLine(text: String, selected: Boolean, onClick: () -> Unit) {
             .clip(RoundedCornerShape(percent = 50))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
