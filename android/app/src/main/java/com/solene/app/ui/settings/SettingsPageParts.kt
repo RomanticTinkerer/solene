@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -156,6 +157,7 @@ internal fun <T> ChoicePills(
     selected: T?,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     val shape = RoundedCornerShape(percent = 50)
     FlowRow(
@@ -169,7 +171,7 @@ internal fun <T> ChoicePills(
                 onCheckedChange = { checked -> if (checked) onSelect(option) },
                 shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
                 colors = ToggleButtonDefaults.toggleButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    containerColor = containerColor,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     checkedContainerColor = MaterialTheme.colorScheme.primary,
                     checkedContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -177,7 +179,8 @@ internal fun <T> ChoicePills(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 modifier = Modifier
                     .then(if (options.size == 2) Modifier.weight(1f) else Modifier)
-                    .heightIn(min = 48.dp),
+                    .heightIn(min = 48.dp)
+                    .semantics { role = Role.RadioButton },
             ) {
                 Text(label(option), textAlign = TextAlign.Center)
             }

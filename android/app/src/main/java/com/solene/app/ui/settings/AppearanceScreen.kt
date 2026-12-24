@@ -44,9 +44,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -84,7 +81,6 @@ import com.solene.app.data.datastore.ThemeContrast
 import com.solene.app.data.datastore.ThemeMode
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.ui.components.FitText
-import com.solene.app.ui.components.SegmentedLabel
 import com.solene.app.ui.theme.SeedSwatches
 import com.solene.app.ui.theme.SolenePurple
 import com.solene.app.ui.theme.ThemePreset
@@ -446,15 +442,13 @@ internal fun Swatch(color: Color, name: String, selected: Boolean, icon: ImageVe
 
 @Composable
 internal fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (value, label) ->
-            SegmentedButton(
-                selected = value == selected,
-                onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-            ) { SegmentedLabel(label) }
-        }
-    }
+    ChoicePills(
+        options = options,
+        selected = options.find { it.first == selected },
+        label = { it.second },
+        onSelect = { onSelect(it.first) },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }
 
 @Composable
