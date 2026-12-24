@@ -181,10 +181,10 @@ fun SettingsPageScreen(
 
 @Composable
 private fun trackingLine(uiState: SettingsUiState): String {
-    val goal = when {
-        uiState.activePregnancy != null -> stringResource(R.string.settings_line_pregnant)
-        uiState.trackingGoal == TrackingGoal.TRYING_TO_CONCEIVE -> stringResource(R.string.settings_line_goal_ttc)
-        uiState.trackingGoal == TrackingGoal.PERIMENOPAUSE -> stringResource(R.string.settings_line_goal_peri)
+    if (uiState.activePregnancy != null) return stringResource(R.string.settings_line_pregnant)
+    val goal = when (uiState.trackingGoal) {
+        TrackingGoal.TRYING_TO_CONCEIVE -> stringResource(R.string.settings_line_goal_ttc)
+        TrackingGoal.PERIMENOPAUSE -> stringResource(R.string.settings_line_goal_peri)
         else -> stringResource(R.string.settings_line_goal_cycle)
     }
     val method = uiState.birthControlMethod?.takeIf { it != BirthControlMethod.NONE } ?: return goal
