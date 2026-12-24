@@ -37,7 +37,7 @@ class PregnancyWeeksTest {
     @Test
     fun englishCopyKeepsTheOldWordingAndHasNoDashes() {
         val raw = stringsFile.readText()
-        assertTrue(raw.contains("about the size of a lemon, around 8.5 cm"))
+        assertTrue(raw.contains("about the size of a lemon, around 8.5\\u00A0cm"))
         assertTrue(raw.contains("Talk with your midwife or doctor about inducing labour and extra monitoring."))
         assertFalse("Found em dash", '\u2014' in raw)
         assertFalse("Found en dash", '\u2013' in raw)

@@ -37,7 +37,7 @@
     <string name="home_fertile_days">"Fertile days"</string>
     <string name="home_possibly_fertile">"Possibly fertile"</string>
     <string name="home_not_fertile">"Not fertile"</string>
-    <string name="home_in_days">"In %1$d days"</string>
+    <string name="home_in_days">"In %1$d\u00A0days"</string>
     <string name="home_tomorrow">"Tomorrow"</string>
     <string name="home_expected_today">"Expected today"</string>
     <string name="home_this_week">"This week"</string>
@@ -84,16 +84,16 @@
     <string name="home_week_after_birth">"Week %1$d after birth"</string>
     <string name="home_breastfeeding">"Breastfeeding"</string>
     <plurals name="home_days_late">
-        <item quantity="one">"%1$d day late"</item>
-        <item quantity="other">"%1$d days late"</item>
+        <item quantity="one">"%1$d\u00A0day late"</item>
+        <item quantity="other">"%1$d\u00A0days late"</item>
     </plurals>
     <plurals name="home_days_to_go">
-        <item quantity="one">"%1$d day to go"</item>
-        <item quantity="other">"%1$d days to go"</item>
+        <item quantity="one">"%1$d\u00A0day to go"</item>
+        <item quantity="other">"%1$d\u00A0days to go"</item>
     </plurals>
     <plurals name="home_days_past_due">
-        <item quantity="one">"%1$d day past your due date"</item>
-        <item quantity="other">"%1$d days past your due date"</item>
+        <item quantity="one">"%1$d\u00A0day past your due date"</item>
+        <item quantity="other">"%1$d\u00A0days past your due date"</item>
     </plurals>
 
     <!-- Pregnancy -->
@@ -106,9 +106,9 @@
     <string name="pregnancy_start">"Start"</string>
     <string name="pregnancy_stop">"Stop"</string>
     <string name="pregnancy_finish">"Finish"</string>
-    <string name="pregnancy_due_too_far">"That due date is more than 40 weeks away."</string>
+    <string name="pregnancy_due_too_far">"That due date is more than 40\u00A0weeks away."</string>
     <string name="pregnancy_period_in_future">"The last period can\'t be in the future."</string>
-    <string name="pregnancy_period_too_old">"That\'s more than %1$d weeks ago. Check the date."</string>
+    <string name="pregnancy_period_too_old">"That\'s more than %1$d\u00A0weeks ago. Check the date."</string>
     <string name="pregnancy_no_calendar">"No calendar app on this phone."</string>
     <string name="pregnancy_questions_all_asked">"All questions asked"</string>
     <string name="pregnancy_questions_add_one">"Add one before you go."</string>
@@ -150,7 +150,7 @@
     <string name="pregnancy_no_contractions">"No contractions logged in this session."</string>
     <string name="pregnancy_contraction_disclaimer">"This is a personal log, not medical advice. Ask your midwife or doctor if you have questions."</string>
     <string name="pregnancy_alert_matched">"Alert rule matched"</string>
-    <string name="pregnancy_alert_matched_detail">"Contractions are %1$d min apart or less, lasting %2$d sec or more, for %3$d min. Contact your midwife or doctor."</string>
+    <string name="pregnancy_alert_matched_detail">"Contractions are %1$d\u00A0min apart or less, lasting %2$d\u00A0sec or more, for %3$d\u00A0min. Contact your midwife or doctor."</string>
     <string name="pregnancy_screen_stays_on">"Screen stays on while timing"</string>
     <string name="pregnancy_tap_to_start_contraction">"Tap below when a contraction starts"</string>
     <string name="pregnancy_contraction_active">"Contraction active"</string>
@@ -165,7 +165,7 @@
     <string name="pregnancy_avg_interval">"Avg interval"</string>
     <string name="pregnancy_metric_empty">"--"</string>
     <string name="pregnancy_custom_alert">"Custom alert rule"</string>
-    <string name="pregnancy_alert_rule_set">"Alert me when contractions are %1$d min apart or less, lasting %2$d sec or more, for %3$d min."</string>
+    <string name="pregnancy_alert_rule_set">"Alert me when contractions are %1$d\u00A0min apart or less, lasting %2$d\u00A0sec or more, for %3$d\u00A0min."</string>
     <string name="pregnancy_alert_rule_empty">"Optional. Enter what your midwife or doctor advised."</string>
     <string name="pregnancy_edit_rule">"Edit rule"</string>
     <string name="pregnancy_set_alert_rule">"Set alert rule"</string>
@@ -174,7 +174,7 @@
     <string name="pregnancy_first_in_session">"First in session"</string>
     <string name="pregnancy_contraction_number">"#%1$d"</string>
     <string name="pregnancy_contraction_stopped">"Contraction stopped, duration %1$s"</string>
-    <string name="pregnancy_contraction_too_short">"That was under 5 seconds, so it wasn't saved"</string>
+    <string name="pregnancy_contraction_too_short">"That was under 5\u00A0seconds, so it wasn't saved"</string>
     <string name="pregnancy_contraction_deleted">"Contraction deleted"</string>
     <string name="pregnancy_session_deleted">"Session deleted"</string>
     <string name="pregnancy_delete_contraction">"Delete contraction"</string>
@@ -210,7 +210,7 @@
     <string name="pregnancy_not_started">"Not started yet"</string>
     <string name="pregnancy_counted_from">"Counted from %1$s"</string>
     <string name="pregnancy_estimated_due">"Estimated due date: %1$s"</string>
-    <string name="pregnancy_due_estimate_note">"Due dates are estimates based on 40 weeks from the last period, not medical advice."</string>
+    <string name="pregnancy_due_estimate_note">"Due dates are estimates based on 40\u00A0weeks from the last period, not medical advice."</string>
     <string name="pregnancy_change_predictions">"Cycle predictions pause"</string>
     <string name="pregnancy_change_predictions_sub">"No period or fertile window estimates while you\'re pregnant"</string>
     <string name="pregnancy_change_reminders">"Period and pill reminders pause"</string>
@@ -302,7 +302,7 @@
     <string name="partner_overnight">"Catch up overnight while charging"</string>
     <string name="partner_overnight_sub">"Updates also go through at night, over your home Wi-Fi, while both phones are charging"</string>
     <string name="partner_reminders">"Reminders"</string>
-    <string name="partner_heads_up">"Heads-up 3 days before their period"</string>
+    <string name="partner_heads_up">"Heads-up 3\u00A0days before their period"</string>
     <string name="partner_heads_up_sub">"Uses the latest update from %1$s, so it\'s only as good as that estimate"</string>
     <string name="partner_discreet">"Keep this alert discreet"</string>
     <string name="partner_discreet_sub">"Shows generic text even after you unlock your phone"</string>
@@ -357,7 +357,7 @@
     <string name="partner_next_period_tomorrow">"Next period expected tomorrow"</string>
     <string name="partner_next_period_today">"Next period expected today"</string>
     <string name="partner_period_was_expected">"Period was expected %1$s"</string>
-    <string name="partner_next_period_in_days">"Next period in about %1$d days (%2$s)"</string>
+    <string name="partner_next_period_in_days">"Next period in about %1$d\u00A0days (%2$s)"</string>
     <string name="partner_fertile_window_range">"Fertile window %1$s to %2$s"</string>
     <string name="partner_logged_on">"Logged on %1$s: %2$s"</string>
     <string name="partner_on_period_today">"On their period today"</string>
@@ -401,15 +401,15 @@
     <string name="partner_legend_fertile">"Fertile window"</string>
     <string name="partner_legend_next_week">"Next pregnancy week"</string>
     <plurals name="partner_as_of_days_ago">
-        <item quantity="one">"As of %1$s, %2$d day ago"</item>
-        <item quantity="other">"As of %1$s, %2$d days ago"</item>
+        <item quantity="one">"As of %1$s, %2$d\u00A0day ago"</item>
+        <item quantity="other">"As of %1$s, %2$d\u00A0days ago"</item>
     </plurals>
     <plurals name="partner_as_of_days_ahead">
-        <item quantity="one">"As of %1$s, %2$d day ahead of this phone"</item>
-        <item quantity="other">"As of %1$s, %2$d days ahead of this phone"</item>
+        <item quantity="one">"As of %1$s, %2$d\u00A0day ahead of this phone"</item>
+        <item quantity="other">"As of %1$s, %2$d\u00A0days ahead of this phone"</item>
     </plurals>
     <plurals name="partner_weeks_left">
-        <item quantity="one">"about %1$d week left"</item>
-        <item quantity="other">"about %1$d weeks left"</item>
+        <item quantity="one">"about %1$d\u00A0week left"</item>
+        <item quantity="other">"about %1$d\u00A0weeks left"</item>
     </plurals>
 </resources>

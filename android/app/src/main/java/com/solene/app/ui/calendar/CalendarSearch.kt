@@ -140,7 +140,7 @@ private fun searchLines(
     words: SearchWords,
 ): List<String> = buildList {
     addAll(textLines(day, labelOf, words))
-    day.temperature?.let { add("${formatTemperatureNumber(it, unit)} ${unit.symbol}") }
+    day.temperature?.let { add(temperatureLine(it, unit)) }
 }
 
 private fun textLines(
@@ -189,11 +189,14 @@ private fun summaryFor(
 
 private fun lineMatches(day: CycleDay, line: String, query: String, unit: TemperatureUnit): Boolean {
     val temp = day.temperature
-    if (temp != null && line == "${formatTemperatureNumber(temp, unit)} ${unit.symbol}") {
+    if (temp != null && line == temperatureLine(temp, unit)) {
         return temperatureQueryMatches(temp, query, unit)
     }
     return line.contains(query, ignoreCase = true)
 }
+
+private fun temperatureLine(celsius: Double, unit: TemperatureUnit) =
+    "${formatTemperatureNumber(celsius, unit)}\u00A0${unit.symbol}"
 
 /** "36.5" matches 36.50, and not 36.55. The match uses the temperature in [unit]. */
 private fun temperatureQueryMatches(celsius: Double, query: String, unit: TemperatureUnit): Boolean {
