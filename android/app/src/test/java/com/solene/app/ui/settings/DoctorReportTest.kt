@@ -195,7 +195,7 @@ class DoctorReportTest {
     }
 
     @Test
-    fun symptomsCappedAtEightMostLoggedFirst() {
+    fun everySymptomIsListedMostLoggedFirst() {
         // nine symptoms: Acne on three days, the other eight once each
         val symptoms = Symptom.entries.take(9)
         val days = (0..2).map { CycleDay(today.minusDays(20L + it), symptoms = listOf(Symptom.ACNE)) } +
@@ -206,10 +206,10 @@ class DoctorReportTest {
             .takeWhile { it !is ReportLine.Heading }
             .map { (it as ReportLine.Text).text }
 
-        assertEquals(8, section.size)
+        assertEquals(9, section.size)
         assertEquals(pluralPhrase(R.plurals.settings_report_named_days, 3, "Acne", 3), section.first())
-        // ties sort by name, so the last one alphabetically is cut
-        assertFalse(section.any { it.args.firstOrNull() == "Unusual discharge" })
+        // ties sort by name
+        assertEquals("Unusual discharge", section.last().args.first())
     }
 
     @Test

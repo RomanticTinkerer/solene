@@ -65,7 +65,6 @@ sealed interface ReportLine {
     data class Row(val cells: List<Phrase>, val header: Boolean = false) : ReportLine
 }
 
-private const val TOP_ENTRIES = 8
 private const val NOTE_MAX_CHARS = 100
 private const val KICK_SESSION_CAP = 12
 private val reportDate = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
@@ -192,7 +191,7 @@ fun buildDoctorReport(
         rangeDays.flatMap {
             it.symptoms + it.pain + it.moods + if (isHidden(it.date)) emptyList() else it.pregnancySymptoms
         },
-    ).take(TOP_ENTRIES)
+    )
 
     lines += ReportLine.Heading(resPhrase(R.string.settings_report_medication))
     lines += countLines(rangeDays.flatMap { it.medication })
