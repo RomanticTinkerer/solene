@@ -115,7 +115,7 @@ private fun matchesFilter(day: CycleDay, filter: CalendarSearchFilter): Boolean 
     CalendarSearchFilter.NOTES -> !day.note.isNullOrBlank()
     CalendarSearchFilter.BLEEDING -> day.bleeding != null
     CalendarSearchFilter.TEMPERATURE -> day.temperature != null
-    CalendarSearchFilter.SYMPTOMS -> day.symptoms.isNotEmpty()
+    CalendarSearchFilter.SYMPTOMS -> day.symptoms.isNotEmpty() || day.pregnancySymptoms.isNotEmpty()
     CalendarSearchFilter.PAIN -> day.pain.isNotEmpty()
     CalendarSearchFilter.MOODS -> day.moods.isNotEmpty()
     CalendarSearchFilter.TESTS -> day.ovulationTest != null || day.pregnancyTest != null
@@ -151,6 +151,7 @@ private fun textLines(
     day.note?.let { flatten(it).takeIf { it.isNotEmpty() } }?.let { add(it) }
     day.tags.map { it.trim() }.filter { it.isNotEmpty() }.forEach { add(it) }
     day.symptoms.forEach { add(labelOf(it)) }
+    day.pregnancySymptoms.forEach { add(labelOf(it)) }
     day.pain.forEach { add(labelOf(it)) }
     day.moods.forEach { add(labelOf(it)) }
     day.medication.forEach { add(labelOf(it)) }

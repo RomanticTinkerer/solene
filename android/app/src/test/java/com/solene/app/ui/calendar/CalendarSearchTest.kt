@@ -9,6 +9,7 @@ import com.solene.app.domain.model.Medication
 import com.solene.app.domain.model.Mood
 import com.solene.app.domain.model.MucusQuality
 import com.solene.app.domain.model.PainType
+import com.solene.app.domain.model.PregnancySymptom
 import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
@@ -83,6 +84,13 @@ class CalendarSearchTest {
             listOf(mood.date, pain.date),
             dates(days, filters = setOf(CalendarSearchFilter.PAIN, CalendarSearchFilter.MOODS)),
         )
+    }
+
+    @Test
+    fun pregnancySymptomsCountAsSymptoms() {
+        val day = CycleDay(LocalDate.of(2026, 1, 4), pregnancySymptoms = listOf(PregnancySymptom.FETAL_MOVEMENT))
+        assertEquals(listOf(day.date), dates(listOf(day), filters = setOf(CalendarSearchFilter.SYMPTOMS)))
+        assertEquals("Fetal movement", searchCalendarDays(listOf(day), "movement").single().summary)
     }
 
     @Test
