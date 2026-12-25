@@ -536,6 +536,8 @@
     <string name="you_photo_failed">Couldn\'t open that photo</string>
     <string name="you_allow_menstruation">Allow menstruation access to import periods</string>
     <string name="you_no_period_data">No period data found in Health Connect</string>
+    <string name="you_no_period_data_recent">No period data in Health Connect from the last 30 days. Allow Solene to read older data to bring in the rest.</string>
+    <string name="you_import_only_recent">%1$s. Only the last 30 days came in, because Solene may not read older data in Health Connect.</string>
     <string name="you_period_read_failed">Could not read period data</string>
     <plurals name="you_imported_days">
         <item quantity="one">Imported %1$d bleeding day</item>

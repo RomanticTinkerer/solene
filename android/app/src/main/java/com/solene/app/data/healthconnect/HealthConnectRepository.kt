@@ -68,6 +68,9 @@ class HealthConnectRepository(private val context: Context) {
             HealthPermission.getReadPermission(WeightRecord::class)
         const val BACKGROUND_READ_PERMISSION =
             HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND
+        /** Data older than 30 days before the first grant. Asked for with the period import. */
+        const val HISTORY_PERMISSION =
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
 
         val PERMISSIONS = setOf(
             HealthPermission.getReadPermission(HeartRateRecord::class),
@@ -114,6 +117,15 @@ class HealthConnectRepository(private val context: Context) {
         return try {
             BASAL_TEMPERATURE_PERMISSION in getClient().permissionController.getGrantedPermissions()
         } catch (e: Exception) {
+            false
+        }
+    }
+
+    suspend fun hasHistoryPermission(): Boolean {
+        if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
+        return try {
+            HISTORY_PERMISSION in getClient().permissionController.getGrantedPermissions()
+        } catch (_: Exception) {
             false
         }
     }

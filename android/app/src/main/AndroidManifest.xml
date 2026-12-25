@@ -18,6 +18,8 @@
     <uses-permission android:name="android.permission.health.WRITE_MENSTRUATION" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
+    <!-- Without it Health Connect only hands out the last 30 days, so an import would miss older periods. -->
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
 
     <!-- Reminders: posting notifications and restoring alarms after a reboot -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

@@ -103,6 +103,8 @@ class YouViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(YouUiState())
     val uiState: StateFlow<YouUiState> = _uiState.asStateFlow()
     private var pendingMenstruationImport = false
+    // She said no to older data, so Health Connect only gave the last 30 days.
+    private var importOnlyRecent = false
     private var personalInfoDirty = false
     private var heightEdited = false
     private var weightEdited = false
@@ -257,6 +259,7 @@ class YouViewModel @Inject constructor(
                 val hasMenstruation = HealthConnectRepository.MENSTRUATION_PERMISSION in granted ||
                     healthConnect.hasMenstruationPermission()
                 if (hasMenstruation) {
+                    importOnlyRecent = HealthConnectRepository.HISTORY_PERMISSION !in granted && !healthConnect.hasHistoryPermission()
                     loadMenstruationImportPreview()
                 } else {
                     _uiState.value = _uiState.value.copy(
@@ -270,11 +273,12 @@ class YouViewModel @Inject constructor(
     fun startMenstruationImport(onRequestPermission: (Set<String>) -> Unit) {
         if (_uiState.value.isImportingPeriods) return
         viewModelScope.launch {
-            if (healthConnect.hasMenstruationPermission()) {
+            if (healthConnect.hasMenstruationPermission() && healthConnect.hasHistoryPermission()) {
+                importOnlyRecent = false
                 loadMenstruationImportPreview()
             } else {
                 pendingMenstruationImport = true
-                onRequestPermission(setOf(HealthConnectRepository.MENSTRUATION_PERMISSION))
+                onRequestPermission(setOf(HealthConnectRepository.MENSTRUATION_PERMISSION, HealthConnectRepository.HISTORY_PERMISSION))
             }
         }
     }
@@ -288,7 +292,9 @@ class YouViewModel @Inject constructor(
             if (preview.totalFoundCount == 0) {
                 _uiState.value = _uiState.value.copy(
                     isImportingPeriods = false,
-                    snackbarMessage = context.getString(R.string.you_no_period_data),
+                    snackbarMessage = context.getString(
+                        if (importOnlyRecent) R.string.you_no_period_data_recent else R.string.you_no_period_data,
+                    ),
                 )
             } else {
                 _uiState.value = _uiState.value.copy(
@@ -313,7 +319,7 @@ class YouViewModel @Inject constructor(
                 context.resources.getQuantityString(R.plurals.you_imported_days, saved, saved)
             } else {
                 context.getString(R.string.you_no_new_days)
-            }
+            }.let { if (importOnlyRecent) context.getString(R.string.you_import_only_recent, it) else it }
             _uiState.value = _uiState.value.copy(
                 isImportingPeriods = false,
                 snackbarMessage = message,
