@@ -99,6 +99,7 @@ internal enum class ResettableFlag(val title: String) {
     BLUETOOTH_ASKED("Partner Bluetooth prompt"),
     WELLBEING_DISMISSED("Evening check-in card"),
     PERIOD_REMINDER_SENT("Period reminder sent"),
+    FERTILE_REMINDER_SENT("Fertile days reminder sent"),
     PILL_TAKEN_TODAY("Today's pill marked taken"),
     ENDED_PREGNANCY_HIDDEN("Ended pregnancy cards"),
     APP_LOCK_ATTEMPTS("App lock wrong-PIN counter"),
@@ -132,6 +133,14 @@ internal fun readAppStateFlags(
     val periodSentValue = when {
         periodSentDate != null -> "Sent for cycle from ${periodSentDate.format(dateFormatter)}"
         periodSentRaw != null -> "Sent ($periodSentRaw)"
+        else -> "Not sent this cycle"
+    }
+
+    val fertileSentRaw = prefs[PreferenceKeys.FERTILE_REMINDER_SENT_FOR]
+    val fertileSentDate = fertileSentRaw?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val fertileSentValue = when {
+        fertileSentDate != null -> "Sent for cycle from ${fertileSentDate.format(dateFormatter)}"
+        fertileSentRaw != null -> "Sent ($fertileSentRaw)"
         else -> "Not sent this cycle"
     }
 
@@ -179,6 +188,11 @@ internal fun readAppStateFlags(
             isSet = periodSentRaw != null,
         ),
         AppStateFlagStatus(
+            flag = ResettableFlag.FERTILE_REMINDER_SENT,
+            valueText = fertileSentValue,
+            isSet = fertileSentRaw != null,
+        ),
+        AppStateFlagStatus(
             flag = ResettableFlag.PILL_TAKEN_TODAY,
             valueText = pillValue,
             isSet = pillTakenToday,
@@ -201,7 +215,11 @@ internal fun MutablePreferences.clearAppStateFlag(flag: ResettableFlag, today: L
     when (flag) {
         ResettableFlag.BLUETOOTH_ASKED -> remove(BLUETOOTH_ASKED_KEY)
         ResettableFlag.WELLBEING_DISMISSED -> remove(PreferenceKeys.WELLBEING_DISMISSED_DATE)
-        ResettableFlag.PERIOD_REMINDER_SENT -> remove(PreferenceKeys.PERIOD_REMINDER_SENT_FOR)
+        ResettableFlag.PERIOD_REMINDER_SENT -> {
+            remove(PreferenceKeys.PERIOD_REMINDER_SENT_FOR)
+            remove(PreferenceKeys.PERIOD_REMINDER_SENT_DATE)
+        }
+        ResettableFlag.FERTILE_REMINDER_SENT -> remove(PreferenceKeys.FERTILE_REMINDER_SENT_FOR)
         ResettableFlag.PILL_TAKEN_TODAY -> {
             val remaining = this[PreferenceKeys.PILL_TAKEN_DATES].orEmpty() - today.toString()
             if (remaining.isEmpty()) {
