@@ -37,10 +37,11 @@ data class PerimenopauseSummary(
         daysSinceLastPeriod?.let { add(plural(R.plurals.insight_days_since, it, it)) }
         if (shortestCycle != null && longestCycle != null) {
             add(
-                if (skippedCycles > 0) {
-                    text(R.string.insight_cycles_span_skipped, cyclesCounted, shortestCycle, longestCycle, skippedCycles)
-                } else {
-                    text(R.string.insight_cycles_span, cyclesCounted, shortestCycle, longestCycle)
+                when {
+                    skippedCycles > 0 ->
+                        text(R.string.insight_cycles_span_skipped, cyclesCounted, shortestCycle, longestCycle, skippedCycles)
+                    shortestCycle == longestCycle -> text(R.string.insight_cycles_same, cyclesCounted, longestCycle)
+                    else -> text(R.string.insight_cycles_span, cyclesCounted, shortestCycle, longestCycle)
                 },
             )
         }

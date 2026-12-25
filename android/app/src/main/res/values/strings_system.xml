@@ -179,6 +179,7 @@
     <string name="insight_days_since_start">It has been %1$d\u00A0days since your last period started.</string>
     <string name="insight_bleeding_after_year">You logged bleeding after a year without periods. Please see a doctor about this.</string>
     <string name="insight_cycles_span">Your last %1$d cycles were %2$d to %3$d\u00A0days long.</string>
+    <string name="insight_cycles_same">Your last %1$d cycles were all %2$d\u00A0days long.</string>
     <string name="insight_cycles_span_skipped">Your last %1$d cycles were %2$d to %3$d\u00A0days long. %4$d of them went over 60\u00A0days.</string>
     <string name="insight_symptom_line">%1$s: %2$s in the last 30, %3$s.</string>
     <string name="insight_trend_same">about the same as the 30\u00A0days before</string>
