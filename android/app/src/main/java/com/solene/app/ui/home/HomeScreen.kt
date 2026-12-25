@@ -3,7 +3,7 @@ package com.solene.app.ui.home
 import android.app.Activity
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.shape.CircleShape
@@ -144,11 +144,13 @@ fun HomeScreen(
     val snackbar = remember { SnackbarHostState() }
     LoggedPeriodStartMessage(viewModel, snackbar)
 
+    // Starting or ending a pregnancy swaps the whole screen, so it starts again from the top.
+    val scroll = rememberSaveable(uiState.activePregnancyDueDate != null, saver = ScrollState.Saver) { ScrollState(0) }
     Box(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
