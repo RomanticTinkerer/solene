@@ -11,9 +11,6 @@ import com.solene.app.text.text
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** Usual period length when she hasn't logged or typed one. */
-internal const val DEFAULT_PERIOD_LENGTH = 5
-
 /**
  * Which day of the period today is, or null when none is running. Yesterday's bleeding still counts
  * while nothing is logged for today, so the period doesn't seem over every morning. Within her

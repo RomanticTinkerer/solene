@@ -22,6 +22,9 @@ object CycleHistory {
     /** Anything longer is a gap: a period went missing or wasn't logged. drip draws the same line. */
     const val MAX_CYCLE_LENGTH = 99
 
+    /** Usual period length when she hasn't logged or typed one. */
+    const val DEFAULT_PERIOD_LENGTH = 5
+
     /** The last period on a pregnancy is often counted back from a scan, so it can be days off the logged one. */
     private const val LAST_PERIOD_SLACK_DAYS = 14L
 

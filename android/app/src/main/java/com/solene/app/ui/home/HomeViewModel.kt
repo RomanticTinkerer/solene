@@ -188,7 +188,7 @@ class HomeViewModel @Inject constructor(
             ?.takeIf { awaitingPeriod && it.isBefore(today) }
         val usualPeriodLength = cycleRepository.getCycleStats()?.averagePeriodLength?.roundToInt()
             ?: profile.averagePeriodLength.takeIf { it > 0 }
-            ?: DEFAULT_PERIOD_LENGTH
+            ?: CycleHistory.DEFAULT_PERIOD_LENGTH
         val periodDay = runningPeriodDay(
             loggedDays,
             cycleStart = today.minusDays(dayNumber - 1L).takeIf { dayNumber > 0 },

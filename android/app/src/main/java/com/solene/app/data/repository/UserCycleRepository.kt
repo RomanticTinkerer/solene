@@ -177,11 +177,12 @@ class UserCycleRepository @Inject constructor(
         return ChronoUnit.DAYS.between(start, date).toInt() + 1
     }
 
-    /** Mean length of finished logged periods, else what the user entered at setup. */
+    /** Mean length of finished logged periods, else what the user entered, else a common one. */
     private fun typicalPeriodLength(): Int {
         val logged = CycleHistory.periodLengths(loggedDays(), getPeriodStarts(), LocalDate.now(clock)).values
         return logged.takeIf { it.isNotEmpty() }?.average()?.roundToInt()
-            ?: profile().averagePeriodLength
+            ?: profile().averagePeriodLength.takeIf { it > 0 }
+            ?: CycleHistory.DEFAULT_PERIOD_LENGTH
     }
 
     override fun getCurrentCycleDayNumber(): Int? {
