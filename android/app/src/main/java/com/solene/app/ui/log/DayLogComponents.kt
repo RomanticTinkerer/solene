@@ -49,7 +49,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -379,7 +378,6 @@ internal fun StickySaveBar(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fadeBase = MaterialTheme.colorScheme.surfaceContainer
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -391,15 +389,7 @@ internal fun StickySaveBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        fadeBase.copy(alpha = 0f),
-                        fadeBase.copy(alpha = 0.9f),
-                        fadeBase,
-                    ),
-                ),
-            )
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         Button(

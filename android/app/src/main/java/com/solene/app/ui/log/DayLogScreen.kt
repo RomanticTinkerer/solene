@@ -4,6 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -162,12 +167,19 @@ fun DayLogScreen(
         )
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Save sits in its own bar under the list, so it never covers a chip or the note. Above the keyboard too:
+    // the screen is already padded for the system bars, so only the part of the keyboard above them counts.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.systemBars)),
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 104.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DateHeader(
@@ -465,10 +477,7 @@ fun DayLogScreen(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        StickySaveBar(
-            onSave = viewModel::save,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        StickySaveBar(onSave = viewModel::save)
     }
 
     activeArticleId?.let { id ->
