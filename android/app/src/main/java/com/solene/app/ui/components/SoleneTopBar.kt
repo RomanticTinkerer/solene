@@ -25,6 +25,8 @@ fun SoleneTopBar(
     showBack: Boolean = false,
     onBackClick: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    // A low window, like a phone on its side, gets the small bar so the screen keeps its room.
+    compact: Boolean = false,
 ) {
     // The scroll behavior is shared by every screen, so open each new screen expanded.
     LaunchedEffect(title) {
@@ -33,32 +35,33 @@ fun SoleneTopBar(
             it.contentOffset = 0f
         }
     }
-    MediumTopAppBar(
-        title = {
-            Text(
-                text = title,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        navigationIcon = {
-            if (showBack) {
-                IconButton(onClick = onBackClick) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.nav_back),
-                    )
-                }
+    val titleText: @Composable () -> Unit = {
+        Text(
+            text = title,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+    val navigationIcon: @Composable () -> Unit = {
+        if (showBack) {
+            IconButton(onClick = onBackClick) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.nav_back),
+                )
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            titleContentColor = MaterialTheme.colorScheme.onSurface,
-            navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-        ),
-        scrollBehavior = scrollBehavior,
-        modifier = modifier,
+        }
+    }
+    val colors = TopAppBarDefaults.topAppBarColors(
+        containerColor = Color.Transparent,
+        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
     )
+    if (compact) {
+        TopAppBar(title = titleText, navigationIcon = navigationIcon, colors = colors, scrollBehavior = scrollBehavior, modifier = modifier)
+    } else {
+        MediumTopAppBar(title = titleText, navigationIcon = navigationIcon, colors = colors, scrollBehavior = scrollBehavior, modifier = modifier)
+    }
 }

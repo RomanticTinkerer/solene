@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -50,6 +51,7 @@ import com.solene.app.navigation.settingsPage
 import com.solene.app.notifications.ReminderNotifications
 import com.solene.app.ui.components.LocalClock
 import com.solene.app.ui.components.SoleneBottomNav
+import com.solene.app.ui.components.SoleneNavRail
 import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.components.bottomNavItems
 import com.solene.app.ui.partner.PartnerInbox
@@ -277,6 +279,24 @@ private fun SoleneApp(
         currentRoute == SoleneRoutes.PARTNER
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    // A low window, like a phone on its side: the tabs go to a rail on the left and the title gets small.
+    val lowWindow = LocalConfiguration.current.screenHeightDp < 480
+    val navItems = if (partnerMode) {
+        // Partner mode has no logging of its own, so no calendar or stats.
+        bottomNavItems.filter { it.route != SoleneRoutes.CALENDAR && it.route != SoleneRoutes.STATS }
+    } else {
+        bottomNavItems
+    }
+    val navigateToTab: (String) -> Unit = { route ->
+        navController.navigate(route) {
+            popUpTo(SoleneRoutes.HOME) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val showTabs = !isOnboarding && !isSubScreen
 
     val screenTitle = stringResource(
         when (currentRoute) {
@@ -317,56 +337,45 @@ private fun SoleneApp(
                     // Through the dispatcher so the day log can ask before dropping edits.
                     onBackClick = { backDispatcher?.onBackPressed() },
                     scrollBehavior = scrollBehavior,
+                    compact = lowWindow,
                 )
             }
         },
         bottomBar = {
-            if (!isOnboarding && !isSubScreen) {
-                SoleneBottomNav(
-                    currentRoute = currentRoute,
-                    // Partner mode has no logging of its own, so no calendar or stats.
-                    items = if (partnerMode) {
-                        bottomNavItems.filter { it.route != SoleneRoutes.CALENDAR && it.route != SoleneRoutes.STATS }
-                    } else {
-                        bottomNavItems
-                    },
-                    onNavigate = { route ->
-                        navController.navigate(route) {
-                            popUpTo(SoleneRoutes.HOME) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                )
+            if (showTabs && !lowWindow) {
+                SoleneBottomNav(currentRoute = currentRoute, items = navItems, onNavigate = navigateToTab)
             }
         },
     ) { innerPadding ->
-        Column(modifier = Modifier.padding(innerPadding)) {
-            simulatedDate?.takeIf { !isOnboarding }?.let { date ->
-                DevBanner(
-                    text = stringResource(
-                        R.string.nav_simulated_date,
-                        date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
-                    ),
-                    action = stringResource(R.string.nav_reset),
-                    onAction = { scope.launch { userPrefsRepo.updateSimulatedDate(null) } },
+        Row(modifier = Modifier.padding(innerPadding)) {
+            if (showTabs && lowWindow) {
+                SoleneNavRail(currentRoute = currentRoute, items = navItems, onNavigate = navigateToTab)
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                simulatedDate?.takeIf { !isOnboarding }?.let { date ->
+                    DevBanner(
+                        text = stringResource(
+                            R.string.nav_simulated_date,
+                            date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+                        ),
+                        action = stringResource(R.string.nav_reset),
+                        onAction = { scope.launch { userPrefsRepo.updateSimulatedDate(null) } },
+                    )
+                }
+                if (pregnancyPreviewOn && !isOnboarding) {
+                    DevBanner(
+                        text = stringResource(R.string.nav_pregnancy_preview),
+                        action = stringResource(R.string.nav_end_preview),
+                        onAction = { scope.launch { userPrefsRepo.endPregnancyPreview() } },
+                    )
+                }
+                SoleneNavGraph(
+                    navController = navController,
+                    startDestination = startDestination,
+                    partner = partnerSettings,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            if (pregnancyPreviewOn && !isOnboarding) {
-                DevBanner(
-                    text = stringResource(R.string.nav_pregnancy_preview),
-                    action = stringResource(R.string.nav_end_preview),
-                    onAction = { scope.launch { userPrefsRepo.endPregnancyPreview() } },
-                )
-            }
-            SoleneNavGraph(
-                navController = navController,
-                startDestination = startDestination,
-                partner = partnerSettings,
-                modifier = Modifier.weight(1f),
-            )
         }
 
         // Must sit after the NavHost in this slot so its graph is set before navigating.
