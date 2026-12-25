@@ -102,6 +102,9 @@ class PerimenopauseTest {
         assertEquals(90, many.longestCycle)
         assertEquals(2, many.skippedCycles)
         assertTrue(many.lines().any { it.id == R.string.insight_cycles_span_skipped })
+
+        val even = perimenopauseSummary(emptyList(), starts(28, 28, 28), today)
+        assertTrue(even.lines().any { it.id == R.string.insight_cycles_same })
     }
 
     @Test
