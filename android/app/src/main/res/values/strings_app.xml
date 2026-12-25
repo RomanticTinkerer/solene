@@ -439,7 +439,10 @@
         <item quantity="other">cycles</item>
     </plurals>
     <string name="stats_logged">Logged</string>
-    <string name="stats_cycles_logged">%1$d cycles logged</string>
+    <plurals name="stats_cycles_logged">
+        <item quantity="one">%1$d cycle logged</item>
+        <item quantity="other">%1$d cycles logged</item>
+    </plurals>
     <string name="stats_consistency">Cycle consistency</string>
     <string name="stats_percent">%1$d%%</string>
     <string name="stats_dash">--</string>

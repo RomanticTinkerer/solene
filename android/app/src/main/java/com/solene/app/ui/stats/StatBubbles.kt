@@ -163,7 +163,7 @@ internal fun StatBubblesRow(
                 shape = MaterialShapes.Sunny.toShape(),
                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                description = stringResource(R.string.stats_cycles_logged, stats.numberOfCycles),
+                description = pluralStringResource(R.plurals.stats_cycles_logged, stats.numberOfCycles, stats.numberOfCycles),
                 modifier = Modifier.weight(1f),
             )
         }
