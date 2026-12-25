@@ -74,6 +74,7 @@ internal fun BirthControlRows(
         icon = Icons.Outlined.Medication,
         title = stringResource(R.string.settings_birth_control),
         subtitle = when {
+            uiState.activePregnancy != null -> null
             method == null && uiState.hormonalBirthControl -> stringResource(R.string.settings_birth_control_pick)
             method == null -> stringResource(R.string.settings_birth_control_pick_only)
             method.hidesFertility() -> stringResource(R.string.settings_birth_control_hidden)
