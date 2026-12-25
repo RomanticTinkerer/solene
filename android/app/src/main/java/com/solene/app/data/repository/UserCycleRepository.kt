@@ -100,7 +100,12 @@ class UserCycleRepository @Inject constructor(
         // Every screen reads after this snapshot, so syncing the clock here covers them all.
         clock.simulatedDate = profile.simulatedDate
         val today = LocalDate.now(clock)
-        val starts = CycleHistory.periodStarts(days, profile.lastPeriodDate, today, profile.pregnancyRecords)
+        // The date from setup only counts while that day still has bleeding. When she deleted it, or an import
+        // took its place, it would stay behind as a period nobody had.
+        val setupStart = profile.lastPeriodDate?.takeIf { start ->
+            days.any { it.date == start && it.bleeding != null && !it.bleedingExcluded }
+        }
+        val starts = CycleHistory.periodStarts(days, setupStart, today, profile.pregnancyRecords)
         val activePregnancy = profile.activePregnancy
         val latestEndedPregnancy = profile.pregnancyRecords
             .mapNotNull { PregnancyDates.parseDate(it.endedDate) }

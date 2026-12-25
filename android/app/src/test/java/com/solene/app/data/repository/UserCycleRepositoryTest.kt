@@ -501,6 +501,37 @@ class UserCycleRepositoryTest {
     }
 
     @Test
+    fun aCorrectedSetupDateLeavesNoPeriodBehind() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("corrected_setup")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val wrong = today.minusDays(14)
+            val right = today.minusDays(9)
+            prefs.completeOnboarding(lastPeriodDate = wrong, avgCycleLength = 28, avgPeriodLength = 1)
+            prefs.saveLoggedCycleDays(listOf(CycleDay(date = wrong, bleeding = BleedingIntensity.MEDIUM)))
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+            assertEquals(listOf(wrong), repo.getPeriodStarts())
+
+            repo.changeCycleDay(wrong) { it.copy(bleeding = null) }
+            repo.changeCycleDay(right) { it.copy(bleeding = BleedingIntensity.MEDIUM) }
+            withTimeout(5_000) { while (repo.getCurrentCycleDayNumber() != 10) repo.updates.first() }
+
+            // Not wrong to right as a cycle of 5 days.
+            assertEquals(listOf(right), repo.getPeriodStarts())
+            assertNull(repo.getCycleStats())
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
     fun hormonalBirthControlHidesFertilityButKeepsPeriodPrediction() = runBlocking {
         val today = LocalDate.now()
         val dir = tempFolder.newFolder("birth_control")
