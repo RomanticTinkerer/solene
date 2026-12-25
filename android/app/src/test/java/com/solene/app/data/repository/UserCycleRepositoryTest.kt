@@ -726,4 +726,72 @@ class UserCycleRepositoryTest {
             dataStoreScope.cancel()
         }
     }
+
+    @Test
+    fun anEstimatedFertileDayIsNeverCalledNotFertile() = runBlocking {
+        val dir = tempFolder.newFolder("fertile_wins")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val starts = (0L..4L).map { LocalDate.of(2026, 1, 1).plusDays(28 * it) }
+            fun period(start: LocalDate) = (0L..3L).map { CycleDay(date = start.plusDays(it), bleeding = BleedingIntensity.MEDIUM) }
+            // Three cycles with a positive ovulation test on day 7, so she ovulates around day 8.
+            val tested = starts.take(3).flatMap { start ->
+                period(start) + CycleDay(date = start.plusDays(6), ovulationTest = com.solene.app.domain.model.TestResult.POSITIVE)
+            }
+            // The last one with a full temperature rise on day 14: low through day 14, egg white on its last three days.
+            val last = starts[3]
+            val shift = (1..28).map { day ->
+                CycleDay(
+                    date = last.plusDays(day - 1L),
+                    bleeding = BleedingIntensity.MEDIUM.takeIf { day <= 4 },
+                    temperature = if (day <= 14) 36.4 else 36.8,
+                    mucus = when {
+                        day <= 4 -> null
+                        day in 12..14 -> com.solene.app.domain.model.MucusQuality.EGG_WHITE
+                        else -> com.solene.app.domain.model.MucusQuality.DRY
+                    },
+                )
+            }
+            val current = starts[4]
+            fun day(n: Int) = current.plusDays(n - 1L)
+            prefs.completeOnboarding(lastPeriodDate = starts[0], avgCycleLength = 28, avgPeriodLength = 4)
+            prefs.saveLoggedCycleDays(
+                tested + shift + listOf(
+                    CycleDay(date = day(1), bleeding = BleedingIntensity.MEDIUM, temperature = 36.4),
+                    CycleDay(date = day(2), bleeding = BleedingIntensity.MEDIUM, temperature = 36.4),
+                ),
+            )
+            prefs.updateSimulatedDate(day(2))
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            withTimeout(5_000) { while (repo.getCurrentCycleDayNumber() != 2) repo.updates.first() }
+
+            // Day 2 is before the fertile days (3 to 8), so it stays not fertile, but only up to day 2.
+            val dayTwo = repo.getFertilityStatus()
+            assertEquals(1, dayTwo.phase)
+            assertEquals(FertilityLevel.INFERTILE, dayTwo.status)
+            assertEquals(com.solene.app.R.string.fertility_infertile_until, dayTwo.statusText.id)
+            assertEquals(listOf<Any>(2), dayTwo.statusText.args)
+
+            repo.saveMissingCycleDays((3..5).map { CycleDay(date = day(it), bleeding = BleedingIntensity.LIGHT.takeIf { _ -> it <= 4 }, temperature = 36.4) })
+            prefs.updateSimulatedDate(day(5))
+            withTimeout(5_000) { while (repo.getCurrentCycleDayNumber() != 5) repo.updates.first() }
+
+            // The rules alone say day 5 is still not fertile. The fertile days say it might be, and that wins.
+            val dayFive = repo.getFertilityStatus()
+            assertEquals(2, dayFive.phase)
+            assertEquals(FertilityLevel.FERTILE, dayFive.status)
+            assertEquals(com.solene.app.R.string.fertility_no_shift, dayFive.statusText.id)
+            val phases = repo.getFertilityPhasesForMonth(current.year, current.monthValue)
+            assertEquals(1, phases[day(2)])
+            assertEquals(2, phases[day(3)])
+            assertEquals(2, phases[day(5)])
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
 }

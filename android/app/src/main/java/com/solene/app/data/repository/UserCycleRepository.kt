@@ -3,11 +3,13 @@ package com.solene.app.data.repository
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.fertility.DayFertility
 import com.solene.app.data.fertility.FertilityRules
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.fertility.NfpChartData
 import com.solene.app.data.healthconnect.HealthConnectRepository
+import com.solene.app.data.insights.FERTILE_DAYS_BEFORE_OVULATION
 import com.solene.app.data.healthconnect.planMenstruationWriteBack
 import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.CyclePrediction
@@ -269,8 +271,41 @@ class UserCycleRepository @Inject constructor(
         )
         val secondary = fertilitySigns()
             ?: return unknown.copy(fertilityTracked = false, pausedForBirthControl = profile().hormonalBirthControl)
-        val day = FertilityRules.forDay(today, loggedDays(), getPeriodStarts(), secondary, gaps()) ?: return unknown
+        val rules = FertilityRules.forDay(today, loggedDays(), getPeriodStarts(), secondary, gaps()) ?: return unknown
+        val day = withEstimatedFertileDays(today, rules)
         return unknown.copy(phase = day.phase, status = day.level, statusText = day.text)
+    }
+
+    /**
+     * The estimated fertile days in the running cycle: the five before the expected ovulation and that day.
+     * They can come from ovulation tests, which the temperature rules don't know about.
+     */
+    private fun estimatedFertileDays(): ClosedRange<LocalDate>? {
+        val start = cycleStart() ?: return null
+        val ovulationDay = currentPrediction()?.predictedOvulationDay ?: return null
+        val ovulation = start.plusDays(ovulationDay - 1L)
+        return ovulation.minusDays(FERTILE_DAYS_BEFORE_OVULATION)..ovulation
+    }
+
+    /**
+     * The careful answer wins: a day the rules call not fertile (phase 1) that's one of the estimated
+     * fertile days counts as possibly fertile (phase 2). The other phase 1 days don't name a fertile day as
+     * the last safe one. After a confirmed ovulation (phase 3) nothing changes.
+     */
+    private fun withEstimatedFertileDays(date: LocalDate, day: DayFertility): DayFertility {
+        if (day.phase != 1) return day
+        val start = cycleStart()?.takeIf { !date.isBefore(it) } ?: return day
+        val fertile = estimatedFertileDays() ?: return day
+        if (date in fertile) {
+            return DayFertility(2, FertilityLevel.FERTILE, com.solene.app.text.text(com.solene.app.R.string.fertility_no_shift))
+        }
+        val lastSafe = ChronoUnit.DAYS.between(start, fertile.start).toInt()
+        val through = day.infertileThrough ?: return day
+        if (through <= lastSafe) return day
+        return day.copy(
+            text = com.solene.app.text.text(com.solene.app.R.string.fertility_infertile_until, lastSafe),
+            infertileThrough = lastSafe,
+        )
     }
 
     /** The one gate for fertility estimates: null when signs are off or the birth control method hides them. */
@@ -334,8 +369,14 @@ class UserCycleRepository @Inject constructor(
     override fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int> {
         val secondary = fertilitySigns() ?: return emptyMap()
         val today = LocalDate.now(clock)
+        val start = cycleStart()
+        val fertile = estimatedFertileDays()
         return FertilityRules.phasesForMonth(year, month, loggedDays(), getPeriodStarts(), secondary, gaps())
             .filterKeys { !it.isAfter(today) }
+            // Same rule as [withEstimatedFertileDays], for the running cycle.
+            .mapValues { (date, phase) ->
+                if (phase == 1 && start != null && !date.isBefore(start) && fertile != null && date in fertile) 2 else phase
+            }
     }
 
     override fun getFertilityCharts(): List<NfpChartCycle> {

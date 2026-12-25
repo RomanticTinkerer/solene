@@ -29,8 +29,16 @@ enum class FertilitySigns(val label: String, val secondary: SecondarySymptom?) {
     }
 }
 
-/** [phase] is 1 to 3, or 0 when there are no temperatures for the rules to work with. */
-data class DayFertility(val phase: Int, val level: FertilityLevel, val text: com.solene.app.text.ResText)
+/**
+ * [phase] is 1 to 3, or 0 when there are no temperatures for the rules to work with.
+ * [infertileThrough] is the last cycle day of phase 1, on its days.
+ */
+data class DayFertility(
+    val phase: Int,
+    val level: FertilityLevel,
+    val text: com.solene.app.text.ResText,
+    val infertileThrough: Int? = null,
+)
 
 /**
  * drip's adapter between logged days and [Sympto], with drip's status texts.
@@ -176,6 +184,7 @@ object FertilityRules {
                     1,
                     FertilityLevel.INFERTILE,
                     text(R.string.fertility_infertile_until, lastDay),
+                    infertileThrough = lastDay.toInt(),
                 )
             }
             post != null && date > post.start -> DayFertility(
