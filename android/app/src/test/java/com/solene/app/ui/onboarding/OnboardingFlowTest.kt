@@ -63,10 +63,13 @@ class OnboardingFlowTest {
         assertEquals(2, yesterday.periodDays)
         assertTrue(yesterday.canBeStillGoing)
         assertEquals(2, yesterday.copy(answers = yesterday.answers.copy(stillGoing = true)).periodDays)
+        // Its last day is today, so it may still be going: no usual length is stored for it.
+        assertTrue(yesterday.periodMayBeRunning)
 
         val longAgo = yesterday.copy(answers = yesterday.answers.copy(lastPeriod = today.minusDays(40).toString(), stillGoing = true))
         assertFalse(longAgo.canBeStillGoing)
         assertEquals(5, longAgo.periodDays)
+        assertFalse(longAgo.periodMayBeRunning)
     }
 
     @Test

@@ -134,6 +134,10 @@ data class OnboardingUiState(
     val daysSoFar: Int
         get() = lastPeriodDate?.let { (ChronoUnit.DAYS.between(it, today) + 1).toInt().coerceIn(0, MAX_PERIOD_LENGTH) } ?: 0
 
+    val periodMayBeRunning: Boolean
+        get() = (answers.stillGoing && canBeStillGoing) ||
+            lastPeriodDate?.plusDays(periodDays - 1L)?.let { !it.isBefore(today.minusDays(1)) } == true
+
     /** The period days listed and saved. */
     val periodDays: Int
         get() = if (answers.stillGoing && canBeStillGoing) daysSoFar else answers.periodLength.coerceIn(1, daysSoFar.coerceAtLeast(1))
@@ -306,8 +310,9 @@ class OnboardingViewModel @Inject constructor(
                     lastPeriodDate = start,
                     // "I'm not sure" stores no number, so nothing gets predicted from a made-up length.
                     avgCycleLength = if (askedCycle) answers.cycleLength ?: 0 else null,
-                    // Still going: how long it lasts isn't known yet.
-                    avgPeriodLength = if (askedLength) (if (answers.stillGoing && state.canBeStillGoing) 0 else scores.size) else null,
+                    // Still going, or the last day is today or yesterday: how long it lasts isn't known yet,
+                    // so no usual length. Solene goes by 5 days until a period has finished.
+                    avgPeriodLength = if (askedLength) (if (state.periodMayBeRunning) 0 else scores.size) else null,
                     lastPeriodDailyScores = scores.takeIf { askedLength },
                     priorCycleLengths = state.priorCycleLengths.takeIf { askedCycle && start != null },
                 )
