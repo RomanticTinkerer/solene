@@ -16,6 +16,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToLong
 import kotlin.reflect.KClass
@@ -147,8 +148,11 @@ class HealthConnectRepository(private val context: Context) {
             if (change.flow == null) {
                 getClient().deleteRecords(MenstruationFlowRecord::class, emptyList(), listOf(id))
             } else {
-                // Noon keeps the record on the same date when the importer maps it back.
-                val time = change.date.atTime(12, 0).atZone(ZoneId.systemDefault())
+                // Noon keeps the record on the same date when the importer maps it back. Before noon
+                // that's still to come, and Android refuses a record from the future, so then it's now.
+                val noon = change.date.atTime(12, 0).atZone(ZoneId.systemDefault())
+                val now = ZonedDateTime.now(noon.zone)
+                val time = if (noon.isAfter(now) && now.toLocalDate() == change.date) now else noon
                 val metadata = Metadata(
                     clientRecordId = id,
                     clientRecordVersion = System.currentTimeMillis(),
