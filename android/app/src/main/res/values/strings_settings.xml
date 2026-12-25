@@ -53,7 +53,7 @@
     <string name="settings_lengths_rule">Solene uses these until you\'ve logged a whole cycle. After that it goes by your own logs.</string>
     <string name="settings_length_cycle">Usual cycle length (days)</string>
     <string name="settings_length_period">Usual period length (days)</string>
-    <string name="settings_length_range">%1$d to %2$d days</string>
+    <string name="settings_length_range">%1$d to %2$d\u00A0days</string>
     <string name="settings_length_logged">Average from your logs: %1$.1f</string>
     <string name="settings_section_lock">App lock</string>
     <string name="settings_section_hide">Keep it private</string>
@@ -93,9 +93,9 @@
     <string name="settings_pause_hint">Birth control reminders keep coming.</string>
     <string name="settings_reminders_paused_until">Paused until %1$s</string>
     <string name="settings_paused_hint">Your reminders come back by themselves that day. Birth control reminders keep coming.</string>
-    <string name="settings_pause_3_days">3 days</string>
+    <string name="settings_pause_3_days">3\u00A0days</string>
     <string name="settings_pause_week">A week</string>
-    <string name="settings_pause_2_weeks">2 weeks</string>
+    <string name="settings_pause_2_weeks">2\u00A0weeks</string>
     <string name="settings_pause_month">A month</string>
     <string name="settings_pause_end">Turn back on</string>
     <string name="settings_week_start">First day of the week</string>
@@ -106,8 +106,8 @@
     <string name="settings_daily_reminder_time">Daily reminder time</string>
     <string name="settings_period_reminder">Period reminder</string>
     <plurals name="settings_period_reminder_days">
-        <item quantity="one">%1$d day before your period is expected</item>
-        <item quantity="other">%1$d days before your period is expected</item>
+        <item quantity="one">%1$d\u00A0day before your period is expected</item>
+        <item quantity="other">%1$d\u00A0days before your period is expected</item>
     </plurals>
     <string name="settings_period_reminder_when">How many days before</string>
     <string name="settings_period_reminder_time">Period reminder time</string>
@@ -159,8 +159,8 @@
     <string name="settings_backup_today">Last backup today</string>
     <string name="settings_backup_yesterday">Last backup yesterday</string>
     <plurals name="settings_backup_days_ago">
-        <item quantity="one">Last backup %1$d day ago</item>
-        <item quantity="other">Last backup %1$d days ago</item>
+        <item quantity="one">Last backup %1$d\u00A0day ago</item>
+        <item quantity="other">Last backup %1$d\u00A0days ago</item>
     </plurals>
     <string name="settings_backup_body">Saves everything in one file you can restore later. If you set a passphrase, nobody can open the file without it. You can\'t either, so keep it somewhere safe.</string>
     <string name="settings_backup_choose_file">Choose where</string>
@@ -265,16 +265,16 @@
         <item quantity="other">%d taps away from developer options</item>
     </plurals>
     <plurals name="settings_day_count">
-        <item quantity="one">%d day</item>
-        <item quantity="other">%d days</item>
+        <item quantity="one">%d\u00A0day</item>
+        <item quantity="other">%d\u00A0days</item>
     </plurals>
     <plurals name="settings_pregnancy_count">
         <item quantity="one">%d pregnancy</item>
         <item quantity="other">%d pregnancies</item>
     </plurals>
     <plurals name="settings_logged_days">
-        <item quantity="one">%d logged day</item>
-        <item quantity="other">%d logged days</item>
+        <item quantity="one">%d\u00A0logged day</item>
+        <item quantity="other">%d\u00A0logged days</item>
     </plurals>
 
     <string name="settings_goal_cycle_hint">Your periods, when the next one is due, and how you feel.</string>
@@ -302,16 +302,16 @@
     <string name="settings_predict_completed">Completed cycles</string>
     <string name="settings_predict_cycle_length">Cycle length</string>
     <string name="settings_predict_predicted">Predicted</string>
-    <string name="settings_predict_days_value">%1$d days</string>
+    <string name="settings_predict_days_value">%1$d\u00A0days</string>
     <string name="settings_predict_source">Source</string>
     <string name="settings_predict_next_period">Next period</string>
     <string name="settings_predict_model_output">Model output</string>
-    <string name="settings_predict_model_value">%1$s days, %2$s</string>
+    <string name="settings_predict_model_value">%1$s\u00A0days, %2$s</string>
     <string name="settings_predict_used">used</string>
     <string name="settings_predict_not_used">not used</string>
     <string name="settings_predict_not_run">not run</string>
     <string name="settings_predict_recent_median">Recent median</string>
-    <string name="settings_predict_days_number">%1$s days</string>
+    <string name="settings_predict_days_number">%1$s\u00A0days</string>
     <string name="settings_predict_none_yet">none yet</string>
     <string name="settings_predict_ovulation">Ovulation</string>
     <string name="settings_predict_ovulation_day">Predicted day</string>
@@ -326,7 +326,7 @@
     <string name="settings_predict_no_backtest">No logged cycle to replay yet.</string>
     <string name="settings_predict_run_with">Run with</string>
     <string name="settings_predict_checks">Checks</string>
-    <string name="settings_predict_within">Within 2 days</string>
+    <string name="settings_predict_within">Within 2\u00A0days</string>
     <string name="settings_predict_within_value">%1$d of %2$d</string>
     <string name="settings_predict_mean_miss">Mean miss</string>
     <string name="settings_policy_auto">Auto</string>
@@ -337,7 +337,7 @@
     <string name="settings_source_model">On-device model</string>
     <string name="settings_source_user_average">Your own numbers (stated average or median)</string>
     <string name="settings_source_user_entered">Entered at setup</string>
-    <string name="settings_source_luteal">Cycle length minus 14 days</string>
+    <string name="settings_source_luteal">Cycle length minus 14\u00A0days</string>
 
     <string name="settings_dev_period_future">The last period can\'t start in the future</string>
     <string name="settings_dev_cycle_lengths">Cycle lengths must be whole days between %1$d and %2$d</string>
@@ -383,10 +383,10 @@
     <string name="settings_temperature_reminder">Temperature reminder</string>
     <string name="settings_temperature_off">Each morning, before you get up. Skipped once you\'ve logged it.</string>
     <string name="settings_temperature_time">Temperature reminder time</string>
-    <string name="settings_shot_due_today">Due today, then every %1$d weeks</string>
-    <string name="settings_shot_next">Next one %1$s, every %2$d weeks</string>
+    <string name="settings_shot_due_today">Due today, then every %1$d\u00A0weeks</string>
+    <string name="settings_shot_next">Next one %1$s, every %2$d\u00A0weeks</string>
     <string name="settings_shot_reminder">Shot reminder</string>
-    <string name="settings_shot_off">3 days before it\'s due, and on the day</string>
+    <string name="settings_shot_off">3\u00A0days before it\'s due, and on the day</string>
     <string name="settings_shot_next_date">Next due date</string>
     <string name="settings_shot_weeks">Weeks between shots</string>
     <string name="settings_shot_weeks_hint">13 is the usual gap. You can change it.</string>
@@ -396,7 +396,7 @@
     <string name="settings_replace_today">Replacement is today</string>
     <string name="settings_replace_on">Replacement on %1$s</string>
     <string name="settings_replace_reminder">Replacement reminder</string>
-    <string name="settings_replace_off">30 days before the date, and on the day</string>
+    <string name="settings_replace_off">30\u00A0days before the date, and on the day</string>
     <string name="settings_replace_date">Replacement date</string>
     <string name="settings_set_from_placement">Count from the day it was placed</string>
     <string name="settings_set_from_placement_subtitle">That day plus the number of years becomes the replacement date.</string>
@@ -469,7 +469,7 @@
     <string name="settings_report_title">Doctor\'s report (PDF)</string>
     <string name="settings_report_subtitle">A summary of your cycles, symptoms and notes to share with a doctor</string>
     <string name="settings_report_dialog">Doctor\'s report</string>
-    <string name="settings_report_last_months">Last %1$d months</string>
+    <string name="settings_report_last_months">Last %1$d\u00A0months</string>
     <string name="settings_report_include_hidden">Include hidden pregnancies</string>
     <string name="settings_report_saved">Report saved</string>
     <string name="settings_report_save_failed">Couldn\'t save the report</string>
@@ -483,17 +483,17 @@
     <string name="settings_report_no_days">No days logged in this range</string>
     <string name="settings_report_summary">Summary</string>
     <string name="settings_report_finished_cycles">Finished cycles: %1$d</string>
-    <string name="settings_report_avg_cycle">Average cycle length: %1$s days (%2$d to %3$d)</string>
-    <string name="settings_report_avg_period">Average period length: %1$s days</string>
+    <string name="settings_report_avg_cycle">Average cycle length: %1$s\u00A0days (%2$d to %3$d)</string>
+    <string name="settings_report_avg_period">Average period length: %1$s\u00A0days</string>
     <string name="settings_report_last_period">Last period start: %1$s</string>
     <string name="settings_report_next_period">Next period estimate: %1$s</string>
     <plurals name="settings_report_next_late">
-        <item quantity="one">Next period estimate: %1$s (%2$d day late)</item>
-        <item quantity="other">Next period estimate: %1$s (%2$d days late)</item>
+        <item quantity="one">Next period estimate: %1$s (%2$d\u00A0day late)</item>
+        <item quantity="other">Next period estimate: %1$s (%2$d\u00A0days late)</item>
     </plurals>
     <string name="settings_report_cycles">Cycles</string>
     <string name="settings_report_no_finished">No finished cycles in this range</string>
-    <string name="settings_report_gap">%1$s to %2$s: %3$d days, not counted as a cycle</string>
+    <string name="settings_report_gap">%1$s to %2$s: %3$d\u00A0days, not counted as a cycle</string>
     <string name="settings_report_col_start">Start</string>
     <string name="settings_report_col_cycle">Cycle length</string>
     <string name="settings_report_col_period">Period length</string>
@@ -502,8 +502,8 @@
     <string name="settings_report_medication">Medication</string>
     <string name="settings_report_none">None logged</string>
     <plurals name="settings_report_named_days">
-        <item quantity="one">%1$s: %2$d day</item>
-        <item quantity="other">%1$s: %2$d days</item>
+        <item quantity="one">%1$s: %2$d\u00A0day</item>
+        <item quantity="other">%1$s: %2$d\u00A0days</item>
     </plurals>
     <string name="settings_report_pregnancy_test">%1$s: pregnancy test %2$s</string>
     <string name="settings_report_ovulation_test">%1$s: ovulation test %2$s</string>
