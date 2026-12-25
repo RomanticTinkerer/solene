@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
+import com.solene.app.ui.components.ReadMoreLink
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -162,6 +163,8 @@ private fun HowItWorksDialog(onClose: () -> Unit) {
                         Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
+                // The long version, from the Health Library.
+                ReadMoreLink("how-solene-works", stringResource(R.string.home_how_dates))
             }
         },
     )
