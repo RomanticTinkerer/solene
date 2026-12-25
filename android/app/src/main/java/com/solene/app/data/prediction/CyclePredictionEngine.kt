@@ -37,6 +37,8 @@ data class CyclePrediction(
     val predictedNextPeriod: LocalDate,
     val lengthSource: PredictionSource,
     val ovulationSource: PredictionSource,
+    /** True when a measured late ovulation this cycle pushed [predictedNextPeriod] past the usual length. */
+    val movedByOvulation: Boolean = false,
 ) {
     val usedOnDeviceModel: Boolean
         get() = lengthSource == PredictionSource.MODEL
@@ -151,6 +153,7 @@ class CyclePredictionEngine internal constructor(
             predictedNextPeriod = start.plusDays(cycleLength.toLong()),
             lengthSource = lengthSource,
             ovulationSource = ovulationSource,
+            movedByOvulation = cycleLength > usualLength,
         )
     }
 

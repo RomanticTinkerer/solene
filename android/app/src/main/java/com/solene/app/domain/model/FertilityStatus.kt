@@ -16,6 +16,8 @@ data class FertilityStatus(
     /** Negative once the predicted start has passed without a new period logged. */
     val daysUntilNextPeriod: Int? = null,
     val usedOnDeviceModel: Boolean = false,
+    /** True when a measured late ovulation moved [predictedNextPeriod]. */
+    val movedByOvulation: Boolean = false,
     /** False when the user turned fertility signs off and only tracks periods. */
     val fertilityTracked: Boolean = true,
     /** True when fertility estimates are off because the user is on hormonal birth control. */

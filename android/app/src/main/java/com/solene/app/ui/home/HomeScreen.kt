@@ -404,6 +404,7 @@ private fun NextPeriodCard(uiState: HomeUiState) {
         Text(
             text = when {
                 predicted == null -> stringResource(R.string.home_needs_one_cycle)
+                fertility.movedByOvulation -> stringResource(R.string.home_predicted_ovulation, predicted.monthDay())
                 fertility.usedOnDeviceModel -> stringResource(R.string.home_predicted_estimate, predicted.monthDay())
                 else -> stringResource(R.string.home_predicted_length, predicted.monthDay())
             },

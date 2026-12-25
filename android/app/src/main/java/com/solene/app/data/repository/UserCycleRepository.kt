@@ -258,6 +258,7 @@ class UserCycleRepository @Inject constructor(
             predictedNextPeriod = prediction?.predictedNextPeriod,
             daysUntilNextPeriod = prediction?.let { ChronoUnit.DAYS.between(today, it.predictedNextPeriod).toInt() },
             usedOnDeviceModel = prediction?.usedOnDeviceModel == true,
+            movedByOvulation = prediction?.movedByOvulation == true,
         )
         val secondary = fertilitySigns()
             ?: return unknown.copy(fertilityTracked = false, pausedForBirthControl = profile().hormonalBirthControl)

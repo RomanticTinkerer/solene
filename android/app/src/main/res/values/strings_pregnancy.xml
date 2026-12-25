@@ -22,6 +22,7 @@
     <string name="home_next_period">"Next period"</string>
     <string name="home_needs_one_cycle">"Solene needs one full cycle before it can predict. Log your next period when it starts."</string>
     <string name="home_predicted_estimate">"%1$s, Solene\'s estimate"</string>
+    <string name="home_predicted_ovulation">"%1$s, about 2\u00A0weeks after you ovulated"</string>
     <string name="home_predicted_length">"%1$s, going by your cycle length"</string>
     <string name="home_dates_estimate_periods">"Period dates are estimates and not medical advice."</string>
     <string name="home_dates_estimate">"Period dates and fertile days are estimates from what you log. They aren\'t medical advice and they aren\'t birth control, so double-check them yourself."</string>
