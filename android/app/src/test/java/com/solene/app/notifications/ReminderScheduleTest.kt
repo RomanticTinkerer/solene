@@ -240,4 +240,17 @@ class ReminderScheduleTest {
             ReminderSchedule.nextDaily(secondPass, LocalTime.of(1, 30)).toInstant(),
         )
     }
+
+    @Test
+    fun periodReminderComesOncePerCycleUnlessTheDateMovedFiveDays() {
+        val start = LocalDate.of(2026, 12, 1)
+        val announced = LocalDate.of(2026, 12, 29)
+        val sent = UserProfile(periodReminderSentFor = start, periodReminderSentDate = announced)
+        assertTrue(ReminderSchedule.periodReminderSent(sent, start, announced.plusDays(4)))
+        assertFalse(ReminderSchedule.periodReminderSent(sent, start, announced.plusDays(8)))
+        // A new cycle starts over.
+        assertFalse(ReminderSchedule.periodReminderSent(sent, start.plusDays(28), announced))
+        // Sent before the date was kept: once per cycle, as before.
+        assertTrue(ReminderSchedule.periodReminderSent(UserProfile(periodReminderSentFor = start), start, announced.plusDays(8)))
+    }
 }

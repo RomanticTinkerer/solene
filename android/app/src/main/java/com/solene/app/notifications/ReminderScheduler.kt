@@ -129,7 +129,8 @@ class ReminderScheduler @Inject constructor(
             REQUEST_DAILY,
             if (active && profile.reminderEnabled) ReminderSchedule.nextDaily(from, ReminderTime.parse(profile.reminderTime)) else null,
         )
-        val sentThisCycle = currentCycleStart()?.let { it == profile.periodReminderSentFor } == true
+        val nextPeriod = cycleRepository.getFertilityStatus().predictedNextPeriod
+        val sentThisCycle = ReminderSchedule.periodReminderSent(profile, currentCycleStart(), nextPeriod)
         val periodPaused = profile.activePregnancy != null
         setAlarm(
             ACTION_PERIOD,
@@ -139,7 +140,7 @@ class ReminderScheduler @Inject constructor(
                 if (active && profile.periodReminderEnabled && !periodPaused && !sentThisCycle) {
                     ReminderSchedule.periodReminder(
                         from,
-                        cycleRepository.getFertilityStatus().predictedNextPeriod,
+                        nextPeriod,
                         ReminderTime.parse(profile.periodReminderTime),
                         profile.periodReminderDays,
                     )
@@ -278,13 +279,15 @@ class ReminderScheduler @Inject constructor(
                 // When it comes late she may have just logged the period it was about. The next one is weeks away.
                 if (nextPeriod == null || ChronoUnit.DAYS.between(today, nextPeriod) > profile.periodReminderDays) return
                 // A later prediction can move the alarm forward again within the same cycle.
-                if (profile.periodReminderEnabled && profile.activePregnancy == null && cycleStart != profile.periodReminderSentFor) {
+                if (profile.periodReminderEnabled && profile.activePregnancy == null &&
+                    !ReminderSchedule.periodReminderSent(profile, cycleStart, nextPeriod)
+                ) {
                     notifications.showPeriodReminder(
                         nextPeriod = nextPeriod,
                         today = LocalDate.now(clock),
                         discreet = profile.discreetNotifications,
                     )
-                    cycleStart?.let { userPrefs.markPeriodReminderSent(it) }
+                    cycleStart?.let { userPrefs.markPeriodReminderSent(it, nextPeriod) }
                 }
             }
             ACTION_FERTILE -> {

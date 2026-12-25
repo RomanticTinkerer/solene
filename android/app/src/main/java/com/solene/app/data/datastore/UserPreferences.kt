@@ -108,6 +108,8 @@ data class UserProfile(
     val periodReminderDays: Int = PERIOD_REMINDER_DEFAULT_DAYS,
     /** Start of the cycle the period reminder was last shown for; it fires once per cycle. */
     val periodReminderSentFor: LocalDate? = null,
+    /** The period date that reminder announced, so a date that moved a lot since gets one more. */
+    val periodReminderSentDate: LocalDate? = null,
     val fertileReminderEnabled: Boolean = false,
     /** Start of the cycle the fertile days reminder was last shown for. */
     val fertileReminderSentFor: LocalDate? = null,
@@ -286,6 +288,7 @@ object PreferenceKeys {
     val PERIOD_REMINDER_TIME = stringPreferencesKey("period_reminder_time")
     val PERIOD_REMINDER_DAYS = intPreferencesKey("period_reminder_days")
     val PERIOD_REMINDER_SENT_FOR = stringPreferencesKey("period_reminder_sent_for")
+    val PERIOD_REMINDER_SENT_DATE = stringPreferencesKey("period_reminder_sent_date")
     val FERTILE_REMINDER_ENABLED = booleanPreferencesKey("fertile_reminder_enabled")
     val FERTILE_REMINDER_SENT_FOR = stringPreferencesKey("fertile_reminder_sent_for")
     val PILL_REMINDER_ENABLED = booleanPreferencesKey("pill_reminder_enabled")
@@ -541,6 +544,7 @@ class UserPreferencesRepository(
             periodReminderSentFor = prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR]?.let {
                 runCatching { LocalDate.parse(it, dateFormatter) }.getOrNull()
             },
+            periodReminderSentDate = prefs.localDate(PreferenceKeys.PERIOD_REMINDER_SENT_DATE),
             fertileReminderEnabled = prefs[PreferenceKeys.FERTILE_REMINDER_ENABLED] ?: false,
             fertileReminderSentFor = prefs.localDate(PreferenceKeys.FERTILE_REMINDER_SENT_FOR),
             pillReminderEnabled = prefs[PreferenceKeys.PILL_REMINDER_ENABLED] ?: false,
@@ -803,9 +807,10 @@ class UserPreferencesRepository(
         }
     }
 
-    suspend fun markPeriodReminderSent(cycleStart: LocalDate) {
+    suspend fun markPeriodReminderSent(cycleStart: LocalDate, nextPeriod: LocalDate? = null) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.PERIOD_REMINDER_SENT_FOR] = cycleStart.format(dateFormatter)
+            prefs.setOrRemove(PreferenceKeys.PERIOD_REMINDER_SENT_DATE, nextPeriod?.format(dateFormatter))
         }
     }
 
