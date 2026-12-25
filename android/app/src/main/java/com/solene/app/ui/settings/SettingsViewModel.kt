@@ -255,6 +255,9 @@ class SettingsViewModel @Inject constructor(
     /** Lives here so turning the phone doesn't empty the fields. */
     internal val passphrase = PassphraseDraft()
 
+    /** The reminder to turn on once Android allows notifications. Here, so a turn of the phone keeps it. */
+    internal var afterNotificationPermission: (() -> Unit)? = null
+
     private var versionTapCount = 0
     private var feedbackSequence = 0
     private var hasLoadedProfile = false
@@ -286,6 +289,8 @@ class SettingsViewModel @Inject constructor(
                 val stepGoalInput = goalInput(_uiState.value.stepGoalInput, profile.stepGoal)
                 val calorieGoalInput = goalInput(_uiState.value.calorieGoalInput, profile.activeCalorieGoal)
                 hasLoadedProfile = true
+                // Only on while Solene may write too: a restore or a permission taken away in Health Connect leaves the flag on.
+                val writesPeriods = profile.healthConnectWritePeriods && healthConnect.hasMenstruationWritePermission()
                 val today = LocalDate.now(clock)
                 val active = profile.activePregnancy
                 val due = PregnancyDates.parseDate(active?.dueDate)
@@ -315,7 +320,7 @@ class SettingsViewModel @Inject constructor(
                     weekStart = profile.weekStart,
                     lastBackupDate = profile.lastBackupDate,
                     blockScreenshots = profile.blockScreenshots,
-                    healthConnectWritePeriods = profile.healthConnectWritePeriods,
+                    healthConnectWritePeriods = writesPeriods,
                     hiddenDayLogSections = profile.hiddenDayLogSections,
                     birthControlMethod = profile.birthControlMethod,
                     hormonalBirthControl = profile.hormonalBirthControl,

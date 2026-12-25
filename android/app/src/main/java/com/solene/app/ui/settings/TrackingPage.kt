@@ -25,7 +25,7 @@ import com.solene.app.ui.pregnancy.dueDateError
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel, onStartPregnancy: () -> Unit) {
-    val permission = rememberReminderPermission()
+    val permission = rememberReminderPermission(viewModel)
     SettingsTimePicker(uiState, viewModel)
 
     var editingLengths by rememberSaveable { mutableStateOf(false) }

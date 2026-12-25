@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewModel, onOpenTracking: () -> Unit) {
-    val permission = rememberReminderPermission()
+    val permission = rememberReminderPermission(viewModel)
     val enableReminder = permission.enable
     val healthPermissionLauncher = rememberLauncherForActivityResult(
         contract = viewModel.getHealthPermissionContract(),

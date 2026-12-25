@@ -1036,7 +1036,7 @@ private fun CycleLengthPage(uiState: OnboardingUiState, viewModel: OnboardingVie
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RemindersPage(settingsState: SettingsUiState, settings: SettingsViewModel, pregnant: Boolean) {
-    val permission = rememberReminderPermission()
+    val permission = rememberReminderPermission(settings)
     SettingsTimePicker(settingsState, settings)
     PageColumn {
         PageHeader(

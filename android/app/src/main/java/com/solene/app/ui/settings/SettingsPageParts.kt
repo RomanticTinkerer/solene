@@ -196,13 +196,13 @@ internal class ReminderPermission(
     val enable: (() -> Unit) -> Unit,
 )
 
+/** What to turn on once Android answers lives in [viewModel], so turning the phone while it asks doesn't lose it. */
 @Composable
-internal fun rememberReminderPermission(): ReminderPermission {
+internal fun rememberReminderPermission(viewModel: SettingsViewModel): ReminderPermission {
     val context = LocalContext.current
     // Re-read on resume: the user may change this in system settings and come back.
     var allowed by remember { mutableStateOf(areNotificationsAllowed(context)) }
     var denied by remember { mutableStateOf(false) }
-    var afterPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     LifecycleResumeEffect(Unit) {
         allowed = areNotificationsAllowed(context)
         onPauseOrDispose { }
@@ -210,12 +210,12 @@ internal fun rememberReminderPermission(): ReminderPermission {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         allowed = areNotificationsAllowed(context)
         denied = !granted
-        if (granted) afterPermission?.invoke()
-        afterPermission = null
+        if (granted) viewModel.afterNotificationPermission?.invoke()
+        viewModel.afterNotificationPermission = null
     }
     return ReminderPermission(allowed, denied) { enable ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context)) {
-            afterPermission = enable
+            viewModel.afterNotificationPermission = enable
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             enable()
