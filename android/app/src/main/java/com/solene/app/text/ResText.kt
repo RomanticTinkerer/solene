@@ -44,9 +44,9 @@ fun Context.resolve(value: ResText): String {
 @Composable
 fun resText(value: ResText): String = LocalContext.current.resolve(value)
 
-/** "Jan 13", or "13 Jan" where people write it that way. */
+/** "Jan 13", or "13 Jan" where people write it that way. The space doesn't break, so the line can't split the date. */
 fun LocalDate.monthDay(locale: Locale = Locale.getDefault()): String =
-    format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale))
+    format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMd"), locale)).replace(' ', '\u00A0')
 
 /** Shown when a field the user typed is rejected. The screen resolves [text]. */
 class UserMessage(val text: ResText) : IllegalArgumentException()
