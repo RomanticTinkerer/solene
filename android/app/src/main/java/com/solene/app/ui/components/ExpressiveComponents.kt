@@ -14,8 +14,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -355,52 +353,6 @@ fun SoleneWavyLoader(
     CircularWavyProgressIndicator(
         modifier = modifier.size(48.dp),
         color = MaterialTheme.colorScheme.tertiary,
-    )
-}
-
-// ─── Split Button Wrapper ────────────────────────────────────────────
-
-/**
- * Expressive SplitButton for settings and multi-action items.
- *
- * @param leadingText Text for the primary action
- * @param onLeadingClick Primary action callback
- * @param expanded Whether the trailing dropdown is expanded
- * @param onTrailingClick Toggle for the trailing dropdown
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun SoleneSplitButton(
-    leadingText: String,
-    onLeadingClick: () -> Unit,
-    expanded: Boolean,
-    onTrailingClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SplitButtonLayout(
-        leadingButton = {
-            SplitButtonDefaults.LeadingButton(
-                onClick = onLeadingClick,
-            ) {
-                Text(
-                    text = leadingText,
-                    style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        },
-        trailingButton = {
-            SplitButtonDefaults.TrailingButton(
-                checked = expanded,
-                onCheckedChange = { onTrailingClick() },
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.ArrowDropDown,
-                    contentDescription = stringResource(R.string.components_expand),
-                )
-            }
-        },
-        modifier = modifier,
     )
 }
 

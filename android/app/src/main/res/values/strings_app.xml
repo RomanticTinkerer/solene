@@ -27,7 +27,6 @@
     <string name="nav_end_preview">End preview</string>
     <string name="components_day">Day</string>
     <string name="components_of_total">of %1$d</string>
-    <string name="components_expand">Expand</string>
     <string name="components_ok">OK</string>
     <string name="components_cancel">Cancel</string>
     <string name="components_read_more">Read more</string>
