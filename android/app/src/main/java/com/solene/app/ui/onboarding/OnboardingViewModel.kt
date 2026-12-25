@@ -325,7 +325,8 @@ class OnboardingViewModel @Inject constructor(
             userPrefs.completeOnboarding(
                 lastPeriodDate = start,
                 avgCycleLength = cycleLength,
-                avgPeriodLength = periodLength,
+                // A period that may still be running (its last day is today or yesterday) isn't her usual length.
+                avgPeriodLength = periodLength.takeIf { start.plusDays(it.toLong()).isBefore(LocalDate.now(clock)) } ?: 0,
                 lastPeriodDailyScores = state.periodDayScores.take(periodLength),
                 priorCycleLengths = state.priorCycleLengths,
                 typicalOvulationDay = state.typicalOvulationDay,
