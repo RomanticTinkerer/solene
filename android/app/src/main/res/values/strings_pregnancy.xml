@@ -13,7 +13,7 @@
     <string name="home_period_other_day">"Another day"</string>
     <string name="home_period_how_heavy">"How heavy was it that day?"</string>
     <string name="home_period_logged">"Period start logged: %1$s, %2$s"</string>
-    <string name="home_log_first_period">"Log your last period to see your cycle here."</string>
+    <string name="home_log_first_period">"Log your next period when it starts, and Solene counts your cycle from there."</string>
     <string name="home_period_day">"Period, day %1$d"</string>
     <string name="home_fertility">"Fertility"</string>
     <string name="home_how_dates">"How Solene works out your dates"</string>

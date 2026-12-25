@@ -112,13 +112,15 @@ interface CycleRepository {
 
     /**
      * Save [days] whose dates have no logged data yet in a single write.
-     * Returns the number of newly saved days.
+     * Returns the number of newly saved days. With [replaceSetupGuess], days that setup
+     * wrote and she never touched go away first when [days] has bleeding within 30 days of them.
      */
-    suspend fun saveMissingCycleDays(days: List<CycleDay>): Int
+    suspend fun saveMissingCycleDays(days: List<CycleDay>, replaceSetupGuess: Boolean = true): Int
 
     /**
      * Replace any logged data on each [CycleDay.date] in [days] in a single write,
-     * leaving other existing dates untouched. Returns the number of saved days.
+     * leaving other existing dates untouched, except setup's guess as in [saveMissingCycleDays].
+     * Returns the number of saved days.
      */
     suspend fun restoreCycleDays(days: List<CycleDay>): Int
 

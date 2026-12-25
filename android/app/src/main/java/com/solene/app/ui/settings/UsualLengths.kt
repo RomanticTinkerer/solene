@@ -33,7 +33,7 @@ data class UsualLengths(
     val loggedPeriod: Double? = null,
 )
 
-private val CYCLE_RANGE = 18..60
+private val CYCLE_RANGE = 18..99
 private val PERIOD_RANGE = 1..10
 
 /** Cycles typed in during setup don't count as logged. */
@@ -85,6 +85,38 @@ internal fun UsualLengthsDialog(lengths: UsualLengths, onSave: (cycle: Int, peri
                 enabled = cycle != null && period != null,
                 onClick = { if (cycle != null && period != null) onSave(cycle, period) },
             ) { Text(stringResource(R.string.settings_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+private val OVULATION_DAY_RANGE = 8..40
+private val LUTEAL_RANGE = 8..20
+
+/** When she usually ovulates, in her own words. Both can stay empty. */
+@Composable
+internal fun TypicalTimingDialog(ovulationDay: Int?, lutealLength: Int?, onSave: (Int?, Int?) -> Unit, onDismiss: () -> Unit) {
+    var dayText by rememberSaveable { mutableStateOf(ovulationDay?.toString().orEmpty()) }
+    var lutealText by rememberSaveable { mutableStateOf(lutealLength?.toString().orEmpty()) }
+    val day = dayText.toIntOrNull()?.takeIf { it in OVULATION_DAY_RANGE }
+    val luteal = lutealText.toIntOrNull()?.takeIf { it in LUTEAL_RANGE }
+    val dayOk = dayText.isEmpty() || day != null
+    val lutealOk = lutealText.isEmpty() || luteal != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_timing)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(stringResource(R.string.settings_timing_rule))
+                LengthField(stringResource(R.string.settings_timing_day_field), dayText, OVULATION_DAY_RANGE, !dayOk, null) { dayText = it }
+                LengthField(stringResource(R.string.settings_timing_luteal_field), lutealText, LUTEAL_RANGE, !lutealOk, null) { lutealText = it }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = dayOk && lutealOk, onClick = { onSave(day, luteal) }) { Text(stringResource(R.string.settings_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )

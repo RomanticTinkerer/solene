@@ -119,6 +119,8 @@ data class SettingsUiState(
     val hormonalBirthControl: Boolean = false,
     val trackingGoal: TrackingGoal = TrackingGoal.CYCLE,
     val usualLengths: UsualLengths = UsualLengths(),
+    val typicalOvulationDay: Int? = null,
+    val typicalLutealLength: Int? = null,
     val appVersion: String = "",
     // Dialogs
     val showLicenseDialog: Boolean = false,
@@ -318,6 +320,8 @@ class SettingsViewModel @Inject constructor(
                     birthControlMethod = profile.birthControlMethod,
                     hormonalBirthControl = profile.hormonalBirthControl,
                     trackingGoal = profile.trackingGoal,
+                    typicalOvulationDay = profile.typicalOvulationDay,
+                    typicalLutealLength = profile.typicalLutealLength,
                     developerOptionsEnabled = profile.developerOptionsEnabled,
                     simulatedDate = profile.simulatedDate,
                     today = today,
@@ -742,6 +746,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { userPrefs.updateCyclePreferences(cycle, period) }
     }
 
+    fun setTypicalTiming(ovulationDay: Int?, lutealLength: Int?) {
+        viewModelScope.launch { userPrefs.updateTypicalTiming(ovulationDay, lutealLength) }
+    }
+
     fun setFertilitySigns(signs: FertilitySigns) {
         _uiState.value = _uiState.value.copy(fertilitySigns = signs)
         viewModelScope.launch { userPrefs.updateNfpMethod(signs.label) }
@@ -940,6 +948,8 @@ class SettingsViewModel @Inject constructor(
                 toast(R.string.settings_toast_end_preview)
                 return@launchToTheEnd
             }
+            // Days before settings: the setup guess they replace is worked out from the profile on this phone.
+            val saved = cycleRepository.restoreCycleDays(backup.days)
             backup.settings?.let { restoreBackupSettings(it, userPrefs, partnerStore) }
             userPrefs.restorePregnancyData(
                 backup.pregnancies,
@@ -949,7 +959,8 @@ class SettingsViewModel @Inject constructor(
                 backup.appointmentQuestions,
             )
             backup.displayName?.let { userPrefs.updateDisplayName(it) }
-            val saved = cycleRepository.restoreCycleDays(backup.days)
+            // A backup brings everything, so setup is done when it was restored from there.
+            userPrefs.markOnboardingCompleted()
             if (backup.settings != null) {
                 reminderScheduler.reschedule()
                 CycleWidgetProvider.requestUpdate(appContext)

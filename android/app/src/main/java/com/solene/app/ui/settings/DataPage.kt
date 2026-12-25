@@ -49,7 +49,90 @@ internal fun DataPage(uiState: SettingsUiState, viewModel: SettingsViewModel, pa
                 ?: error("Unreadable file")
         }
     }
-    val appImportLauncher = rememberLauncherForActivityResult(
+    val importFile = rememberImportPicker(viewModel)
+    IncomingFileDialogs(uiState, viewModel)
+
+    var confirmWipe by rememberSaveable { mutableStateOf(false) }
+    if (confirmWipe) {
+        DevDataConfirmDialog(
+            action = DevDataAction.WIPE,
+            loggedDays = remember { viewModel.loggedDayCount() },
+            onConfirm = {
+                viewModel.runDevDataAction(DevDataAction.WIPE)
+                confirmWipe = false
+            },
+            onExportFirst = {
+                confirmWipe = false
+                backUpNow()
+            },
+            onDismiss = { confirmWipe = false },
+        )
+    }
+
+    SettingsPageColumn {
+        SettingsSection(title = null, tone = Tone.Primary) {
+            SettingsRow(
+                icon = Icons.Outlined.Save,
+                title = stringResource(R.string.settings_back_up_now),
+                subtitle = if (partnerMode) stringResource(R.string.settings_not_partner_mode) else lastBackupText(uiState.lastBackupDate),
+                enabled = !partnerMode,
+                onClick = backUpNow,
+            )
+            if (!partnerMode) AutoBackupRows(uiState, viewModel)
+            SettingsRow(
+                icon = Icons.Outlined.SettingsBackupRestore,
+                title = stringResource(R.string.settings_restore_backup),
+                subtitle = stringResource(if (partnerMode) R.string.settings_not_partner_mode else R.string.settings_restore_subtitle),
+                badgeShape = MaterialShapes.Cookie9Sided,
+                enabled = !partnerMode,
+                onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
+            )
+        }
+        if (!partnerMode) {
+            SettingsSection(title = null, tone = Tone.Secondary) {
+                SettingsRow(
+                    icon = Icons.Outlined.MoveToInbox,
+                    title = stringResource(R.string.settings_import_from_app),
+                    subtitle = stringResource(R.string.settings_import_subtitle),
+                    badgeShape = MaterialShapes.Gem,
+                    onClick = importFile,
+                )
+                SettingsRow(
+                    icon = Icons.Outlined.TableChart,
+                    title = stringResource(R.string.settings_csv),
+                    subtitle = stringResource(R.string.settings_csv_subtitle),
+                    badgeShape = MaterialShapes.Square,
+                    onClick = { csvLauncher.launch("solene-export-${uiState.today}.csv") },
+                )
+                DoctorReportRow()
+                SettingsToggleRow(
+                    icon = Icons.Outlined.Sync,
+                    title = stringResource(R.string.settings_health_connect),
+                    subtitle = stringResource(R.string.settings_health_connect_subtitle),
+                    badgeShape = MaterialShapes.Cookie7Sided,
+                    checked = uiState.healthConnectWritePeriods,
+                    onCheckedChange = { on -> viewModel.setHealthConnectWritePeriods(on) { writePeriodsLauncher.launch(it) } },
+                )
+            }
+        }
+        SettingsSection(title = null, tone = Tone.Error) {
+            SettingsRow(
+                icon = Icons.Outlined.DeleteForever,
+                title = stringResource(R.string.settings_wipe),
+                subtitle = stringResource(R.string.settings_wipe_subtitle),
+                badgeShape = MaterialShapes.Burst,
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = { confirmWipe = true },
+            )
+        }
+    }
+}
+
+/** Picks a file: a Solene backup goes to the restore, anything else is read as drip, Clue, Flo or Solene's CSV. */
+@Composable
+internal fun rememberImportPicker(viewModel: SettingsViewModel): () -> Unit {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -58,6 +141,15 @@ internal fun DataPage(uiState: SettingsUiState, viewModel: SettingsViewModel, pa
                 ?: error("Unreadable file")
         }
     }
+    return {
+        launcher.launch(arrayOf("text/csv", "text/comma-separated-values", "application/json", "application/octet-stream", "text/*"))
+    }
+}
+
+/** What a picked file holds, asked before anything is written, and how it went. Settings and setup show the same. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun IncomingFileDialogs(uiState: SettingsUiState, viewModel: SettingsViewModel) {
     uiState.pendingAppImport?.let { import ->
         AlertDialog(
             onDismissRequest = { viewModel.dismissAppImport() },
@@ -117,85 +209,6 @@ internal fun DataPage(uiState: SettingsUiState, viewModel: SettingsViewModel, pa
                 busy = uiState.unlockingBackup,
                 onUnlock = { viewModel.submitBackupPassphrase(it) },
                 onDismiss = { viewModel.dismissEncryptedBackup() },
-            )
-        }
-    }
-
-    var confirmWipe by rememberSaveable { mutableStateOf(false) }
-    if (confirmWipe) {
-        DevDataConfirmDialog(
-            action = DevDataAction.WIPE,
-            loggedDays = remember { viewModel.loggedDayCount() },
-            onConfirm = {
-                viewModel.runDevDataAction(DevDataAction.WIPE)
-                confirmWipe = false
-            },
-            onExportFirst = {
-                confirmWipe = false
-                backUpNow()
-            },
-            onDismiss = { confirmWipe = false },
-        )
-    }
-
-    SettingsPageColumn {
-        SettingsSection(title = null, tone = Tone.Primary) {
-            SettingsRow(
-                icon = Icons.Outlined.Save,
-                title = stringResource(R.string.settings_back_up_now),
-                subtitle = if (partnerMode) stringResource(R.string.settings_not_partner_mode) else lastBackupText(uiState.lastBackupDate),
-                enabled = !partnerMode,
-                onClick = backUpNow,
-            )
-            if (!partnerMode) AutoBackupRows(uiState, viewModel)
-            SettingsRow(
-                icon = Icons.Outlined.SettingsBackupRestore,
-                title = stringResource(R.string.settings_restore_backup),
-                subtitle = stringResource(if (partnerMode) R.string.settings_not_partner_mode else R.string.settings_restore_subtitle),
-                badgeShape = MaterialShapes.Cookie9Sided,
-                enabled = !partnerMode,
-                onClick = { restoreLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "text/*")) },
-            )
-        }
-        if (!partnerMode) {
-            SettingsSection(title = null, tone = Tone.Secondary) {
-                SettingsRow(
-                    icon = Icons.Outlined.MoveToInbox,
-                    title = stringResource(R.string.settings_import_from_app),
-                    subtitle = stringResource(R.string.settings_import_subtitle),
-                    badgeShape = MaterialShapes.Gem,
-                    onClick = {
-                        appImportLauncher.launch(
-                            arrayOf("text/csv", "text/comma-separated-values", "application/json", "application/octet-stream", "text/*"),
-                        )
-                    },
-                )
-                SettingsRow(
-                    icon = Icons.Outlined.TableChart,
-                    title = stringResource(R.string.settings_csv),
-                    subtitle = stringResource(R.string.settings_csv_subtitle),
-                    badgeShape = MaterialShapes.Square,
-                    onClick = { csvLauncher.launch("solene-export-${uiState.today}.csv") },
-                )
-                DoctorReportRow()
-                SettingsToggleRow(
-                    icon = Icons.Outlined.Sync,
-                    title = stringResource(R.string.settings_health_connect),
-                    subtitle = stringResource(R.string.settings_health_connect_subtitle),
-                    badgeShape = MaterialShapes.Cookie7Sided,
-                    checked = uiState.healthConnectWritePeriods,
-                    onCheckedChange = { on -> viewModel.setHealthConnectWritePeriods(on) { writePeriodsLauncher.launch(it) } },
-                )
-            }
-        }
-        SettingsSection(title = null, tone = Tone.Error) {
-            SettingsRow(
-                icon = Icons.Outlined.DeleteForever,
-                title = stringResource(R.string.settings_wipe),
-                subtitle = stringResource(R.string.settings_wipe_subtitle),
-                badgeShape = MaterialShapes.Burst,
-                titleColor = MaterialTheme.colorScheme.error,
-                onClick = { confirmWipe = true },
             )
         }
     }

@@ -3,6 +3,7 @@ package com.solene.app.ui.onboarding
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,8 +35,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.solene.app.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -42,64 +43,72 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.graphics.shapes.Morph
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.solene.app.data.applock.AppLockSettings
-import com.solene.app.data.applock.AppLockStore
+import com.solene.app.R
 import com.solene.app.data.datastore.partnerPeriodHeadsUp
 import com.solene.app.data.partner.PartnerRole
-import com.solene.app.ui.components.SoleneButtonSmall
-import com.solene.app.ui.lock.AppLockDialog
-import com.solene.app.ui.lock.AppLockDialogs
-import com.solene.app.ui.lock.BiometricStatus
+import com.solene.app.ui.components.SoleneDatePickerDialog
+import com.solene.app.ui.lock.AppLockSettingsRows
 import com.solene.app.ui.lock.biometricLabel
-import com.solene.app.ui.lock.biometricStatus
-import com.solene.app.ui.lock.confirmBiometric
-import com.solene.app.ui.lock.openBiometricEnrollSettings
+import com.solene.app.ui.settings.ChoicePills
+import com.solene.app.ui.settings.GoalRows
+import com.solene.app.ui.settings.IncomingFileDialogs
+import com.solene.app.ui.settings.NotificationsOffRow
+import com.solene.app.ui.settings.SettingsRow
+import com.solene.app.ui.settings.SettingsSection
 import com.solene.app.ui.settings.SettingsSwitch
-import kotlinx.coroutines.launch
-import java.time.Instant
+import com.solene.app.ui.settings.SettingsTimePicker
+import com.solene.app.ui.settings.SettingsToggleRow
+import com.solene.app.ui.settings.SettingsUiState
+import com.solene.app.ui.settings.SettingsViewModel
+import com.solene.app.ui.settings.TimeChangeRow
+import com.solene.app.ui.settings.TimePickerTarget
+import com.solene.app.ui.settings.Tone
+import com.solene.app.ui.settings.rememberImportPicker
+import com.solene.app.ui.settings.rememberReminderPermission
 import java.time.LocalDate
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.math.roundToInt
 
 /**
- * First-startup onboarding, granular, no stock cycle data.
+ * First-startup setup. Nothing about cycles is made up: what she doesn't know stays empty.
  *
- * Tracker: Welcome, Last period start, Period flow, Cycle length, Ovulation timing,
- * Permissions, Privacy, Share with a partner.
+ * Tracker: Welcome, What it's for, Last period start, How long it lasted, Cycle length,
+ * Reminders, Privacy, Share with a partner. A period or cycle length already in her logs isn't asked,
+ * and "I'm pregnant" skips the period questions and ends in the start of pregnancy mode.
  * Partner: Welcome, Permissions, Privacy, Pair with your partner.
  *
- * Styled in Material 3 Expressive: expressive motion and shapes are scoped to
- * this flow, so the rest of the app keeps its current theme.
+ * Goal, reminders and privacy are the rows from Settings and save at once, like there.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnboardingScreen(
-    onComplete: (openPartnerAfter: Boolean) -> Unit,
+    onComplete: (openPartnerAfter: Boolean, startPregnancy: Boolean) -> Unit,
     viewModel: OnboardingViewModel = hiltViewModel(),
+    settings: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val settingsState by settings.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val appLockStore = remember { AppLockStore(context) }
-    val appLockSettings by appLockStore.settings.collectAsStateWithLifecycle(initialValue = null)
-    var pinSetDuringOnboarding by rememberSaveable { mutableStateOf(false) }
-    var bioStatus by remember { mutableStateOf(biometricStatus(context)) }
     val bioLabel = remember { biometricLabel(context) }
     val partnerHeadsUp by context.partnerPeriodHeadsUp.collectAsStateWithLifecycle(initialValue = false)
     val remindersOn = if (uiState.role == PartnerRole.PARTNER) partnerHeadsUp else uiState.anyReminderEnabled
@@ -120,15 +129,13 @@ fun OnboardingScreen(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         !notificationPermissionGranted &&
         !notificationPromptDismissed
-
-    LifecycleResumeEffect(Unit) {
-        bioStatus = biometricStatus(context)
-        onPauseOrDispose {}
-    }
+    val importFile = rememberImportPicker(settings)
+    IncomingFileDialogs(settingsState, settings)
 
     LaunchedEffect(uiState.isCompleted) {
-        if (uiState.isCompleted) onComplete(uiState.openPartnerAfterCompletion)
+        if (uiState.isCompleted) onComplete(uiState.openPartnerAfterCompletion, uiState.startPregnancyAfterCompletion)
     }
+    BackHandler(enabled = uiState.currentPage > 0) { viewModel.previousPage() }
 
     MaterialExpressiveTheme(
         colorScheme = MaterialTheme.colorScheme,
@@ -146,7 +153,7 @@ fun OnboardingScreen(
             StepProgress(
                 page = uiState.currentPage,
                 total = uiState.totalPages,
-                isOptional = currentStep == OnboardingStep.OVULATION_TIMING ||
+                isOptional = currentStep == OnboardingStep.REMINDERS ||
                     currentStep == OnboardingStep.PRIVACY ||
                     currentStep == OnboardingStep.SHARE_WITH_PARTNER ||
                     currentStep == OnboardingStep.PAIR_WITH_PARTNER,
@@ -160,9 +167,9 @@ fun OnboardingScreen(
                 stiffness = Spring.StiffnessMediumLow,
             )
             AnimatedContent(
-                targetState = uiState.currentPage,
+                targetState = currentStep,
                 transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
+                    val dir = if (targetState.ordinal > initialState.ordinal) 1 else -1
                     (slideInHorizontally(slideSpring) { dir * it / 2 } +
                         fadeIn(motion.defaultEffectsSpec())) togetherWith
                         (slideOutHorizontally(slideSpring) { -dir * it / 2 } +
@@ -172,35 +179,46 @@ fun OnboardingScreen(
                     .weight(1f)
                     .fillMaxWidth(),
                 label = "onboarding_pages",
-            ) { page ->
-                when (uiState.steps.getOrElse(page) { OnboardingStep.WELCOME }) {
+            ) { step ->
+                when (step) {
                     OnboardingStep.WELCOME -> WelcomePage(
                         role = uiState.role,
                         onRoleChange = viewModel::setRole,
+                        onHaveBackup = {
+                            viewModel.setRole(PartnerRole.TRACKER)
+                            importFile()
+                        },
                     )
+                    OnboardingStep.GOAL -> PageColumn {
+                        PageHeader(
+                            icon = Icons.Outlined.Flag,
+                            shape = MaterialShapes.Cookie9Sided.toShape(),
+                            title = stringResource(R.string.onboarding_goal_title),
+                            subtitle = stringResource(R.string.onboarding_goal_sub),
+                        )
+                        SettingsSection(title = null, tone = Tone.Cycle, modifier = Modifier.selectableGroup()) {
+                            GoalRows(
+                                uiState = settingsState,
+                                viewModel = settings,
+                                onStartPregnancy = { viewModel.setPregnant(true) },
+                                pregnancyPicked = uiState.answers.pregnant,
+                                onGoal = { goal ->
+                                    settings.setTrackingGoal(goal)
+                                    viewModel.setPregnant(false)
+                                },
+                            )
+                        }
+                    }
                     OnboardingStep.PERIOD_DATE -> PeriodDatePage(
                         selectedDate = uiState.lastPeriodDate,
+                        noDate = uiState.answers.noPeriodDate,
                         today = uiState.today,
-                        showDatePicker = uiState.showDatePicker,
-                        onToggleDatePicker = { viewModel.toggleDatePicker() },
-                        onDateSelected = { viewModel.setLastPeriodDate(it) },
+                        onDateSelected = viewModel::setLastPeriodDate,
+                        onNoDate = { viewModel.setNoPeriodDate(true) },
                     )
-                    OnboardingStep.PERIOD_INTENSITY -> PeriodIntensityPage(
-                        scores = uiState.periodDayScores,
-                        onScoreChange = { day, score -> viewModel.setPeriodDayScore(day, score) },
-                    )
-                    OnboardingStep.CYCLE_INFO -> CycleInfoPage(
-                        cycleLength = uiState.averageCycleLength,
-                        priorCycleLengthsText = uiState.priorCycleLengthsText,
-                        onCycleLengthChange = { viewModel.setCycleLength(it) },
-                        onPriorLengthsChange = { viewModel.setPriorCycleLengthsText(it) },
-                    )
-                    OnboardingStep.OVULATION_TIMING -> OvulationTimingPage(
-                        ovulationDay = uiState.typicalOvulationDay,
-                        lutealLength = uiState.typicalLutealLength,
-                        onOvulationChange = { viewModel.setTypicalOvulationDay(it) },
-                        onLutealChange = { viewModel.setTypicalLutealLength(it) },
-                    )
+                    OnboardingStep.PERIOD_LENGTH -> PeriodLengthPage(uiState, viewModel)
+                    OnboardingStep.CYCLE_LENGTH -> CycleLengthPage(uiState, viewModel)
+                    OnboardingStep.REMINDERS -> RemindersPage(settingsState, settings, pregnant = uiState.answers.pregnant)
                     OnboardingStep.PERMISSIONS -> PermissionsPage(
                         biometricLabel = bioLabel,
                         showNotificationPrompt = showNotificationPrompt,
@@ -212,18 +230,13 @@ fun OnboardingScreen(
                         onDismissNotificationPrompt = { notificationPromptDismissed = true },
                     )
                     OnboardingStep.PRIVACY -> PrivacyPage(
-                        blockScreenshots = uiState.blockScreenshots,
-                        onBlockScreenshotsChange = viewModel::setBlockScreenshots,
-                        appLockStore = appLockStore,
-                        appLockSettings = appLockSettings,
-                        biometricStatus = bioStatus,
+                        settingsState = settingsState,
+                        settings = settings,
                         biometricLabel = bioLabel,
-                        pinSetDuringOnboarding = pinSetDuringOnboarding,
-                        onPinCreated = { pinSetDuringOnboarding = true },
-                        onPinCleared = { pinSetDuringOnboarding = false },
+                        showPermissions = uiState.role != PartnerRole.PARTNER,
                     )
                     OnboardingStep.SHARE_WITH_PARTNER -> ShareWithPartnerPage(
-                        shareNow = uiState.shareWithPartnerNow,
+                        shareNow = uiState.answers.shareWithPartnerNow,
                         onShareNowChange = viewModel::setShareWithPartnerNow,
                     )
                     OnboardingStep.PAIR_WITH_PARTNER -> PartnerPairPage()
@@ -246,20 +259,12 @@ fun OnboardingScreen(
                 onBack = { viewModel.previousPage() },
                 onPrimary = { if (isLast) viewModel.completeOnboarding() else viewModel.nextPage() },
                 skipLabel = when (currentStep) {
-                    OnboardingStep.PRIVACY -> stringResource(R.string.onboarding_not_now)
-                    OnboardingStep.OVULATION_TIMING,
                     OnboardingStep.SHARE_WITH_PARTNER,
                     OnboardingStep.PAIR_WITH_PARTNER,
                     -> stringResource(R.string.onboarding_skip)
                     else -> null
                 },
-                onSkip = {
-                    if (currentStep == OnboardingStep.PRIVACY && pinSetDuringOnboarding) {
-                        pinSetDuringOnboarding = false
-                        scope.launch { appLockStore.disable() }
-                    }
-                    viewModel.skipCurrentStep()
-                },
+                onSkip = { viewModel.skipCurrentStep() },
             )
         }
     }
@@ -607,7 +612,7 @@ internal fun GroupRow(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit) {
+private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit, onHaveBackup: () -> Unit) {
     val pop = remember { Animatable(0.6f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) { pop.animateTo(1f, spec) }
@@ -679,6 +684,17 @@ private fun WelcomePage(role: PartnerRole?, onRoleChange: (PartnerRole) -> Unit)
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 10.dp),
             )
+            TextButton(
+                onClick = onHaveBackup,
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier
+                    .padding(top = 12.dp)
+                    .heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.onboarding_have_backup), textAlign = TextAlign.Center)
+            }
         }
     }
 }
@@ -726,40 +742,27 @@ private fun SelectableOptionCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PeriodDatePage(
     selectedDate: LocalDate?,
+    noDate: Boolean,
     today: LocalDate,
-    showDatePicker: Boolean,
-    onToggleDatePicker: () -> Unit,
     onDateSelected: (LocalDate) -> Unit,
+    onNoDate: () -> Unit,
 ) {
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (selectedDate ?: today)
-                .atStartOfDay(ZoneOffset.UTC)
-                .toInstant()
-                .toEpochMilli()
+        SoleneDatePickerDialog(
+            initialDate = selectedDate ?: today,
+            onDateSelected = {
+                onDateSelected(it)
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
+            // Only days that have happened.
+            allowed = today.minusYears(100)..today,
         )
-        DatePickerDialog(
-            onDismissRequest = onToggleDatePicker,
-            confirmButton = {
-                TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val date = Instant.ofEpochMilli(millis)
-                            .atZone(ZoneOffset.UTC)
-                            .toLocalDate()
-                        onDateSelected(date)
-                    }
-                }) { Text(stringResource(R.string.onboarding_ok)) }
-            },
-            dismissButton = {
-                TextButton(onClick = onToggleDatePicker) { Text(stringResource(R.string.onboarding_cancel)) }
-            },
-        ) {
-            DatePicker(state = datePickerState)
-        }
     }
 
     PageColumn {
@@ -783,7 +786,7 @@ private fun PeriodDatePage(
         val picked = selectedDate != null
 
         Card(
-            onClick = onToggleDatePicker,
+            onClick = { showDatePicker = true },
             interactionSource = interaction,
             shape = HeroShape,
             colors = CardDefaults.cardColors(
@@ -821,73 +824,85 @@ private fun PeriodDatePage(
                 }
             }
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        SelectableOptionCard(
+            shape = HeroShape,
+            icon = Icons.Outlined.HelpOutline,
+            title = stringResource(R.string.onboarding_dont_remember),
+            subtitle = stringResource(R.string.onboarding_dont_remember_sub),
+            selected = noDate,
+            onClick = onNoDate,
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+/** How many days, or still going, and how heavy each one was. Never a day after today. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PeriodIntensityPage(
-    scores: List<Int>,
-    onScoreChange: (dayIndex: Int, score: Int) -> Unit,
-) {
+private fun PeriodLengthPage(uiState: OnboardingUiState, viewModel: OnboardingViewModel) {
+    val start = uiState.lastPeriodDate ?: return
+    val stillGoing = uiState.answers.stillGoing && uiState.canBeStillGoing
+    val days = uiState.periodDays
+    val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
     PageColumn {
         PageHeader(
             icon = Icons.Outlined.WaterDrop,
             shape = MaterialShapes.Sunny.toShape(),
-            title = stringResource(R.string.onboarding_intensity_title),
-            subtitle = stringResource(R.string.onboarding_intensity_sub),
+            title = stringResource(R.string.onboarding_length_title),
+            subtitle = stringResource(R.string.onboarding_length_sub),
             container = MaterialTheme.colorScheme.errorContainer,
             tint = MaterialTheme.colorScheme.onErrorContainer,
         )
-
+        val rows = if (uiState.canBeStillGoing) 2 else 1
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            for ((index, score) in scores.withIndex()) {
-                val day = index + 1
-                GroupRow(
-                    shape = groupShape(index, scores.size),
-                    title = stringResource(R.string.onboarding_day, day),
-                    trailing = {
-                        if (score > 0) {
-                            Text(
-                                text = stringResource(BleedingScore.entries.first { it.score == score }.labelRes),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    },
-                ) {
-                    val shape = RoundedCornerShape(percent = 50)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        for (option in BleedingScore.entries) {
-                            val flowLabel = stringResource(option.labelRes)
-                            val dayFlow = stringResource(R.string.onboarding_day_flow, day, flowLabel)
-                            ToggleButton(
-                                checked = score == option.score,
-                                onCheckedChange = { onScoreChange(index, option.score) },
-                                shapes = ToggleButtonDefaults.shapes(shape, shape, shape),
-                                colors = ToggleButtonDefaults.toggleButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                ),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .semantics {
-                                        contentDescription = dayFlow
-                                    },
-                            ) {
-                                Text(
-                                    flowLabel,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    softWrap = false,
-                                )
-                            }
-                        }
+            GroupRow(
+                shape = groupShape(0, rows),
+                title = stringResource(R.string.onboarding_length_days),
+                subtitle = pluralStringResource(R.plurals.settings_day_count, days, days),
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalIconButton(
+                            onClick = { viewModel.setPeriodLength(days - 1) },
+                            enabled = !stillGoing && days > 1,
+                        ) { Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.onboarding_length_less)) }
+                        FilledTonalIconButton(
+                            onClick = { viewModel.setPeriodLength(days + 1) },
+                            enabled = !stillGoing && days < uiState.daysSoFar,
+                        ) { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.onboarding_length_more)) }
                     }
+                },
+            )
+            if (uiState.canBeStillGoing) {
+                val label = stringResource(R.string.onboarding_still_going)
+                GroupRow(
+                    shape = groupShape(1, rows),
+                    title = label,
+                    subtitle = stringResource(R.string.onboarding_still_going_sub),
+                    trailing = {
+                        SettingsSwitch(
+                            checked = stillGoing,
+                            onCheckedChange = viewModel::setStillGoing,
+                            modifier = Modifier
+                                .padding(start = 12.dp)
+                                .semantics { contentDescription = label },
+                        )
+                    },
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (index in 0 until days) {
+                GroupRow(
+                    shape = groupShape(index, days),
+                    title = start.plusDays(index.toLong()).format(dateFormat),
+                ) {
+                    ChoicePills(
+                        options = BleedingScore.entries,
+                        selected = BleedingScore.entries.firstOrNull { it.score == uiState.answers.scores[index] },
+                        label = { stringResource(it.labelRes) },
+                        onSelect = { viewModel.setPeriodDayScore(index, it.score) },
+                    )
                 }
             }
         }
@@ -896,12 +911,8 @@ private fun PeriodIntensityPage(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CycleInfoPage(
-    cycleLength: Int?,
-    priorCycleLengthsText: String,
-    onCycleLengthChange: (Int?) -> Unit,
-    onPriorLengthsChange: (String) -> Unit,
-) {
+private fun CycleLengthPage(uiState: OnboardingUiState, viewModel: OnboardingViewModel) {
+    val cycleLength = uiState.answers.cycleLength
     PageColumn {
         PageHeader(
             icon = Icons.Outlined.Loop,
@@ -912,21 +923,17 @@ private fun CycleInfoPage(
             tint = MaterialTheme.colorScheme.onTertiaryContainer,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            GroupRow(
-                shape = groupShape(0, 2),
-                icon = Icons.Outlined.Timelapse,
-                title = stringResource(R.string.onboarding_usual_title),
-                subtitle = stringResource(R.string.onboarding_usual_sub),
-                badgeShape = MaterialShapes.Cookie6Sided.toShape(),
-                badgeContainer = MaterialTheme.colorScheme.tertiaryContainer,
-                badgeTint = MaterialTheme.colorScheme.onTertiaryContainer,
-            ) {
+        Surface(
+            shape = HeroShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                 OutlinedTextField(
                     value = cycleLength?.toString().orEmpty(),
                     onValueChange = { text ->
-                        if (text.isBlank()) onCycleLengthChange(null)
-                        else text.toIntOrNull()?.let(onCycleLengthChange)
+                        val digits = text.filter { it.isDigit() }.take(2)
+                        viewModel.setCycleLength(digits.toIntOrNull())
                     },
                     label = { Text(stringResource(R.string.onboarding_usual_label)) },
                     placeholder = { Text(stringResource(R.string.onboarding_usual_placeholder)) },
@@ -944,106 +951,139 @@ private fun CycleInfoPage(
                         fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
                 ) {
                     // Remember the last value so the slider doesn't jump while it animates out.
-                    var last by remember { mutableIntStateOf(cycleLength ?: 28) }
+                    var last by remember { mutableIntStateOf(cycleLength ?: CYCLE_LENGTH_RANGE.first) }
                     if (cycleLength != null) last = cycleLength
+                    val label = stringResource(R.string.onboarding_usual_label)
                     Column(modifier = Modifier.padding(top = 16.dp)) {
                         Text(
                             text = stringResource(R.string.onboarding_last_days, last),
                             style = MaterialTheme.typography.displaySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        val usualCycleLabel = stringResource(R.string.onboarding_usual_cd)
                         Slider(
-                            value = last.toFloat(),
-                            onValueChange = { onCycleLengthChange(it.toInt()) },
-                            valueRange = 18f..60f,
-                            steps = 41,
-                            modifier = Modifier.semantics { contentDescription = usualCycleLabel },
+                            value = last.toFloat().coerceIn(CYCLE_LENGTH_RANGE.first.toFloat(), CYCLE_LENGTH_RANGE.last.toFloat()),
+                            // Rounded: a plain toInt() turns 56.99 into 56, so some days couldn't be picked.
+                            onValueChange = { viewModel.setCycleLength(it.roundToInt()) },
+                            valueRange = CYCLE_LENGTH_RANGE.first.toFloat()..CYCLE_LENGTH_RANGE.last.toFloat(),
+                            steps = CYCLE_LENGTH_RANGE.last - CYCLE_LENGTH_RANGE.first - 1,
+                            modifier = Modifier.semantics { contentDescription = label },
                         )
                     }
                 }
             }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        SelectableOptionCard(
+            shape = HeroShape,
+            icon = Icons.Outlined.HelpOutline,
+            title = stringResource(R.string.onboarding_not_sure),
+            subtitle = stringResource(R.string.onboarding_not_sure_sub),
+            selected = uiState.answers.cycleNotSure,
+            onClick = { viewModel.setCycleNotSure(true) },
+        )
 
-            GroupRow(
-                shape = groupShape(1, 2),
-                icon = Icons.Outlined.History,
-                title = stringResource(R.string.onboarding_prior_title),
-                subtitle = stringResource(R.string.onboarding_optional),
-                badgeShape = MaterialShapes.Cookie4Sided.toShape(),
-                badgeContainer = MaterialTheme.colorScheme.tertiaryContainer,
-                badgeTint = MaterialTheme.colorScheme.onTertiaryContainer,
+        // Earlier lengths count back from the last period, so they need its date.
+        if (uiState.lastPeriodDate != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            var open by rememberSaveable { mutableStateOf(uiState.answers.priorCycleLengthsText.isNotEmpty()) }
+            Surface(
+                shape = HeroShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                onClick = { open = !open },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)),
             ) {
-                OutlinedTextField(
-                    value = priorCycleLengthsText,
-                    onValueChange = onPriorLengthsChange,
-                    label = { Text(stringResource(R.string.onboarding_prior_label)) },
-                    placeholder = { Text(stringResource(R.string.onboarding_prior_placeholder)) },
-                    supportingText = {
-                        Text(stringResource(R.string.onboarding_prior_help))
-                    },
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShapeBadge(
+                            icon = Icons.Outlined.History,
+                            shape = MaterialShapes.Cookie4Sided.toShape(),
+                            size = 44,
+                            container = MaterialTheme.colorScheme.tertiaryContainer,
+                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.onboarding_prior_title), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(R.string.onboarding_optional),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, contentDescription = null)
+                    }
+                    if (open) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = uiState.answers.priorCycleLengthsText,
+                            onValueChange = viewModel::setPriorCycleLengthsText,
+                            label = { Text(stringResource(R.string.onboarding_prior_label)) },
+                            placeholder = { Text(stringResource(R.string.onboarding_prior_placeholder)) },
+                            supportingText = { Text(stringResource(R.string.onboarding_prior_help)) },
+                            shape = MaterialTheme.shapes.large,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+/** The period and daily reminder from Settings. Turning one on asks Android for notifications first. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun OvulationTimingPage(
-    ovulationDay: Int?,
-    lutealLength: Int?,
-    onOvulationChange: (Int?) -> Unit,
-    onLutealChange: (Int?) -> Unit,
-) {
+private fun RemindersPage(settingsState: SettingsUiState, settings: SettingsViewModel, pregnant: Boolean) {
+    val permission = rememberReminderPermission()
+    SettingsTimePicker(settingsState, settings)
     PageColumn {
         PageHeader(
-            icon = Icons.Outlined.Science,
-            shape = MaterialShapes.Clover4Leaf.toShape(),
-            title = stringResource(R.string.onboarding_ovulation_title),
-            subtitle = stringResource(R.string.onboarding_ovulation_sub),
+            icon = Icons.Outlined.Notifications,
+            shape = MaterialShapes.Puffy.toShape(),
+            title = stringResource(R.string.onboarding_reminders_title),
+            subtitle = stringResource(R.string.onboarding_reminders_sub),
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
-
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            GroupRow(
-                shape = groupShape(0, 2),
-                icon = Icons.Outlined.Egg,
-                title = stringResource(R.string.onboarding_ovulation_day_title),
-                subtitle = stringResource(R.string.onboarding_ovulation_day_sub),
-                badgeShape = MaterialShapes.Clover4Leaf.toShape(),
-                badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
-                badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) {
-                OutlinedTextField(
-                    value = ovulationDay?.toString().orEmpty(),
-                    onValueChange = { onOvulationChange(it.toIntOrNull()) },
-                    label = { Text(stringResource(R.string.onboarding_ovulation_day_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth(),
+        SettingsSection(title = null, tone = Tone.Secondary) {
+            if (!permission.allowed && permission.denied) NotificationsOffRow()
+            if (!pregnant) {
+                SettingsToggleRow(
+                    icon = Icons.Outlined.WaterDrop,
+                    title = stringResource(R.string.settings_period_reminder),
+                    subtitle = pluralStringResource(
+                        R.plurals.settings_period_reminder_days,
+                        settingsState.periodReminderDays,
+                        settingsState.periodReminderDays,
+                    ),
+                    checked = settingsState.periodReminderEnabled,
+                    onCheckedChange = { on -> if (on) permission.enable { settings.setPeriodReminder(true) } else settings.setPeriodReminder(false) },
+                    badgeShape = MaterialShapes.Cookie9Sided,
                 )
+                if (settingsState.periodReminderEnabled) {
+                    TimeChangeRow(
+                        stringResource(R.string.settings_period_reminder_time),
+                        settingsState.periodReminderTime,
+                        TimePickerTarget.PERIOD,
+                        settings,
+                    )
+                }
             }
-            GroupRow(
-                shape = groupShape(1, 2),
-                icon = Icons.Outlined.HourglassBottom,
-                title = stringResource(R.string.onboarding_luteal_title),
-                subtitle = stringResource(R.string.onboarding_luteal_sub),
-                badgeShape = MaterialShapes.Sunny.toShape(),
-                badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
-                badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) {
-                OutlinedTextField(
-                    value = lutealLength?.toString().orEmpty(),
-                    onValueChange = { onLutealChange(it.toIntOrNull()) },
-                    label = { Text(stringResource(R.string.onboarding_luteal_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth(),
+            SettingsToggleRow(
+                icon = Icons.Outlined.Notifications,
+                title = stringResource(R.string.settings_daily_reminder),
+                subtitle = stringResource(R.string.settings_daily_reminder_subtitle),
+                checked = settingsState.dailyReminderEnabled,
+                onCheckedChange = { on -> if (on) permission.enable { settings.setDailyReminder(true) } else settings.setDailyReminder(false) },
+            )
+            if (settingsState.dailyReminderEnabled) {
+                TimeChangeRow(
+                    stringResource(R.string.settings_daily_reminder_time),
+                    settingsState.reminderTime,
+                    TimePickerTarget.REMINDER,
+                    settings,
                 )
             }
         }
@@ -1093,23 +1133,6 @@ private fun PermissionsPage(
     onAllowNotifications: () -> Unit,
     onDismissNotificationPrompt: () -> Unit,
 ) {
-    val explanations = PERMISSION_EXPLANATIONS + PermissionExplanation(
-        titleRes = R.string.onboarding_perm_biometric,
-        summaryRes = R.string.onboarding_perm_biometric_body,
-        icon = Icons.Outlined.Fingerprint,
-        titleArg = biometricLabel.replaceFirstChar(Char::uppercase),
-    )
-    val badgeShapes = remember {
-        listOf(
-            MaterialShapes.Cookie9Sided,
-            MaterialShapes.Heart,
-            MaterialShapes.Cookie6Sided,
-            MaterialShapes.Cookie4Sided,
-            MaterialShapes.Sunny,
-            MaterialShapes.Clover4Leaf,
-        )
-    }
-
     PageColumn {
         PageHeader(
             icon = Icons.Outlined.VerifiedUser,
@@ -1159,51 +1182,78 @@ private fun PermissionsPage(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            for ((index, item) in explanations.withIndex()) {
-                val title = if (item.titleArg == null) {
-                    stringResource(item.titleRes)
-                } else {
-                    stringResource(item.titleRes, item.titleArg)
-                }
-                GroupRow(
-                    shape = groupShape(index, explanations.size),
-                    icon = item.icon,
-                    title = title,
-                    subtitle = stringResource(item.summaryRes),
-                    badgeShape = badgeShapes[index % badgeShapes.size].toShape(),
-                    badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
-                    badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
+        PermissionList(biometricLabel)
+    }
+}
+
+
+/** Every permission Solene declares, and when it's asked for. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PermissionList(biometricLabel: String) {
+    val explanations = PERMISSION_EXPLANATIONS + PermissionExplanation(
+        titleRes = R.string.onboarding_perm_biometric,
+        summaryRes = R.string.onboarding_perm_biometric_body,
+        icon = Icons.Outlined.Fingerprint,
+        titleArg = biometricLabel.replaceFirstChar(Char::uppercase),
+    )
+    val badgeShapes = remember {
+        listOf(
+            MaterialShapes.Cookie9Sided,
+            MaterialShapes.Heart,
+            MaterialShapes.Cookie6Sided,
+            MaterialShapes.Cookie4Sided,
+            MaterialShapes.Sunny,
+            MaterialShapes.Clover4Leaf,
+        )
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        for ((index, item) in explanations.withIndex()) {
+            val title = if (item.titleArg == null) {
+                stringResource(item.titleRes)
+            } else {
+                stringResource(item.titleRes, item.titleArg)
             }
+            GroupRow(
+                shape = groupShape(index, explanations.size),
+                icon = item.icon,
+                title = title,
+                subtitle = stringResource(item.summaryRes),
+                badgeShape = badgeShapes[index % badgeShapes.size].toShape(),
+                badgeContainer = MaterialTheme.colorScheme.secondaryContainer,
+                badgeTint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
     }
 }
 
+/** App lock, screenshots and the plain icon from Settings. The permission list opens from here. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PrivacyPage(
-    blockScreenshots: Boolean,
-    onBlockScreenshotsChange: (Boolean) -> Unit,
-    appLockStore: AppLockStore,
-    appLockSettings: AppLockSettings?,
-    biometricStatus: BiometricStatus,
+    settingsState: SettingsUiState,
+    settings: SettingsViewModel,
     biometricLabel: String,
-    pinSetDuringOnboarding: Boolean,
-    onPinCreated: () -> Unit,
-    onPinCleared: () -> Unit,
+    showPermissions: Boolean,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var dialog by rememberSaveable { mutableStateOf<AppLockDialog?>(null) }
-    var biometricError by remember { mutableStateOf<String?>(null) }
-    val appLockEnabled = appLockSettings?.enabled == true
-    val showBiometricRow = appLockEnabled && biometricStatus != BiometricStatus.UNAVAILABLE
-    val rowCount = if (showBiometricRow) 3 else 2
-    val blockScreenshotsLabel = stringResource(R.string.onboarding_block_screenshots)
-    val lockPinLabel = stringResource(R.string.onboarding_lock_pin)
-    val unlockWithLabel = stringResource(R.string.lock_unlock_with, biometricLabel)
-
+    var permissionsOpen by rememberSaveable { mutableStateOf(false) }
+    if (permissionsOpen) {
+        AlertDialog(
+            onDismissRequest = { permissionsOpen = false },
+            title = { Text(stringResource(R.string.onboarding_permissions_title)) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    Text(stringResource(R.string.onboarding_permissions_sub), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(modifier = Modifier.height(16.dp))
+                    PermissionList(biometricLabel)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { permissionsOpen = false }) { Text(stringResource(R.string.onboarding_close)) }
+            },
+        )
+    }
     PageColumn {
         PageHeader(
             icon = Icons.Outlined.Lock,
@@ -1213,112 +1263,90 @@ private fun PrivacyPage(
             container = MaterialTheme.colorScheme.primaryContainer,
             tint = MaterialTheme.colorScheme.onPrimaryContainer,
         )
-
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            GroupRow(
-                shape = groupShape(0, rowCount),
-                icon = Icons.Outlined.VisibilityOff,
-                title = stringResource(R.string.onboarding_block_screenshots),
-                subtitle = stringResource(R.string.onboarding_block_screenshots_sub),
-                badgeShape = MaterialShapes.Ghostish.toShape(),
-                trailing = {
-                    SettingsSwitch(
-                        checked = blockScreenshots,
-                        onCheckedChange = onBlockScreenshotsChange,
-                        modifier = Modifier
-                            .padding(start = 12.dp)
-                            .semantics {
-                                contentDescription = blockScreenshotsLabel
-                            },
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SettingsSection(title = null, tone = Tone.Primary) { AppLockSettingsRows() }
+            SettingsSection(title = null, tone = Tone.Tertiary) {
+                SettingsToggleRow(
+                    icon = Icons.Outlined.VisibilityOff,
+                    title = stringResource(R.string.settings_block_screenshots),
+                    subtitle = stringResource(R.string.settings_block_screenshots_subtitle),
+                    badgeShape = MaterialShapes.Ghostish,
+                    checked = settingsState.blockScreenshots,
+                    onCheckedChange = settings::setBlockScreenshots,
+                )
+                SettingsToggleRow(
+                    icon = Icons.Outlined.Apps,
+                    title = stringResource(R.string.settings_plain_icon),
+                    subtitle = stringResource(R.string.onboarding_plain_icon_why),
+                    badgeShape = MaterialShapes.Square,
+                    checked = settingsState.plainAppIcon,
+                    onCheckedChange = settings::setPlainAppIcon,
+                    below = { LauncherIcons(plain = settingsState.plainAppIcon) },
+                )
+            }
+            if (showPermissions) {
+                SettingsSection(title = null, tone = Tone.Secondary) {
+                    SettingsRow(
+                        icon = Icons.Outlined.VerifiedUser,
+                        title = stringResource(R.string.onboarding_permissions_row),
+                        subtitle = stringResource(R.string.onboarding_permissions_row_sub),
+                        badgeShape = MaterialShapes.Puffy,
+                        onClick = { permissionsOpen = true },
                     )
-                },
-            )
-            GroupRow(
-                shape = groupShape(1, rowCount),
-                icon = Icons.Outlined.Lock,
-                title = stringResource(R.string.onboarding_lock_pin),
-                subtitle = if (appLockEnabled) {
-                    stringResource(R.string.onboarding_pin_set)
-                } else {
-                    stringResource(R.string.onboarding_pin_optional)
-                },
-                badgeShape = MaterialShapes.Cookie6Sided.toShape(),
-                trailing = {
-                    SettingsSwitch(
-                        checked = appLockEnabled,
-                        enabled = appLockSettings != null,
-                        onCheckedChange = { on ->
-                            biometricError = null
-                            if (on) {
-                                dialog = AppLockDialog.SET_PIN
-                            } else if (pinSetDuringOnboarding) {
-                                onPinCleared()
-                                scope.launch { appLockStore.disable() }
-                            } else {
-                                dialog = AppLockDialog.TURN_OFF
-                            }
-                        },
-                        modifier = Modifier
-                            .padding(start = 12.dp)
-                            .semantics { contentDescription = lockPinLabel },
-                    )
-                },
-            )
-            if (showBiometricRow) {
-                when (biometricStatus) {
-                    BiometricStatus.READY -> GroupRow(
-                        shape = groupShape(2, rowCount),
-                        icon = Icons.Outlined.Fingerprint,
-                        title = stringResource(R.string.lock_unlock_with, biometricLabel),
-                        subtitle = biometricError ?: stringResource(R.string.lock_unlock_without_typing),
-                        badgeShape = MaterialShapes.Clover4Leaf.toShape(),
-                        trailing = {
-                            SettingsSwitch(
-                                checked = appLockSettings?.biometric == true,
-                                onCheckedChange = { on ->
-                                    biometricError = null
-                                    if (on) {
-                                        confirmBiometric(
-                                            context = context,
-                                            label = biometricLabel,
-                                            onSuccess = { scope.launch { appLockStore.setBiometric(true) } },
-                                            onError = { biometricError = it },
-                                        )
-                                    } else {
-                                        scope.launch { appLockStore.setBiometric(false) }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .padding(start = 12.dp)
-                                    .semantics { contentDescription = unlockWithLabel },
-                            )
-                        },
-                    )
-                    BiometricStatus.NONE_ENROLLED -> GroupRow(
-                        shape = groupShape(2, rowCount),
-                        icon = Icons.Outlined.Fingerprint,
-                        title = unlockWithLabel,
-                        subtitle = stringResource(R.string.lock_add_biometric_first, biometricLabel),
-                        badgeShape = MaterialShapes.Clover4Leaf.toShape(),
-                    ) {
-                        SoleneButtonSmall(onClick = { openBiometricEnrollSettings(context) }) {
-                            Text(stringResource(R.string.lock_open_settings))
-                        }
-                    }
-                    BiometricStatus.UNAVAILABLE -> Unit
                 }
             }
         }
     }
+}
 
-    AppLockDialogs(
-        dialog = dialog,
-        store = appLockStore,
-        biometricStatus = biometricStatus,
-        biometricLabel = biometricLabel,
-        onDialogChange = { dialog = it },
-        onPinCreated = onPinCreated,
-    )
+/** Both launcher icons side by side, the one in use marked, so she knows which one to look for. */
+@Composable
+private fun LauncherIcons(plain: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp), modifier = Modifier.padding(top = 4.dp)) {
+        LauncherIcon(label = stringResource(R.string.onboarding_icon_plain), current = plain) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colorResource(R.color.launcher_plain_background)),
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher_plain_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        LauncherIcon(label = stringResource(R.string.onboarding_icon_solene), current = !plain) {
+            Image(
+                painter = painterResource(R.mipmap.ic_launcher),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LauncherIcon(label: String, current: Boolean, icon: @Composable () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.semantics(mergeDescendants = true) { selected = current },
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(CircleShape)
+                .then(
+                    if (current) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, CircleShape) else Modifier,
+                ),
+        ) { icon() }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

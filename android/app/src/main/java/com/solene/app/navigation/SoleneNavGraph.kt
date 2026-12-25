@@ -97,10 +97,12 @@ fun SoleneNavGraph(
     ) {
         composable(SoleneRoutes.ONBOARDING) {
             OnboardingScreen(
-                onComplete = { openPartnerAfter ->
+                onComplete = { openPartnerAfter, startPregnancy ->
                     navController.navigate(SoleneRoutes.HOME) {
                         popUpTo(SoleneRoutes.ONBOARDING) { inclusive = true }
                     }
+                    // Pairing on top, so its back arrow leads to the pregnancy start, which ends on Home.
+                    if (startPregnancy) navController.navigate(SoleneRoutes.PREGNANCY_START)
                     if (openPartnerAfter) openPartner(true)
                 },
             )

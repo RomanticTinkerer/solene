@@ -680,4 +680,50 @@ class UserCycleRepositoryTest {
             dataStoreScope.cancel()
         }
     }
+
+    @Test
+    fun restoreAndImportDropTheUntouchedSetupGuessNearTheirOwnPeriods() = runBlocking {
+        val dir = tempFolder.newFolder("setup_guess")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val guessed = LocalDate.of(2026, 5, 20)
+            val real = LocalDate.of(2026, 5, 25)
+            // What setup writes: the typed start, each day Medium.
+            prefs.completeOnboarding(
+                lastPeriodDate = guessed,
+                avgCycleLength = 28,
+                avgPeriodLength = 3,
+                lastPeriodDailyScores = listOf(3, 3, 3),
+            )
+            prefs.saveLoggedCycleDays(
+                listOf(
+                    CycleDay(date = guessed, bleeding = BleedingIntensity.MEDIUM),
+                    // She changed this one since, so it's hers and stays.
+                    CycleDay(date = guessed.plusDays(1), bleeding = BleedingIntensity.MEDIUM, note = "cramps"),
+                    CycleDay(date = guessed.plusDays(2), bleeding = BleedingIntensity.MEDIUM),
+                ),
+            )
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+
+            repo.restoreCycleDays((0L..4L).map { CycleDay(date = real.plusDays(it), bleeding = BleedingIntensity.HEAVY) })
+
+            val stored = prefs.loggedCycleDays.first().orEmpty().map { it.date }.toSet()
+            assertFalse(guessed in stored)
+            assertTrue(guessed.plusDays(1) in stored)
+            assertFalse(guessed.plusDays(2) in stored)
+            assertEquals(6, stored.size)
+
+            // Setup run again adds its days next to what's there and never drops any.
+            repo.saveMissingCycleDays(listOf(CycleDay(date = real, bleeding = BleedingIntensity.MEDIUM)), replaceSetupGuess = false)
+            assertEquals(6, prefs.loggedCycleDays.first().orEmpty().size)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
 }

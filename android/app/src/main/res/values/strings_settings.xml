@@ -55,6 +55,13 @@
     <string name="settings_length_period">Usual period length (days)</string>
     <string name="settings_length_range">%1$d to %2$d\u00A0days</string>
     <string name="settings_length_logged">Average from your logs: %1$.1f</string>
+    <string name="settings_timing">When you usually ovulate</string>
+    <string name="settings_timing_unset">Optional. Only if you know it, for example from ovulation tests or your doctor.</string>
+    <string name="settings_timing_day">Usually on day %1$d of your cycle</string>
+    <string name="settings_timing_luteal">Your period usually comes %1$d\u00A0days after you ovulate</string>
+    <string name="settings_timing_rule">Leave both empty if you don\'t know. Solene only uses them until you\'ve logged three cycles.</string>
+    <string name="settings_timing_day_field">Day of your cycle you ovulate</string>
+    <string name="settings_timing_luteal_field">Days from ovulating to your period</string>
     <string name="settings_section_lock">App lock</string>
     <string name="settings_section_hide">Keep it private</string>
 

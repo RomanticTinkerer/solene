@@ -44,6 +44,7 @@ import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -404,34 +405,49 @@ class UserCycleRepository @Inject constructor(
             ?.let { change -> withTimeoutOrNull(5_000) { healthConnect?.writeMenstruationFlow(change) } }
     }
 
-    override suspend fun saveMissingCycleDays(days: List<CycleDay>): Int {
+    override suspend fun saveMissingCycleDays(days: List<CycleDay>, replaceSetupGuess: Boolean): Int {
         val candidates = days.filter { it.hasData() }
         if (candidates.isEmpty()) return 0
-        return updateLoggedDays { existing ->
-            val existingDates = existing.filter { it.hasData() }.mapTo(hashSetOf()) { it.date }
+        return updateLoggedDays { profile, existing ->
+            val kept = if (replaceSetupGuess) withoutSetupGuess(profile, existing, candidates) else existing
+            val existingDates = kept.filter { it.hasData() }.mapTo(hashSetOf()) { it.date }
             val added = candidates
                 .distinctBy { it.date }
                 .filter { it.date !in existingDates }
                 .map { it.copy(cycleDayNumber = null) }
-            if (added.isEmpty()) null to 0 else (existing + added) to added.size
+            if (added.isEmpty() && kept.size == existing.size) null to 0 else (kept + added) to added.size
         }
     }
 
     override suspend fun restoreCycleDays(days: List<CycleDay>): Int {
         val byDate = days.filter { it.hasData() }.associateBy { it.date }
         if (byDate.isEmpty()) return 0
-        return updateLoggedDays { existing ->
-            val merged = existing.filterNot { it.date in byDate } +
+        return updateLoggedDays { profile, existing ->
+            val merged = withoutSetupGuess(profile, existing, byDate.values).filterNot { it.date in byDate } +
                 byDate.values.map { it.copy(cycleDayNumber = null) }
             merged to byDate.size
         }
     }
 
-    private suspend fun <T> updateLoggedDays(block: (List<CycleDay>) -> Pair<List<CycleDay>?, T>): T {
+    /**
+     * Drops the days setup wrote from what she typed, when [incoming] has its own bleeding within
+     * 30 days of them. A day she changed since then no longer looks like setup wrote it, so it stays.
+     */
+    private fun withoutSetupGuess(profile: UserProfile, existing: List<CycleDay>, incoming: Collection<CycleDay>): List<CycleDay> {
+        val bleeding = incoming.filter { it.bleeding != null && !it.bleedingExcluded }.map { it.date }
+        if (bleeding.isEmpty()) return existing
+        val guess = buildOnboardingBleedingDays(profile).toSet()
+        return existing.filterNot { day ->
+            day.copy(cycleDayNumber = null) in guess &&
+                bleeding.any { abs(ChronoUnit.DAYS.between(it, day.date)) <= SETUP_GUESS_DAYS }
+        }
+    }
+
+    private suspend fun <T> updateLoggedDays(block: (UserProfile, List<CycleDay>) -> Pair<List<CycleDay>?, T>): T {
         return scope.async {
             writeLock.withLock {
                 val (profile, existing) = readPersisted()
-                val (updated, result) = block(existing)
+                val (updated, result) = block(profile, existing)
                 if (updated != null) {
                     val sorted = updated.sortedBy { it.date }
                     snapshot.value = buildSnapshot(profile, sorted)
@@ -495,6 +511,9 @@ class UserCycleRepository @Inject constructor(
         }
     }
 }
+
+/** How close the file's own bleeding has to be for a setup guess to give way to it. */
+private const val SETUP_GUESS_DAYS = 30
 
 private fun Double.roundTo(decimals: Int): Double {
     var factor = 1.0

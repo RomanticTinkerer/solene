@@ -40,6 +40,19 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
         )
     }
 
+    var editingTiming by rememberSaveable { mutableStateOf(false) }
+    if (editingTiming) {
+        TypicalTimingDialog(
+            ovulationDay = uiState.typicalOvulationDay,
+            lutealLength = uiState.typicalLutealLength,
+            onSave = { day, luteal ->
+                viewModel.setTypicalTiming(day, luteal)
+                editingTiming = false
+            },
+            onDismiss = { editingTiming = false },
+        )
+    }
+
     var showDayLogSections by rememberSaveable { mutableStateOf(false) }
     if (showDayLogSections) {
         AlertDialog(
@@ -135,6 +148,16 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
                 subtitle = stringResource(R.string.settings_day_log_sections_subtitle),
                 badgeShape = MaterialShapes.Cookie7Sided,
                 onClick = { showDayLogSections = true },
+            )
+            SettingsRow(
+                icon = Icons.Outlined.Egg,
+                title = stringResource(R.string.settings_timing),
+                subtitle = listOfNotNull(
+                    uiState.typicalOvulationDay?.let { stringResource(R.string.settings_timing_day, it) },
+                    uiState.typicalLutealLength?.let { stringResource(R.string.settings_timing_luteal, it) },
+                ).joinToString("\n").ifEmpty { stringResource(R.string.settings_timing_unset) },
+                badgeShape = MaterialShapes.Clover4Leaf,
+                onClick = { editingTiming = true },
             )
             if (!permission.allowed && (uiState.birthControlReminderOn || permission.denied)) NotificationsOffRow()
         }

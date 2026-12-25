@@ -27,7 +27,14 @@ import java.time.format.FormatStyle
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun GoalRows(uiState: SettingsUiState, viewModel: SettingsViewModel, onStartPregnancy: () -> Unit) {
+internal fun GoalRows(
+    uiState: SettingsUiState,
+    viewModel: SettingsViewModel,
+    onStartPregnancy: () -> Unit,
+    // Setup picks pregnancy as an answer and starts it at the end.
+    pregnancyPicked: Boolean = false,
+    onGoal: (TrackingGoal) -> Unit = viewModel::setTrackingGoal,
+) {
     if (uiState.activePregnancy != null) {
         PregnancyRow(uiState, viewModel)
         return
@@ -42,8 +49,8 @@ internal fun GoalRows(uiState: SettingsUiState, viewModel: SettingsViewModel, on
             icon = icon,
             title = stringResource(goal.label),
             subtitle = stringResource(hint),
-            selected = goal == uiState.trackingGoal,
-            onClick = { viewModel.setTrackingGoal(goal) },
+            selected = goal == uiState.trackingGoal && !pregnancyPicked,
+            onClick = { onGoal(goal) },
         )
     }
     SettingsChoiceRow(
@@ -51,7 +58,7 @@ internal fun GoalRows(uiState: SettingsUiState, viewModel: SettingsViewModel, on
         title = stringResource(R.string.settings_im_pregnant),
         subtitle = stringResource(R.string.settings_pregnancy_setup),
         badgeShape = MaterialShapes.Heart,
-        selected = false,
+        selected = pregnancyPicked,
         onClick = onStartPregnancy,
     )
 }

@@ -665,33 +665,39 @@ class UserPreferencesRepository(
             if (previewOn && sandbox != null) previewed(sandbox) else real
         }
 
+    /** Null leaves what's stored alone, so running setup again only changes what it asked. */
     suspend fun completeOnboarding(
-        lastPeriodDate: LocalDate,
-        avgCycleLength: Int,
-        avgPeriodLength: Int,
+        lastPeriodDate: LocalDate?,
+        avgCycleLength: Int?,
+        avgPeriodLength: Int?,
         birthDate: LocalDate? = null,
         heightCm: Int? = null,
         weightKg: Float? = null,
-        lastPeriodDailyScores: List<Int> = emptyList(),
-        priorCycleLengths: List<Int> = emptyList(),
+        lastPeriodDailyScores: List<Int>? = null,
+        priorCycleLengths: List<Int>? = null,
         typicalOvulationDay: Int? = null,
         typicalLutealLength: Int? = null,
     ) {
         dataStore.edit { prefs ->
             prefs[PreferenceKeys.ONBOARDING_COMPLETED] = true
-            prefs[PreferenceKeys.LAST_PERIOD_DATE] = lastPeriodDate.format(dateFormatter)
-            prefs[PreferenceKeys.AVG_CYCLE_LENGTH] = avgCycleLength
-            prefs[PreferenceKeys.AVG_PERIOD_LENGTH] = avgPeriodLength
+            lastPeriodDate?.let { prefs[PreferenceKeys.LAST_PERIOD_DATE] = it.format(dateFormatter) }
+            avgCycleLength?.let { prefs[PreferenceKeys.AVG_CYCLE_LENGTH] = it }
+            avgPeriodLength?.let { prefs[PreferenceKeys.AVG_PERIOD_LENGTH] = it }
             birthDate?.let { prefs[PreferenceKeys.BIRTH_DATE] = it.format(dateFormatter) }
             heightCm?.let { prefs[PreferenceKeys.HEIGHT_CM] = it }
             weightKg?.let { prefs[PreferenceKeys.WEIGHT_KG] = it }
-            prefs[PreferenceKeys.LAST_PERIOD_DAILY_SCORES] =
-                lastPeriodDailyScores.joinToString(",")
-            prefs[PreferenceKeys.PRIOR_CYCLE_LENGTHS] =
-                priorCycleLengths.joinToString(",")
-            // Skipped on a second run means no answer, not the old one.
-            prefs.setOrRemove(PreferenceKeys.TYPICAL_OVULATION_DAY, typicalOvulationDay)
-            prefs.setOrRemove(PreferenceKeys.TYPICAL_LUTEAL_LENGTH, typicalLutealLength)
+            lastPeriodDailyScores?.let { prefs[PreferenceKeys.LAST_PERIOD_DAILY_SCORES] = it.joinToString(",") }
+            priorCycleLengths?.let { prefs[PreferenceKeys.PRIOR_CYCLE_LENGTHS] = it.joinToString(",") }
+            typicalOvulationDay?.let { prefs[PreferenceKeys.TYPICAL_OVULATION_DAY] = it }
+            typicalLutealLength?.let { prefs[PreferenceKeys.TYPICAL_LUTEAL_LENGTH] = it }
+        }
+    }
+
+    /** Settings: when she usually ovulates, or how long the time after it lasts. Null means she doesn't know. */
+    suspend fun updateTypicalTiming(ovulationDay: Int?, lutealLength: Int?) {
+        dataStore.edit { prefs ->
+            prefs.setOrRemove(PreferenceKeys.TYPICAL_OVULATION_DAY, ovulationDay)
+            prefs.setOrRemove(PreferenceKeys.TYPICAL_LUTEAL_LENGTH, lutealLength)
         }
     }
 
