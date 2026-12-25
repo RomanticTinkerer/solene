@@ -13,7 +13,7 @@ reviewed_on: null
 
 Your cervical mucus can help you work out where in your cycle you are.
 
-Next to your temperature, Solene uses cervical mucus as the second sign by default. You can change this in **Settings -> Fertility signs**.
+Next to your temperature, Solene uses cervical mucus as the second sign by default. You can change this in **Settings -> Cycle and tracking -> How to find fertile days**.
 
 ## How to spot fertile cervical mucus
 

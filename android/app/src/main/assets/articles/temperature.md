@@ -13,7 +13,7 @@ reviewed_on: null
 
 Your basal body temperature is one of the body signs you need to track to know your fertility status. Your temperature changes over the course of your cycle: it rises after ovulation.
 
-By default, the second sign Solene uses is cervical mucus, but you can switch it to cervix in **Settings -> Fertility signs**.
+By default, the second sign Solene uses is cervical mucus, but you can switch it to cervix in **Settings -> Cycle and tracking -> How to find fertile days**.
 
 ## What is basal body temperature?
 

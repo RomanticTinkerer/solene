@@ -15,7 +15,7 @@ Your cervix sits inside your body at the end of the vaginal canal, between the v
 
 Checking how open or closed it is, and how firm or soft it feels, can help you work out where in your cycle you are.
 
-Next to your temperature, Solene uses cervical mucus as the second sign by default. You can switch it to cervix in **Settings -> Fertility signs**.
+Next to your temperature, Solene uses cervical mucus as the second sign by default. You can switch it to cervix in **Settings -> Cycle and tracking -> How to find fertile days**.
 
 ## What a fertile cervix feels like
 
