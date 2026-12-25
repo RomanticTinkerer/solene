@@ -21,14 +21,24 @@ class HomeTodayTest {
 
     @Test
     fun periodRunsUntilADayWithoutBleeding() {
-        assertEquals(1, runningPeriodDay(bleeding(0), start, start))
-        assertEquals(2, runningPeriodDay(bleeding(0, 1), start, start.plusDays(1)))
+        assertEquals(1, runningPeriodDay(bleeding(0), start, start, 2))
+        assertEquals(2, runningPeriodDay(bleeding(0, 1), start, start.plusDays(1), 2))
         // Nothing logged for today yet, so yesterday counts.
-        assertEquals(3, runningPeriodDay(bleeding(0, 1), start, start.plusDays(2)))
+        assertEquals(3, runningPeriodDay(bleeding(0, 1), start, start.plusDays(2), 2))
         val noBleeding = bleeding(0, 1) + CycleDay(start.plusDays(2), moods = listOf(Mood.CALM))
-        assertNull(runningPeriodDay(noBleeding, start, start.plusDays(2)))
-        assertNull(runningPeriodDay(bleeding(0, 1), start, start.plusDays(3)))
-        assertNull(runningPeriodDay(emptyList(), null, start))
+        assertNull(runningPeriodDay(noBleeding, start, start.plusDays(2), 2))
+        assertNull(runningPeriodDay(bleeding(0, 1), start, start.plusDays(3), 2))
+        assertNull(runningPeriodDay(emptyList(), null, start, 2))
+    }
+
+    @Test
+    fun morningTemperatureDoesNotEndThePeriod() {
+        val temperature = bleeding(0) + CycleDay(start.plusDays(1), temperature = 36.4)
+        assertEquals(2, runningPeriodDay(temperature, start, start.plusDays(1), 5))
+        val lateTemperature = bleeding(0, 1, 2, 3, 4) + CycleDay(start.plusDays(5), temperature = 36.4)
+        assertNull(runningPeriodDay(lateTemperature, start, start.plusDays(5), 5))
+        val leftOut = bleeding(0) + CycleDay(start.plusDays(1), bleeding = BleedingIntensity.SPOTTING, bleedingExcluded = true)
+        assertNull(runningPeriodDay(leftOut, start, start.plusDays(1), 5))
     }
 
     @Test

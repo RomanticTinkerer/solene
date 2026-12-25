@@ -11,15 +11,26 @@ import com.solene.app.text.text
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
+/** Usual period length when she hasn't logged or typed one. */
+internal const val DEFAULT_PERIOD_LENGTH = 5
+
 /**
  * Which day of the period today is, or null when none is running. Yesterday's bleeding still counts
- * while nothing is logged for today, so the period doesn't seem over every morning.
+ * while nothing is logged for today, so the period doesn't seem over every morning. Within her
+ * [usualLength] it also counts when today only has other things, like a morning temperature. Bleeding
+ * she left out today ends it.
  */
-internal fun runningPeriodDay(days: List<CycleDay>, cycleStart: LocalDate?, today: LocalDate): Int? {
+internal fun runningPeriodDay(days: List<CycleDay>, cycleStart: LocalDate?, today: LocalDate, usualLength: Int): Int? {
     if (cycleStart == null) return null
+    val day = ChronoUnit.DAYS.between(cycleStart, today).toInt() + 1
     val lastBleed = CycleHistory.mensesRun(days.filter { !it.date.isAfter(today) }, cycleStart).lastOrNull()?.date
-    val running = lastBleed == today || (lastBleed == today.minusDays(1) && days.none { it.date == today && it.hasData() })
-    return if (running) ChronoUnit.DAYS.between(cycleStart, today).toInt() + 1 else null
+    val todayLog = days.firstOrNull { it.date == today }
+    val running = lastBleed == today || lastBleed == today.minusDays(1) && when {
+        todayLog?.bleeding != null && todayLog.bleedingExcluded -> false
+        todayLog?.hasData() != true -> true
+        else -> day <= usualLength
+    }
+    return if (running) day else null
 }
 
 /**

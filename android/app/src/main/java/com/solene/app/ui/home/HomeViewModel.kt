@@ -51,6 +51,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 /**
  * UI state for the Home screen.
@@ -185,7 +186,15 @@ class HomeViewModel @Inject constructor(
         val awaitingPeriod = cycleRepository.isAwaitingPostPregnancyPeriod()
         val pregnancyEnded = profile.pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.endedDate) }.maxOrNull()
             ?.takeIf { awaitingPeriod && it.isBefore(today) }
-        val periodDay = runningPeriodDay(loggedDays, cycleStart = today.minusDays(dayNumber - 1L).takeIf { dayNumber > 0 }, today)
+        val usualPeriodLength = cycleRepository.getCycleStats()?.averagePeriodLength?.roundToInt()
+            ?: profile.averagePeriodLength.takeIf { it > 0 }
+            ?: DEFAULT_PERIOD_LENGTH
+        val periodDay = runningPeriodDay(
+            loggedDays,
+            cycleStart = today.minusDays(dayNumber - 1L).takeIf { dayNumber > 0 },
+            today,
+            usualPeriodLength,
+        )
         val periodStartDays = when {
             activePregnancy != null -> null
             awaitingPeriod -> pregnancyEnded?.let { it.plusDays(1)..today }
