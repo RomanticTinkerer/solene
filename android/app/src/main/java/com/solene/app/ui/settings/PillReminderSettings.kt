@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Event
@@ -18,7 +17,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import com.solene.app.text.resText
@@ -93,10 +90,10 @@ internal fun PillReminderRows(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    DaysField(stringResource(R.string.settings_active_days), uiState.pillActiveDays, Modifier.weight(1f)) {
+                    NumberField(stringResource(R.string.settings_active_days), uiState.pillActiveDays, 1..99, Modifier.weight(1f)) {
                         viewModel.setPillPack(it, uiState.pillBreakDays)
                     }
-                    DaysField(stringResource(R.string.settings_break_days), uiState.pillBreakDays, Modifier.weight(1f)) {
+                    NumberField(stringResource(R.string.settings_break_days), uiState.pillBreakDays, 0..99, Modifier.weight(1f)) {
                         viewModel.setPillPack(uiState.pillActiveDays, it)
                     }
                 }
@@ -138,23 +135,5 @@ private fun PackChip(label: String, selected: Boolean, onClick: () -> Unit) {
         } else {
             null
         },
-    )
-}
-
-/** Keeps the typed text locally so the field can be empty while editing; saves only valid numbers. */
-@Composable
-private fun DaysField(label: String, value: Int, modifier: Modifier, onValue: (Int) -> Unit) {
-    var text by rememberSaveable { mutableStateOf(value.toString()) }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { input ->
-            text = input.filter { it.isDigit() }.take(2)
-            text.toIntOrNull()?.let(onValue)
-        },
-        label = { Text(label) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        singleLine = true,
-        shape = MaterialTheme.shapes.large,
-        modifier = modifier,
     )
 }

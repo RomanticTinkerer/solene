@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -31,19 +32,26 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import androidx.graphics.shapes.RoundedPolygon
 import com.solene.app.domain.model.BirthControlMethod
 import com.solene.app.domain.model.REPLACEMENT_YEAR_RANGE
+import com.solene.app.domain.model.SHOT_WEEK_RANGE
 import com.solene.app.notifications.PATCH_ACTIVE_DAYS
 import com.solene.app.notifications.PATCH_BREAK_DAYS
 import com.solene.app.notifications.RING_ACTIVE_DAYS
@@ -258,13 +266,14 @@ private fun ShotReminder(
     )
     if (!uiState.shotReminderEnabled) return
     TimeChangeRow(stringResource(R.string.settings_reminder_time), uiState.shotReminderTime, TimePickerTarget.SHOT, viewModel)
-    DateChangeRow(stringResource(R.string.settings_shot_next_date), uiState.shotAnchor ?: uiState.today, viewModel::setShotAnchor)
+    // The same next date as the line above, not the first one she typed.
+    DateChangeRow(stringResource(R.string.settings_shot_next_date), next ?: uiState.today, viewModel::setShotAnchor)
     SettingsRow(
         icon = Icons.Outlined.Vaccines,
         title = stringResource(R.string.settings_shot_weeks),
         subtitle = stringResource(R.string.settings_shot_weeks_hint),
         badgeShape = MaterialShapes.Clover4Leaf,
-        below = { CountField(stringResource(R.string.settings_weeks), uiState.shotIntervalWeeks, viewModel::setShotWeeks) },
+        below = { NumberField(stringResource(R.string.settings_weeks), uiState.shotIntervalWeeks, SHOT_WEEK_RANGE, onValue = viewModel::setShotWeeks) },
     )
 }
 
@@ -300,8 +309,9 @@ private fun DeviceReminder(
     )
     if (!enabled) return
     TimeChangeRow(stringResource(R.string.settings_reminder_time), time, timeTarget, viewModel)
-    DateChangeRow(stringResource(R.string.settings_replace_date), replaceDate ?: today, onDate)
-    PlacementRow(years, today, onDate)
+    DateChangeRow(stringResource(R.string.settings_replace_date), replaceDate, onDate, initial = today)
+    // Hormonal and copper IUD share this branch, so a new method needs a fresh years box.
+    key(years) { PlacementRow(years, today, onDate) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -321,11 +331,9 @@ private fun PlacementRow(defaultYears: Int, today: LocalDate, onDate: (LocalDate
         onClick = { open = true },
         trailing = { TextButton(onClick = { open = true }) { Text(stringResource(R.string.settings_placed)) } },
         below = {
-            CountField(stringResource(R.string.settings_years), years) { next ->
-                if (next in REPLACEMENT_YEAR_RANGE) {
-                    years = next
-                    apply(next, placed?.let { LocalDate.parse(it) })
-                }
+            NumberField(stringResource(R.string.settings_years), years, REPLACEMENT_YEAR_RANGE) { next ->
+                years = next
+                apply(next, placed?.let { LocalDate.parse(it) })
             }
         },
     )
@@ -379,19 +387,19 @@ internal fun TimeChangeRow(title: String, time: LocalTime, target: TimePickerTar
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DateChangeRow(title: String, date: LocalDate, onDate: (LocalDate) -> Unit) {
+private fun DateChangeRow(title: String, date: LocalDate?, onDate: (LocalDate) -> Unit, initial: LocalDate? = date) {
     var open by rememberSaveable { mutableStateOf(false) }
     SettingsRow(
         icon = Icons.Outlined.Event,
         title = title,
-        subtitle = date.format(mediumDate),
+        subtitle = date?.format(mediumDate) ?: stringResource(R.string.settings_date_not_set),
         badgeShape = MaterialShapes.Cookie4Sided,
         onClick = { open = true },
         trailing = { TextButton(onClick = { open = true }) { Text(stringResource(R.string.settings_change)) } },
     )
     if (open) {
         SoleneDatePickerDialog(
-            initialDate = date,
+            initialDate = date ?: initial ?: LocalDate.now(),
             onDateSelected = {
                 onDate(it)
                 open = false
@@ -401,20 +409,38 @@ private fun DateChangeRow(title: String, date: LocalDate, onDate: (LocalDate) ->
     }
 }
 
+/**
+ * A whole number in [range]. Saved when she's done with the box (Done, the box loses focus, or she leaves
+ * the page), so deleting "13" down to "1" on the way to "10" never saves 1. Outside the range it says so.
+ */
 @Composable
-private fun CountField(label: String, value: Int, onValue: (Int) -> Unit) {
+internal fun NumberField(
+    label: String,
+    value: Int,
+    range: IntRange,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    onValue: (Int) -> Unit,
+) {
     var text by rememberSaveable { mutableStateOf(value.toString()) }
+    val number = text.toIntOrNull()?.takeIf { it in range }
+    val save by rememberUpdatedState { if (number != null && number != value) onValue(number) }
+    DisposableEffect(Unit) { onDispose { save() } }
+    val focus = LocalFocusManager.current
     OutlinedTextField(
         value = text,
-        onValueChange = { input ->
-            text = input.filter { it.isDigit() }.take(2)
-            text.toIntOrNull()?.let(onValue)
-        },
+        onValueChange = { input -> text = input.filter { it.isDigit() }.take(2) },
         label = { Text(label) },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        isError = number == null,
+        supportingText = if (number == null) {
+            { Text(stringResource(R.string.settings_number_range, range.first, range.last)) }
+        } else {
+            null
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
         singleLine = true,
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.onFocusChanged { if (!it.isFocused) save() },
     )
 }
 
