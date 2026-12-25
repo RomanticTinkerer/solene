@@ -189,7 +189,7 @@
     <string name="settings_auto_backup_not_saved">The file couldn\'t be saved. Maybe the phone is full. Tap to try again.</string>
     <string name="settings_auto_backup_not_changed">That didn\'t work. Try again.</string>
     <string name="settings_csv">Spreadsheet (CSV)</string>
-    <string name="settings_csv_subtitle">To look at your days in a spreadsheet. It doesn\'t replace a backup, because it can\'t be restored completely.</string>
+    <string name="settings_csv_subtitle">To look at your days in a spreadsheet. Appointments, questions, birth control and settings aren\'t in it, so it doesn\'t replace a backup.</string>
     <string name="settings_restore_subtitle">Bring everything back from a Solene backup file</string>
     <string name="settings_import_subtitle">Add what you logged in drip, Clue or Flo, or from a Solene spreadsheet</string>
     <string name="settings_wipe">Delete everything</string>

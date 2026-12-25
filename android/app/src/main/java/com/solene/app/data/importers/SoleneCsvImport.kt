@@ -134,6 +134,9 @@ private class SoleneRow(private val cells: Map<String, String>) {
             endedDate = ended,
             hideAfterEnd = flag("hide_after_end"),
             outcome = text("outcome"),
+            // Files from before these two columns read as they did then.
+            lastPeriodCounted = flag("last_period_counted"),
+            periodBackDate = text("period_back_date")?.takeIf { PregnancyDates.parseDate(it) != null },
         )
     }
 

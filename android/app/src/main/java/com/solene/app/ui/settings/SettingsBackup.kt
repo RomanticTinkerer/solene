@@ -125,7 +125,7 @@ internal fun buildCsvExport(
         }
         if (pregnancies.isNotEmpty()) {
             appendLine()
-            appendLine("pregnancy_id,last_period_date,due_date,ended_date,hide_after_end,outcome")
+            appendLine("pregnancy_id,last_period_date,due_date,ended_date,hide_after_end,outcome,last_period_counted,period_back_date")
             pregnancies.forEach { record ->
                 val cols = listOf(
                     record.id,
@@ -134,6 +134,8 @@ internal fun buildCsvExport(
                     record.endedDate,
                     record.hideAfterEnd.toString(),
                     record.outcome,
+                    record.lastPeriodCounted.toString(),
+                    record.periodBackDate,
                 )
                 appendLine(cols.joinToString(",") { csvField(it) })
             }

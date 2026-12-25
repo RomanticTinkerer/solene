@@ -33,7 +33,10 @@ class SoleneCsvImportTest {
     @get:Rule
     val tempFolder = TemporaryFolder()
 
-    private val ended = PregnancyRecord("p1", "2024-01-05", "2024-10-11", "2024-10-01", hideAfterEnd = true, outcome = "birth")
+    private val ended = PregnancyRecord(
+        "p1", "2024-01-05", "2024-10-11", "2024-10-01", hideAfterEnd = true, outcome = "birth",
+        periodBackDate = "2025-01-20", lastPeriodCounted = true,
+    )
     private val active = PregnancyRecord("p2", "2026-01-05", "2026-10-12")
     private val sessions = listOf(
         ContractionSession("c1", 1_000L, listOf(ContractionEntry(1_000L, 61_000L), ContractionEntry(301_000L, 361_000L))),
