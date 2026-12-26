@@ -3,7 +3,9 @@ package com.solene.app.data.prediction
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CompletedCycle
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.data.datastore.PregnancyRecord
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -163,5 +165,113 @@ class CycleHistoryTest {
         val starts = listOf(start, start.plusDays(29))
         assertEquals(4, CycleHistory.mensesRun(days, start).size)
         assertEquals(mapOf(start to 4, start.plusDays(29) to 4), CycleHistory.periodLengths(days, starts, today))
+    }
+
+    // Her word counts, and Solene asks when the rules can't know (round 7, H18).
+
+    private val apr19 = LocalDate.of(2030, 4, 19)
+    private fun on(month: Int, dayOfMonth: Int) = LocalDate.of(2030, month, dayOfMonth)
+    private fun flow(date: LocalDate, intensity: BleedingIntensity = BleedingIntensity.MEDIUM, started: Boolean = false) =
+        CycleDay(date = date, bleeding = intensity, periodStarted = started)
+    private fun bleed(from: LocalDate, length: Int, intensity: BleedingIntensity = BleedingIntensity.MEDIUM) =
+        (0 until length).map { flow(from.plusDays(it.toLong()), intensity) }
+
+    private fun starts(days: List<CycleDay>, on: LocalDate, pregnancies: List<PregnancyRecord> = emptyList()) =
+        CycleHistory.periodStarts(days, setupStart = null, today = on, pregnancies = pregnancies)
+
+    private fun question(days: List<CycleDay>, on: LocalDate, pregnancies: List<PregnancyRecord> = emptyList()) =
+        CycleHistory.unclearBleed(days, starts(days, on, pregnancies), on, pregnancies)
+
+    /** Case a: light bleeding on day 20 counts, the real period nine days later doesn't. */
+    private val caseA = bleed(apr19, 5) + flow(on(5, 8), BleedingIntensity.LIGHT) + bleed(on(5, 17), 3)
+
+    private fun List<CycleDay>.answered(excluded: Set<LocalDate>, marked: Set<LocalDate>) = map {
+        it.copy(bleedingExcluded = it.bleedingExcluded || it.date in excluded, periodStarted = it.periodStarted || it.date in marked)
+    }
+
+    @Test
+    fun asksAboutTwoBleedsNineDaysApart() {
+        assertEquals(listOf(apr19, on(5, 8)), starts(caseA, on(5, 19)))
+        assertEquals(CycleHistory.UnclearBleed(on(5, 8), on(5, 17)), question(caseA, on(5, 19)))
+
+        val later = caseA.answered(excluded = setOf(on(5, 8)), marked = setOf(on(5, 17)))
+        assertEquals(listOf(apr19, on(5, 17)), starts(later, on(5, 19)))
+        assertNull(question(later, on(5, 19)))
+    }
+
+    @Test
+    fun asksTheSameWhenTheEarlierBleedIsLoggedLast() {
+        val logged = bleed(apr19, 5) + bleed(on(5, 17), 3) + flow(on(5, 8), BleedingIntensity.LIGHT)
+        assertEquals(CycleHistory.UnclearBleed(on(5, 8), on(5, 17)), question(logged, on(5, 19)))
+    }
+
+    @Test
+    fun myPeriodStartedCountsABleedTheRulesSkip() {
+        val days = bleed(apr19, 5) + flow(on(5, 6), BleedingIntensity.LIGHT)
+        assertEquals(listOf(apr19), starts(days, on(5, 6)))
+        val started = days + flow(on(5, 7), started = true)
+        assertEquals(listOf(apr19, on(5, 7)), starts(started, on(5, 7)))
+        assertNull(question(started, on(5, 7)))
+    }
+
+    @Test
+    fun theMarkChangesNothingOnABleedThatCountsAnyway() {
+        val days = bleed(apr19, 5) + bleed(on(5, 17), 2) + flow(on(5, 19), started = true)
+        assertEquals(listOf(apr19, on(5, 17)), starts(days, on(5, 20)))
+    }
+
+    @Test
+    fun excludedBleedingNeverCountsEvenWithTheMark() {
+        val days = bleed(apr19, 5) + flow(on(5, 7), started = true).copy(bleedingExcluded = true)
+        assertEquals(listOf(apr19), starts(days, on(5, 8)))
+        assertNull(question(days, on(5, 8)))
+    }
+
+    @Test
+    fun aLighterBleedAfterAFewDryDaysIsJustTheTail() {
+        val period = bleed(on(5, 1), 3)
+        assertNull(question(period + flow(on(5, 7), BleedingIntensity.LIGHT), on(5, 8)))
+        assertEquals(
+            CycleHistory.UnclearBleed(on(5, 1), on(5, 7)),
+            question(period + flow(on(5, 7), BleedingIntensity.HEAVY), on(5, 8)),
+        )
+        // Spotting alone is never asked about.
+        assertNull(question(period + flow(on(5, 12), BleedingIntensity.SPOTTING), on(5, 13)))
+    }
+
+    @Test
+    fun afterSayingTheEarlierOneWasHerPeriodOnlyHeavierBleedingAsksAgain() {
+        val earlier = caseA.answered(excluded = bleed(on(5, 17), 3).map { it.date }.toSet(), marked = setOf(on(5, 8)))
+        assertEquals(listOf(apr19, on(5, 8)), starts(earlier, on(5, 19)))
+        assertNull(question(earlier, on(5, 19)))
+        assertNull(question(earlier + flow(on(5, 20)), on(5, 20)))
+        assertEquals(
+            CycleHistory.UnclearBleed(on(5, 8), on(5, 20)),
+            question(earlier + flow(on(5, 20), BleedingIntensity.HEAVY), on(5, 20)),
+        )
+    }
+
+    @Test
+    fun bothWerePeriodsMakesANineDayCycle() {
+        val both = caseA.answered(excluded = emptySet(), marked = setOf(on(5, 8), on(5, 17)))
+        val starts = starts(both, on(5, 19))
+        assertEquals(listOf(apr19, on(5, 8), on(5, 17)), starts)
+        assertNull(question(both, on(5, 19)))
+        assertEquals(listOf(19, 9), CycleHistory.completedCycles(starts, emptyList(), null).map { it.length })
+    }
+
+    @Test
+    fun noQuestionDuringAPregnancyOrWhileWaitingForThePeriodAfterIt() {
+        val pregnant = PregnancyRecord("p", "2030-04-19", "2031-01-24")
+        assertNull(question(caseA, on(5, 19), listOf(pregnant)))
+
+        val born = pregnant.copy(endedDate = "2031-01-20", outcome = "birth")
+        val afterBirth = bleed(apr19, 5) + bleed(LocalDate.of(2031, 1, 20), 10) + bleed(LocalDate.of(2031, 2, 5), 2)
+        assertNull(question(afterBirth, LocalDate.of(2031, 2, 8), listOf(born)))
+    }
+
+    @Test
+    fun onlyBleedsOfTheLastNinetyNineDaysAreAskedAbout() {
+        assertNull(question(caseA, on(5, 17).plusDays(100)))
     }
 }

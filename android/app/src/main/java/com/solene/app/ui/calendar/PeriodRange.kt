@@ -66,5 +66,5 @@ internal fun CycleDay.withoutAddedBleeding(added: BleedingIntensity, before: Cyc
     if (bleeding != added || bleedingExcluded) {
         this
     } else {
-        copy(bleeding = before.bleeding, bleedingExcluded = before.bleedingExcluded)
+        copy(bleeding = before.bleeding, bleedingExcluded = before.bleedingExcluded, periodStarted = before.periodStarted)
     }

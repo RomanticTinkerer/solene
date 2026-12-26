@@ -91,7 +91,7 @@ internal fun buildCsvExport(
     kickSessions: List<KickSession> = emptyList(),
 ): String {
     return buildString {
-        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise,pregnancy_symptoms")
+        appendLine("date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise,pregnancy_symptoms,period_started")
         days.forEach { day ->
             // opening/firmness/position, with an empty slot for anything not recorded
             val cervix = day.cervix?.let {
@@ -120,6 +120,7 @@ internal fun buildCsvExport(
                 day.periodProducts.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.exercise.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
                 day.pregnancySymptoms.joinToString(";") { it.name.lowercase(Locale.ROOT) }.ifEmpty { null },
+                "true".takeIf { day.periodStarted },
             )
             appendLine(columns.joinToString(",") { csvField(it) })
         }
@@ -206,6 +207,7 @@ internal fun buildJsonExport(
                     day.cycleDayNumber?.let { put("cycle_day", it) }
                     day.bleeding?.let { put("bleeding", it.name.lowercase(Locale.ROOT)) }
                     if (day.bleedingExcluded) put("bleeding_excluded", true)
+                    if (day.periodStarted) put("period_started", true)
                     day.temperature?.let { put("temperature", it) }
                     if (day.temperatureExcluded) put("temperature_excluded", true)
                     day.mucus?.let { put("mucus", it.name.lowercase(Locale.ROOT)) }
@@ -720,6 +722,7 @@ private data class JsonBackupDay(
     @SerialName("cycle_day") val cycleDay: Int? = null,
     val bleeding: String? = null,
     @SerialName("bleeding_excluded") val bleedingExcluded: Boolean = false,
+    @SerialName("period_started") val periodStarted: Boolean = false,
     val temperature: Double? = null,
     @SerialName("temperature_excluded") val temperatureExcluded: Boolean = false,
     val mucus: String? = null,
@@ -772,6 +775,7 @@ internal fun parseJsonBackup(raw: String): BackupParseResult {
             cycleDayNumber = dto.cycleDay,
             bleeding = dto.bleeding.toEnumIgnoreCase<BleedingIntensity>(),
             bleedingExcluded = dto.bleedingExcluded,
+            periodStarted = dto.periodStarted,
             periodProducts = dto.periodProducts.mapNotNull { it.toEnumIgnoreCase<PeriodProduct>() },
             temperature = dto.temperature,
             temperatureExcluded = dto.temperatureExcluded,

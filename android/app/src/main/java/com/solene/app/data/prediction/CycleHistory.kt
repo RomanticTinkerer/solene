@@ -13,7 +13,8 @@ import java.time.temporal.ChronoUnit
  * Derives periods and completed cycles from logged days, the way drip does:
  * bleeding days separated by at most one dry day form one period, and a
  * period made only of spotting does not start a cycle. Bleeding marked
- * [CycleDay.bleedingExcluded] is ignored here.
+ * [CycleDay.bleedingExcluded] is ignored here. A bleed too soon after the last period, or only spotting,
+ * still starts one from the first day marked [CycleDay.periodStarted].
  */
 object CycleHistory {
     const val MAX_BREAK_IN_BLEEDING = 1
@@ -195,7 +196,10 @@ object CycleHistory {
         val starts = mutableListOf<LocalDate>()
         var runStart: LocalDate? = null
         var runHasFlow = false
+        var runMark: LocalDate? = null
         var previous: LocalDate? = null
+
+        fun ruledOut(date: LocalDate) = periodBack.any { (record, back) -> record.rulesOutPeriod(date, back) }
 
         fun commitRun() {
             val start = runStart ?: return
@@ -204,11 +208,13 @@ object CycleHistory {
                 starts += start
                 return
             }
-            if (periodBack.any { (record, back) -> record.rulesOutPeriod(start, back) }) return
             val prevStart = starts.lastOrNull()
-            if (runHasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
+            if (!ruledOut(start) && runHasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
                 starts += start
+                return
             }
+            // A bleed the rules skip still counts from the day she said her period started. A pregnancy still wins.
+            runMark?.takeUnless { ruledOut(it) }?.let { starts += it }
         }
 
         for (day in bleeding) {
@@ -216,12 +222,73 @@ object CycleHistory {
                 commitRun()
                 runStart = day.date
                 runHasFlow = false
+                runMark = null
             }
             if (day.bleeding != BleedingIntensity.SPOTTING) runHasFlow = true
+            if (day.periodStarted && runMark == null) runMark = day.date
             previous = day.date
         }
         commitRun()
         return starts
+    }
+
+    /** Two bleeds less than [MIN_CYCLE_LENGTH] days apart: [earlier] is a period start, [later] is where the second one begins. */
+    data class UnclearBleed(val earlier: LocalDate, val later: LocalDate)
+
+    /** Dry days after a bleed within which a bleed that's no heavier is just more of it. */
+    private const val MAX_DRY_DAYS_IN_TAIL = 4
+
+    /**
+     * The newest bleed the rules can't tell apart from the period before it, so Solene asks her. Null when there is none.
+     * It has real flow and isn't excluded, begins less than [MIN_CYCLE_LENGTH] days after the last of [starts]
+     * before it, and the two aren't both marked [CycleDay.periodStarted]. A bleed at most [MAX_DRY_DAYS_IN_TAIL] dry
+     * days after another one (excluded or not) and never heavier is its tail. Only bleeds of the last
+     * [MAX_CYCLE_LENGTH] days, after her last pregnancy, while she isn't pregnant or waiting for her first period after one.
+     */
+    fun unclearBleed(
+        days: List<CycleDay>,
+        starts: List<LocalDate>,
+        today: LocalDate,
+        pregnancies: List<PregnancyRecord> = emptyList(),
+    ): UnclearBleed? {
+        if (pregnancies.any { it.isActive }) return null
+        val lastEnd = pregnancies.mapNotNull { PregnancyDates.parseDate(it.endedDate) }.maxOrNull()
+        if (lastEnd != null && starts.none { it.isAfter(lastEnd) }) return null
+        val all = days.filter { it.bleeding != null && !it.date.isAfter(today) }.sortedBy { it.date }
+        val counted = all.filter { !it.bleedingExcluded }
+        for (run in runs(counted).asReversed()) {
+            val first = run.first().date
+            if (daysBetween(first, today) > MAX_CYCLE_LENGTH || (lastEnd != null && !first.isAfter(lastEnd))) break
+            if (run.all { it.bleeding == BleedingIntensity.SPOTTING }) continue
+            val later = starts.firstOrNull { start -> run.any { it.date == start } } ?: first
+            val earlier = starts.lastOrNull { it.isBefore(later) } ?: continue
+            if (daysBetween(earlier, later) >= MIN_CYCLE_LENGTH) continue
+            if (run.any { it.periodStarted } && bleedAround(counted, earlier).any { it.periodStarted }) continue
+            val before = all.lastOrNull { it.date.isBefore(first) }
+            if (before != null && daysBetween(before.date, first) - 1 <= MAX_DRY_DAYS_IN_TAIL &&
+                run.maxOf { it.bleeding!! } <= runs(all).first { bleed -> before in bleed }.maxOf { it.bleeding!! }
+            ) {
+                continue
+            }
+            return UnclearBleed(earlier, later)
+        }
+        return null
+    }
+
+    /** The bleed [date] is in: the bleeding days of [days] around it, without excluded ones. Empty without bleeding there. */
+    fun bleedAround(days: List<CycleDay>, date: LocalDate): List<CycleDay> =
+        runs(days.filter { it.bleeding != null && !it.bleedingExcluded }.sortedBy { it.date })
+            .firstOrNull { run -> run.any { it.date == date } }
+            .orEmpty()
+
+    /** [sorted] split where more than [MAX_BREAK_IN_BLEEDING] dry days come between two days. */
+    private fun runs(sorted: List<CycleDay>): List<List<CycleDay>> {
+        val runs = mutableListOf<MutableList<CycleDay>>()
+        for (day in sorted) {
+            val last = runs.lastOrNull()?.last()
+            if (last == null || daysBetween(last.date, day.date) > MAX_BREAK_IN_BLEEDING + 1) runs += mutableListOf(day) else runs.last() += day
+        }
+        return runs
     }
 
     private fun bleedingDays(days: List<CycleDay>, today: LocalDate): List<CycleDay> = days

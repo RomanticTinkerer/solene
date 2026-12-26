@@ -704,6 +704,7 @@ internal fun allEnumCycleDays(): List<CycleDay> {
             cycleDayNumber = i + 1,
             bleeding = BleedingIntensity.entries[i % BleedingIntensity.entries.size],
             bleedingExcluded = true,
+            periodStarted = true,
             periodProducts = slice(PeriodProduct.entries, i),
             temperature = 36.15 + i * 0.1,
             temperatureExcluded = true,

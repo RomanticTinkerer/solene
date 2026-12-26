@@ -14,6 +14,8 @@ data class CycleDay(
     val bleeding: BleedingIntensity? = null,
     /** Kept and shown, but left out of cycle detection (a one-off bleed that is not a period). */
     val bleedingExcluded: Boolean = false,
+    /** She said a period started on this day. Only means something together with [bleeding], see CycleHistory. */
+    val periodStarted: Boolean = false,
     val periodProducts: List<PeriodProduct> = emptyList(),
     val temperature: Double? = null,
     /** Kept and shown, but left out of the fertility rules (fever, late or disturbed reading). */

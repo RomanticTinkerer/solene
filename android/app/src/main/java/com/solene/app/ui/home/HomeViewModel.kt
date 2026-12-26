@@ -277,7 +277,7 @@ class HomeViewModel @Inject constructor(
         if (afterPregnancy) {
             cycleRepository.markPeriodBack(date, flow)
         } else {
-            cycleRepository.changeCycleDay(date) { it.copy(bleeding = flow, bleedingExcluded = false) }
+            cycleRepository.changeCycleDay(date) { it.copy(bleeding = flow, bleedingExcluded = false, periodStarted = true) }
         }
         _loggedPeriodStart.value = LoggedPeriodStart(before, flow, afterPregnancy)
     }

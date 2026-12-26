@@ -103,12 +103,7 @@ class UserCycleRepository @Inject constructor(
         // Every screen reads after this snapshot, so syncing the clock here covers them all.
         clock.simulatedDate = profile.simulatedDate
         val today = LocalDate.now(clock)
-        // The date from setup only counts while that day still has bleeding. When she deleted it, or an import
-        // took its place, it would stay behind as a period nobody had.
-        val setupStart = profile.lastPeriodDate?.takeIf { start ->
-            days.any { it.date == start && it.bleeding != null && !it.bleedingExcluded }
-        }
-        val starts = CycleHistory.periodStarts(days, setupStart, today, profile.pregnancyRecords)
+        val starts = periodStarts(profile, days, today)
         val activePregnancy = profile.activePregnancy
         val latestEndedPregnancy = profile.pregnancyRecords
             .mapNotNull { PregnancyDates.parseDate(it.endedDate) }
@@ -150,6 +145,15 @@ class UserCycleRepository @Inject constructor(
             prediction = prediction,
             backtest = PredictionBacktest.run(cycles, profile, days, predictionEngine),
         )
+    }
+
+    private fun periodStarts(profile: UserProfile, days: List<CycleDay>, today: LocalDate): List<LocalDate> {
+        // The date from setup only counts while that day still has bleeding. When she deleted it, or an import
+        // took its place, it would stay behind as a period nobody had.
+        val setupStart = profile.lastPeriodDate?.takeIf { start ->
+            days.any { it.date == start && it.bleeding != null && !it.bleedingExcluded }
+        }
+        return CycleHistory.periodStarts(days, setupStart, today, profile.pregnancyRecords)
     }
 
     private fun profile(): UserProfile = snapshot.value?.profile ?: UserProfile()
@@ -495,6 +499,47 @@ class UserCycleRepository @Inject constructor(
                     userPrefs.saveLoggedCycleDays(sorted)
                 }
                 result
+            }
+        }.await()
+    }
+
+    override fun getUnclearBleed(): CycleHistory.UnclearBleed? =
+        CycleHistory.unclearBleed(loggedDays(), getPeriodStarts(), LocalDate.now(clock), profile().pregnancyRecords)
+
+    override suspend fun answerUnclearBleed(bleed: CycleHistory.UnclearBleed, earlierWasPeriod: Boolean, laterWasPeriod: Boolean) {
+        scope.async {
+            writeLock.withLock {
+                val (profile, days) = readPersisted()
+                val today = LocalDate.now(clock)
+                // The question may be gone since she saw it, then there's nothing to answer.
+                if (CycleHistory.unclearBleed(days, periodStarts(profile, days, today), today, profile.pregnancyRecords) != bleed) {
+                    return@withLock
+                }
+                val earlier = CycleHistory.bleedAround(days, bleed.earlier).map { it.date }.toSet()
+                val later = CycleHistory.bleedAround(days, bleed.later).map { it.date }.toSet()
+                val changes = days.mapNotNull { day ->
+                    val (wasPeriod, start) = when (day.date) {
+                        in earlier -> earlierWasPeriod to bleed.earlier
+                        in later -> laterWasPeriod to bleed.later
+                        else -> return@mapNotNull null
+                    }
+                    val answered = when {
+                        !wasPeriod -> day.copy(bleedingExcluded = true)
+                        day.date == start -> day.copy(periodStarted = true)
+                        else -> day
+                    }
+                    (day to answered).takeIf { answered != day }
+                }
+                if (changes.isEmpty()) return@withLock
+                val byDate = changes.associate { (_, answered) -> answered.date to answered }
+                val updated = days.map { byDate[it.date] ?: it }
+                snapshot.value = buildSnapshot(profile, updated)
+                userPrefs.saveLoggedCycleDays(updated)
+                // Health Connect hears about each day like after the switch in the day log.
+                changes.forEach { (before, answered) ->
+                    planMenstruationWriteBack(profile.healthConnectWritePeriods, before, answered)
+                        ?.let { change -> withTimeoutOrNull(5_000) { healthConnect?.writeMenstruationFlow(change) } }
+                }
             }
         }.await()
     }

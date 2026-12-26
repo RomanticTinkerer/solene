@@ -34,7 +34,7 @@ class CsvExportTest {
     fun csvExportPinsFullHeaderAndColumnOrder() {
         val header = buildCsvExport(emptyList(), emptyList()).lineSequence().first()
         assertEquals(
-            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise,pregnancy_symptoms",
+            "date,cycle_day,bleeding,bleeding_excluded,temperature,temperature_excluded,mucus,cervix,mood,pain,desire,note,tags,sex,ovulation_test,pregnancy_test,symptoms,medication,period_products,exercise,pregnancy_symptoms,period_started",
             header,
         )
     }
@@ -47,7 +47,7 @@ class CsvExportTest {
             buildJsonExport(days, emptyList(), LocalDate.of(2026, 4, 10), "1.0.0"),
         ).jsonObject["cycle_days"]!!.jsonArray
 
-        assertEquals(21, csv.headers.size)
+        assertEquals(22, csv.headers.size)
         assertEquals(days.size, csv.rows.size)
 
         days.forEachIndexed { idx, day ->
@@ -57,6 +57,7 @@ class CsvExportTest {
             assertEquals(day.cycleDayNumber.toString(), row["cycle_day"])
             assertEquals(jsonObj["bleeding"]!!.jsonPrimitive.content, row["bleeding"])
             assertEquals("true", row["bleeding_excluded"])
+            assertEquals("true", row["period_started"])
             assertEquals(day.temperature.toString(), row["temperature"])
             assertEquals("true", row["temperature_excluded"])
             assertEquals(jsonObj["mucus"]!!.jsonPrimitive.content, row["mucus"])

@@ -97,6 +97,7 @@ private class SoleneRow(private val cells: Map<String, String>) {
             cycleDayNumber = text("cycle_day")?.toIntOrNull(),
             bleeding = one<BleedingIntensity>("bleeding"),
             bleedingExcluded = flag("bleeding_excluded"),
+            periodStarted = flag("period_started"),
             periodProducts = many("period_products"),
             temperature = text("temperature")?.let { value -> value.toDoubleOrNull().also { if (it == null) skipped++ } },
             temperatureExcluded = flag("temperature_excluded"),

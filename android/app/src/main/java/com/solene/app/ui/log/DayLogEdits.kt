@@ -28,6 +28,8 @@ internal fun CycleDay.withEdits(opened: CycleDay, edited: CycleDay, prefilled: B
     return copy(
         bleeding = bleeding,
         bleedingExcluded = bleeding != null && one { it.bleedingExcluded },
+        // The day log doesn't show it, so it stays as stored while there's bleeding.
+        periodStarted = bleeding != null && periodStarted,
         // Taking the bleeding off takes all its products along.
         periodProducts = if (edited.bleeding == null && opened.bleeding != null) {
             emptyList()

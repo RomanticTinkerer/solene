@@ -2,6 +2,7 @@ package com.solene.app.domain.repository
 
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.fertility.NfpChartCycle
+import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.data.prediction.PredictionBacktest
 import com.solene.app.data.prediction.PredictionInternals
 import com.solene.app.domain.model.BleedingIntensity
@@ -123,6 +124,15 @@ interface CycleRepository {
      * Returns the number of saved days.
      */
     suspend fun restoreCycleDays(days: List<CycleDay>): Int
+
+    /** Two bleeds close together where Solene can't tell which was her period, see [CycleHistory.unclearBleed]. */
+    fun getUnclearBleed(): CycleHistory.UnclearBleed?
+
+    /**
+     * Her answer to [getUnclearBleed]. A bleed that was no period gets every day excluded, one that was gets its
+     * first day marked [CycleDay.periodStarted]. Does nothing when the question changed in the meantime.
+     */
+    suspend fun answerUnclearBleed(bleed: CycleHistory.UnclearBleed, earlierWasPeriod: Boolean, laterWasPeriod: Boolean)
 
     /** Currently active pregnancy record, or null when not in pregnancy mode. */
     fun getActivePregnancy(): PregnancyRecord?
