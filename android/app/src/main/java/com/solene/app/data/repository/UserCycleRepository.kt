@@ -8,6 +8,7 @@ import com.solene.app.data.fertility.FertilityRules
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.fertility.NfpChartData
+import com.solene.app.data.fertility.SecondarySymptom
 import com.solene.app.data.healthconnect.HealthConnectRepository
 import com.solene.app.data.insights.FERTILE_DAYS_BEFORE_OVULATION
 import com.solene.app.data.healthconnect.planMenstruationWriteBack
@@ -377,12 +378,33 @@ class UserCycleRepository @Inject constructor(
         val today = LocalDate.now(clock)
         val start = cycleStart()
         val fertile = estimatedFertileDays()
+        val periodDays = getPeriodDays()
+        val fertileWindows by lazy { estimatedFertileWindows(secondary) }
         return FertilityRules.phasesForMonth(year, month, loggedDays(), getPeriodStarts(), secondary, gaps())
             .filterKeys { !it.isAfter(today) }
             // Same rule as [withEstimatedFertileDays], for the running cycle.
             .mapValues { (date, phase) ->
                 if (phase == 1 && start != null && !date.isBefore(start) && fertile != null && date in fertile) 2 else phase
             }
+            // The rules can't rule a period day out, but that alone doesn't make it possibly fertile.
+            .filterNot { (date, phase) -> phase == 2 && date in periodDays && fertileWindows.none { date in it } }
+    }
+
+    /**
+     * The estimated fertile days of every cycle: the five before ovulation and that day. Ovulation comes from the
+     * temperature, else an ovulation test, else 14 days before the next period. The running cycle uses the prediction.
+     */
+    private fun estimatedFertileWindows(secondary: SecondarySymptom): List<ClosedRange<LocalDate>> {
+        val starts = getPeriodStarts()
+        val measured = FertilityRules.measuredOvulationDays(loggedDays(), starts, secondary, gaps())
+        val tested = FertilityRules.lhOvulationDays(loggedDays(), starts, gaps())
+        val past = starts.zipWithNext { start, next ->
+            val day = measured[start] ?: tested[start]
+                ?: (ChronoUnit.DAYS.between(start, next).toInt() - CyclePredictionEngine.TYPICAL_LUTEAL_LENGTH)
+            val ovulation = start.plusDays(day - 1L)
+            ovulation.minusDays(FERTILE_DAYS_BEFORE_OVULATION)..ovulation
+        }
+        return past + listOfNotNull(estimatedFertileDays())
     }
 
     override fun getFertilityCharts(): List<NfpChartCycle> {
