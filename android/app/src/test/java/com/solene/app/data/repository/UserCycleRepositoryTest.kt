@@ -414,6 +414,39 @@ class UserCycleRepositoryTest {
     }
 
     @Test
+    fun aLaterFirstPeriodAfterABirthMovesTheDayItCameBack() = runBlocking {
+        val today = LocalDate.now()
+        val dir = tempFolder.newFolder("period_back_moved")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val lastPeriod = today.minusDays(300)
+            prefs.completeOnboarding(lastPeriodDate = lastPeriod, avgCycleLength = 28, avgPeriodLength = 5)
+            prefs.startPregnancy(lastPeriodDate = lastPeriod, dueDate = lastPeriod.plusDays(280))
+            prefs.endPregnancy(endedDate = today.minusDays(21), hideAfterEnd = false, outcome = "birth")
+            val repo = UserCycleRepository(prefs, engine, SoleneClock())
+            repo.updates.first()
+            repo.markPeriodBack(today.minusDays(12), BleedingIntensity.MEDIUM)
+            repo.saveMissingCycleDays(listOf(CycleDay(today, bleeding = BleedingIntensity.MEDIUM)))
+            withTimeout(5_000) {
+                while (repo.getUnclearBleed() == null) repo.updates.first()
+            }
+
+            repo.answerUnclearBleed(repo.getUnclearBleed()!!, earlierWasPeriod = false, laterWasPeriod = true)
+
+            // Still within the six quiet weeks after the birth, so only her answer makes it count.
+            assertEquals(1, repo.getCurrentCycleDayNumber())
+            assertFalse(repo.isAwaitingPostPregnancyPeriod())
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
     fun aBirthEndsTheGetPregnantGoalALossDoesNot() = runBlocking {
         val dir = tempFolder.newFolder("goal_after_birth")
         val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

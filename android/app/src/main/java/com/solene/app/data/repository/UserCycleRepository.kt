@@ -548,7 +548,7 @@ class UserCycleRepository @Inject constructor(
                         else -> return@mapNotNull null
                     }
                     val answered = when {
-                        !wasPeriod -> day.copy(bleedingExcluded = true)
+                        !wasPeriod -> day.copy(bleedingExcluded = true, periodStarted = false)
                         day.date == start -> day.copy(periodStarted = true)
                         else -> day
                     }
@@ -557,7 +557,11 @@ class UserCycleRepository @Inject constructor(
                 if (changes.isEmpty()) return@withLock
                 val byDate = changes.associate { (_, answered) -> answered.date to answered }
                 val updated = days.map { byDate[it.date] ?: it }
-                snapshot.value = buildSnapshot(profile, updated)
+                // The first period after a pregnancy has a date of its own, which moves along with her answer.
+                if (!earlierWasPeriod && profile.pregnancyRecords.any { PregnancyDates.parseDate(it.periodBackDate) == bleed.earlier }) {
+                    userPrefs.updatePeriodBackDate(bleed.later)
+                }
+                snapshot.value = buildSnapshot(userPrefs.userProfile.first(), updated)
                 userPrefs.saveLoggedCycleDays(updated)
                 // Health Connect hears about each day like after the switch in the day log.
                 changes.forEach { (before, answered) ->
