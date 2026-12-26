@@ -221,6 +221,14 @@ class CycleHistoryTest {
     }
 
     @Test
+    fun spottingBeforeTheDaySheNamedIsNotPartOfHerPeriod() {
+        val spotting = bleed(on(5, 15), 2, BleedingIntensity.SPOTTING)
+        assertEquals(listOf(apr19, on(5, 17)), starts(bleed(apr19, 5) + spotting + flow(on(5, 17), started = true), on(5, 17)))
+        // Without her word it starts with the spotting.
+        assertEquals(listOf(apr19, on(5, 15)), starts(bleed(apr19, 5) + spotting + flow(on(5, 17)), on(5, 17)))
+    }
+
+    @Test
     fun excludedBleedingNeverCountsEvenWithTheMark() {
         val days = bleed(apr19, 5) + flow(on(5, 7), started = true).copy(bleedingExcluded = true)
         assertEquals(listOf(apr19), starts(days, on(5, 8)))

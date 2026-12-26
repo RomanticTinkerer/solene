@@ -14,7 +14,7 @@ import java.time.temporal.ChronoUnit
  * bleeding days separated by at most one dry day form one period, and a
  * period made only of spotting does not start a cycle. Bleeding marked
  * [CycleDay.bleedingExcluded] is ignored here. A bleed too soon after the last period, or only spotting,
- * still starts one from the first day marked [CycleDay.periodStarted].
+ * still starts one from the first day marked [CycleDay.periodStarted], and spotting before that day isn't part of it.
  */
 object CycleHistory {
     const val MAX_BREAK_IN_BLEEDING = 1
@@ -228,8 +228,12 @@ object CycleHistory {
                 runHasFlow = false
                 runMark = null
             }
+            if (day.periodStarted && runMark == null) {
+                runMark = day.date
+                // Only spotting so far, so her period starts on the day she named.
+                if (!runHasFlow) runStart = day.date
+            }
             if (day.bleeding != BleedingIntensity.SPOTTING) runHasFlow = true
-            if (day.periodStarted && runMark == null) runMark = day.date
             previous = day.date
         }
         commitRun()
