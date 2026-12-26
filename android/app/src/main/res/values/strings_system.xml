@@ -196,7 +196,7 @@
     <string name="insight_days_before">%1$d\u00A0days before your period</string>
     <string name="insight_day_span_before">%1$d to %2$d\u00A0days before your period</string>
     <string name="insight_pattern">%1$s: usually %2$s (%3$d of %4$d cycles)</string>
-    <string name="insight_ttc_hormonal">Turn off hormonal birth control in Settings to see fertile days.</string>
+    <string name="insight_ttc_hormonal">Your birth control hides fertile days. To see them, pick another method under Birth control in Settings.</string>
     <string name="insight_ttc_signs">Pick how to find fertile days in Settings to see them.</string>
     <string name="insight_ttc_log_period">Solene needs your last period and your cycle length to show your fertile days.</string>
     <string name="insight_ttc_window">Fertile window: %1$s to %2$s (estimated)</string>

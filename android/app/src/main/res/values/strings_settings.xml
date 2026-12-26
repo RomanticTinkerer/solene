@@ -126,7 +126,7 @@
     <string name="settings_birth_control_reminder_no_date">On, but it needs a date first</string>
     <string name="settings_birth_control_reminder_next">Next one: %1$s</string>
     <string name="settings_wellbeing">Evening check</string>
-    <string name="settings_wellbeing_subtitle">Asks how you are when you\'ve moved less than your goal</string>
+    <string name="settings_wellbeing_subtitle">Asks how you are when you\'ve moved less than your goal, or every evening when Solene can\'t read your steps</string>
     <string name="settings_step_goal">Daily step goal</string>
     <string name="settings_step_goal_placeholder">7000</string>
     <string name="settings_step_goal_hint">Leave it empty if you don\'t want to count steps</string>
@@ -194,7 +194,7 @@
     <string name="settings_restore_subtitle">Bring everything back from a Solene backup file</string>
     <string name="settings_import_subtitle">Add what you logged in drip, Clue or Flo, or from a Solene spreadsheet</string>
     <string name="settings_wipe">Delete everything</string>
-    <string name="settings_wipe_subtitle">Everything Solene keeps on this phone. Backup files you saved stay where they are.</string>
+    <string name="settings_wipe_subtitle">Everything Solene keeps on this phone. Backup files, spreadsheets and doctor\'s reports you saved stay where they are.</string>
 
     <string name="settings_how">How Solene works</string>
     <string name="settings_how_subtitle">Where the dates come from</string>
@@ -383,7 +383,7 @@
     <string name="settings_birth_control_pick">Fertile days stay hidden. Pick the method you use.</string>
     <string name="settings_birth_control_pick_only">Pick the method you use.</string>
     <string name="settings_birth_control_hidden">Fertile days are hidden. Period dates stay.</string>
-    <string name="settings_birth_control_on">Solene still shows your fertile days.</string>
+    <string name="settings_birth_control_on">Your fertile days stay the way you set them.</string>
     <string name="settings_patch_reminder">Patch reminder</string>
     <string name="settings_patch_off">On change days, the day it comes off, and when the free week ends</string>
     <string name="settings_cycle_start">Cycle start</string>
@@ -458,7 +458,7 @@
     <string name="settings_style_fruit">Fruit salad</string>
     <string name="settings_preview_day">Day</string>
     <string name="settings_preview_day_number">14</string>
-    <string name="settings_preview_cycle">Your cycle</string>
+    <string name="settings_preview_cycle">Example</string>
     <string name="settings_preview_fertile">Fertile window</string>
     <string name="settings_preview_feeling">Feeling good</string>
     <string name="settings_preview_period">Period</string>
