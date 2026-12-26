@@ -56,6 +56,7 @@ import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.components.bottomNavItems
 import com.solene.app.ui.partner.PartnerInbox
 import com.solene.app.ui.lock.AppLockScreen
+import com.solene.app.ui.settings.RestoredRemindersPrompt
 import com.solene.app.ui.theme.SoleneTheme
 import com.solene.app.ui.theme.isDark
 import dagger.hilt.android.AndroidEntryPoint
@@ -378,6 +379,7 @@ private fun SoleneApp(
             }
         }
 
+        RestoredRemindersPrompt()
         // Must sit after the NavHost in this slot so its graph is set before navigating.
         LaunchedEffect(isOnboardingCompleted) {
             if (isOnboardingCompleted == false && navController.currentDestination?.route != SoleneRoutes.ONBOARDING) {

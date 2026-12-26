@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -226,11 +228,7 @@ internal fun rememberReminderPermission(viewModel: SettingsViewModel): ReminderP
 @Composable
 internal fun NotificationsOffRow() {
     val context = LocalContext.current
-    val open = {
-        context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-        )
-    }
+    val open = { openNotificationSettings(context) }
     SettingsRow(
         icon = Icons.Outlined.NotificationsOff,
         title = stringResource(R.string.settings_notifications_off),
@@ -241,6 +239,54 @@ internal fun NotificationsOffRow() {
         trailing = { TextButton(onClick = open) { Text(stringResource(R.string.settings_allow)) } },
     )
 }
+
+/** Set by a restore that turned reminders on. Lives outside setup, because setup closes as soon as the restore is done. */
+internal object RestoredReminders {
+    var ask by mutableStateOf(false)
+}
+
+/**
+ * Asks Android for notifications after a restore brought reminders back, from setup or from Settings.
+ * When she says no, or Android doesn't ask any more, one sentence says the reminders stay silent.
+ */
+@Composable
+internal fun RestoredRemindersPrompt() {
+    val context = LocalContext.current
+    // Saveable, so the answer still shows when the phone turned while Android asked.
+    var silent by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        silent = !areNotificationsAllowed(context)
+    }
+    LaunchedEffect(RestoredReminders.ask) {
+        if (!RestoredReminders.ask) return@LaunchedEffect
+        RestoredReminders.ask = false
+        when {
+            areNotificationsAllowed(context) -> Unit
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission(context) ->
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> silent = true
+        }
+    }
+    if (!silent) return
+    AlertDialog(
+        onDismissRequest = { silent = false },
+        icon = { Icon(Icons.Outlined.NotificationsOff, contentDescription = null) },
+        text = { Text(stringResource(R.string.settings_restored_reminders_silent)) },
+        confirmButton = {
+            TextButton(onClick = {
+                silent = false
+                openNotificationSettings(context)
+            }) { Text(stringResource(R.string.settings_allow)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { silent = false }) { Text(stringResource(R.string.onboarding_not_now)) }
+        },
+    )
+}
+
+private fun openNotificationSettings(context: Context) = context.startActivity(
+    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+)
 
 private fun hasNotificationPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

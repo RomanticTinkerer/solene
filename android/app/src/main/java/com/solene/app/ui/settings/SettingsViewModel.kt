@@ -969,6 +969,7 @@ class SettingsViewModel @Inject constructor(
             if (backup.settings != null) {
                 reminderScheduler.reschedule()
                 CycleWidgetProvider.requestUpdate(appContext)
+                if (restoredRemindersOn()) RestoredReminders.ask = true
             }
             val counted = restoreSummary(saved, backup.pregnancies.size).text(appContext.resources)
             val summary = when {
@@ -978,6 +979,28 @@ class SettingsViewModel @Inject constructor(
             }
             toast(appContext.getString(R.string.settings_toast_restored, summary))
         }
+    }
+
+    /** The same count as [remindersOn], read straight from what the restore just saved. */
+    private suspend fun restoredRemindersOn(): Boolean {
+        val p = userPrefs.userProfile.first()
+        return SettingsUiState(
+            today = LocalDate.now(clock),
+            activePregnancy = p.activePregnancy,
+            dailyReminderEnabled = p.reminderEnabled,
+            periodReminderEnabled = p.periodReminderEnabled,
+            fertileReminderEnabled = p.fertileReminderEnabled,
+            showsFertileDays = cycleRepository.getFertilityStatus().fertilityTracked,
+            wellbeingCheckEnabled = p.wellbeingCheckEnabled,
+            temperatureReminderEnabled = p.temperatureReminderEnabled,
+            birthControlMethod = p.birthControlMethod,
+            pillReminderEnabled = p.pillReminderEnabled,
+            patchReminderEnabled = p.patchReminderEnabled,
+            ringReminderEnabled = p.ringReminderEnabled,
+            shotReminderEnabled = p.shotReminderEnabled,
+            implantReminderEnabled = p.implantReminderEnabled,
+            iudReminderEnabled = p.iudReminderEnabled,
+        ).remindersOn > 0
     }
 
     fun dismissBackupRestore() {

@@ -147,6 +147,7 @@
     <string name="settings_health_connect_subtitle">Copies the bleeding days you log. Needs Health Connect.</string>
     <string name="settings_notifications_off">Notifications are off for Solene</string>
     <string name="settings_notifications_off_subtitle">You won\'t get reminders until you allow them in your phone\'s settings.</string>
+    <string name="settings_restored_reminders_silent">Your reminders are on, but they stay silent until you allow notifications for Solene.</string>
 
     <string name="settings_discreet">Discreet notifications</string>
     <string name="settings_discreet_subtitle">Notifications and the widget don\'t say what they\'re about.</string>
