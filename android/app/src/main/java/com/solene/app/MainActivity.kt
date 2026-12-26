@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -105,7 +106,7 @@ class MainActivity : FragmentActivity() {
         val appLockStore = AppLockStore(applicationContext)
         if (savedInstanceState == null) {
             logTodayRequested = intent.requestsLogToday()
-            pendingPartnerCode = intent.partnerCode()
+            takeSharedText(intent)
         } else {
             logTodayRequested = savedInstanceState.getBoolean(STATE_LOG_TODAY_REQUESTED, false)
             pendingPartnerCode = savedInstanceState.getString(STATE_PENDING_PARTNER_CODE)
@@ -204,7 +205,19 @@ class MainActivity : FragmentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.requestsLogToday()) logTodayRequested = true
-        intent.partnerCode()?.let { pendingPartnerCode = it }
+        takeSharedText(intent)
+    }
+
+    /** Text shared in from another app: a partner code waits for the Partner screen, anything else says so like Paste does. */
+    private fun takeSharedText(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        // Only the code is kept, never the shared text, which can be as long as a book. The Partner screen checks the code.
+        val code = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let(PartnerCrypto::findCode)
+        if (code != null) {
+            pendingPartnerCode = code
+        } else {
+            Toast.makeText(this, R.string.partner_not_a_code, Toast.LENGTH_LONG).show()
+        }
     }
 }
 
@@ -227,10 +240,6 @@ private val TRACKER_ONLY_ROUTES = setOf(
 )
 
 private fun Intent?.requestsLogToday(): Boolean = this?.action == ReminderNotifications.ACTION_LOG_TODAY
-
-/** A partner code shared in from a messenger. The text is untrusted; the Partner screen checks it. */
-private fun Intent?.partnerCode(): String? =
-    this?.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)?.let(PartnerCrypto::findCode)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
