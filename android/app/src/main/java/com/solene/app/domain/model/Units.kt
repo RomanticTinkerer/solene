@@ -107,8 +107,8 @@ fun parseImperialHeight(feetText: String, inchesText: String): Result<Int?> {
     val feetRaw = feetText.trim()
     val inchesRaw = inchesText.trim()
     if (feetRaw.isEmpty() && inchesRaw.isEmpty()) return Result.success(null)
-    val feet = if (feetRaw.isEmpty()) 0 else feetRaw.toIntOrNull()
-    val inches = if (inchesRaw.isEmpty()) 0 else inchesRaw.toIntOrNull()
+    val feet = if (feetRaw.isEmpty()) 0 else feetRaw.roundedOrNull()
+    val inches = if (inchesRaw.isEmpty()) 0 else inchesRaw.roundedOrNull()
     if (feet == null || inches == null) return Result.failure(UserMessage(NUMBER_MESSAGE))
     if (feet < 0 || inches < 0) return Result.failure(UserMessage(HEIGHT_RANGE_MESSAGE))
     return parseHeightCm(feetInchesToCm(feet, inches))
@@ -117,9 +117,12 @@ fun parseImperialHeight(feetText: String, inchesText: String): Result<Int?> {
 private fun parseHeightCm(text: String): Result<Int?> {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return Result.success(null)
-    val cm = trimmed.toIntOrNull() ?: return Result.failure(UserMessage(NUMBER_MESSAGE))
+    val cm = trimmed.roundedOrNull() ?: return Result.failure(UserMessage(NUMBER_MESSAGE))
     return parseHeightCm(cm)
 }
+
+/** The nearest whole number. One too big for an Int comes back as the biggest Int, so the range check names the range. */
+private fun String.roundedOrNull(): Int? = replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }?.roundToInt()
 
 private fun parseHeightCm(cm: Int): Result<Int?> =
     if (cm in MIN_HEIGHT_CM..MAX_HEIGHT_CM) Result.success(cm)

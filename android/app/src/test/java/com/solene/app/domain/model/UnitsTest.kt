@@ -86,6 +86,10 @@ class UnitsTest {
         assertTrue(parseMetricHeight("301").isFailure)
         assertEquals(text(R.string.units_enter_numbers), parseMetricHeight("tall").reason())
         assertEquals(text(R.string.units_height_range), parseMetricHeight("0").reason())
+        assertEquals(166, parseMetricHeight("165.5").getOrThrow())
+        assertEquals(166, parseMetricHeight("165,5").getOrThrow())
+        assertEquals(text(R.string.units_height_range), parseMetricHeight("99999999999").reason())
+        assertEquals(text(R.string.units_height_range), parseImperialHeight("99999999999", "0").reason())
     }
 
     @Test
