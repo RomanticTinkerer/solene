@@ -48,6 +48,7 @@ import com.solene.app.ui.theme.shapeColors
 import com.solene.app.ui.components.SoleneButtonXLarge
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.components.SoleneWavyLoader
+import com.solene.app.ui.components.UnclearBleedCard
 import com.solene.app.ui.components.springyPress
 import com.solene.app.ui.log.labelRes
 import com.solene.app.ui.pregnancy.NextAppointmentCard
@@ -178,6 +179,12 @@ fun HomeScreen(
             }
 
             Spacer(modifier = Modifier.height(24.dp))
+            uiState.unclearBleed?.let { bleed ->
+                UnclearBleedCard(bleed, uiState.unclearBleedBothCount, onSave = { earlier, later ->
+                    viewModel.answerUnclearBleed(bleed, earlier, later)
+                })
+                Spacer(modifier = Modifier.height(24.dp))
+            }
             LogTodayButton(logged = uiState.todayLogged, onClick = { uiState.today?.let(onLogDay) })
             if (periodStartDays != null) {
                 Spacer(modifier = Modifier.height(12.dp))

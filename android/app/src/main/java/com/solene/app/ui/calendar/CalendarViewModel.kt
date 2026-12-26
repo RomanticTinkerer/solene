@@ -9,6 +9,7 @@ import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.insights.predictedOvulation
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerStore
+import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.TemperatureUnit
@@ -55,6 +56,9 @@ data class CalendarUiState(
     @StringRes val periodMessage: Int? = null,
     /** Snackbar text. [CalendarNotice.undoToken] is set when Undo can take the bleeding off again. */
     val notice: CalendarNotice? = null,
+    /** Two bleeds close together, so Solene asks which one was her period. Same card as on Home. */
+    val unclearBleed: CycleHistory.UnclearBleed? = null,
+    val unclearBleedBothCount: Boolean = false,
 )
 
 /** First tap, then last tap, then the confirm step. */
@@ -238,6 +242,7 @@ class CalendarViewModel @Inject constructor(
             emptySet()
         }
         val logged = cycleRepository.getLoggedDays()
+        val unclearBleed = cycleRepository.getUnclearBleed()
         loaded = true
         val can = canLogPeriod()
         _uiState.value = old.copy(
@@ -256,7 +261,13 @@ class CalendarViewModel @Inject constructor(
             canLogPeriod = can,
             periodPick = if (can) old.periodPick else null,
             periodMessage = if (can) old.periodMessage else null,
+            unclearBleed = unclearBleed.takeUnless { partnerMode },
+            unclearBleedBothCount = unclearBleed?.later in cycleRepository.getPeriodStarts(),
         )
+    }
+
+    fun answerUnclearBleed(bleed: CycleHistory.UnclearBleed, earlierWasPeriod: Boolean, laterWasPeriod: Boolean) {
+        viewModelScope.launch { cycleRepository.answerUnclearBleed(bleed, earlierWasPeriod, laterWasPeriod) }
     }
 
     fun navigateMonth(delta: Int) {

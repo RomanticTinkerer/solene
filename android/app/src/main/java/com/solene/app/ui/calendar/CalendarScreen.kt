@@ -85,6 +85,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.solene.app.ui.components.FitText
+import com.solene.app.ui.components.UnclearBleedCard
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -174,6 +175,11 @@ fun CalendarScreen(
                 .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp + bottomPad),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            uiState.unclearBleed?.let { bleed ->
+                UnclearBleedCard(bleed, uiState.unclearBleedBothCount, onSave = { earlier, later ->
+                    viewModel.answerUnclearBleed(bleed, earlier, later)
+                })
+            }
             MonthNavigationHeader(
                 currentMonth = uiState.currentMonth,
                 today = uiState.today,

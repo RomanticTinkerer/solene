@@ -19,7 +19,7 @@ Once you've tracked your cycles, Solene shows you:
 - whether your cycle length changes from cycle to cycle (in Stats)
 - your estimated next period date (on Home and Calendar)
 
-You can log how heavy the bleeding is. The calendar marks bleeding days in red. Solene uses all the bleeding you log to work out your fertile days and your next periods, unless you tell it not to count a day.
+You can log how heavy the bleeding is. The calendar marks bleeding days in red. Solene counts a period from its first day of bleeding, but not every bleed starts one. Spotting alone doesn't, and neither does bleeding you told Solene not to count. When two bleeds start less than 18 days apart, Solene can't tell which one was your period, so it asks you on Home and in the Calendar.
 
 Turn on "Don't count this bleeding as a period" when it isn't the start of your period and doesn't belong to the one you're having. Bleeding caused by ovulation or by a miscarriage are two examples.
 

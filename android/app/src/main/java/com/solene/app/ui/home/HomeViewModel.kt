@@ -95,6 +95,10 @@ data class HomeUiState(
     val tryingToConceiveLines: List<ResText>? = null,
     val perimenopause: PerimenopauseSummary? = null,
     val afterPregnancy: AfterPregnancyInfo? = null,
+    /** Two bleeds close together, so Solene asks which one was her period. */
+    val unclearBleed: CycleHistory.UnclearBleed? = null,
+    /** The later of those counts too, because she said her period started there. */
+    val unclearBleedBothCount: Boolean = false,
     val isLoading: Boolean = false,
 )
 
@@ -201,6 +205,7 @@ class HomeViewModel @Inject constructor(
             else -> periodStartDays(cycleRepository.getPeriodStarts().lastOrNull(), periodDay, today)
         }
         val fertileSign = fertileToday(cycleRepository, today).takeIf { fertility.fertilityTracked }
+        val unclearBleed = cycleRepository.getUnclearBleed()
 
         _uiState.value = HomeUiState(
             today = today,
@@ -253,6 +258,8 @@ class HomeViewModel @Inject constructor(
             )
                 .takeIf { activePregnancyDueDate == null },
             afterPregnancy = Postpartum.info(profile.pregnancyRecords, today, profile.breastfeeding),
+            unclearBleed = unclearBleed,
+            unclearBleedBothCount = unclearBleed?.later in cycleRepository.getPeriodStarts(),
             isLoading = false,
         )
     }
@@ -290,6 +297,10 @@ class HomeViewModel @Inject constructor(
 
     fun dismissLoggedPeriodStart(logged: LoggedPeriodStart) {
         _loggedPeriodStart.compareAndSet(logged, null)
+    }
+
+    fun answerUnclearBleed(bleed: CycleHistory.UnclearBleed, earlierWasPeriod: Boolean, laterWasPeriod: Boolean) {
+        viewModelScope.launch { cycleRepository.answerUnclearBleed(bleed, earlierWasPeriod, laterWasPeriod) }
     }
 
     fun setBreastfeeding(enabled: Boolean) {

@@ -84,4 +84,14 @@ class DayLogEditsTest {
         assertEquals(stored, stored.withEdits(empty, edited, prefilled = true))
         assertEquals(36.4, stored.withEdits(empty, edited).temperature!!, 0.0)
     }
+
+    @Test
+    fun theMarkThatAPeriodStartedStaysUntilTheBleedingGoes() {
+        val stored = empty.copy(bleeding = BleedingIntensity.MEDIUM, periodStarted = true)
+        // The day log never shows the mark, so what it saves has none.
+        val opened = stored.copy(periodStarted = false)
+
+        assertEquals(true, stored.withEdits(opened, opened.copy(bleeding = BleedingIntensity.LIGHT, note = "x")).periodStarted)
+        assertEquals(false, stored.withEdits(opened, opened.copy(bleeding = null)).periodStarted)
+    }
 }
