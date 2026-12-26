@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Medication
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Vaccines
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -63,6 +64,7 @@ import com.solene.app.notifications.isRingRemovalDay
 import com.solene.app.notifications.nextShotDue
 import com.solene.app.notifications.pillPackDay
 import com.solene.app.notifications.replacementFromPlacement
+import com.solene.app.text.resText
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import java.time.LocalDate
 import java.time.LocalTime
@@ -78,6 +80,7 @@ internal fun BirthControlRows(
     enableReminder: (() -> Unit) -> Unit,
 ) {
     val method = uiState.birthControlMethod
+    RhythmCheckDialog(uiState, viewModel)
     SettingsRow(
         icon = Icons.Outlined.Medication,
         title = stringResource(R.string.settings_birth_control),
@@ -234,7 +237,7 @@ private fun CycleReminder(
     )
     if (!enabled) return
     TimeChangeRow(stringResource(R.string.settings_reminder_time), time, timeTarget, viewModel)
-    DateChangeRow(dateTitle, start ?: today, onStart)
+    DateChangeRow(dateTitle, start, onStart, initial = today)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -244,12 +247,8 @@ private fun ShotReminder(
     viewModel: SettingsViewModel,
     enableReminder: (() -> Unit) -> Unit,
 ) {
-    val next = uiState.shotAnchor?.let { nextShotDue(it, uiState.shotIntervalWeeks, uiState.today) }
-    val status = when {
-        next == null -> null
-        next == uiState.today -> stringResource(R.string.settings_shot_due_today, uiState.shotIntervalWeeks)
-        else -> stringResource(R.string.settings_shot_next, next.format(mediumDate), uiState.shotIntervalWeeks)
-    }
+    val next = uiState.nextShot
+    val status = shotStatus(uiState)
     ReminderToggle(
         icon = Icons.Outlined.Vaccines,
         title = stringResource(R.string.settings_shot_reminder),
@@ -267,7 +266,7 @@ private fun ShotReminder(
     if (!uiState.shotReminderEnabled) return
     TimeChangeRow(stringResource(R.string.settings_reminder_time), uiState.shotReminderTime, TimePickerTarget.SHOT, viewModel)
     // The same next date as the line above, not the first one she typed.
-    DateChangeRow(stringResource(R.string.settings_shot_next_date), next ?: uiState.today, viewModel::setShotAnchor)
+    DateChangeRow(stringResource(R.string.settings_shot_next_date), next, viewModel::setShotAnchor, initial = uiState.today)
     SettingsRow(
         icon = Icons.Outlined.Vaccines,
         title = stringResource(R.string.settings_shot_weeks),
@@ -451,10 +450,78 @@ private fun reminderSubtitle(pregnant: Boolean, enabled: Boolean, status: String
     else -> offText
 }
 
+private val SettingsUiState.nextShot: LocalDate?
+    get() = shotAnchor?.let { nextShotDue(it, shotIntervalWeeks, today) }
+
+@Composable
+private fun shotStatus(uiState: SettingsUiState): String? {
+    val next = uiState.nextShot
+    return when {
+        uiState.shotAnchor == null -> stringResource(R.string.settings_start_missing)
+        next == null -> null
+        next == uiState.today -> stringResource(R.string.settings_shot_due_today, uiState.shotIntervalWeeks)
+        else -> stringResource(R.string.settings_shot_next, next.format(mediumDate), uiState.shotIntervalWeeks)
+    }
+}
+
+/**
+ * "Is this still right?" when a pill, patch, ring or shot reminder comes back with a start a whole round
+ * or more ago. "Change the date" opens the same date picker as the row below it.
+ */
+@Composable
+private fun RhythmCheckDialog(uiState: SettingsUiState, viewModel: SettingsViewModel) {
+    val method = uiState.rhythmCheck ?: return
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val start: LocalDate?
+    val shown: LocalDate?
+    val status: String?
+    val onDate: (LocalDate) -> Unit
+    when (method) {
+        BirthControlMethod.PATCH -> {
+            start = uiState.patchStart; shown = start; onDate = viewModel::setPatchStart
+            status = patchStatus(start, uiState.today)
+        }
+        BirthControlMethod.RING -> {
+            start = uiState.ringStart; shown = start; onDate = viewModel::setRingStart
+            status = ringStatus(start, uiState.today)
+        }
+        BirthControlMethod.SHOT -> {
+            start = uiState.shotAnchor; shown = uiState.nextShot; onDate = viewModel::setShotAnchor
+            status = shotStatus(uiState)
+        }
+        else -> {
+            start = uiState.pillPackStart; shown = start; onDate = viewModel::setPillPackStart
+            status = uiState.pillStatus?.let { resText(it) }
+        }
+    }
+    if (start == null || status == null) return
+    if (picking) {
+        SoleneDatePickerDialog(
+            initialDate = shown ?: uiState.today,
+            onDateSelected = {
+                onDate(it)
+                picking = false
+                viewModel.dismissRhythmCheck()
+            },
+            onDismiss = { picking = false },
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = viewModel::dismissRhythmCheck,
+        icon = { Icon(Icons.Outlined.Event, contentDescription = null) },
+        title = { Text(stringResource(R.string.settings_rhythm_check_title)) },
+        text = { Text(stringResource(R.string.settings_rhythm_check_body, start.format(mediumDate), status)) },
+        confirmButton = { TextButton(onClick = viewModel::keepRhythm) { Text(stringResource(R.string.settings_rhythm_yes)) } },
+        dismissButton = { TextButton(onClick = { picking = true }) { Text(stringResource(R.string.settings_rhythm_change)) } },
+    )
+}
+
 @Composable
 private fun patchStatus(start: LocalDate?, today: LocalDate): String {
     val day = start?.let { pillPackDay(it, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, today) }
     return when {
+        start == null -> stringResource(R.string.settings_start_missing)
         day == null -> stringResource(R.string.settings_patch_starts_later)
         isPatchChangeDay(day) -> stringResource(R.string.settings_patch_change, (day.number - 1) / 7 + 1)
         isPatchRemovalDay(day) -> stringResource(R.string.settings_patch_off_today)
@@ -467,6 +534,7 @@ private fun patchStatus(start: LocalDate?, today: LocalDate): String {
 private fun ringStatus(start: LocalDate?, today: LocalDate): String {
     val day = start?.let { pillPackDay(it, RING_ACTIVE_DAYS, RING_BREAK_DAYS, today) }
     return when {
+        start == null -> stringResource(R.string.settings_start_missing)
         day == null -> stringResource(R.string.settings_ring_starts_later)
         isRingInsertionDay(day) -> stringResource(R.string.settings_ring_in_today)
         isRingRemovalDay(day) -> stringResource(R.string.settings_ring_out_today)

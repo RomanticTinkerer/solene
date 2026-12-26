@@ -23,10 +23,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.solene.app.data.datastore.UserProfile
+import com.solene.app.domain.model.BirthControlMethod
+import com.solene.app.notifications.ReminderReceiver
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -75,6 +83,16 @@ fun PregnancyOutcomePicker(selected: String?, onSelect: (String?) -> Unit, offer
  * start), an optional outcome and whether to hide it afterwards. "I wasn't pregnant" needs none of
  * that and calls [onNotPregnant]. Used by Settings and Home.
  */
+/** A pill, patch, ring or shot reminder is on, and its start from before the pregnancy won't count after it. */
+private val UserProfile.hasRhythmReminderOn: Boolean
+    get() = when (birthControlMethod) {
+        null, BirthControlMethod.PILL -> pillReminderEnabled
+        BirthControlMethod.PATCH -> patchReminderEnabled
+        BirthControlMethod.RING -> ringReminderEnabled
+        BirthControlMethod.SHOT -> shotReminderEnabled
+        else -> false
+    }
+
 @Composable
 fun EndPregnancyDialog(
     today: LocalDate,
@@ -97,6 +115,12 @@ fun EndPregnancyDialog(
     val notPregnant = outcome == NOT_PREGNANT
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
+    // Read here, so Home and Settings both show it without passing it in.
+    val context = LocalContext.current
+    val waitsForNewStart by remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, ReminderReceiver.ReminderEntryPoint::class.java)
+            .userPreferences().userProfile.map { it.hasRhythmReminderOn }
+    }.collectAsStateWithLifecycle(initialValue = false)
 
     if (showDatePicker) {
         SoleneDatePickerDialog(
@@ -124,6 +148,13 @@ fun EndPregnancyDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (!notPregnant && waitsForNewStart) {
+                    Text(
+                        text = stringResource(R.string.settings_end_pregnancy_birth_control),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (!notPregnant) {
                     OutlinedCard(
                         onClick = { showDatePicker = true },

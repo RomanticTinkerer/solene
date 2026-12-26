@@ -127,17 +127,17 @@ fun nextMethodReminder(profile: UserProfile, now: ZonedDateTime): ZonedDateTime?
     return when (profile.birthControlMethod) {
         null, BirthControlMethod.NONE, BirthControlMethod.PILL -> null
         BirthControlMethod.PATCH -> {
-            val start = profile.patchStart
+            val start = profile.currentPatchStart
             if (!profile.patchReminderEnabled || start == null) null
             else nextPatchAlarm(now, start, at(profile.patchReminderTime))
         }
         BirthControlMethod.RING -> {
-            val start = profile.ringStart
+            val start = profile.currentRingStart
             if (!profile.ringReminderEnabled || start == null) null
             else nextRingAlarm(now, start, at(profile.ringReminderTime))
         }
         BirthControlMethod.SHOT -> {
-            val anchor = profile.shotAnchor
+            val anchor = profile.currentShotAnchor
             if (!profile.shotReminderEnabled || anchor == null) null
             else nextShotAlarm(now, anchor, profile.shotIntervalWeeks, at(profile.shotReminderTime))
         }
@@ -156,7 +156,7 @@ fun nextMethodReminder(profile: UserProfile, now: ZonedDateTime): ZonedDateTime?
 
 /** When the pill reminder comes next: the next pill day of the pack that isn't marked taken. */
 fun nextPillReminder(profile: UserProfile, now: ZonedDateTime): ZonedDateTime? {
-    val start = profile.pillPackStart?.takeIf { profile.pillReminderEnabled } ?: return null
+    val start = profile.currentPillStart?.takeIf { profile.pillReminderEnabled } ?: return null
     val first = ReminderSchedule.nextDaily(now, ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT))
     return (0L..366L).asSequence().map(first::plusDays).firstOrNull {
         val date = it.toLocalDate()

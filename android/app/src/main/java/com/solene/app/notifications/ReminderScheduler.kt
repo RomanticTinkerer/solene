@@ -182,7 +182,7 @@ class ReminderScheduler @Inject constructor(
             REQUEST_PILL,
             afterFlight(
                 ACTION_PILL,
-                if (active && !periodPaused && pillApplies && profile.pillReminderEnabled && profile.pillPackStart != null) {
+                if (active && !periodPaused && pillApplies && profile.pillReminderEnabled && profile.currentPillStart != null) {
                     ReminderSchedule.nextDaily(now, pillTime)
                 } else {
                     null
@@ -325,7 +325,7 @@ class ReminderScheduler @Inject constructor(
                 )?.let { notifications.showWellbeingReminder(it, profile.discreetNotifications, LocalDate.now(clock)) }
             }
             ACTION_PILL -> {
-                val start = profile.pillPackStart ?: return
+                val start = profile.currentPillStart ?: return
                 val pill = pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, day) ?: return
                 val pillApplies = profile.birthControlMethod == null || profile.birthControlMethod == BirthControlMethod.PILL
                 if (pillApplies && profile.pillReminderEnabled && profile.activePregnancy == null && pill.isActive && day.toString() !in profile.pillTakenDates) {
@@ -353,7 +353,7 @@ class ReminderScheduler @Inject constructor(
             BirthControlMethod.NONE, BirthControlMethod.PILL -> Unit
             BirthControlMethod.PATCH -> {
                 if (!profile.patchReminderEnabled) return
-                val start = profile.patchStart ?: return
+                val start = profile.currentPatchStart ?: return
                 val day = pillPackDay(start, PATCH_ACTIVE_DAYS, PATCH_BREAK_DAYS, date) ?: return
                 val notice = when {
                     isPatchRemovalDay(day) -> BirthControlNotice.PATCH_OUT
@@ -364,7 +364,7 @@ class ReminderScheduler @Inject constructor(
             }
             BirthControlMethod.RING -> {
                 if (!profile.ringReminderEnabled) return
-                val start = profile.ringStart ?: return
+                val start = profile.currentRingStart ?: return
                 val day = pillPackDay(start, RING_ACTIVE_DAYS, RING_BREAK_DAYS, date) ?: return
                 val notice = when {
                     isRingRemovalDay(day) -> BirthControlNotice.RING_OUT
@@ -375,7 +375,7 @@ class ReminderScheduler @Inject constructor(
             }
             BirthControlMethod.SHOT -> {
                 if (!profile.shotReminderEnabled) return
-                val anchor = profile.shotAnchor ?: return
+                val anchor = profile.currentShotAnchor ?: return
                 val due = nextShotDue(anchor, profile.shotIntervalWeeks, date) ?: return
                 if (ChronoUnit.DAYS.between(date, due) !in setOf(0L, SHOT_LEAD_DAYS)) return
                 val left = ChronoUnit.DAYS.between(today, due).toInt()

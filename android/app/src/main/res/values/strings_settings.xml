@@ -291,6 +291,7 @@
 
     <string name="settings_end_pregnancy_title">End pregnancy mode</string>
     <string name="settings_end_pregnancy_body">Choose the date the pregnancy ended. Cycle predictions will resume from your next logged period.</string>
+    <string name="settings_end_pregnancy_birth_control">Your birth control reminder stays off until you give it a new start date in Settings.</string>
     <string name="settings_end_date">End date</string>
     <string name="settings_end_future">The end date can\'t be in the future.</string>
     <string name="settings_end_before_start">The end date can\'t be before the pregnancy started.</string>
@@ -406,6 +407,11 @@
     <string name="settings_replace_reminder">Replacement reminder</string>
     <string name="settings_replace_off">30\u00A0days before the date, and on the day</string>
     <string name="settings_date_not_set">Not set</string>
+    <string name="settings_start_missing">No reminders until you set a new date below</string>
+    <string name="settings_rhythm_check_title">Is this still right?</string>
+    <string name="settings_rhythm_check_body">Solene counts from %1$s, the date you gave it. Going by that:\n\n%2$s</string>
+    <string name="settings_rhythm_yes">Yes</string>
+    <string name="settings_rhythm_change">Change the date</string>
     <string name="settings_number_range">A whole number from %1$d to %2$d</string>
     <string name="settings_replace_date">Replacement date</string>
     <string name="settings_set_from_placement">Count from the day it was placed</string>

@@ -193,6 +193,20 @@ data class UserProfile(
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
 
+    /**
+     * A pill, patch, ring or shot start from before the last pregnancy ended doesn't count any more:
+     * the reminder waits for a new date. "I wasn't pregnant" removes the record, so the old start counts again.
+     */
+    private fun sinceLastPregnancy(start: LocalDate?): LocalDate? {
+        val end = pregnancyRecords.mapNotNull { r -> r.endedDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }.maxOrNull()
+        return start?.takeIf { end == null || !it.isBefore(end) }
+    }
+
+    val currentPillStart: LocalDate? get() = sinceLastPregnancy(pillPackStart)
+    val currentPatchStart: LocalDate? get() = sinceLastPregnancy(patchStart)
+    val currentRingStart: LocalDate? get() = sinceLastPregnancy(ringStart)
+    val currentShotAnchor: LocalDate? get() = sinceLastPregnancy(shotAnchor)
+
     fun remindersPausedUntil(today: LocalDate): LocalDate? = reminderPauseEnd?.takeIf { it.isAfter(today) }
 
     val hasWellbeingGoal: Boolean

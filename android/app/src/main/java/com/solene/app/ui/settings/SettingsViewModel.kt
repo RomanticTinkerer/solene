@@ -63,6 +63,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.update
+import com.solene.app.notifications.RING_BREAK_DAYS
+import com.solene.app.notifications.RING_ACTIVE_DAYS
+import com.solene.app.notifications.PATCH_BREAK_DAYS
+import com.solene.app.notifications.PATCH_ACTIVE_DAYS
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -171,6 +176,8 @@ data class SettingsUiState(
     val iudReminderEnabled: Boolean = false,
     val iudReminderTime: LocalTime = ReminderTime.METHOD_DEFAULT,
     val iudReplaceDate: LocalDate? = null,
+    /** The method whose saved start is a whole round or more ago, while "Is this still right?" shows. */
+    val rhythmCheck: BirthControlMethod? = null,
     val temperatureReminderEnabled: Boolean = false,
     val temperatureReminderTime: LocalTime = ReminderTime.TEMPERATURE_DEFAULT,
 )
@@ -345,8 +352,8 @@ class SettingsViewModel @Inject constructor(
                     pillReminderTime = ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT),
                     pillActiveDays = profile.pillActiveDays,
                     pillBreakDays = profile.pillBreakDays,
-                    pillPackStart = profile.pillPackStart,
-                    pillStatus = profile.pillPackStart?.let { start ->
+                    pillPackStart = profile.currentPillStart,
+                    pillStatus = profile.currentPillStart?.let { start ->
                         pillStatusText(
                             pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, today),
                             taken = today.toString() in profile.pillTakenDates,
@@ -354,13 +361,13 @@ class SettingsViewModel @Inject constructor(
                     },
                     patchReminderEnabled = profile.patchReminderEnabled,
                     patchReminderTime = ReminderTime.parse(profile.patchReminderTime, ReminderTime.METHOD_DEFAULT),
-                    patchStart = profile.patchStart,
+                    patchStart = profile.currentPatchStart,
                     ringReminderEnabled = profile.ringReminderEnabled,
                     ringReminderTime = ReminderTime.parse(profile.ringReminderTime, ReminderTime.METHOD_DEFAULT),
-                    ringStart = profile.ringStart,
+                    ringStart = profile.currentRingStart,
                     shotReminderEnabled = profile.shotReminderEnabled,
                     shotReminderTime = ReminderTime.parse(profile.shotReminderTime, ReminderTime.METHOD_DEFAULT),
-                    shotAnchor = profile.shotAnchor,
+                    shotAnchor = profile.currentShotAnchor,
                     shotIntervalWeeks = profile.shotIntervalWeeks,
                     implantReminderEnabled = profile.implantReminderEnabled,
                     implantReminderTime = ReminderTime.parse(profile.implantReminderTime, ReminderTime.METHOD_DEFAULT),
@@ -415,6 +422,7 @@ class SettingsViewModel @Inject constructor(
         val state = _uiState.value
         if (!enabled) reminderNotifications.cancelPillReminder()
         savePill(state.copy(pillReminderEnabled = enabled, pillPackStart = state.pillPackStart ?: LocalDate.now(clock)))
+        if (enabled) checkRhythm(BirthControlMethod.PILL)
     }
 
     /** Works out again what depends on the date. */
@@ -637,12 +645,52 @@ class SettingsViewModel @Inject constructor(
         if (method != BirthControlMethod.PILL) reminderNotifications.cancelPillReminder()
         reminderNotifications.cancelMethodReminder()
         viewModelScope.launch { userPrefs.updateBirthControlMethod(method) }
+        checkRhythm(method)
     }
+
+    /** The saved start of [method]'s reminder and the days in one round, while that reminder is on. */
+    private fun SettingsUiState.rhythm(method: BirthControlMethod): Pair<LocalDate, Int>? = when (method) {
+        BirthControlMethod.PILL -> pillPackStart?.takeIf { pillReminderEnabled }?.let { it to pillActiveDays + pillBreakDays }
+        BirthControlMethod.PATCH -> patchStart?.takeIf { patchReminderEnabled }?.let { it to PATCH_ACTIVE_DAYS + PATCH_BREAK_DAYS }
+        BirthControlMethod.RING -> ringStart?.takeIf { ringReminderEnabled }?.let { it to RING_ACTIVE_DAYS + RING_BREAK_DAYS }
+        BirthControlMethod.SHOT -> shotAnchor?.takeIf { shotReminderEnabled }?.let { it to shotIntervalWeeks * 7 }
+        else -> null
+    }
+
+    /** Asks "Is this still right?" when the reminder comes back with a start a whole round or more ago. */
+    private fun checkRhythm(method: BirthControlMethod) {
+        val state = _uiState.value
+        val (start, length) = state.rhythm(method) ?: return
+        if (state.activePregnancy == null && length > 0 && ChronoUnit.DAYS.between(start, LocalDate.now(clock)) >= length) {
+            _uiState.update { it.copy(rhythmCheck = method) }
+        }
+    }
+
+    /** "Yes": the rhythm stays as it is, and the start moves up to this round, so it isn't asked again in it. */
+    fun keepRhythm() {
+        val state = _uiState.value
+        val method = state.rhythmCheck ?: return
+        dismissRhythmCheck()
+        val (start, length) = state.rhythm(method) ?: return
+        val days = ChronoUnit.DAYS.between(start, LocalDate.now(clock))
+        if (length <= 0 || days < length) return
+        val moved = start.plusDays(days / length * length)
+        when (method) {
+            BirthControlMethod.PILL -> setPillPackStart(moved)
+            BirthControlMethod.PATCH -> setPatchStart(moved)
+            BirthControlMethod.RING -> setRingStart(moved)
+            BirthControlMethod.SHOT -> setShotAnchor(moved)
+            else -> Unit
+        }
+    }
+
+    fun dismissRhythmCheck() = _uiState.update { it.copy(rhythmCheck = null) }
 
     fun setPatchReminder(enabled: Boolean) {
         val state = _uiState.value
         if (!enabled) reminderNotifications.cancelMethodReminder()
         savePatch(state.copy(patchReminderEnabled = enabled, patchStart = state.patchStart ?: LocalDate.now(clock)))
+        if (enabled) checkRhythm(BirthControlMethod.PATCH)
     }
 
     fun setPatchStart(date: LocalDate) = savePatch(_uiState.value.copy(patchStart = date))
@@ -658,6 +706,7 @@ class SettingsViewModel @Inject constructor(
         val state = _uiState.value
         if (!enabled) reminderNotifications.cancelMethodReminder()
         saveRing(state.copy(ringReminderEnabled = enabled, ringStart = state.ringStart ?: LocalDate.now(clock)))
+        if (enabled) checkRhythm(BirthControlMethod.RING)
     }
 
     fun setRingStart(date: LocalDate) = saveRing(_uiState.value.copy(ringStart = date))
@@ -673,6 +722,7 @@ class SettingsViewModel @Inject constructor(
         val state = _uiState.value
         if (!enabled) reminderNotifications.cancelMethodReminder()
         saveShot(state.copy(shotReminderEnabled = enabled, shotAnchor = state.shotAnchor ?: LocalDate.now(clock)))
+        if (enabled) checkRhythm(BirthControlMethod.SHOT)
     }
 
     fun setShotAnchor(date: LocalDate) = saveShot(_uiState.value.copy(shotAnchor = date))

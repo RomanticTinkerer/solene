@@ -52,6 +52,7 @@ internal fun PillReminderRows(
         title = stringResource(R.string.settings_pill_reminder),
         subtitle = when {
             uiState.activePregnancy != null -> stringResource(R.string.settings_paused_during_pregnancy)
+            uiState.pillReminderEnabled && uiState.pillPackStart == null -> stringResource(R.string.settings_start_missing)
             uiState.pillReminderEnabled && uiState.pillStatus != null -> resText(uiState.pillStatus!!)
             else -> stringResource(R.string.settings_pill_off)
         },
@@ -106,7 +107,8 @@ internal fun PillReminderRows(
     SettingsRow(
         icon = Icons.Outlined.Event,
         title = stringResource(R.string.settings_pack_start),
-        subtitle = start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)),
+        subtitle = uiState.pillPackStart?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+            ?: stringResource(R.string.settings_date_not_set),
         badgeShape = MaterialShapes.Cookie4Sided,
         onClick = { showStartPicker = true },
         trailing = { TextButton(onClick = { showStartPicker = true }) { Text(stringResource(R.string.settings_change)) } },

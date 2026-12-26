@@ -217,7 +217,7 @@
     <string name="pregnancy_change_predictions">"Cycle predictions pause"</string>
     <string name="pregnancy_change_predictions_sub">"No period or fertile window estimates while you\'re pregnant"</string>
     <string name="pregnancy_change_reminders">"Period and pill reminders pause"</string>
-    <string name="pregnancy_change_reminders_sub">"They come back when pregnancy mode ends"</string>
+    <string name="pregnancy_change_reminders_sub">"They come back when pregnancy mode ends. Pill, patch, ring and shot reminders wait until you give a new start date."</string>
     <string name="pregnancy_change_home">"Home becomes your pregnancy home"</string>
     <string name="pregnancy_change_home_sub">"Your week, due date and tools in one place"</string>
     <string name="pregnancy_change_log">"The day log adds a few things"</string>
