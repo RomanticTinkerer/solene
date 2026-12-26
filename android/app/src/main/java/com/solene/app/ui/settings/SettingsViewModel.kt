@@ -352,8 +352,8 @@ class SettingsViewModel @Inject constructor(
                     pillReminderTime = ReminderTime.parse(profile.pillReminderTime, ReminderTime.PILL_DEFAULT),
                     pillActiveDays = profile.pillActiveDays,
                     pillBreakDays = profile.pillBreakDays,
-                    pillPackStart = profile.currentPillStart,
-                    pillStatus = profile.currentPillStart?.let { start ->
+                    pillPackStart = profile.pillPackStart,
+                    pillStatus = profile.pillPackStart?.let { start ->
                         pillStatusText(
                             pillPackDay(start, profile.pillActiveDays, profile.pillBreakDays, today),
                             taken = today.toString() in profile.pillTakenDates,
@@ -361,13 +361,13 @@ class SettingsViewModel @Inject constructor(
                     },
                     patchReminderEnabled = profile.patchReminderEnabled,
                     patchReminderTime = ReminderTime.parse(profile.patchReminderTime, ReminderTime.METHOD_DEFAULT),
-                    patchStart = profile.currentPatchStart,
+                    patchStart = profile.patchStart,
                     ringReminderEnabled = profile.ringReminderEnabled,
                     ringReminderTime = ReminderTime.parse(profile.ringReminderTime, ReminderTime.METHOD_DEFAULT),
-                    ringStart = profile.currentRingStart,
+                    ringStart = profile.ringStart,
                     shotReminderEnabled = profile.shotReminderEnabled,
                     shotReminderTime = ReminderTime.parse(profile.shotReminderTime, ReminderTime.METHOD_DEFAULT),
-                    shotAnchor = profile.currentShotAnchor,
+                    shotAnchor = profile.shotAnchor,
                     shotIntervalWeeks = profile.shotIntervalWeeks,
                     implantReminderEnabled = profile.implantReminderEnabled,
                     implantReminderTime = ReminderTime.parse(profile.implantReminderTime, ReminderTime.METHOD_DEFAULT),

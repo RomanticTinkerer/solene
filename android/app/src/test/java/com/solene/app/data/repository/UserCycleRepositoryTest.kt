@@ -447,6 +447,36 @@ class UserCycleRepositoryTest {
     }
 
     @Test
+    fun endingAPregnancyDropsTheOldPillStartAndAMistakeKeepsIt() = runBlocking {
+        val dir = tempFolder.newFolder("pill_after_pregnancy")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val start = LocalDate.of(2025, 1, 1)
+            val ended = start.plusDays(270)
+            prefs.updatePillReminder(true, "08:00", activeDays = 21, breakDays = 7, packStart = start)
+            prefs.updateShotReminder(true, "08:00", anchor = ended, weeks = 12)
+            prefs.startPregnancy(lastPeriodDate = start, dueDate = start.plusDays(280))
+            prefs.removeActivePregnancy()
+            assertEquals(start, prefs.userProfile.first().pillPackStart)
+
+            prefs.startPregnancy(lastPeriodDate = start, dueDate = start.plusDays(280))
+            prefs.endPregnancy(endedDate = ended, hideAfterEnd = false, outcome = "birth")
+            val profile = prefs.userProfile.first()
+            assertNull(profile.pillPackStart)
+            assertTrue(profile.pillReminderEnabled)
+            // A date from the day it ended on is new, so it stays.
+            assertEquals(ended, profile.shotAnchor)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
     fun aBirthEndsTheGetPregnantGoalALossDoesNot() = runBlocking {
         val dir = tempFolder.newFolder("goal_after_birth")
         val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

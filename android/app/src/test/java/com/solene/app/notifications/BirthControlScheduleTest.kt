@@ -153,23 +153,4 @@ class BirthControlScheduleTest {
         assertEquals(LocalDate.of(2026, 12, 29), next(22))
         assertEquals(LocalDate.of(2026, 12, 29), next(21, taken = setOf("2026-12-21")))
     }
-
-    @Test
-    fun startsFromBeforeTheLastPregnancyEndedDontCount() {
-        val ended = com.solene.app.data.datastore.PregnancyRecord("p", "2025-03-01", "2025-12-06", endedDate = "2025-12-01")
-        val profile = UserProfile(
-            birthControlMethod = BirthControlMethod.PATCH,
-            patchReminderEnabled = true,
-            pillPackStart = LocalDate.of(2025, 1, 5),
-            patchStart = LocalDate.of(2025, 1, 5),
-            pregnancyRecords = listOf(ended),
-        )
-        assertNull(profile.currentPillStart)
-        assertNull(profile.currentPatchStart)
-        assertNull(nextMethodReminder(profile, at("2026-01-10T08:00")))
-        val fresh = profile.copy(patchStart = LocalDate.of(2025, 12, 1))
-        assertEquals(LocalDate.of(2025, 12, 1), fresh.currentPatchStart)
-        // "I wasn't pregnant" removes the record, and the old start counts again.
-        assertEquals(LocalDate.of(2025, 1, 5), profile.copy(pregnancyRecords = emptyList()).currentPatchStart)
-    }
 }

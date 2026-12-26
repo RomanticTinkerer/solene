@@ -193,20 +193,6 @@ data class UserProfile(
     val activePregnancy: PregnancyRecord?
         get() = pregnancyRecords.lastOrNull { it.endedDate == null }
 
-    /**
-     * A pill, patch, ring or shot start from before the last pregnancy ended doesn't count any more:
-     * the reminder waits for a new date. "I wasn't pregnant" removes the record, so the old start counts again.
-     */
-    private fun sinceLastPregnancy(start: LocalDate?): LocalDate? {
-        val end = pregnancyRecords.mapNotNull { r -> r.endedDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }.maxOrNull()
-        return start?.takeIf { end == null || !it.isBefore(end) }
-    }
-
-    val currentPillStart: LocalDate? get() = sinceLastPregnancy(pillPackStart)
-    val currentPatchStart: LocalDate? get() = sinceLastPregnancy(patchStart)
-    val currentRingStart: LocalDate? get() = sinceLastPregnancy(ringStart)
-    val currentShotAnchor: LocalDate? get() = sinceLastPregnancy(shotAnchor)
-
     fun remindersPausedUntil(today: LocalDate): LocalDate? = reminderPauseEnd?.takeIf { it.isAfter(today) }
 
     val hasWellbeingGoal: Boolean
@@ -1197,24 +1183,25 @@ class UserPreferencesRepository(
         }
     }
 
-    /** Ends the running pregnancy. A birth also turns "Get pregnant" back into plain tracking, she got there. */
+    /**
+     * Ends the running pregnancy. A birth also turns "Get pregnant" back into plain tracking, she got there.
+     * A pill, patch, ring or shot start from before the end goes too, so its reminder waits for a new date
+     * instead of coming back the next morning with the rhythm from before the pregnancy.
+     */
     suspend fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String? = null) {
+        if (userProfile.first().activePregnancy == null) return
+        dataStore.edit { prefs ->
+            if (outcome == Postpartum.BIRTH && prefs[PreferenceKeys.TRACKING_GOAL] == TrackingGoal.TRYING_TO_CONCEIVE.name) {
+                prefs[PreferenceKeys.TRACKING_GOAL] = TrackingGoal.CYCLE.name
+            }
+            listOf(PreferenceKeys.PILL_PACK_START, PreferenceKeys.PATCH_START, PreferenceKeys.RING_START, PreferenceKeys.SHOT_ANCHOR)
+                .filter { prefs.localDate(it)?.isBefore(endedDate) == true }
+                .forEach { prefs.remove(it) }
+        }
         val formatted = endedDate.format(dateFormatter)
-        var ended = false
         editPregnancyRecords { records ->
             records.map {
-                if (it.endedDate == null) {
-                    ended = true
-                    it.copy(endedDate = formatted, hideAfterEnd = hideAfterEnd, outcome = outcome)
-                } else {
-                    it
-                }
-            }
-        }
-        if (!ended || outcome != Postpartum.BIRTH) return
-        dataStore.edit { prefs ->
-            if (prefs[PreferenceKeys.TRACKING_GOAL] == TrackingGoal.TRYING_TO_CONCEIVE.name) {
-                prefs[PreferenceKeys.TRACKING_GOAL] = TrackingGoal.CYCLE.name
+                if (it.endedDate == null) it.copy(endedDate = formatted, hideAfterEnd = hideAfterEnd, outcome = outcome) else it
             }
         }
     }
