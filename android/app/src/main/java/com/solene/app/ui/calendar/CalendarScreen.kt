@@ -219,6 +219,7 @@ fun CalendarScreen(
                             firstDay = firstDay,
                             today = uiState.today,
                             bleedingDays = uiState.bleedingDays,
+                            periodDays = uiState.periodDays,
                             loggedDays = uiState.loggedDays,
                             predictedDays = uiState.predictedBleedingDays,
                             fertileDays = uiState.fertileDays,
@@ -512,6 +513,7 @@ private fun CalendarGrid(
     firstDay: DayOfWeek,
     today: LocalDate,
     bleedingDays: Set<LocalDate>,
+    periodDays: Set<LocalDate>,
     loggedDays: Set<LocalDate>,
     predictedDays: Set<LocalDate>,
     fertileDays: Set<LocalDate>,
@@ -548,6 +550,7 @@ private fun CalendarGrid(
                         CalendarDayCell(
                             day = dayNumber,
                             isToday = isToday,
+                            isPeriod = date in periodDays,
                             isBleeding = isBleeding,
                             hasOtherData = date in loggedDays && !isBleeding,
                             isPredicted = date in predictedDays,

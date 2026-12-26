@@ -9,7 +9,6 @@ import com.solene.app.data.insights.displayLabel
 import com.solene.app.data.insights.fertileToday
 import com.solene.app.data.insights.predictedOvulation
 import com.solene.app.data.pregnancy.PregnancyDates
-import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.FertilityStatus
 import com.solene.app.domain.repository.CycleRepository
@@ -98,6 +97,8 @@ object PartnerSnapshotBuilder {
         today: CycleDay?,
         pregnancy: PregnancyDates.GestationalAge?,
         shared: Set<ShareField>,
+        /** Today belongs to a period, the same days her Calendar calls one ([CycleRepository.getPeriodDays]). */
+        onPeriod: Boolean = false,
     ): PartnerSnapshot {
         fun <T> ShareField.take(value: T?): T? = value?.takeIf { this in shared }
         // Two changes can fall in the same second, and a phone only takes an update that's newer than its last one.
@@ -108,7 +109,6 @@ object PartnerSnapshotBuilder {
         // Any phase gives the fertile days away, even the last one: the day it starts, they've just ended.
         val phase = fertility?.takeIf { it.fertilityTracked && ShareField.FERTILE_WINDOW in shared }?.phase
             ?.takeIf { it == 1 || it == 3 || (it == 2 && fertileToday) }
-        val bleeding = today?.bleeding?.takeIf { !today.bleedingExcluded && it != BleedingIntensity.SPOTTING } != null
         return PartnerSnapshot(
             at = at,
             day = day,
@@ -119,7 +119,7 @@ object PartnerSnapshotBuilder {
                 today?.let { (it.pain + it.symptoms + it.moods + it.pregnancySymptoms).map { s -> s.displayLabel() }.distinct() }
                     ?.takeIf { it.isNotEmpty() },
             ),
-            bleeding = if (pregnancy != null) null else ShareField.ON_PERIOD.take(bleeding),
+            bleeding = if (pregnancy != null) null else ShareField.ON_PERIOD.take(onPeriod),
             week = age?.weeks,
         )
     }
@@ -144,6 +144,7 @@ object PartnerSnapshotBuilder {
             today = repository.getTodayCycleDay(),
             pregnancy = pregnancy,
             shared = shared,
+            onPeriod = date in repository.getPeriodDays(),
         )
     }
 }

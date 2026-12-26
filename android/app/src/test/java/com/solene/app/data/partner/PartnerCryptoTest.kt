@@ -35,6 +35,7 @@ class PartnerCryptoTest {
         today = CycleDay(LocalDate.of(2026, 10, 9), bleeding = BleedingIntensity.LIGHT, pain = listOf(PainType.CRAMPS), note = "private"),
         pregnancy = null,
         shared = shared,
+        onPeriod = true,
     )
 
     @Test
@@ -251,7 +252,7 @@ class PartnerCryptoTest {
         val defaults = ShareField.entries.filter { it.default }.toSet()
 
         val cycleJson = PartnerSnapshot.toJson(
-            PartnerSnapshotBuilder.build(now, 12, fertility, true, window, day, pregnancy = null, shared = defaults),
+            PartnerSnapshotBuilder.build(now, 12, fertility, true, window, day, pregnancy = null, shared = defaults, onPeriod = true),
         )
         assertFalse(cycleJson.contains("phase"))
         assertTrue(cycleJson.contains("\"bleeding\":true"))

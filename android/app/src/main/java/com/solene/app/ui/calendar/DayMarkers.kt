@@ -56,11 +56,15 @@ import com.solene.app.ui.components.FitText
 
 internal enum class DayMarkerKind {
     PERIOD,
+    /** Bleeding that isn't part of a period: spotting, or a day she left out. */
+    BLEEDING,
     PREDICTED_PERIOD,
     ESTIMATED_OVULATION,
     FERTILE,
     PLAIN,
 }
+
+private val BleedingRingWidth = 1.5.dp
 
 private val ExpressivePressSpring = spring<Float>(
     dampingRatio = 0.6f,
@@ -71,6 +75,7 @@ private val ExpressivePressSpring = spring<Float>(
 internal fun CalendarDayCell(
     day: Int,
     isToday: Boolean,
+    isPeriod: Boolean,
     isBleeding: Boolean,
     hasOtherData: Boolean,
     isPredicted: Boolean,
@@ -83,7 +88,8 @@ internal fun CalendarDayCell(
     modifier: Modifier = Modifier,
 ) {
     val kind = when {
-        isBleeding -> DayMarkerKind.PERIOD
+        isPeriod -> DayMarkerKind.PERIOD
+        isBleeding -> DayMarkerKind.BLEEDING
         isPredicted -> DayMarkerKind.PREDICTED_PERIOD
         isOvulation -> DayMarkerKind.ESTIMATED_OVULATION
         isFertile -> DayMarkerKind.FERTILE
@@ -95,6 +101,7 @@ internal fun CalendarDayCell(
         if (isToday) append(stringResource(R.string.calendar_day_today))
         when (kind) {
             DayMarkerKind.PERIOD -> append(stringResource(R.string.calendar_day_period))
+            DayMarkerKind.BLEEDING -> append(stringResource(R.string.calendar_day_bleeding))
             DayMarkerKind.PREDICTED_PERIOD -> append(stringResource(R.string.calendar_day_predicted))
             DayMarkerKind.ESTIMATED_OVULATION -> append(stringResource(R.string.calendar_day_ovulation))
             DayMarkerKind.FERTILE -> append(stringResource(R.string.calendar_day_fertile))
@@ -155,7 +162,7 @@ private fun DayMarkerBox(
         DayMarkerKind.PERIOD, DayMarkerKind.PREDICTED_PERIOD -> periodShape
         DayMarkerKind.ESTIMATED_OVULATION -> ovulationShape
         DayMarkerKind.FERTILE -> fertileShape
-        DayMarkerKind.PLAIN -> CircleShape
+        DayMarkerKind.BLEEDING, DayMarkerKind.PLAIN -> CircleShape
     }
 
     val fillColor = when (kind) {
@@ -163,7 +170,7 @@ private fun DayMarkerBox(
         DayMarkerKind.PREDICTED_PERIOD -> colors.errorContainer.copy(alpha = 0.42f)
         DayMarkerKind.ESTIMATED_OVULATION -> colors.tertiary
         DayMarkerKind.FERTILE -> colors.secondaryContainer
-        DayMarkerKind.PLAIN -> Color.Transparent
+        DayMarkerKind.BLEEDING, DayMarkerKind.PLAIN -> Color.Transparent
     }
 
     val textColor = when (kind) {
@@ -171,6 +178,7 @@ private fun DayMarkerBox(
         DayMarkerKind.PREDICTED_PERIOD -> colors.onSurface
         DayMarkerKind.ESTIMATED_OVULATION -> colors.onTertiary
         DayMarkerKind.FERTILE -> colors.onSecondaryContainer
+        DayMarkerKind.BLEEDING -> colors.error
         DayMarkerKind.PLAIN -> if (isToday) colors.primary else colors.onSurface
     }
 
@@ -229,10 +237,11 @@ private fun DayMarkerBox(
                 .matchParentSize()
                 .padding(innerInset)
                 .then(
-                    if (kind == DayMarkerKind.PREDICTED_PERIOD) {
-                        Modifier.dashedShapeOutline(markerShape, dashedColor, strokeWidthPx)
-                    } else {
-                        Modifier
+                    when (kind) {
+                        DayMarkerKind.PREDICTED_PERIOD -> Modifier.dashedShapeOutline(markerShape, dashedColor, strokeWidthPx)
+                        // A plain red ring: red like a period, but no filled shape like one.
+                        DayMarkerKind.BLEEDING -> Modifier.border(BleedingRingWidth, colors.error, markerShape)
+                        else -> Modifier
                     },
                 )
                 .background(fillColor, markerShape),
@@ -329,12 +338,21 @@ internal fun CalendarLegend(state: CalendarUiState) {
         horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (state.bleedingDays.isNotEmpty()) {
+        if (state.periodDays.isNotEmpty()) {
             ShapeLegendItem(label = stringResource(R.string.calendar_legend_period)) {
                 Box(
                     modifier = Modifier
                         .size(14.dp)
                         .background(colors.error, periodShape),
+                )
+            }
+        }
+        if ((state.bleedingDays - state.periodDays).isNotEmpty()) {
+            ShapeLegendItem(label = stringResource(R.string.calendar_legend_bleeding)) {
+                Box(
+                    modifier = Modifier
+                        .size(14.dp)
+                        .border(BleedingRingWidth, colors.error, CircleShape),
                 )
             }
         }

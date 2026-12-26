@@ -370,6 +370,8 @@ class UserCycleRepository @Inject constructor(
             .sorted()
     }
 
+    override fun getPeriodDays(): Set<LocalDate> = CycleHistory.periodDays(loggedDays(), getPeriodStarts())
+
     override fun getFertilityPhasesForMonth(year: Int, month: Int): Map<LocalDate, Int> {
         val secondary = fertilitySigns() ?: return emptyMap()
         val today = LocalDate.now(clock)

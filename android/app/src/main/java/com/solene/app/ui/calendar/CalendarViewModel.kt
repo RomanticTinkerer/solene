@@ -34,7 +34,10 @@ import javax.inject.Inject
  */
 data class CalendarUiState(
     val currentMonth: YearMonth,
+    /** Every day with bleeding, period or not. */
     val bleedingDays: Set<LocalDate> = emptySet(),
+    /** The bleeding days that belong to a period that counts. */
+    val periodDays: Set<LocalDate> = emptySet(),
     /** Days with anything logged, bleeding or not. */
     val loggedDays: Set<LocalDate> = emptySet(),
     /** Full logged days, oldest first, for search. */
@@ -249,6 +252,7 @@ class CalendarViewModel @Inject constructor(
             // Jump to the new month when "today" moves, e.g. a simulated date is set.
             currentMonth = month,
             bleedingDays = cycleRepository.getBleedingDays().toSet(),
+            periodDays = cycleRepository.getPeriodDays(),
             loggedDays = logged.map { it.date }.toSet(),
             loggedCycleDays = logged,
             predictedBleedingDays = cycleRepository.getPredictedBleedingDays().toSet(),

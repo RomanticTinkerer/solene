@@ -173,6 +173,10 @@ object CycleHistory {
         return run
     }
 
+    /** The days of every period in [starts]: the [mensesRun] of each. */
+    fun periodDays(loggedDays: List<CycleDay>, starts: List<LocalDate>): Set<LocalDate> =
+        starts.flatMapTo(mutableSetOf()) { start -> mensesRun(loggedDays, start).map { it.date } }
+
     /**
      * Length in days of each logged period, keyed by its start. A period that
      * could still continue (bleeding within the allowed break of [today]) is left out.

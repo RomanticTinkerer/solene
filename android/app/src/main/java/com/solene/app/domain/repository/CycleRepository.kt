@@ -72,8 +72,14 @@ interface CycleRepository {
     /** Get all cycle days for a given month (for calendar display). */
     fun getCycleDaysForMonth(year: Int, month: Int): List<CycleDay>
 
-    /** Get bleeding days for calendar marking. */
+    /** Every day with bleeding logged, period or not. */
     fun getBleedingDays(): List<LocalDate>
+
+    /**
+     * The days that belong to a period that counts: the bleeding that opens each of [getPeriodStarts]. Every screen
+     * that calls a day a period goes by this. Other bleeding is just bleeding.
+     */
+    fun getPeriodDays(): Set<LocalDate>
 
     /**
      * Fertility-rule phase (1, 2 or 3) for each day of the month up to today.

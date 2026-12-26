@@ -224,6 +224,7 @@
     <string name="calendar_day">Day %1$d</string>
     <string name="calendar_day_today">, Today</string>
     <string name="calendar_day_period">, Period</string>
+    <string name="calendar_day_bleeding">, Bleeding</string>
     <string name="calendar_day_predicted">, Predicted period</string>
     <string name="calendar_day_ovulation">, Estimated ovulation</string>
     <string name="calendar_day_fertile">, Fertile</string>
@@ -234,6 +235,7 @@
     <string name="calendar_possibly_fertile">Possibly fertile</string>
     <string name="calendar_after_ovulation">After ovulation</string>
     <string name="calendar_legend_period">Period</string>
+    <string name="calendar_legend_bleeding">Bleeding</string>
     <string name="calendar_legend_predicted">Predicted period</string>
     <string name="calendar_legend_fertile">Fertile</string>
     <string name="calendar_legend_ovulation">Ovulation</string>
