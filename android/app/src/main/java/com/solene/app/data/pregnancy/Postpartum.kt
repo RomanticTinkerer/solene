@@ -30,7 +30,8 @@ object Postpartum {
     fun weekAfter(ended: LocalDate, today: LocalDate): Int =
         maxOf(1, ((ChronoUnit.DAYS.between(ended, today) + 6) / 7).toInt())
 
-    fun info(records: List<PregnancyRecord>, today: LocalDate, breastfeeding: Boolean): AfterPregnancyInfo? {
+    /** [periodBack]: a period since the end counts, so the line about when it comes back is left out. */
+    fun info(records: List<PregnancyRecord>, today: LocalDate, breastfeeding: Boolean, periodBack: Boolean = false): AfterPregnancyInfo? {
         if (records.any { it.isActive }) return null
         val last = records.maxByOrNull { it.endedDate.orEmpty() } ?: return null
         if (last.hideAfterEnd) return null
@@ -38,17 +39,17 @@ object Postpartum {
         val days = ChronoUnit.DAYS.between(ended, today)
         if (days < 0) return null
         return when (last.outcome) {
-            BIRTH -> if (days <= BIRTH_DAYS) afterBirth(weekAfter(ended, today), breastfeeding) else null
+            BIRTH -> if (days <= BIRTH_DAYS) afterBirth(weekAfter(ended, today), breastfeeding, periodBack) else null
             LOSS -> if (days <= LOSS_DAYS) afterLoss() else null
             else -> null
         }
     }
 
-    private fun afterBirth(week: Int, breastfeeding: Boolean) = AfterPregnancyInfo(
+    private fun afterBirth(week: Int, breastfeeding: Boolean, periodBack: Boolean) = AfterPregnancyInfo(
         week = week,
         lines = listOfNotNull(
             text(R.string.post_lochia),
-            text(if (breastfeeding) R.string.post_breastfeeding else R.string.post_period_return),
+            if (periodBack) null else text(if (breastfeeding) R.string.post_breastfeeding else R.string.post_period_return),
             if (week >= 6) text(R.string.post_six_week) else null,
             text(R.string.post_blues),
         ),

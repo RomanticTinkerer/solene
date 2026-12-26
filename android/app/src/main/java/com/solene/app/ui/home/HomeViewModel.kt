@@ -257,7 +257,7 @@ class HomeViewModel @Inject constructor(
                 onHormonalBirthControl = profile.hormonalBirthControl,
             )
                 .takeIf { activePregnancyDueDate == null },
-            afterPregnancy = Postpartum.info(profile.pregnancyRecords, today, profile.breastfeeding),
+            afterPregnancy = Postpartum.info(profile.pregnancyRecords, today, profile.breastfeeding, periodBack = !awaitingPeriod),
             unclearBleed = unclearBleed,
             unclearBleedBothCount = unclearBleed?.later in cycleRepository.getPeriodStarts(),
             isLoading = false,

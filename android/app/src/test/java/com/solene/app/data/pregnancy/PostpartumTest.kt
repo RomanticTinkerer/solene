@@ -76,4 +76,12 @@ class PostpartumTest {
         val old = """{"id":"p","lastPeriodDate":"2025-11-25","dueDate":"2026-09-01","endedDate":"2026-09-01","hideAfterEnd":false}"""
         assertNull(Json.decodeFromString(PregnancyRecord.serializer(), old).outcome)
     }
+
+    @Test
+    fun periodLineGoesOnceAPeriodSinceTheBirthCounts() {
+        for (feeding in listOf(false, true)) {
+            val lines = Postpartum.info(listOf(record(Postpartum.BIRTH)), ended.plusDays(50), feeding, periodBack = true)!!.lines
+            assertFalse(lines.any { it.id == R.string.post_period_return || it.id == R.string.post_breastfeeding })
+        }
+    }
 }
