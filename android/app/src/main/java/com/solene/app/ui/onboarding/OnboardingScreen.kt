@@ -572,9 +572,8 @@ internal fun GroupRow(
     Surface(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow)),
+        // No size animation: in a dialog the first measure is narrower, and the rows would shrink into view.
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1241,6 +1240,8 @@ private fun PrivacyPage(
     if (permissionsOpen) {
         AlertDialog(
             onDismissRequest = { permissionsOpen = false },
+            // A step below the rows, so they read as cards and not as gaps.
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
             title = { Text(stringResource(R.string.onboarding_permissions_title)) },
             text = {
                 Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
