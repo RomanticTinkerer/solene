@@ -103,7 +103,7 @@ class YouViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(YouUiState())
     val uiState: StateFlow<YouUiState> = _uiState.asStateFlow()
     private var pendingMenstruationImport = false
-    // She said no to older data, so Health Connect only gave the last 30 days.
+    // She said no to older data, or this Health Connect can't share it, so only the last 30 days came in.
     private var importOnlyRecent = false
     private var personalInfoDirty = false
     private var heightEdited = false
@@ -273,12 +273,19 @@ class YouViewModel @Inject constructor(
     fun startMenstruationImport(onRequestPermission: (Set<String>) -> Unit) {
         if (_uiState.value.isImportingPeriods) return
         viewModelScope.launch {
-            if (healthConnect.hasMenstruationPermission() && healthConnect.hasHistoryPermission()) {
-                importOnlyRecent = false
+            val hasHistory = healthConnect.hasHistoryPermission()
+            val askForHistory = !hasHistory && healthConnect.isHistoryReadAvailable()
+            if (healthConnect.hasMenstruationPermission() && !askForHistory) {
+                importOnlyRecent = !hasHistory
                 loadMenstruationImportPreview()
             } else {
                 pendingMenstruationImport = true
-                onRequestPermission(setOf(HealthConnectRepository.MENSTRUATION_PERMISSION, HealthConnectRepository.HISTORY_PERMISSION))
+                onRequestPermission(
+                    setOfNotNull(
+                        HealthConnectRepository.MENSTRUATION_PERMISSION,
+                        HealthConnectRepository.HISTORY_PERMISSION.takeIf { askForHistory },
+                    ),
+                )
             }
         }
     }

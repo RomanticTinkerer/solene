@@ -221,12 +221,19 @@ class HealthConnectRepository(private val context: Context) {
     }
 
     @OptIn(ExperimentalFeatureAvailabilityApi::class)
-    fun isBackgroundReadAvailable(): Boolean {
+    fun isBackgroundReadAvailable(): Boolean =
+        isFeatureAvailable(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)
+
+    /** An older Health Connect only ever hands out 30 days, so there's nothing to ask for. */
+    @OptIn(ExperimentalFeatureAvailabilityApi::class)
+    fun isHistoryReadAvailable(): Boolean =
+        isFeatureAvailable(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY)
+
+    @OptIn(ExperimentalFeatureAvailabilityApi::class)
+    private fun isFeatureAvailable(feature: Int): Boolean {
         if (checkAvailability() != HealthConnectAvailability.AVAILABLE) return false
         return runCatching {
-            getClient().features.getFeatureStatus(
-                HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND,
-            ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+            getClient().features.getFeatureStatus(feature) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
         }.getOrDefault(false)
     }
 
