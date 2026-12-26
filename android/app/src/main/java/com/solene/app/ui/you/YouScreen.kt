@@ -73,6 +73,7 @@ import java.time.format.DateTimeFormatter
 fun YouScreen(
     onOpenLibrary: () -> Unit = {},
     onOpenPartner: () -> Unit = {},
+    onOpenAppointments: () -> Unit = {},
     partnerMode: Boolean = false,
     viewModel: YouViewModel = hiltViewModel(),
 ) {
@@ -251,49 +252,28 @@ fun YouScreen(
             }
 
             // Health Library card in primaryContainer with springy press.
-            val libraryShape = RoundedCornerShape(28.dp)
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .springyClickable(shape = libraryShape, onClick = onOpenLibrary),
-                shape = libraryShape,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                ),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 72.dp)
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    YouShapeIcon(
-                        icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        shape = MaterialShapes.Clover4Leaf.toShape(),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.you_library),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Text(
-                            text = stringResource(R.string.you_library_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+            LinkCard(
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
+                shape = MaterialShapes.Clover4Leaf.toShape(),
+                title = stringResource(R.string.you_library),
+                subtitle = stringResource(R.string.you_library_sub),
+                onClick = onOpenLibrary,
+            )
+
+            // Home only links them during a pregnancy, and what she saved should stay reachable after it.
+            if (uiState.showAppointments && !partnerMode) {
+                Spacer(modifier = Modifier.height(16.dp))
+                LinkCard(
+                    icon = Icons.Outlined.CalendarMonth,
+                    shape = MaterialShapes.Cookie4Sided.toShape(),
+                    title = stringResource(R.string.home_appointments),
+                    subtitle = stringResource(R.string.home_appointments_subtitle),
+                    onClick = onOpenAppointments,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    badgeColor = MaterialTheme.colorScheme.secondaryContainer,
+                    onBadgeColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -1171,6 +1151,45 @@ internal fun SectionCard(
             }
             Spacer(modifier = Modifier.height(16.dp))
             content()
+        }
+    }
+}
+
+/** A whole-card link with a shaped icon, a title, a line under it and a chevron. */
+@Composable
+private fun LinkCard(
+    icon: ImageVector,
+    shape: Shape,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    containerColor: Color = MaterialTheme.colorScheme.primaryContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimaryContainer,
+    badgeColor: Color = MaterialTheme.colorScheme.primary,
+    onBadgeColor: Color = MaterialTheme.colorScheme.onPrimary,
+) {
+    val cardShape = RoundedCornerShape(28.dp)
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .springyClickable(shape = cardShape, onClick = onClick),
+        shape = cardShape,
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            YouShapeIcon(icon = icon, shape = shape, containerColor = badgeColor, contentColor = onBadgeColor)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = contentColor)
+                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = contentColor.copy(alpha = 0.8f))
+            }
+            Icon(imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = contentColor)
         }
     }
 }

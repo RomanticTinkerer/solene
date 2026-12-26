@@ -208,7 +208,7 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(28.dp))
                 PregnancyDueDate(activeDueDate, onUpdateDueDate = { showDueDatePicker = true })
             } else {
-                CycleCards(uiState, viewModel, onLogDay)
+                CycleCards(uiState, viewModel, onLogDay, onOpenAppointments)
             }
 
             if (sharedWith != null) {
@@ -329,10 +329,12 @@ private fun PeriodStartButton(label: String, onClick: () -> Unit) {
 /** Home's cards outside pregnancy mode: what's about today, then the next period, then the rest. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CycleCards(uiState: HomeUiState, viewModel: HomeViewModel, onLogDay: (LocalDate) -> Unit) {
+private fun CycleCards(uiState: HomeUiState, viewModel: HomeViewModel, onLogDay: (LocalDate) -> Unit, onOpenAppointments: () -> Unit) {
     val fertility = uiState.fertilityStatus
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        uiState.afterPregnancy?.let { AfterPregnancyCard(it, onBreastfeedingChange = viewModel::setBreastfeeding) }
+        uiState.afterPregnancy?.let {
+            AfterPregnancyCard(it, onBreastfeedingChange = viewModel::setBreastfeeding, onOpenAppointments = onOpenAppointments)
+        }
 
         if (fertility?.fertilityTracked == true) {
             ExpressiveCard(

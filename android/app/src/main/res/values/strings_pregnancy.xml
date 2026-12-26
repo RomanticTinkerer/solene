@@ -65,6 +65,7 @@
     <string name="home_due_today">"Due today"</string>
     <string name="home_tools">"Tools"</string>
     <string name="home_appointments">"Appointments"</string>
+    <string name="home_after_birth_appointments">Appointments and questions</string>
     <string name="home_appointments_subtitle">"Visits, notes and questions to ask"</string>
     <string name="home_kick_counter">"Kick counter"</string>
     <string name="home_kick_counter_subtitle">"Count your baby\'s movements"</string>

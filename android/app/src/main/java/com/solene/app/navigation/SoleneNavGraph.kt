@@ -148,6 +148,7 @@ fun SoleneNavGraph(
             YouScreen(
                 onOpenLibrary = { navController.navigate(SoleneRoutes.LIBRARY) },
                 onOpenPartner = { openPartner(false) },
+                onOpenAppointments = { navController.navigate(SoleneRoutes.APPOINTMENTS) },
                 partnerMode = partner.role == PartnerRole.PARTNER,
             )
         }

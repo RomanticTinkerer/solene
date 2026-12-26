@@ -34,12 +34,16 @@ import com.solene.app.data.pregnancy.AfterPregnancyInfo
 import com.solene.app.ui.components.ArticleBottomSheet
 import com.solene.app.ui.components.ExpressiveCard
 
-/** Home card for the weeks after a pregnancy ends. The switch only shows after a birth. */
+/**
+ * Home card for the weeks after a pregnancy ends. The switch and the way to the appointments only show after a birth:
+ * after a loss, a leftover scan there would hurt.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AfterPregnancyCard(
     info: AfterPregnancyInfo,
     onBreastfeedingChange: (Boolean) -> Unit,
+    onOpenAppointments: () -> Unit,
 ) {
     var showArticle by rememberSaveable { mutableStateOf(false) }
     ExpressiveCard(
@@ -62,6 +66,14 @@ fun AfterPregnancyCard(
             ) {
                 Text(stringResource(R.string.home_breastfeeding), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 Switch(checked = info.breastfeeding, onCheckedChange = null)
+            }
+        }
+        if (info.week != null) {
+            TextButton(
+                onClick = onOpenAppointments,
+                colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+            ) {
+                Text(stringResource(R.string.home_after_birth_appointments), fontWeight = FontWeight.SemiBold)
             }
         }
         TextButton(
