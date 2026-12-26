@@ -13,6 +13,7 @@ import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.pregnancy.Appointments
 import com.solene.app.data.pregnancy.BodyFrame
 import com.solene.app.data.pregnancy.ContractionStats
+import com.solene.app.data.pregnancy.Postpartum
 import com.solene.app.data.pregnancy.KickSessions
 import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.BodyUnit
@@ -1182,11 +1183,24 @@ class UserPreferencesRepository(
         }
     }
 
+    /** Ends the running pregnancy. A birth also turns "Get pregnant" back into plain tracking, she got there. */
     suspend fun endPregnancy(endedDate: LocalDate, hideAfterEnd: Boolean, outcome: String? = null) {
         val formatted = endedDate.format(dateFormatter)
+        var ended = false
         editPregnancyRecords { records ->
             records.map {
-                if (it.endedDate == null) it.copy(endedDate = formatted, hideAfterEnd = hideAfterEnd, outcome = outcome) else it
+                if (it.endedDate == null) {
+                    ended = true
+                    it.copy(endedDate = formatted, hideAfterEnd = hideAfterEnd, outcome = outcome)
+                } else {
+                    it
+                }
+            }
+        }
+        if (!ended || outcome != Postpartum.BIRTH) return
+        dataStore.edit { prefs ->
+            if (prefs[PreferenceKeys.TRACKING_GOAL] == TrackingGoal.TRYING_TO_CONCEIVE.name) {
+                prefs[PreferenceKeys.TRACKING_GOAL] = TrackingGoal.CYCLE.name
             }
         }
     }

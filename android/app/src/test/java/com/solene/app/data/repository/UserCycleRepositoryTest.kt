@@ -10,6 +10,7 @@ import com.solene.app.data.prediction.TestModels
 import com.solene.app.data.time.SoleneClock
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
+import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.domain.model.FertilityLevel
 import com.solene.app.domain.model.Mood
 import kotlinx.coroutines.CompletableDeferred
@@ -407,6 +408,30 @@ class UserCycleRepositoryTest {
             assertEquals(BleedingIntensity.MEDIUM, repo.getCycleDay(back)?.bleeding)
             assertEquals("n", repo.getCycleDay(back)?.note)
             assertEquals(BleedingIntensity.SPOTTING, repo.getCycleDay(today)?.bleeding)
+        } finally {
+            dataStoreScope.cancel()
+        }
+    }
+
+    @Test
+    fun aBirthEndsTheGetPregnantGoalALossDoesNot() = runBlocking {
+        val dir = tempFolder.newFolder("goal_after_birth")
+        val dataStoreScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(dir, "solene_prefs.preferences_pb") },
+            )
+            val prefs = UserPreferencesRepository(dataStore)
+            val start = LocalDate.of(2025, 1, 1)
+            prefs.updateTrackingGoal(TrackingGoal.TRYING_TO_CONCEIVE)
+            prefs.startPregnancy(lastPeriodDate = start, dueDate = start.plusDays(280))
+            prefs.endPregnancy(endedDate = start.plusDays(60), hideAfterEnd = false, outcome = "loss")
+            assertEquals(TrackingGoal.TRYING_TO_CONCEIVE, prefs.userProfile.first().trackingGoal)
+
+            prefs.startPregnancy(lastPeriodDate = start.plusDays(120), dueDate = start.plusDays(400))
+            prefs.endPregnancy(endedDate = start.plusDays(398), hideAfterEnd = false, outcome = "birth")
+            assertEquals(TrackingGoal.CYCLE, prefs.userProfile.first().trackingGoal)
         } finally {
             dataStoreScope.cancel()
         }
