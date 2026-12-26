@@ -212,160 +212,172 @@ private fun NfpChart(
     val lhColor = MaterialTheme.colorScheme.secondary
     val rows = chartRowRes(cycle).map { stringResource(it) }
     val scroll = rememberScrollState()
-    LaunchedEffect(cycle.start) { scroll.scrollTo(0) }
+    // Opens at the newest day. Before the first layout the end is unknown, and the scroll stops at it once it is.
+    LaunchedEffect(cycle.start) { scroll.scrollTo(Int.MAX_VALUE) }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val plotWidth = chartPlotWidth(maxWidth, cycle.dayCount)
         val totalHeight = ChartHeight + DayLabelHeight + MarkerRowHeight * rows.size
-        Row(Modifier.fillMaxWidth()) {
-            Canvas(
-                modifier = Modifier
-                    .width(AxisWidth)
-                    .height(totalHeight)
-                    .clearAndSetSemantics {},
-            ) {
-                val chartPx = ChartHeight.toPx()
-                val labelPx = DayLabelHeight.toPx()
-                val rowPx = MarkerRowHeight.toPx()
-                fun y(value: Double): Float = yOnChart(value, low, high, chartPx, 12.dp.toPx())
-                if (temps.isNotEmpty()) {
-                    ticks.forEach { tick ->
-                        drawAxisLabel(measurer, formatTemp(tick), axisStyle, y(tick))
-                    }
-                    cycle.coverline?.let { cover ->
-                        val coverY = y(cover)
-                        val crowded = ticks.any { abs(y(it) - coverY) < 14.dp.toPx() }
-                        if (!crowded) drawAxisLabel(measurer, formatTemp(cover), coverStyle, coverY)
-                    }
-                }
-                rows.forEachIndexed { row, label ->
-                    val center = chartPx + labelPx + rowPx * (row + 0.5f)
-                    drawAxisLabel(measurer, label, axisStyle, center)
-                }
-            }
-            Column(Modifier.weight(1f).horizontalScroll(scroll)) {
+        val scrolls = plotWidth > maxWidth - AxisWidth
+        Column {
+            Row(Modifier.fillMaxWidth()) {
                 Canvas(
                     modifier = Modifier
-                        .width(plotWidth)
+                        .width(AxisWidth)
                         .height(totalHeight)
-                        .semantics { contentDescription = description },
+                        .clearAndSetSemantics {},
                 ) {
                     val chartPx = ChartHeight.toPx()
                     val labelPx = DayLabelHeight.toPx()
                     val rowPx = MarkerRowHeight.toPx()
-                    val slot = size.width / cycle.days.size
-                    val inset = 12.dp.toPx()
-                    fun x(day: Int) = slot * (day - 0.5f)
-                    fun y(value: Double) = yOnChart(value, low, high, chartPx, inset)
-
-                    cycle.firstHighMeasurementDay?.let { day ->
-                        drawRect(fhmColor, Offset(slot * (day - 1), 0f), Size(slot, size.height))
-                    }
-                    cycle.peakDay?.let { day ->
-                        drawRect(peakColor, Offset(slot * (day - 1), 0f), Size(slot, size.height))
-                    }
-                    val coverline = cycle.coverline
-                    if (temps.isEmpty()) {
-                        val message = measurer.measure(emptyPlot, axisStyle)
-                        drawText(
-                            message,
-                            topLeft = Offset((size.width - message.size.width) / 2f, (chartPx - message.size.height) / 2f),
-                        )
-                    } else {
+                    fun y(value: Double): Float = yOnChart(value, low, high, chartPx, 12.dp.toPx())
+                    if (temps.isNotEmpty()) {
                         ticks.forEach { tick ->
-                            val onCover = coverline != null && abs(tick - coverline) < 0.03
-                            if (!onCover) {
-                                drawLine(gridColor, Offset(0f, y(tick)), Offset(size.width, y(tick)), 1.dp.toPx())
-                            }
+                            drawAxisLabel(measurer, formatTemp(tick), axisStyle, y(tick))
                         }
-                        drawLine(gridColor, Offset(0f, chartPx), Offset(size.width, chartPx), 1.dp.toPx())
-                        coverline?.let { cover ->
-                            drawLine(
-                                color = coverColor,
-                                start = Offset(0f, y(cover)),
-                                end = Offset(size.width, y(cover)),
-                                strokeWidth = 1.5.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())),
+                        cycle.coverline?.let { cover ->
+                            val coverY = y(cover)
+                            val crowded = ticks.any { abs(y(it) - coverY) < 14.dp.toPx() }
+                            if (!crowded) drawAxisLabel(measurer, formatTemp(cover), coverStyle, coverY)
+                        }
+                    }
+                    rows.forEachIndexed { row, label ->
+                        val center = chartPx + labelPx + rowPx * (row + 0.5f)
+                        drawAxisLabel(measurer, label, axisStyle, center)
+                    }
+                }
+                Column(Modifier.weight(1f).horizontalScroll(scroll)) {
+                    Canvas(
+                        modifier = Modifier
+                            .width(plotWidth)
+                            .height(totalHeight)
+                            .semantics { contentDescription = description },
+                    ) {
+                        val chartPx = ChartHeight.toPx()
+                        val labelPx = DayLabelHeight.toPx()
+                        val rowPx = MarkerRowHeight.toPx()
+                        val slot = size.width / cycle.days.size
+                        val inset = 12.dp.toPx()
+                        fun x(day: Int) = slot * (day - 0.5f)
+                        fun y(value: Double) = yOnChart(value, low, high, chartPx, inset)
+
+                        cycle.firstHighMeasurementDay?.let { day ->
+                            drawRect(fhmColor, Offset(slot * (day - 1), 0f), Size(slot, size.height))
+                        }
+                        cycle.peakDay?.let { day ->
+                            drawRect(peakColor, Offset(slot * (day - 1), 0f), Size(slot, size.height))
+                        }
+                        val coverline = cycle.coverline
+                        if (temps.isEmpty()) {
+                            val message = measurer.measure(emptyPlot, axisStyle)
+                            drawText(
+                                message,
+                                topLeft = Offset((size.width - message.size.width) / 2f, (chartPx - message.size.height) / 2f),
                             )
-                        }
-                        val dot = 4.dp.toPx()
-                        NfpChartData.validTemperatureRuns(cycle.days).forEach { run ->
-                            for (i in 1 until run.size) {
-                                val a = run[i - 1]
-                                val b = run[i]
+                        } else {
+                            ticks.forEach { tick ->
+                                val onCover = coverline != null && abs(tick - coverline) < 0.03
+                                if (!onCover) {
+                                    drawLine(gridColor, Offset(0f, y(tick)), Offset(size.width, y(tick)), 1.dp.toPx())
+                                }
+                            }
+                            drawLine(gridColor, Offset(0f, chartPx), Offset(size.width, chartPx), 1.dp.toPx())
+                            coverline?.let { cover ->
                                 drawLine(
-                                    lineColor,
-                                    Offset(x(a.cycleDay), y(a.temperature!!)),
-                                    Offset(x(b.cycleDay), y(b.temperature!!)),
-                                    2.5.dp.toPx(),
-                                    StrokeCap.Round,
+                                    color = coverColor,
+                                    start = Offset(0f, y(cover)),
+                                    end = Offset(size.width, y(cover)),
+                                    strokeWidth = 1.5.dp.toPx(),
+                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 5.dp.toPx())),
                                 )
                             }
-                            run.forEach { day ->
-                                drawCircle(lineColor, dot, Offset(x(day.cycleDay), y(day.temperature!!)))
+                            val dot = 4.dp.toPx()
+                            NfpChartData.validTemperatureRuns(cycle.days).forEach { run ->
+                                for (i in 1 until run.size) {
+                                    val a = run[i - 1]
+                                    val b = run[i]
+                                    drawLine(
+                                        lineColor,
+                                        Offset(x(a.cycleDay), y(a.temperature!!)),
+                                        Offset(x(b.cycleDay), y(b.temperature!!)),
+                                        2.5.dp.toPx(),
+                                        StrokeCap.Round,
+                                    )
+                                }
+                                run.forEach { day ->
+                                    drawCircle(lineColor, dot, Offset(x(day.cycleDay), y(day.temperature!!)))
+                                }
+                            }
+                            cycle.days.forEach { day ->
+                                val temp = day.temperature
+                                if (temp != null && day.temperatureExcluded) {
+                                    val center = Offset(x(day.cycleDay), y(temp))
+                                    drawCircle(plotBackground, dot, center)
+                                    drawCircle(excludedColor, dot, center, style = Stroke(2.dp.toPx()))
+                                }
                             }
                         }
+
+                        val showEveryDay = slot >= 28.dp.toPx()
                         cycle.days.forEach { day ->
-                            val temp = day.temperature
-                            if (temp != null && day.temperatureExcluded) {
-                                val center = Offset(x(day.cycleDay), y(temp))
-                                drawCircle(plotBackground, dot, center)
-                                drawCircle(excludedColor, dot, center, style = Stroke(2.dp.toPx()))
-                            }
-                        }
-                    }
-
-                    val showEveryDay = slot >= 28.dp.toPx()
-                    cycle.days.forEach { day ->
-                        val show = showEveryDay || day.cycleDay == 1 || day.cycleDay == cycle.dayCount || day.cycleDay % 5 == 0
-                        if (!show) return@forEach
-                        val layout = measurer.measure(day.cycleDay.toString(), axisStyle)
-                        drawText(
-                            layout,
-                            topLeft = Offset(
-                                x(day.cycleDay) - layout.size.width / 2f,
-                                chartPx + (labelPx - layout.size.height) / 2f,
-                            ),
-                        )
-                    }
-
-                    cycle.days.forEach { day ->
-                        val cx = x(day.cycleDay)
-                        day.bleeding?.let { bleeding ->
-                            val barW = (slot * 0.42f).coerceIn(3.dp.toPx(), 8.dp.toPx())
-                            val fraction = when (bleeding) {
-                                BleedingIntensity.SPOTTING -> 0.35f
-                                BleedingIntensity.LIGHT -> 0.55f
-                                BleedingIntensity.MEDIUM -> 0.78f
-                                BleedingIntensity.HEAVY -> 1f
-                            }
-                            val barH = (rowPx - 2.dp.toPx()) * fraction
-                            val top = chartPx + labelPx + rowPx - barH - 1.dp.toPx()
-                            drawRoundRect(
-                                color = lineColor.copy(alpha = bleedingBarAlpha(bleeding)),
-                                topLeft = Offset(cx - barW / 2f, top),
-                                size = Size(barW, barH),
-                                cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                            val show = showEveryDay || day.cycleDay == 1 || day.cycleDay == cycle.dayCount || day.cycleDay % 5 == 0
+                            if (!show) return@forEach
+                            val layout = measurer.measure(day.cycleDay.toString(), axisStyle)
+                            drawText(
+                                layout,
+                                topLeft = Offset(
+                                    x(day.cycleDay) - layout.size.width / 2f,
+                                    chartPx + (labelPx - layout.size.height) / 2f,
+                                ),
                             )
                         }
-                        val score = signScore(day, cycle.secondary)
-                        if (score > 0) {
-                            val cy = chartPx + labelPx + rowPx * 1.5f
-                            val radius = if (score >= 3) 5.dp.toPx() else 3.5.dp.toPx()
-                            if (score == 1) {
-                                drawCircle(infertileColor, radius, Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
-                            } else {
-                                drawCircle(fertileColor.copy(alpha = if (score == 2) 0.7f else 1f), radius, Offset(cx, cy))
+
+                        cycle.days.forEach { day ->
+                            val cx = x(day.cycleDay)
+                            day.bleeding?.let { bleeding ->
+                                val barW = (slot * 0.42f).coerceIn(3.dp.toPx(), 8.dp.toPx())
+                                val fraction = when (bleeding) {
+                                    BleedingIntensity.SPOTTING -> 0.35f
+                                    BleedingIntensity.LIGHT -> 0.55f
+                                    BleedingIntensity.MEDIUM -> 0.78f
+                                    BleedingIntensity.HEAVY -> 1f
+                                }
+                                val barH = (rowPx - 2.dp.toPx()) * fraction
+                                val top = chartPx + labelPx + rowPx - barH - 1.dp.toPx()
+                                drawRoundRect(
+                                    color = lineColor.copy(alpha = bleedingBarAlpha(bleeding)),
+                                    topLeft = Offset(cx - barW / 2f, top),
+                                    size = Size(barW, barH),
+                                    cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                                )
                             }
-                        }
-                        if (day.ovulationTest == TestResult.POSITIVE) {
-                            val cy = chartPx + labelPx + rowPx * 2.5f
-                            val arm = 3.5.dp.toPx()
-                            drawLine(lhColor, Offset(cx - arm, cy), Offset(cx + arm, cy), 1.5.dp.toPx(), StrokeCap.Round)
-                            drawLine(lhColor, Offset(cx, cy - arm), Offset(cx, cy + arm), 1.5.dp.toPx(), StrokeCap.Round)
+                            val score = signScore(day, cycle.secondary)
+                            if (score > 0) {
+                                val cy = chartPx + labelPx + rowPx * 1.5f
+                                val radius = if (score >= 3) 5.dp.toPx() else 3.5.dp.toPx()
+                                if (score == 1) {
+                                    drawCircle(infertileColor, radius, Offset(cx, cy), style = Stroke(1.5.dp.toPx()))
+                                } else {
+                                    drawCircle(fertileColor.copy(alpha = if (score == 2) 0.7f else 1f), radius, Offset(cx, cy))
+                                }
+                            }
+                            if (day.ovulationTest == TestResult.POSITIVE) {
+                                val cy = chartPx + labelPx + rowPx * 2.5f
+                                val arm = 3.5.dp.toPx()
+                                drawLine(lhColor, Offset(cx - arm, cy), Offset(cx + arm, cy), 1.5.dp.toPx(), StrokeCap.Round)
+                                drawLine(lhColor, Offset(cx, cy - arm), Offset(cx, cy + arm), 1.5.dp.toPx(), StrokeCap.Round)
+                            }
                         }
                     }
                 }
+            }
+            if (scrolls) {
+                Text(
+                    text = stringResource(R.string.stats_chart_swipe),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = AxisWidth, top = 4.dp),
+                )
             }
         }
     }
