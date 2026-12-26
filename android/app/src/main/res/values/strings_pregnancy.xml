@@ -204,6 +204,7 @@
     <string name="pregnancy_leave_subtitle">"Nothing changes until you tap Start on the last page."</string>
     <string name="pregnancy_when_due">"When is your due date?"</string>
     <string name="pregnancy_when_period">"When did your last period start?"</string>
+    <string name="pregnancy_due_date_subtitle">Solene works out your week from this date.</string>
     <string name="pregnancy_dates_subtitle">"Solene counts your weeks from the first day of your last period, like most midwives and doctors do."</string>
     <string name="pregnancy_due_date">"Due date"</string>
     <string name="pregnancy_first_day">"First day of last period"</string>
