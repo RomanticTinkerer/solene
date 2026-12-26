@@ -7,6 +7,9 @@ import com.solene.app.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -80,39 +83,48 @@ internal fun TimeRangeSelector(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(percent = 50)
-    // The buttons share the width while their labels fit, and wrap onto a second line when they don't.
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TimeRange.entries.forEach { range ->
-            ToggleButton(
-                checked = selected == range,
-                onCheckedChange = { onSelect(range) },
-                shapes = ToggleButtonDefaults.shapes(
-                    shape = shape,
-                    pressedShape = shape,
-                    checkedShape = shape,
-                ),
-                colors = ToggleButtonDefaults.toggleButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp),
-            ) {
-                Text(
-                    text = stringResource(range.labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+    val measurer = rememberTextMeasurer()
+    val labelStyle = MaterialTheme.typography.labelLarge
+    val labels = TimeRange.entries.map { stringResource(it.labelRes) }
+    val density = LocalDensity.current
+    // The buttons share each line equally, so a line only takes as many as fit the widest label (plus its padding).
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val widest = with(density) { labels.maxOf { measurer.measure(it, labelStyle).size.width }.toDp() } + 18.dp
+        val perLine = ((maxWidth + 12.dp) / (widest + 12.dp)).toInt().coerceIn(1, labels.size)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = perLine,
+        ) {
+            TimeRange.entries.forEach { range ->
+                ToggleButton(
+                    checked = selected == range,
+                    onCheckedChange = { onSelect(range) },
+                    shapes = ToggleButtonDefaults.shapes(
+                        shape = shape,
+                        pressedShape = shape,
+                        checkedShape = shape,
+                    ),
+                    colors = ToggleButtonDefaults.toggleButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = MaterialTheme.colorScheme.primary,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = stringResource(range.labelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
     }
