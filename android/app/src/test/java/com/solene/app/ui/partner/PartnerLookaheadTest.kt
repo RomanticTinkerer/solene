@@ -65,6 +65,8 @@ class PartnerLookaheadTest {
             ),
         )
         assertNull(partnerLookahead(snapshot(period = "not-a-date"), today))
+        // A period that was expected yesterday: Solene doesn't know if it came, so nothing is marked.
+        assertNull(partnerLookahead(snapshot(period = "2026-12-15"), today))
         assertNull(partnerLookahead(snapshot(fertile = listOf("2026-12-20")), today))
     }
 

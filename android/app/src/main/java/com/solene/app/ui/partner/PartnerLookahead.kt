@@ -101,7 +101,8 @@ private fun cycleLookahead(
     dates: List<LocalDate>,
     today: LocalDate,
 ): PartnerLookahead? {
-    val periodStart = snapshot.period?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    // Once the expected day has passed, Solene doesn't know whether it came, so it marks nothing.
+    val periodStart = snapshot.period?.let { runCatching { LocalDate.parse(it) }.getOrNull() }?.takeUnless { it.isBefore(today) }
     val periodEnd = periodStart?.plusDays(PERIOD_EXTRA_DAYS)
     val fertile = fertileRange(snapshot)
     fun inPeriod(date: LocalDate) =

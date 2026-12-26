@@ -133,7 +133,8 @@ private fun SharedCycleCard(name: String, snapshot: PartnerSnapshot, today: Loca
                 },
             )
         }
-        fertileRange(snapshot)?.let { (start, end) ->
+        // Once its last day is over the line says nothing useful any more.
+        fertileRange(snapshot)?.takeUnless { it.second.isBefore(today) }?.let { (start, end) ->
             Line(stringResource(R.string.partner_fertile_window_range, start.format(fmt), end.format(fmt)))
         }
         snapshot.symptoms?.takeIf { it.isNotEmpty() }?.let {
