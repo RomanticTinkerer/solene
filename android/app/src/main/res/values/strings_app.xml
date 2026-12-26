@@ -96,7 +96,6 @@
     <string name="lock_pins_dont_match">PINs don\'t match</string>
     <string name="lock_forget_warning">If you forget your PIN, the only way back in is to clear Solene\'s data in your phone\'s settings. That deletes everything in Solene.</string>
     <string name="lock_turn_on">Turn on</string>
-    <string name="lock_confirm_sensor_title">Unlock with %1$s</string>
     <string name="lock_confirm_sensor_body">Confirm your %1$s once so we know the sensor works. Your PIN always stays as a backup.</string>
     <string name="lock_try_again">Try again</string>
     <string name="lock_confirm">Confirm</string>
@@ -147,7 +146,6 @@
     <string name="onboarding_start_date">Start date</string>
     <string name="onboarding_date_pattern">MMMM d, yyyy</string>
     <string name="onboarding_tap_date">Tap to choose a date</string>
-    <string name="onboarding_day_flow">%1$s, %2$s</string>
     <string name="onboarding_cycle_title">How long is your cycle usually?</string>
     <string name="onboarding_cycle_sub">From the first day of one period to the day before the next one. If you don\'t know, that\'s fine.</string>
     <string name="onboarding_usual_label">Usual cycle length (days)</string>
