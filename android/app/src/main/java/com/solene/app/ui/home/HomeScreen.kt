@@ -271,7 +271,8 @@ private fun CycleTop(uiState: HomeUiState) {
         CycleHero(
             progress = uiState.cycleProgress,
             cycleDayNumber = uiState.cycleDayNumber,
-            totalDays = uiState.cycleLength.takeIf { it > 0 },
+            // "Day 32 of 29" reads like a mistake. The next period card already says how late it is.
+            totalDays = uiState.cycleLength.takeIf { it > 0 && uiState.cycleDayNumber <= it },
             todayLine = uiState.todayLine?.let { resText(it) },
         )
     }
