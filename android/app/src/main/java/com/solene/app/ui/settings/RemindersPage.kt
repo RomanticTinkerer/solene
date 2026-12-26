@@ -26,7 +26,12 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewModel, onOpenTracking: () -> Unit) {
+internal fun RemindersPage(
+    uiState: SettingsUiState,
+    viewModel: SettingsViewModel,
+    onOpenTracking: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+) {
     val permission = rememberReminderPermission(viewModel)
     val enableReminder = permission.enable
     val healthPermissionLauncher = rememberLauncherForActivityResult(
@@ -40,6 +45,18 @@ internal fun RemindersPage(uiState: SettingsUiState, viewModel: SettingsViewMode
     SettingsPageColumn {
         if (!permission.allowed && (uiState.remindersOn > 0 || permission.denied)) {
             SettingsSection(title = null, tone = Tone.Error) { NotificationsOffRow() }
+        }
+        // On from the start, so say what it does to every reminder.
+        if (uiState.discreetNotifications && uiState.remindersOn > 0) {
+            SettingsSection(title = null, tone = Tone.Neutral) {
+                SettingsRow(
+                    icon = Icons.Outlined.VisibilityOff,
+                    title = stringResource(R.string.settings_reminders_discreet),
+                    subtitle = stringResource(R.string.settings_reminders_discreet_sub),
+                    onClick = onOpenPrivacy,
+                    trailing = { TextButton(onClick = onOpenPrivacy) { Text(stringResource(R.string.settings_change)) } },
+                )
+            }
         }
         if (uiState.pausableRemindersOn > 0) {
             SettingsSection(title = null, tone = Tone.Neutral) { PauseRow(uiState.remindersPausedUntil, viewModel::pauseReminders) }
