@@ -6,6 +6,7 @@ import com.solene.app.R
 import androidx.lifecycle.viewModelScope
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.UserProfile
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.SymptomPattern
@@ -103,12 +104,17 @@ class StatsViewModel @Inject constructor(
 
     private fun cycleChanges(periodLengths: Map<LocalDate, Int>): List<com.solene.app.text.ResText> {
         if (cycleRepository.getActivePregnancy() != null) return emptyList()
-        val all = cycleRepository.getCycleStats()
+        // Only cycles and periods since the last pregnancy ended. One from before it says nothing about now.
+        val since = profile.pregnancyRecords.mapNotNull { PregnancyDates.parseDate(it.endedDate) }.maxOrNull()
+        fun counts(start: LocalDate) = since == null || !start.isBefore(since)
+        val all = cycleRepository.getCycleStats(since)
+        val daysSinceLastStart = cycleRepository.getCurrentCycleDayNumber()?.minus(1)
+            ?.takeIf { counts(LocalDate.now(clock).minusDays(it.toLong())) }
         return cycleChangeNotices(
             cycleLengths = all?.cycleLengths.orEmpty(),
             // Falls back to a finished period before any cycle has completed, so a long first one still gets flagged.
-            lastPeriodLength = all?.lastPeriodLength ?: periodLengths.maxByOrNull { it.key }?.value,
-            daysSinceLastStart = cycleRepository.getCurrentCycleDayNumber()?.minus(1),
+            lastPeriodLength = all?.lastPeriodLength ?: periodLengths.filterKeys(::counts).maxByOrNull { it.key }?.value,
+            daysSinceLastStart = daysSinceLastStart,
             goal = profile.trackingGoal,
             bleedingDates = cycleRepository.getLoggedDays().filter { it.bleeding != null }.map { it.date } +
                 listOfNotNull(profile.lastPeriodDate),
