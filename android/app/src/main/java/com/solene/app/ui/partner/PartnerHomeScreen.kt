@@ -40,7 +40,7 @@ import java.time.temporal.ChronoUnit
 /** Home in partner mode: what the tracker last shared, read only. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = hiltViewModel()) {
+fun PartnerHomeScreen(onOpenPartner: (PartnerFocus) -> Unit, viewModel: PartnerViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -79,7 +79,7 @@ fun PartnerHomeScreen(onOpenPartner: () -> Unit, viewModel: PartnerViewModel = h
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun EmptyPartnerCard(paired: Boolean, name: String, onOpenPartner: () -> Unit) {
+private fun EmptyPartnerCard(paired: Boolean, name: String, onOpenPartner: (PartnerFocus) -> Unit) {
     ExpressiveCard(
         icon = Icons.Outlined.PeopleAlt,
         iconShape = MaterialShapes.Flower.toShape(),
@@ -93,7 +93,7 @@ private fun EmptyPartnerCard(paired: Boolean, name: String, onOpenPartner: () ->
             },
             style = MaterialTheme.typography.bodyMedium,
         )
-        SoleneButtonLarge(onClick = onOpenPartner, modifier = Modifier.fillMaxWidth()) {
+        SoleneButtonLarge(onClick = { onOpenPartner(if (paired) PartnerFocus.CODE else PartnerFocus.PAIRING) }, modifier = Modifier.fillMaxWidth()) {
             Text(if (paired) stringResource(R.string.partner_add_update) else stringResource(R.string.partner_set_up_pairing))
         }
     }

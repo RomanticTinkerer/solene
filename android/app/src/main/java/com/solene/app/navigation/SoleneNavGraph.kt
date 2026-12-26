@@ -19,6 +19,7 @@ import com.solene.app.ui.library.LibraryScreen
 import com.solene.app.ui.log.DayLogScreen
 import com.solene.app.ui.onboarding.OnboardingScreen
 import com.solene.app.ui.partner.PartnerHomeScreen
+import com.solene.app.ui.partner.PartnerFocus
 import com.solene.app.ui.partner.PartnerScreen
 import com.solene.app.ui.pregnancy.AppointmentsScreen
 import com.solene.app.ui.pregnancy.BellyScreen
@@ -56,13 +57,13 @@ object SoleneRoutes {
     const val APPOINTMENTS = "appointments"
     const val PREGNANCY_START = "pregnancy_start"
     const val APPEARANCE = "appearance"
-    const val PARTNER_FOCUS_ARG = "focusPairing"
+    const val PARTNER_FOCUS_ARG = "focus"
     const val PARTNER = "partner?$PARTNER_FOCUS_ARG={$PARTNER_FOCUS_ARG}"
 
     fun settingsPage(page: SettingsPage) = "settings/${page.name}"
     fun log(date: LocalDate) = "log/$date"
     fun article(id: String) = "article/${Uri.encode(id)}"
-    fun partner(focusPairing: Boolean = false) = "partner?$PARTNER_FOCUS_ARG=$focusPairing"
+    fun partner(focus: PartnerFocus = PartnerFocus.NONE) = "partner?$PARTNER_FOCUS_ARG=${focus.name}"
 }
 
 /**
@@ -87,8 +88,8 @@ fun SoleneNavGraph(
     partner: PartnerSettings,
     modifier: Modifier = Modifier,
 ) {
-    val openPartner: (Boolean) -> Unit = { focusPairing ->
-        navController.navigate(SoleneRoutes.partner(focusPairing)) { launchSingleTop = true }
+    fun openPartner(focus: PartnerFocus = PartnerFocus.NONE) {
+        navController.navigate(SoleneRoutes.partner(focus)) { launchSingleTop = true }
     }
     NavHost(
         navController = navController,
@@ -103,14 +104,14 @@ fun SoleneNavGraph(
                     }
                     // Pairing on top, so its back arrow leads to the pregnancy start, which ends on Home.
                     if (startPregnancy) navController.navigate(SoleneRoutes.PREGNANCY_START)
-                    if (openPartnerAfter) openPartner(true)
+                    if (openPartnerAfter) openPartner(PartnerFocus.PAIRING)
                 },
             )
         }
 
         composable(SoleneRoutes.HOME) {
             if (partner.role == PartnerRole.PARTNER) {
-                PartnerHomeScreen(onOpenPartner = { openPartner(false) })
+                PartnerHomeScreen(onOpenPartner = ::openPartner)
             } else {
                 HomeScreen(
                     onLogDay = navController::openLog,
@@ -120,7 +121,7 @@ fun SoleneNavGraph(
                     onOpenAppointments = { navController.navigate(SoleneRoutes.APPOINTMENTS) },
                     onStartPregnancy = { navController.navigate(SoleneRoutes.PREGNANCY_START) },
                     sharedWith = partner.partnerLabel.takeIf { partner.paired },
-                    onOpenPartner = { openPartner(false) },
+                    onOpenPartner = { openPartner() },
                 )
             }
         }
@@ -147,7 +148,7 @@ fun SoleneNavGraph(
         composable(SoleneRoutes.YOU) {
             YouScreen(
                 onOpenLibrary = { navController.navigate(SoleneRoutes.LIBRARY) },
-                onOpenPartner = { openPartner(false) },
+                onOpenPartner = { openPartner() },
                 onOpenAppointments = { navController.navigate(SoleneRoutes.APPOINTMENTS) },
                 partnerMode = partner.role == PartnerRole.PARTNER,
             )
@@ -198,7 +199,7 @@ fun SoleneNavGraph(
                 partner = partner,
                 onOpenPage = { navController.navigate(SoleneRoutes.settingsPage(it)) { launchSingleTop = true } },
                 onOpenAppearance = { navController.navigate(SoleneRoutes.APPEARANCE) },
-                onOpenPartner = { openPartner(false) },
+                onOpenPartner = { openPartner() },
             )
         }
 
@@ -222,13 +223,14 @@ fun SoleneNavGraph(
             route = SoleneRoutes.PARTNER,
             arguments = listOf(
                 navArgument(SoleneRoutes.PARTNER_FOCUS_ARG) {
-                    type = NavType.BoolType
-                    defaultValue = false
+                    type = NavType.StringType
+                    defaultValue = PartnerFocus.NONE.name
                 },
             ),
         ) { backStackEntry ->
             PartnerScreen(
-                focusPairing = backStackEntry.arguments?.getBoolean(SoleneRoutes.PARTNER_FOCUS_ARG) == true,
+                focus = PartnerFocus.entries.find { it.name == backStackEntry.arguments?.getString(SoleneRoutes.PARTNER_FOCUS_ARG) }
+                    ?: PartnerFocus.NONE,
             )
         }
 

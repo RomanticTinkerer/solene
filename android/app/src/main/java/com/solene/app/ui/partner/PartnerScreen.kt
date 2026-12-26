@@ -107,11 +107,14 @@ fun PartnerModeRow(role: PartnerRole, onChange: (Boolean) -> Unit) {
     Choice(PartnerRole.PARTNER, Icons.Outlined.VolunteerActivism, R.string.partner_role_partner, R.string.partner_role_partner_sub)
 }
 
+/** Where the Partner page opens: the top, the pairing part, or "Add a code". */
+enum class PartnerFocus { NONE, PAIRING, CODE }
+
 /** Pairing, what's shared, and adding codes. Both roles use it. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun PartnerScreen(
-    focusPairing: Boolean = false,
+    focus: PartnerFocus = PartnerFocus.NONE,
     viewModel: PartnerViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -120,7 +123,8 @@ fun PartnerScreen(
     val clipboard = LocalClipboardManager.current
     val scrollState = rememberScrollState()
     var pairingSectionTop by remember { mutableIntStateOf(-1) }
-    var didFocusPairing by rememberSaveable { mutableStateOf(false) }
+    var codeSectionTop by remember { mutableIntStateOf(-1) }
+    var didFocus by rememberSaveable { mutableStateOf(false) }
     var showMyCode by rememberSaveable { mutableStateOf(false) }
     var confirmUnpair by rememberSaveable { mutableStateOf(false) }
 
@@ -243,10 +247,15 @@ fun PartnerScreen(
 
     if (!state.loaded) return
 
-    LaunchedEffect(focusPairing, state.loaded, pairingSectionTop) {
-        if (focusPairing && !didFocusPairing && pairingSectionTop >= 0) {
-            didFocusPairing = true
-            scrollState.scrollTo(pairingSectionTop)
+    val focusTop = when (focus) {
+        PartnerFocus.NONE -> -1
+        PartnerFocus.PAIRING -> pairingSectionTop
+        PartnerFocus.CODE -> codeSectionTop
+    }
+    LaunchedEffect(focusTop) {
+        if (!didFocus && focusTop >= 0) {
+            didFocus = true
+            scrollState.scrollTo(focusTop)
         }
     }
 
@@ -394,7 +403,11 @@ fun PartnerScreen(
             }
         }
 
-        SettingsSection(title = stringResource(R.string.partner_add_code), tone = Tone.Secondary) {
+        SettingsSection(
+            title = stringResource(R.string.partner_add_code),
+            tone = Tone.Secondary,
+            modifier = Modifier.onGloballyPositioned { codeSectionTop = it.positionInParent().y.roundToInt() },
+        ) {
             SettingsRow(
                 icon = Icons.Outlined.QrCodeScanner,
                 title = if (settings.paired && settings.role == PartnerRole.PARTNER) {
