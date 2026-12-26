@@ -216,7 +216,9 @@ private fun DatesPage(
             } else {
                 stringResource(R.string.pregnancy_when_period)
             },
-            subtitle = stringResource(R.string.pregnancy_dates_subtitle),
+            subtitle = stringResource(
+                if (state.useDueDate) R.string.pregnancy_know_due_date_subtitle else R.string.pregnancy_dates_subtitle,
+            ),
             container = MaterialTheme.colorScheme.secondaryContainer,
             tint = MaterialTheme.colorScheme.onSecondaryContainer,
         )
