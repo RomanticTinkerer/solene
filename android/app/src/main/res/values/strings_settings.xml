@@ -349,7 +349,7 @@
     <string name="settings_dev_period_future">The last period can\'t start in the future</string>
     <string name="settings_dev_cycle_lengths">Cycle lengths must be whole days between %1$d and %2$d</string>
     <string name="settings_dev_demo_warning">This deletes your %1$s, your onboarding last period date and your prior cycle lengths. %2$d made-up cycles take their place, each day tagged \"%3$s\". Pregnancy records and settings stay.</string>
-    <string name="settings_dev_reset_warning">Onboarding opens again. Nothing is deleted until you finish it, but then your answers replace your %1$s, your last period date and your prior cycle lengths. Pregnancy records and settings stay.</string>
+    <string name="settings_dev_reset_warning">Setup opens again. Your %1$s stay, because setup only fills in days that are still empty, and it skips the questions your logs already answer. Pregnancy records and settings stay too.</string>
     <string name="settings_dev_wipe_warning">This deletes everything Solene keeps on this phone: your %1$s, your profile and photo, your pregnancies, contraction and kick timers, the pill log, the connection with your partner, your settings and the app lock PIN. You can\'t undo this. Backup files you saved stay where they are.</string>
     <string name="settings_dev_demo_title">Replace with demo cycles?</string>
     <string name="settings_dev_demo_confirm">Replace</string>
