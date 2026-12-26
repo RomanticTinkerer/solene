@@ -268,9 +268,10 @@ object CycleHistory {
             val earlier = starts.lastOrNull { it.isBefore(later) } ?: continue
             if (daysBetween(earlier, later) >= MIN_CYCLE_LENGTH) continue
             if (run.any { it.periodStarted } && bleedAround(counted, earlier).any { it.periodStarted }) continue
-            val before = all.lastOrNull { it.date.isBefore(first) }
-            if (before != null && daysBetween(before.date, first) - 1 <= MAX_DRY_DAYS_IN_TAIL &&
-                run.maxOf { it.bleeding!! } <= runs(all).first { bleed -> before in bleed }.maxOf { it.bleeding!! }
+            // The bleed right before, excluded days included. Only days before this one, it may touch an excluded day.
+            val before = runs(all.filter { it.date.isBefore(first) }).lastOrNull()
+            if (before != null && daysBetween(before.last().date, first) - 1 <= MAX_DRY_DAYS_IN_TAIL &&
+                run.maxOf { it.bleeding!! } <= before.maxOf { it.bleeding!! }
             ) {
                 continue
             }
