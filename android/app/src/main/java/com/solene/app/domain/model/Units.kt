@@ -88,14 +88,8 @@ fun cmToFeetInches(cm: Int): Pair<Int, Int> {
     return totalInches / 12 to totalInches.mod(12)
 }
 
-/** Whole inches to centimetres. Values that don't fit in an Int clamp instead of wrapping negative. */
-fun feetInchesToCm(feet: Int, inches: Int): Int {
-    val cm = (feet.toLong() * 12L + inches.toLong()).toDouble() * 2.54
-    if (!cm.isFinite() || cm <= Int.MIN_VALUE.toDouble() || cm >= Int.MAX_VALUE.toDouble()) {
-        return if (cm < 0) Int.MIN_VALUE else Int.MAX_VALUE
-    }
-    return cm.roundToInt()
-}
+/** Only the centimetres get rounded, so 5.5 feet stays 5 feet 6 inches. */
+fun feetInchesToCm(feet: Double, inches: Double): Int = ((feet * 12 + inches) * 2.54).roundToInt()
 
 /**
  * Blank is a missing height. A blank feet or inches field counts as 0.
@@ -107,8 +101,8 @@ fun parseImperialHeight(feetText: String, inchesText: String): Result<Int?> {
     val feetRaw = feetText.trim()
     val inchesRaw = inchesText.trim()
     if (feetRaw.isEmpty() && inchesRaw.isEmpty()) return Result.success(null)
-    val feet = if (feetRaw.isEmpty()) 0 else feetRaw.roundedOrNull()
-    val inches = if (inchesRaw.isEmpty()) 0 else inchesRaw.roundedOrNull()
+    val feet = if (feetRaw.isEmpty()) 0.0 else feetRaw.numberOrNull()
+    val inches = if (inchesRaw.isEmpty()) 0.0 else inchesRaw.numberOrNull()
     if (feet == null || inches == null) return Result.failure(UserMessage(NUMBER_MESSAGE))
     if (feet < 0 || inches < 0) return Result.failure(UserMessage(HEIGHT_RANGE_MESSAGE))
     return parseHeightCm(feetInchesToCm(feet, inches))
@@ -117,12 +111,12 @@ fun parseImperialHeight(feetText: String, inchesText: String): Result<Int?> {
 private fun parseHeightCm(text: String): Result<Int?> {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return Result.success(null)
-    val cm = trimmed.roundedOrNull() ?: return Result.failure(UserMessage(NUMBER_MESSAGE))
-    return parseHeightCm(cm)
+    val cm = trimmed.numberOrNull() ?: return Result.failure(UserMessage(NUMBER_MESSAGE))
+    // Rounding stops at the biggest Int, so a huge number still gets told the range.
+    return parseHeightCm(cm.roundToInt())
 }
 
-/** The nearest whole number. One too big for an Int comes back as the biggest Int, so the range check names the range. */
-private fun String.roundedOrNull(): Int? = replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }?.roundToInt()
+private fun String.numberOrNull(): Double? = replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
 
 private fun parseHeightCm(cm: Int): Result<Int?> =
     if (cm in MIN_HEIGHT_CM..MAX_HEIGHT_CM) Result.success(cm)

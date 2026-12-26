@@ -60,12 +60,12 @@ class UnitsTest {
         assertEquals(5 to 5, cmToFeetInches(165))
         assertEquals(text(R.string.units_height_cm, 165), formatHeight(165, BodyUnit.METRIC))
         assertEquals(text(R.string.units_height_imperial, 5, 5), formatHeight(165, BodyUnit.IMPERIAL))
-        assertEquals(165, feetInchesToCm(5, 5))
-        assertEquals(feetInchesToCm(6, 0), feetInchesToCm(5, 12))
+        assertEquals(165, feetInchesToCm(5.0, 5.0))
+        assertEquals(feetInchesToCm(6.0, 0.0), feetInchesToCm(5.0, 12.0))
         assertEquals(1 to 0, cmToFeetInches(30))
         assertTrue(cmToFeetInches(165).second in 0..11)
         assertTrue(cmToFeetInches(183).second in 0..11)
-        assertTrue(feetInchesToCm(200_000_000, 0) > 0)
+        assertTrue(feetInchesToCm(200_000_000.0, 0.0) > 0)
 
         val fiveSix = parseImperialHeight("5", "6").getOrThrow()!!
         val (feet, inches) = cmToFeetInches(fiveSix)
@@ -90,6 +90,7 @@ class UnitsTest {
         assertEquals(166, parseMetricHeight("165,5").getOrThrow())
         assertEquals(text(R.string.units_height_range), parseMetricHeight("99999999999").reason())
         assertEquals(text(R.string.units_height_range), parseImperialHeight("99999999999", "0").reason())
+        assertEquals(fiveSix, parseImperialHeight("5.5", "").getOrThrow())
     }
 
     @Test
