@@ -466,38 +466,38 @@ private fun shotStatus(uiState: SettingsUiState): String? {
 
 /**
  * "Is this still right?" when a pill, patch, ring or shot reminder comes back with a start a whole round
- * or more ago. "Change the date" opens the same date picker as the row below it.
+ * or more ago. "Change the date" sets the same date as the row below it.
  */
 @Composable
 private fun RhythmCheckDialog(uiState: SettingsUiState, viewModel: SettingsViewModel) {
     val method = uiState.rhythmCheck ?: return
     var picking by rememberSaveable { mutableStateOf(false) }
     val start: LocalDate?
-    val shown: LocalDate?
     val status: String?
     val onDate: (LocalDate) -> Unit
     when (method) {
         BirthControlMethod.PATCH -> {
-            start = uiState.patchStart; shown = start; onDate = viewModel::setPatchStart
+            start = uiState.patchStart; onDate = viewModel::setPatchStart
             status = patchStatus(start, uiState.today)
         }
         BirthControlMethod.RING -> {
-            start = uiState.ringStart; shown = start; onDate = viewModel::setRingStart
+            start = uiState.ringStart; onDate = viewModel::setRingStart
             status = ringStatus(start, uiState.today)
         }
         BirthControlMethod.SHOT -> {
-            start = uiState.shotAnchor; shown = uiState.nextShot; onDate = viewModel::setShotAnchor
+            start = uiState.shotAnchor; onDate = viewModel::setShotAnchor
             status = shotStatus(uiState)
         }
         else -> {
-            start = uiState.pillPackStart; shown = start; onDate = viewModel::setPillPackStart
+            start = uiState.pillPackStart; onDate = viewModel::setPillPackStart
             status = uiState.pillStatus?.let { resText(it) }
         }
     }
     if (start == null || status == null) return
     if (picking) {
         SoleneDatePickerDialog(
-            initialDate = shown ?: uiState.today,
+            // The old date can be years back, and the new one is most likely this week.
+            initialDate = uiState.today,
             onDateSelected = {
                 onDate(it)
                 picking = false
