@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -211,9 +210,8 @@ private fun NfpChart(
     val infertileColor = MaterialTheme.colorScheme.outline
     val lhColor = MaterialTheme.colorScheme.secondary
     val rows = chartRowRes(cycle).map { stringResource(it) }
-    val scroll = rememberScrollState()
-    // Opens at the newest day. Before the first layout the end is unknown, and the scroll stops at it once it is.
-    LaunchedEffect(cycle.start) { scroll.scrollTo(Int.MAX_VALUE) }
+    // Each cycle opens at its newest day: the scroll stops at the end once the chart is laid out.
+    val scroll = rememberSaveable(cycle.start, saver = ScrollState.Saver) { ScrollState(Int.MAX_VALUE) }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val plotWidth = chartPlotWidth(maxWidth, cycle.dayCount)
