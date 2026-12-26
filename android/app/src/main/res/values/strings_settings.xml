@@ -409,7 +409,7 @@
     <string name="settings_replace_reminder">Replacement reminder</string>
     <string name="settings_replace_off">30\u00A0days before the date, and on the day</string>
     <string name="settings_date_not_set">Not set</string>
-    <string name="settings_start_missing">No reminders until you set a new date below</string>
+    <string name="settings_start_missing">No reminders until you set a date below</string>
     <string name="settings_rhythm_check_title">Is this still right?</string>
     <string name="settings_rhythm_check_body">Solene counts from %1$s, the date you gave it. Going by that:\n\n%2$s</string>
     <string name="settings_rhythm_yes">Yes</string>
