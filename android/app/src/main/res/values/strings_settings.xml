@@ -150,8 +150,8 @@
     <string name="settings_restored_reminders_silent">Your reminders are on, but they stay silent until you allow notifications for Solene.</string>
 
     <string name="settings_discreet">Discreet notifications</string>
-    <string name="settings_reminders_discreet">Reminders only say \"Time to check in\"</string>
-    <string name="settings_reminders_discreet_sub">Discreet notifications is on, so they don\'t say what they\'re about. You can change that in Privacy.</string>
+    <string name="settings_reminders_discreet">Reminders don\'t say what they\'re about</string>
+    <string name="settings_reminders_discreet_sub">Discreet notifications is on, so you only see \"Time to check in\" or \"You have a reminder\".</string>
     <string name="settings_discreet_subtitle">Notifications and the widget don\'t say what they\'re about.</string>
     <string name="settings_block_screenshots">Block screenshots</string>
     <string name="settings_block_screenshots_subtitle">Also stops screen recording and hides Solene in your recent apps.</string>
