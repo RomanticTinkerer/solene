@@ -43,41 +43,46 @@ import com.solene.app.ui.components.SoleneButtonSmall
 fun DataLockedScreen(onTryAgain: () -> Unit, onStartOver: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        // Centred when it fits, scrollable with large text or sideways.
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        // Centred when it fits, scrollable with large text or sideways. The whole width scrolls, not only the text.
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
                     .heightIn(min = maxHeight)
-                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                verticalArrangement = Arrangement.Center,
             ) {
-                ShapeIconBadge(
-                    icon = Icons.Outlined.Key,
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    size = 72.dp,
-                )
-                Text(
-                    stringResource(R.string.data_locked_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    stringResource(R.string.data_locked_body),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                SoleneButtonLarge(onClick = onTryAgain, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Text(stringResource(R.string.lock_try_again))
-                }
-                SoleneButtonSmall(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.data_locked_start_over))
+                Column(
+                    modifier = Modifier.widthIn(max = 560.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    ShapeIconBadge(
+                        icon = Icons.Outlined.Key,
+                        shape = MaterialShapes.Cookie9Sided.toShape(),
+                        container = MaterialTheme.colorScheme.errorContainer,
+                        size = 72.dp,
+                    )
+                    Text(
+                        stringResource(R.string.data_locked_title),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        stringResource(R.string.data_locked_body),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    SoleneButtonLarge(onClick = onTryAgain, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        Text(stringResource(R.string.lock_try_again))
+                    }
+                    SoleneButtonSmall(onClick = { confirming = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.data_locked_start_over))
+                    }
                 }
             }
         }
