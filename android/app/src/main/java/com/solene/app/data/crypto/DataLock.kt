@@ -21,6 +21,7 @@ import java.nio.channels.FileChannel
 import java.nio.file.StandardOpenOption
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.SecretKey
@@ -208,7 +209,7 @@ class DataLock(
         }
 
         internal fun rowId(keys: Keys, date: String): String =
-            hmac(keys.ids, date.encodeToByteArray()).joinToString("") { "%02x".format(it) }
+            Base64.getEncoder().encodeToString(hmac(keys.ids, date.encodeToByteArray()))
 
         private fun hmac(key: SecretKey, message: ByteArray): ByteArray =
             Mac.getInstance(MAC).apply { init(key) }.doFinal(message)
