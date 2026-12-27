@@ -1,5 +1,9 @@
 package com.solene.app.data.crypto
 
+import androidx.datastore.preferences.core.PreferencesSerializer
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.solene.app.data.datastore.SealedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -16,6 +20,9 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import okio.Buffer
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.Cipher
@@ -149,6 +156,23 @@ class DataLockTest {
         lock.retry()
         assertArrayEquals("kept".encodeToByteArray(), withTimeout(5_000) { opened.await() })
         assertFalse(lock.stuck.value)
+    }
+
+    @Test
+    fun settingsFileIsSealedAndAPlainOneStillReads() = runBlocking {
+        val lock = lock(FakeKeystore())
+        val file = File(folder.root, "solene_prefs.preferences_pb")
+        val serializer = SealedPreferences(lock, file)
+        val name = stringPreferencesKey("display_name")
+        val prefs = preferencesOf(name to "KANARIENVOGEL")
+
+        val sealed = ByteArrayOutputStream().also { serializer.writeTo(prefs, it) }.toByteArray()
+        assertTrue(DataLock.isSealed(sealed))
+        assertFalse(String(sealed, Charsets.ISO_8859_1).contains("KANARIENVOGEL"))
+        assertEquals("KANARIENVOGEL", serializer.readFrom(ByteArrayInputStream(sealed))[name])
+
+        val plain = Buffer().also { PreferencesSerializer.writeTo(prefs, it) }.readByteArray()
+        assertEquals("KANARIENVOGEL", serializer.readFrom(ByteArrayInputStream(plain))[name])
     }
 
     private inline fun expectThrows(block: () -> Unit) {

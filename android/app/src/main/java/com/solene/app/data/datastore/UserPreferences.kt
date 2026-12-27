@@ -2,8 +2,12 @@ package com.solene.app.data.datastore
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.FileStorage
+import androidx.datastore.core.Serializer
 import androidx.datastore.preferences.core.*
-import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.preferences.preferencesDataStoreFile
+import com.solene.app.data.crypto.DataLock
+import com.solene.app.data.crypto.dataLock
 import com.materialkolor.PaletteStyle
 import com.solene.app.data.cycle.CycleDayMigrationStop
 import com.solene.app.data.cycle.CycleDayRow
@@ -64,9 +68,15 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
+import okio.Buffer
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -80,10 +90,52 @@ import java.util.logging.Logger
  * and app settings. All reads are Flow-based; writes are suspend functions.
  */
 
-val Context.soleneDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "solene_prefs",
-    produceMigrations = { listOf(BlockScreenshotsMigration) },
-)
+@Volatile private var soleneStore: DataStore<Preferences>? = null
+private val soleneStoreLock = Any()
+
+/** One per process, on the same file as before. Sealed by [SealedPreferences]. */
+val Context.soleneDataStore: DataStore<Preferences>
+    get() = soleneStore ?: synchronized(soleneStoreLock) {
+        soleneStore ?: applicationContext.let { app ->
+            val file = app.preferencesDataStoreFile("solene_prefs")
+            PreferenceDataStoreFactory.create(
+                // FileStorage writes next to the file, syncs, then renames, so a power cut leaves no half file.
+                storage = FileStorage(SealedPreferences(app.dataLock, file)) { file },
+                migrations = listOf(BlockScreenshotsMigration),
+                scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            )
+        }.also { soleneStore = it }
+    }
+
+/**
+ * The settings file, sealed with [DataLock]. A plain file from an older version reads as it is, and
+ * [UserPreferencesRepository.sealPlainFiles] rewrites it sealed on the first start.
+ */
+internal class SealedPreferences(private val lock: DataLock, private val file: File) : Serializer<Preferences> {
+    override val defaultValue: Preferences = emptyPreferences()
+
+    override suspend fun readFrom(input: InputStream): Preferences {
+        var bytes = withContext(Dispatchers.IO) { input.readBytes() }
+        while (true) {
+            try {
+                return PreferencesSerializer.readFrom(Buffer().write(lock.open(bytes)))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Never empty settings, and never a write over what can't be read: every reader and writer
+                // waits here until "Try again". A lost key waits inside open() the same way.
+                logger.log(Level.WARNING, "Settings file can't be opened", e)
+                lock.waitForRetry()
+                bytes = withContext(Dispatchers.IO) { runCatching { file.readBytes() }.getOrDefault(bytes) }
+            }
+        }
+    }
+
+    override suspend fun writeTo(t: Preferences, output: OutputStream) {
+        val plain = Buffer().also { PreferencesSerializer.writeTo(t, it) }.readByteArray()
+        output.write(lock.seal(plain))
+    }
+}
 
 /** How many days before the predicted period the reminder can come. */
 val PERIOD_REMINDER_DAY_CHOICES = listOf(1, 2, 3, 5, 7)
@@ -315,6 +367,8 @@ object PreferenceKeys {
     /** True once day logs live in the day store, including a saved empty list. */
     val CYCLE_DAYS_IN_STORE = booleanPreferencesKey("cycle_days_in_store")
     val DAY_LOG_CORRUPT_BACKUP = stringPreferencesKey("day_log_corrupt_backup")
+    /** Set once the settings file has been written sealed. DataStore skips writes that change nothing. */
+    val SETTINGS_SEALED = booleanPreferencesKey("settings_sealed")
     val DEVELOPER_OPTIONS_ENABLED = booleanPreferencesKey("developer_options_enabled")
     val SIMULATED_DATE = stringPreferencesKey("simulated_date")
     val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
@@ -1006,6 +1060,15 @@ class UserPreferencesRepository(
             }.getOrNull()
         }
         saved ?: userProfile.first().pregnancyRecords
+    }
+
+    /**
+     * The first start after the update rewrites the plain settings file sealed right away, not only at the next change.
+     * Safe to call at every start. A failed write (full disk) leaves the plain file, which still reads, for next time.
+     */
+    suspend fun sealPlainFiles() {
+        runCatching { dataStore.edit { it[PreferenceKeys.SETTINGS_SEALED] = true } }
+            .onFailure { logger.log(Level.WARNING, "Couldn't seal the settings file yet", it) }
     }
 
     /** Deletes everything in this store, app lock and partner keys included, and the profile photo. */
