@@ -74,6 +74,9 @@ class ReminderScheduler @Inject constructor(
     /** Read once, then only used under [oneAtATime]. */
     private var planned: MutableMap<String, String>? = null
 
+    /** What's in the file by now. Sealing gives new bytes every time, so the file itself can't tell that nothing changed. */
+    private var savedPlan: String? = null
+
     /** Reschedules whenever settings, partner state or logged data change, for as long as the process lives. */
     fun start() {
         notifications.createChannels()
@@ -126,9 +129,11 @@ class ReminderScheduler @Inject constructor(
 
     private suspend fun writePlanned() {
         val text = planned.orEmpty().entries.joinToString("\n") { "${it.key} ${it.value}" }
+        if (text == savedPlan) return
         // Only fails when no key could be saved at all (full disk). The alarms are still set then.
         val sealed = runCatching { Base64.getEncoder().encodeToString(lock.seal(text.encodeToByteArray())) }.getOrNull() ?: return
         plannedFile.edit().clear().putString(SEALED_TIMES, sealed).apply()
+        savedPlan = text
     }
 
     private suspend fun showPassed(now: ZonedDateTime) {
