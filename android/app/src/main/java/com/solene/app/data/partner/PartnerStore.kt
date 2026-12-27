@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.security.KeyStore
+import java.security.UnrecoverableKeyException
 import java.time.Instant
 import java.util.Base64
 import javax.crypto.Cipher
@@ -294,9 +295,14 @@ class PartnerStore(private val dataStore: DataStore<Preferences>) {
 
 /** AES-GCM key in AndroidKeyStore that wraps something secret, one key per [alias]. Device only, so no JVM test. */
 internal class KeystoreWrap(private val alias: String) {
-    private fun key(): SecretKey {
+    private fun existingKey(): SecretKey? {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(alias, null) as? SecretKey)?.let { return it }
+        return store.getKey(alias, null) as? SecretKey
+    }
+
+    /** Only wrapping makes a key. Unwrapping with a new one could never work, and it would hide that the old one is gone. */
+    private fun key(): SecretKey {
+        existingKey()?.let { return it }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
             init(
                 KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -314,9 +320,11 @@ internal class KeystoreWrap(private val alias: String) {
         return cipher.iv + cipher.doFinal(plain)
     }
 
+    /** Throws when the key is gone or [wrapped] doesn't open with it. */
     fun unwrap(wrapped: ByteArray): ByteArray =
         Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, wrapped, 0, 12))
+            val key = existingKey() ?: throw UnrecoverableKeyException("No Keystore key named $alias")
+            init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, wrapped, 0, 12))
         }.doFinal(wrapped, 12, wrapped.size - 12)
 
     fun delete() {
