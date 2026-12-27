@@ -109,6 +109,8 @@ class MainActivity : FragmentActivity() {
         val appLockStore = AppLockStore(applicationContext)
         val dataLock = applicationContext.dataLock
         if (savedInstanceState == null) {
+            // Something in the background may have hit a key that needed a moment. Try again before showing the message.
+            dataLock.retry()
             logTodayRequested = intent.requestsLogToday()
             takeSharedText(intent)
         } else {
