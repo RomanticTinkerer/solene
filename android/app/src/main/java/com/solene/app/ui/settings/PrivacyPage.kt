@@ -25,7 +25,7 @@ internal fun PrivacyPage(uiState: SettingsUiState, viewModel: SettingsViewModel)
             val encrypted by remember { context.dataLock.wrapped }.collectAsStateWithLifecycle()
             if (encrypted) {
                 SettingsRow(
-                    icon = Icons.Outlined.Lock,
+                    icon = Icons.Outlined.Key,
                     title = stringResource(R.string.settings_encrypted),
                     subtitle = stringResource(R.string.settings_encrypted_subtitle),
                 )
