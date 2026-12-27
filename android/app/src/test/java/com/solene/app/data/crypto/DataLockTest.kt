@@ -8,11 +8,13 @@ import com.solene.app.data.cycle.CycleDayRow
 import com.solene.app.data.cycle.RoomCycleDayStore
 import com.solene.app.data.datastore.SealedPreferences
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -159,6 +161,19 @@ class DataLockTest {
         lock.retry()
         assertArrayEquals("kept".encodeToByteArray(), withTimeout(5_000) { opened.await() })
         assertFalse(lock.stuck.value)
+    }
+
+    @Test
+    fun backgroundCheckNeverWaitsForAKeyThatIsGone() = runBlocking {
+        val keystore = FakeKeystore()
+        lock(keystore).keys()
+        keystore.works = false
+        val lock = lock(keystore)
+        // Like DataStore, which reads in a scope of its own, so cancelling the caller doesn't end the read.
+        val read: suspend () -> Unit = { withContext(SupervisorJob()) { lock.keys() } }
+        assertFalse(withTimeout(5_000) { lock.isReadable(read) })
+        keystore.works = true
+        assertTrue(withTimeout(5_000) { lock.isReadable(read) })
     }
 
     @Test

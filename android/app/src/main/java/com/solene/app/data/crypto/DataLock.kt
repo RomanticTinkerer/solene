@@ -5,12 +5,18 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import com.solene.app.data.cycle.SoleneCycleDatabase
 import com.solene.app.data.partner.KeystoreWrap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -108,6 +114,31 @@ class DataLock(
     /** "Try again": everything waiting tries once more. */
     fun retry() {
         _stuck.value = false
+    }
+
+    /**
+     * For receivers and jobs: true once [read] went through and there is a key, false when the data can't be opened.
+     * Never waits for "Try again", so background work can stop early and leave alarms, planned times and files as they are.
+     * Asks twice with a pause, because right after a reboot the Keystore can need a moment.
+     */
+    suspend fun isReadable(read: suspend () -> Unit): Boolean {
+        repeat(2) { attempt ->
+            if (attempt > 0) {
+                delay(pauseMs * 4)
+                retry()
+            }
+            // Not a child of this function. DataStore reads in a scope of its own, so a read that waits for the key
+            // can't be cancelled from here, and as a child it would keep this function from ever returning.
+            val done = CoroutineScope(Dispatchers.IO).async {
+                runCatching {
+                    read()
+                    // Fails only when no key exists yet and none could be saved. Nothing sealed is lost then.
+                    runCatching { keys() }
+                }.isSuccess
+            }
+            if (merge(stuck.filter { it }.map { false }, flow { emit(done.await()) }).first()) return true
+        }
+        return false
     }
 
     private fun load(): Keys {
