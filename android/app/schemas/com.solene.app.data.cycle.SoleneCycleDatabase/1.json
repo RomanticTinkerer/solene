@@ -2,36 +2,36 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "5aee38f2b18ffa2b31ce2b926b5b0634",
+    "identityHash": "bac1396bc4d290cf70c7b7966ab87a0f",
     "entities": [
       {
         "tableName": "cycle_day",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `json` TEXT NOT NULL, PRIMARY KEY(`date`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date_id` TEXT NOT NULL, `sealed_day` BLOB NOT NULL, PRIMARY KEY(`date_id`))",
         "fields": [
           {
-            "fieldPath": "date",
-            "columnName": "date",
+            "fieldPath": "dateId",
+            "columnName": "date_id",
             "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "json",
-            "columnName": "json",
-            "affinity": "TEXT",
+            "fieldPath": "sealedDay",
+            "columnName": "sealed_day",
+            "affinity": "BLOB",
             "notNull": true
           }
         ],
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "date"
+            "date_id"
           ]
         }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5aee38f2b18ffa2b31ce2b926b5b0634')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bac1396bc4d290cf70c7b7966ab87a0f')"
     ]
   }
 }

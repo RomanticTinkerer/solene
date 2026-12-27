@@ -3,6 +3,9 @@ package com.solene.app.data.crypto
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.solene.app.data.cycle.CycleDayEntity
+import com.solene.app.data.cycle.CycleDayRow
+import com.solene.app.data.cycle.RoomCycleDayStore
 import com.solene.app.data.datastore.SealedPreferences
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -173,6 +176,21 @@ class DataLockTest {
 
         val plain = Buffer().also { PreferencesSerializer.writeTo(prefs, it) }.readByteArray()
         assertEquals("KANARIENVOGEL", serializer.readFrom(ByteArrayInputStream(plain))[name])
+    }
+
+    @Test
+    fun dayRowsHideTheDateAndADamagedOneIsSkipped() = runBlocking {
+        val keys = lock(FakeKeystore()).keys()
+        val good = RoomCycleDayStore.seal(keys, CycleDayRow("2026-03-14", "{\"bleeding\":\"HEAVY\"}"))
+        val later = RoomCycleDayStore.seal(keys, CycleDayRow("2026-03-15", "{}"))
+        assertEquals(DataLock.rowId(keys, "2026-03-14"), good.dateId)
+        assertFalse(String(good.sealedDay, Charsets.ISO_8859_1).contains("2026"))
+        assertFalse(String(good.sealedDay, Charsets.ISO_8859_1).contains("HEAVY"))
+        val damaged = CycleDayEntity(later.dateId, later.sealedDay.copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() })
+        assertEquals(
+            listOf(CycleDayRow("2026-03-14", "{\"bleeding\":\"HEAVY\"}")),
+            RoomCycleDayStore.opened(keys, listOf(damaged, good)),
+        )
     }
 
     private inline fun expectThrows(block: () -> Unit) {
