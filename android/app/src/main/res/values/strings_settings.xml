@@ -64,6 +64,8 @@
     <string name="settings_timing_luteal_field">Days from ovulating to your period</string>
     <string name="settings_section_lock">App lock</string>
     <string name="settings_section_hide">Keep it private</string>
+    <string name="settings_encrypted">Your data is encrypted</string>
+    <string name="settings_encrypted_subtitle">Everything Solene keeps on this phone is locked with a key only this phone has. If that key is ever lost, only a backup brings your data back.</string>
 
     <string name="settings_import_from_source">Import from %1$s</string>
     <string name="settings_import_from_app">Import from another app</string>
@@ -84,7 +86,7 @@
 
     <string name="settings_privacy">Privacy</string>
     <string name="settings_privacy_title">Your data stays on your phone</string>
-    <string name="settings_privacy_body">Solene keeps everything you log on this phone. It never sends anything to a server or a company, and it doesn\'t track how you use it.\n\n• Solene only uses the network to share with a partner you paired. That goes straight from your phone to theirs, over Bluetooth or the same Wi-Fi, and it\'s encrypted\n• Your data leaves Solene when you save a backup, a spreadsheet or a report, turn on automatic backup, add an appointment to your calendar app, or turn on writing periods to Health Connect\n• A backup is as private as the place you save it in. If another app copies that folder to the internet, the backup goes along. With a passphrase, nobody can read it there</string>
+    <string name="settings_privacy_body">Solene keeps everything you log on this phone. It never sends anything to a server or a company, and it doesn\'t track how you use it.\n\n• Solene only uses the network to share with a partner you paired. That goes straight from your phone to theirs, over Bluetooth or the same Wi-Fi, and it\'s encrypted\n• What Solene keeps on this phone is encrypted with a key only this phone has\n• Your data leaves Solene when you save a backup, a spreadsheet or a report, turn on automatic backup, add an appointment to your calendar app, or turn on writing periods to Health Connect\n• A backup is as private as the place you save it in. If another app copies that folder to the internet, the backup goes along. With a passphrase, nobody can read it there</string>
     <string name="settings_privacy_subtitle">Stays on your phone unless you share it with a partner</string>
 
     <string name="settings_section_appearance">Appearance</string>
