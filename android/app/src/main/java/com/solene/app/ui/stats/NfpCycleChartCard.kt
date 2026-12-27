@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -76,6 +77,7 @@ private val ChartHeight = 156.dp
 private val DayLabelHeight = 16.dp
 private val MarkerRowHeight = 18.dp
 private val AxisWidth = 52.dp
+private val AxisGap = 4.dp
 private val MinDayWidth = 16.dp
 
 private fun monthDayFormat(pattern: String) = DateTimeFormatter.ofPattern(pattern)
@@ -215,15 +217,20 @@ private fun NfpChart(
     // Each cycle opens at its newest day: the scroll stops at the end once the chart is laid out.
     val scroll = rememberSaveable(cycle.start, saver = ScrollState.Saver) { ScrollState(Int.MAX_VALUE) }
 
+    // Wide enough for its longest label, also with large text.
+    val axisWidth = with(LocalDensity.current) {
+        maxOf(AxisWidth, rows.maxOf { measurer.measure(it, axisStyle).size.width }.toDp() + AxisGap)
+    }
+
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val plotWidth = chartPlotWidth(maxWidth, cycle.dayCount)
+        val plotWidth = chartPlotWidth(maxWidth, cycle.dayCount, axisWidth)
         val totalHeight = ChartHeight + DayLabelHeight + MarkerRowHeight * rows.size
-        val scrolls = plotWidth > maxWidth - AxisWidth
+        val scrolls = plotWidth > maxWidth - axisWidth
         Column {
             Row(Modifier.fillMaxWidth()) {
                 Canvas(
                     modifier = Modifier
-                        .width(AxisWidth)
+                        .width(axisWidth)
                         .height(totalHeight)
                         .clearAndSetSemantics {},
                 ) {
@@ -320,13 +327,15 @@ private fun NfpChart(
 
                         val showEveryDay = slot >= 28.dp.toPx()
                         cycle.days.forEach { day ->
-                            val show = showEveryDay || day.cycleDay == 1 || day.cycleDay == cycle.dayCount || day.cycleDay % 5 == 0
+                            // The number right before the last day would run into it.
+                            val show = showEveryDay || day.cycleDay == 1 || day.cycleDay == cycle.dayCount ||
+                                (day.cycleDay % 5 == 0 && day.cycleDay != cycle.dayCount - 1)
                             if (!show) return@forEach
                             val layout = measurer.measure(day.cycleDay.toString(), axisStyle)
                             drawText(
                                 layout,
                                 topLeft = Offset(
-                                    x(day.cycleDay) - layout.size.width / 2f,
+                                    (x(day.cycleDay) - layout.size.width / 2f).coerceAtMost(size.width - layout.size.width),
                                     chartPx + (labelPx - layout.size.height) / 2f,
                                 ),
                             )
@@ -376,15 +385,15 @@ private fun NfpChart(
                     text = stringResource(R.string.stats_chart_swipe),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = AxisWidth, top = 4.dp),
+                    modifier = Modifier.padding(start = axisWidth, top = 4.dp),
                 )
             }
         }
     }
 }
 
-internal fun chartPlotWidth(maxWidth: Dp, dayCount: Int): Dp {
-    val available = maxWidth - AxisWidth
+internal fun chartPlotWidth(maxWidth: Dp, dayCount: Int, axisWidth: Dp = AxisWidth): Dp {
+    val available = maxWidth - axisWidth
     return maxOf(available, MinDayWidth * dayCount.coerceAtLeast(1))
 }
 
@@ -424,7 +433,7 @@ private fun DrawScope.drawAxisLabel(
     centerY: Float,
 ) {
     val layout = measurer.measure(text, style)
-    val x = (size.width - layout.size.width - 4.dp.toPx()).coerceAtLeast(0f)
+    val x = (size.width - layout.size.width - AxisGap.toPx()).coerceAtLeast(0f)
     drawText(layout, topLeft = Offset(x, centerY - layout.size.height / 2f))
 }
 
