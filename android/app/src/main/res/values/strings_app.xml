@@ -457,6 +457,7 @@
     <string name="stats_chart_range">%1$s to %2$s · %3$d\u00A0days</string>
     <string name="stats_coverline">Temperature rise above %1$s\u00A0%2$s</string>
     <string name="stats_no_shift_yet">No temperature rise yet</string>
+    <string name="stats_no_shift">No temperature rise found</string>
     <string name="stats_no_temps_logged">No temperatures logged</string>
     <string name="stats_chart_legend">Dashed line: temperatures above it count as the rise after ovulation. Filled dots: waking temperature. Hollow dots: excluded temperature. Shaded columns: the first high temperature, and the last day of your most fertile mucus or cervix. Bars: bleeding, taller is heavier. Dots: mucus or cervix, bigger when more fertile. Plus: positive ovulation test.</string>
     <string name="stats_chart_empty_plot">No temperatures this cycle</string>

@@ -64,6 +64,7 @@ import com.solene.app.domain.model.CervixOpening
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.celsiusToFahrenheit
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -100,8 +101,9 @@ fun NfpCycleChartCard(
     val coverline = cycle.coverline
     val shiftLine = when {
         coverline != null -> stringResource(R.string.stats_coverline, formatTemp(coverline), temperatureUnit.symbol)
-        cycle.days.any { it.temperature != null } -> stringResource(R.string.stats_no_shift_yet)
-        else -> stringResource(R.string.stats_no_temps_logged)
+        cycle.days.none { it.temperature != null } -> stringResource(R.string.stats_no_temps_logged)
+        end.isBefore(LocalDate.now()) -> stringResource(R.string.stats_no_shift)
+        else -> stringResource(R.string.stats_no_shift_yet)
     }
 
     Card(
