@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -235,7 +237,7 @@ class DataLock(
 
 val Context.dataLock: DataLock get() = DataLock.get(this)
 
-/** Writes next to [file], syncs, then renames, so a power cut leaves the old file or the new one. */
+/** Writes next to [file], syncs, then renames, so a power cut leaves the old file or the new one. The rename is synced too. */
 fun writeAtomically(file: File, bytes: ByteArray) {
     val tmp = File(file.path + ".tmp")
     FileOutputStream(tmp).use {
@@ -246,6 +248,8 @@ fun writeAtomically(file: File, bytes: ByteArray) {
         tmp.delete()
         throw IOException("Couldn't save ${file.name}")
     }
+    // Otherwise a power cut could take back the new key file and leave the days that were sealed with it.
+    runCatching { FileChannel.open(file.absoluteFile.parentFile!!.toPath(), StandardOpenOption.READ).use { it.force(true) } }
 }
 
 /** Seals [plain] into [file]. */
