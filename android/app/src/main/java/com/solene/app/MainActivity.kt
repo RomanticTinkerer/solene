@@ -1,5 +1,6 @@
 package com.solene.app
 
+import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
@@ -40,6 +41,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.solene.app.data.applock.AppLockSession
 import com.solene.app.data.applock.AppLockStore
+import com.solene.app.data.crypto.dataLock
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.partner.PartnerCrypto
 import com.solene.app.data.partner.PartnerRole
@@ -57,6 +59,7 @@ import com.solene.app.ui.components.SoleneTopBar
 import com.solene.app.ui.components.bottomNavItems
 import com.solene.app.ui.partner.PartnerInbox
 import com.solene.app.ui.lock.AppLockScreen
+import com.solene.app.ui.lock.DataLockedScreen
 import com.solene.app.ui.settings.RestoredRemindersPrompt
 import com.solene.app.ui.theme.SoleneTheme
 import com.solene.app.ui.theme.isDark
@@ -104,6 +107,7 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
 
         val appLockStore = AppLockStore(applicationContext)
+        val dataLock = applicationContext.dataLock
         if (savedInstanceState == null) {
             logTodayRequested = intent.requestsLogToday()
             takeSharedText(intent)
@@ -113,6 +117,18 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
+            // The data can't be opened: a message instead of the app. Everything behind it waits for "Try again".
+            val dataStuck by dataLock.stuck.collectAsStateWithLifecycle()
+            if (dataStuck) {
+                SoleneTheme {
+                    DataLockedScreen(
+                        onTryAgain = dataLock::retry,
+                        // Deletes everything, the Keystore key included, and closes the app.
+                        onStartOver = { getSystemService(ActivityManager::class.java).clearApplicationUserData() },
+                    )
+                }
+                return@setContent
+            }
             val secure by remember {
                 userPrefsRepo.userProfile.map { it.blockScreenshots }.distinctUntilChanged()
             }.collectAsStateWithLifecycle(initialValue = true)

@@ -74,6 +74,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import okio.Buffer
 import java.io.File
@@ -108,6 +113,39 @@ val Context.soleneDataStore: DataStore<Preferences>
             )
         }.also { soleneStore = it }
     }
+
+/**
+ * For receivers and jobs: true once the settings and the key can be read, false when they can't. Never waits for
+ * "Try again", so background work can stop early and leave alarms, planned times and files as they are.
+ * Asks twice with a pause, because right after a reboot the Keystore can need a moment.
+ */
+suspend fun Context.dataReadable(): Boolean {
+    val lock = dataLock
+    repeat(2) { attempt ->
+        if (attempt > 0) {
+            delay(2_000)
+            lock.retry()
+        }
+        val readable = coroutineScope {
+            val read = async {
+                try {
+                    soleneDataStore.data.first()
+                    // Fails only when no key exists yet and none could be saved. Nothing sealed is lost then.
+                    runCatching { lock.keys() }
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+            }
+            val stuck = async { lock.stuck.first { it }; false }
+            select { read.onAwait { it }; stuck.onAwait { it } }.also { coroutineContext.cancelChildren() }
+        }
+        if (readable) return true
+    }
+    return false
+}
 
 /**
  * The settings file, sealed with [DataLock]. A plain file from an older version reads as it is, and

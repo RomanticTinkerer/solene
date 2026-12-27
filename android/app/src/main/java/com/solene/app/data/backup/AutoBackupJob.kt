@@ -6,6 +6,7 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import com.solene.app.data.datastore.dataReadable
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -31,7 +32,8 @@ class AutoBackupJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val autoBackup = EntryPointAccessors.fromApplication(applicationContext, Entry::class.java).autoBackup()
         scope.launch {
-            runCatching { autoBackup.run() }
+            // Never a backup from an app that can't read its data. The next daily run tries again.
+            if (applicationContext.dataReadable()) runCatching { autoBackup.run() }
             jobFinished(params, false)
         }
         return true

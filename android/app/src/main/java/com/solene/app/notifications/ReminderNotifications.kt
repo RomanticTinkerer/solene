@@ -75,6 +75,10 @@ class ReminderNotifications @Inject constructor(
                     .setName(context.getString(R.string.notif_channel_backup))
                     .setDescription(context.getString(R.string.notif_channel_backup_desc))
                     .build(),
+                NotificationChannelCompat.Builder(CHANNEL_DATA_LOCKED, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                    .setName(context.getString(R.string.notif_channel_data_locked))
+                    .setDescription(context.getString(R.string.notif_channel_data_locked_desc))
+                    .build(),
             ),
         )
     }
@@ -268,6 +272,28 @@ class ReminderNotifications @Inject constructor(
         manager.cancel(ID_BACKUP)
     }
 
+    /**
+     * Instead of a reminder while the data can't be opened. Always the same one. It can't know whether discreet
+     * notifications are on, so it says nothing about periods, pills or pregnancy.
+     */
+    fun showDataLocked() {
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val text = context.getString(R.string.notif_data_locked_text)
+        post(
+            id = ID_DATA_LOCKED,
+            notification = builder(CHANNEL_DATA_LOCKED, open)
+                .setContentTitle(context.getString(R.string.notif_data_locked_title))
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                .build(),
+        )
+    }
+
+    fun cancelDataLocked() {
+        manager.cancel(ID_DATA_LOCKED)
+    }
+
     fun cancelTrackerReminders() {
         manager.cancel(ID_DAILY)
         manager.cancel(ID_PERIOD)
@@ -348,6 +374,8 @@ class ReminderNotifications @Inject constructor(
         private const val ID_PARTNER = 5
         private const val CHANNEL_BACKUP = "automatic_backup"
         private const val ID_BACKUP = 10
+        private const val CHANNEL_DATA_LOCKED = "data_locked"
+        private const val ID_DATA_LOCKED = 11
         private const val REQUEST_PILL_TAKEN = 104
         private const val CHANNEL_DAILY = "daily_log"
         private const val CHANNEL_PERIOD = "period"

@@ -92,6 +92,8 @@ class ReminderScheduler @Inject constructor(
     /** Shows the reminders whose time has come, then plans the next ones. */
     suspend fun reschedule() {
         cycleRepository.updates.first()
+        // The data opens again, so reminders are back on.
+        notifications.cancelDataLocked()
         // Always runs to the end. Stopped halfway, a reminder could show twice or never be planned again.
         withContext(NonCancellable) {
             oneAtATime.withLock {

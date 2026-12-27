@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.dataReadable
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.domain.model.storedBirthControlMethod
 import com.solene.app.data.partner.PartnerStore
@@ -46,6 +47,12 @@ class ReminderReceiver : BroadcastReceiver() {
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         CoroutineScope(Dispatchers.Default).launch {
             try {
+                // The data can't be opened: one plain notice instead, and nothing is touched, so the alarms,
+                // the planned times and the tapped notification are all still there once the key works again.
+                if (!context.dataReadable()) {
+                    entryPoint.reminderNotifications().showDataLocked()
+                    return@launch
+                }
                 // Nothing gets logged on a partner's phone, or from a notification the tester posted.
                 val canLog = !intent.getBooleanExtra(ReminderNotifications.EXTRA_TEST, false) &&
                     entryPoint.partnerStore().settings.first().role != PartnerRole.PARTNER

@@ -98,6 +98,12 @@
     <string name="lock_turn_on">Turn on</string>
     <string name="lock_confirm_sensor_body">Confirm your %1$s once so we know the sensor works. Your PIN always stays as a backup.</string>
     <string name="lock_try_again">Try again</string>
+    <string name="data_locked_title">Solene can\'t open your data</string>
+    <string name="data_locked_body">Your data is locked with a key this phone keeps, and right now that key doesn\'t work. Restart your phone and try again. If that doesn\'t help, start over and restore your last backup.</string>
+    <string name="data_locked_start_over">Start over</string>
+    <string name="data_locked_confirm_title">Delete everything and start over?</string>
+    <string name="data_locked_confirm_body">This deletes what Solene can\'t open. You can\'t undo it. Solene closes. Open it again and tap \"I have a backup or used another app\" to get your days back.</string>
+    <string name="data_locked_delete">Delete and close</string>
     <string name="lock_confirm">Confirm</string>
     <string name="lock_pin_only">PIN only</string>
     <string name="lock_turn_off_title">Turn off app lock</string>

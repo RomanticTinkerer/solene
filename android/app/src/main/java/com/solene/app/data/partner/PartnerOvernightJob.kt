@@ -2,6 +2,7 @@ package com.solene.app.data.partner
 
 import android.app.job.JobParameters
 import android.app.job.JobService
+import com.solene.app.data.datastore.dataReadable
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -39,7 +40,8 @@ class PartnerOvernightJob : JobService() {
         val sync = EntryPointAccessors.fromApplication(applicationContext, Entry::class.java).partnerSync()
         run = scope.launch {
             val cancelled = try {
-                sync.catchUp(PartnerOvernight.BUDGET_MS)
+                // Nothing to send or keep while the data can't be opened. Counts as a finished run.
+                if (applicationContext.dataReadable()) sync.catchUp(PartnerOvernight.BUDGET_MS)
                 false
             } catch (_: CancellationException) {
                 true

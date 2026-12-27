@@ -15,6 +15,7 @@ import com.solene.app.text.plural
 import com.solene.app.text.resolve
 import com.solene.app.text.text
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.dataReadable
 import com.solene.app.data.partner.PartnerRole
 import com.solene.app.data.partner.PartnerSnapshot
 import com.solene.app.data.partner.PartnerStore
@@ -194,6 +195,8 @@ class CycleWidgetProvider : AppWidgetProvider() {
     }
 
     private suspend fun update(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        // Keeps what it showed while the data can't be opened.
+        if (!context.dataReadable()) return
         val entryPoint = EntryPointAccessors.fromApplication(
             context.applicationContext,
             WidgetEntryPoint::class.java,
