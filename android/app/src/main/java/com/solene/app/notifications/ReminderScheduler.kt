@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.annotation.StringRes
 import com.solene.app.R
+import com.solene.app.data.crypto.dataLock
 import com.solene.app.data.datastore.UserProfile
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.healthconnect.HealthConnectRepository
@@ -37,6 +38,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import java.util.Base64
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -62,8 +64,15 @@ class ReminderScheduler @Inject constructor(
     private val alarmManager: AlarmManager = context.getSystemService(AlarmManager::class.java)
     private val oneAtATime = Mutex()
 
-    /** Action to planned time. Not in DataStore, where every change would run [reschedule] again. */
-    private val planned = context.getSharedPreferences("planned_reminders", Context.MODE_PRIVATE)
+    /**
+     * Action to planned time, sealed as one text, since a name like the pill reminder says something on its own.
+     * Not in DataStore, where every change would run [reschedule] again.
+     */
+    private val plannedFile = context.getSharedPreferences("planned_reminders", Context.MODE_PRIVATE)
+    private val lock = context.dataLock
+
+    /** Read once, then only used under [oneAtATime]. */
+    private var planned: MutableMap<String, String>? = null
 
     /** Reschedules whenever settings, partner state or logged data change, for as long as the process lives. */
     fun start() {
@@ -89,6 +98,7 @@ class ReminderScheduler @Inject constructor(
                 // The real time: reminders are off while a date is simulated. One reading for both steps,
                 // so no planned time can fall in between.
                 val now = ZonedDateTime.now()
+                readPlanned()
                 showPassed(now)
                 planNext(now)
             }
@@ -96,17 +106,39 @@ class ReminderScheduler @Inject constructor(
     }
 
     private fun plannedFor(action: String): ZonedDateTime? =
-        runCatching { ZonedDateTime.parse(planned.getString(action, null)) }.getOrNull()
+        runCatching { ZonedDateTime.parse(planned?.get(action)) }.getOrNull()
+
+    /** Waits while the data can't be opened. Times planned by the version before are still plain, and still count. */
+    private suspend fun readPlanned() {
+        if (planned != null) return
+        val sealed = plannedFile.getString(SEALED_TIMES, null)
+        val text = sealed?.let {
+            // A damaged entry with a working key only loses the late catch-up, the next alarms are planned anew.
+            runCatching { lock.open(Base64.getDecoder().decode(it)).decodeToString() }.getOrNull()
+        }
+        val times = text?.lines().orEmpty().filter { ' ' in it }
+            .associateTo(mutableMapOf()) { it.substringBefore(' ') to it.substringAfter(' ') }
+        plannedFile.all.forEach { (action, at) -> if (action != SEALED_TIMES && at is String) times.putIfAbsent(action, at) }
+        planned = times
+    }
+
+    private suspend fun writePlanned() {
+        val text = planned.orEmpty().entries.joinToString("\n") { "${it.key} ${it.value}" }
+        // Only fails when no key could be saved at all (full disk). The alarms are still set then.
+        val sealed = runCatching { Base64.getEncoder().encodeToString(lock.seal(text.encodeToByteArray())) }.getOrNull() ?: return
+        plannedFile.edit().clear().putString(SEALED_TIMES, sealed).apply()
+    }
 
     private suspend fun showPassed(now: ZonedDateTime) {
-        planned.all.keys.forEach { action ->
+        planned.orEmpty().keys.toList().forEach { action ->
             val at = plannedFor(action)
             if (at?.isAfter(now) == true) return@forEach
             try {
                 at?.let { ReminderSchedule.late(action, it, now) }
                     ?.let { show(action, day = it.toLocalDate(), today = now.toLocalDate()) }
             } finally {
-                planned.edit().remove(action).apply()
+                planned?.remove(action)
+                writePlanned()
             }
         }
     }
@@ -224,21 +256,16 @@ class ReminderScheduler @Inject constructor(
 
     /** Developer test: the normal daily reminder through the receiver, about a minute from now. */
     fun scheduleTestDailyReminder() {
-        val pending = PendingIntent.getBroadcast(
-            context,
-            REQUEST_TEST_DAILY,
-            Intent(context, ReminderReceiver::class.java).setAction(ACTION_TEST_DAILY),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         alarmManager.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             System.currentTimeMillis() + 60_000L,
-            pending,
+            alarmIntent(ACTION_TEST_DAILY, REQUEST_TEST_DAILY),
         )
     }
 
+    /** Never written down, so there's no planned time to remove. */
     fun cancelTestDailyReminder() {
-        setAlarm(ACTION_TEST_DAILY, REQUEST_TEST_DAILY, null)
+        alarmManager.cancel(alarmIntent(ACTION_TEST_DAILY, REQUEST_TEST_DAILY))
     }
 
     /** The alarm from [scheduleTestDailyReminder] has arrived. */
@@ -430,18 +457,22 @@ class ReminderScheduler @Inject constructor(
     private fun currentCycleStart(): LocalDate? =
         cycleRepository.getCurrentCycleDayNumber()?.let { LocalDate.now(clock).minusDays(it - 1L) }
 
-    private fun setAlarm(action: String, requestCode: Int, at: ZonedDateTime?) {
-        val pending = PendingIntent.getBroadcast(
-            context,
-            requestCode,
-            Intent(context, ReminderReceiver::class.java).setAction(action),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+    private fun alarmIntent(action: String, requestCode: Int) = PendingIntent.getBroadcast(
+        context,
+        requestCode,
+        Intent(context, ReminderReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private suspend fun setAlarm(action: String, requestCode: Int, at: ZonedDateTime?) {
+        val pending = alarmIntent(action, requestCode)
         if (at == null) {
-            planned.edit().remove(action).apply()
+            planned?.remove(action)
+            writePlanned()
             alarmManager.cancel(pending)
         } else {
-            planned.edit().putString(action, at.toString()).apply()
+            planned?.set(action, at.toString())
+            writePlanned()
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.toInstant().toEpochMilli(), pending)
         }
     }
@@ -456,6 +487,7 @@ class ReminderScheduler @Inject constructor(
         const val ACTION_TEMPERATURE = "com.solene.app.action.TEMPERATURE_REMINDER"
         const val ACTION_PARTNER_HEADS_UP = "com.solene.app.action.PARTNER_HEADS_UP"
         const val ACTION_TEST_DAILY = "com.solene.app.action.TEST_DAILY_REMINDER"
+        private const val SEALED_TIMES = "sealed_times"
         private const val REQUEST_TEST_DAILY = 6
         private const val REQUEST_PILL = 4
         private const val REQUEST_METHOD = 7

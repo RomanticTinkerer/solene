@@ -3,6 +3,7 @@ package com.solene.app.di
 import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import com.solene.app.data.backup.AutoBackupStore
+import com.solene.app.data.crypto.dataLock
 import com.solene.app.data.cycle.CycleDayStore
 import com.solene.app.data.cycle.RoomCycleDayStore
 import com.solene.app.data.datastore.UserPreferencesRepository
@@ -51,6 +52,7 @@ object DataStoreModule {
             appointmentPreviewFile = appointmentPreviewFile(context),
             dayStore = dayStore,
             migrateLegacy = true,
+            dataLock = context.dataLock,
         )
     }
 }

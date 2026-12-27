@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.solene.app.data.crypto.DataLock
 import com.solene.app.data.crypto.dataLock
+import com.solene.app.data.crypto.writeAtomically
+import com.solene.app.data.crypto.writeSealed
 import com.materialkolor.PaletteStyle
 import com.solene.app.data.cycle.CycleDayMigrationStop
 import com.solene.app.data.cycle.CycleDayRow
@@ -564,6 +566,8 @@ class UserPreferencesRepository(
     private val dayStore: CycleDayStore = InMemoryCycleDayStore(),
     /** Copies the old day-log blob into [dayStore] on first read. Tests leave this off. */
     private val migrateLegacy: Boolean = false,
+    /** Seals the photo and preview files. Null in tests, where they stay plain. */
+    private val dataLock: DataLock? = null,
 ) {
     private val previewGate = Mutex()
     private val dayLock = Mutex()
@@ -572,8 +576,10 @@ class UserPreferencesRepository(
     /** True while the developer pregnancy preview has swapped out the real pregnancy records. */
     val pregnancyPreviewOn: StateFlow<Boolean> = _pregnancyPreviewOn.asStateFlow()
 
-    /** Null when the preview is off or nothing was changed in it yet. */
-    private val appointmentSandbox = MutableStateFlow(readAppointmentSandbox())
+    /** Null when the preview is off or nothing was changed in it yet. Read by [loadAppointmentSandbox]. */
+    private val appointmentSandbox = MutableStateFlow<PregnancyPreviewCopy?>(null)
+    private val sandboxGate = Mutex()
+    @Volatile private var sandboxLoaded = false
 
     val userProfile: Flow<UserProfile> = dataStore.data.map { prefs ->
         val storedMethod = storedBirthControlMethod(prefs[PreferenceKeys.BIRTH_CONTROL_METHOD])
@@ -724,7 +730,7 @@ class UserPreferencesRepository(
     val shownKickSessions = shown(kickSessions) { it.kicks }
 
     private fun <T> shown(stored: Flow<T>, previewed: (PregnancyPreviewCopy) -> T): Flow<T> =
-        combine(stored, pregnancyPreviewOn, appointmentSandbox) { real, previewOn, sandbox ->
+        combine(stored, pregnancyPreviewOn, flow { loadAppointmentSandbox(); emitAll(appointmentSandbox) }) { real, previewOn, sandbox ->
             if (previewOn && sandbox != null) previewed(sandbox) else real
         }
 
@@ -1007,16 +1013,7 @@ class UserPreferencesRepository(
         if (!file.exists()) discardAppointmentSandbox()
         val current = userProfile.first().pregnancyRecords
         val copied = runCatching {
-            withContext(Dispatchers.IO) {
-                if (!file.exists()) {
-                    val tmp = File(file.parentFile, "${file.name}.tmp")
-                    tmp.writeText(json.encodeToString(current))
-                    if (!tmp.renameTo(file)) {
-                        tmp.delete()
-                        error("Couldn't keep a copy of the pregnancy records")
-                    }
-                }
-            }
+            if (!withContext(Dispatchers.IO) { file.exists() }) writeSealedText(file, json.encodeToString(current))
         }.isSuccess && file.isFile
         _pregnancyPreviewOn.value = file.exists()
         if (!copied) return@withLock PregnancyPreviewResult.NOT_COPIED
@@ -1038,7 +1035,7 @@ class UserPreferencesRepository(
             return@withLock true
         }
         val ended = runCatching {
-            val raw = withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.readText() }
+            val raw = readSealedText(file)
             if (raw != null) {
                 json.decodeFromString<List<PregnancyRecord>>(raw)
                 dataStore.edit { it[PreferenceKeys.PREGNANCY_RECORDS] = raw }
@@ -1055,8 +1052,7 @@ class UserPreferencesRepository(
     suspend fun realPregnancyRecords(): List<PregnancyRecord> = previewGate.withLock {
         val saved = pregnancyPreviewSnapshot?.let { file ->
             runCatching {
-                withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.readText() }
-                    ?.let { json.decodeFromString<List<PregnancyRecord>>(it) }
+                readSealedText(file)?.let { json.decodeFromString<List<PregnancyRecord>>(it) }
             }.getOrNull()
         }
         saved ?: userProfile.first().pregnancyRecords
@@ -1069,6 +1065,20 @@ class UserPreferencesRepository(
     suspend fun sealPlainFiles() {
         runCatching { dataStore.edit { it[PreferenceKeys.SETTINGS_SEALED] = true } }
             .onFailure { logger.log(Level.WARNING, "Couldn't seal the settings file yet", it) }
+        val lock = dataLock ?: return
+        // The preview gate keeps the preview's own writes out of the way.
+        previewGate.withLock {
+            listOfNotNull(profilePhoto, pregnancyPreviewSnapshot, appointmentPreviewFile).forEach { file ->
+                runCatching {
+                    // A .tmp left at start is from a write that never finished, and it would stay plain.
+                    val bytes = withContext(Dispatchers.IO) {
+                        File(file.path + ".tmp").delete()
+                        file.takeIf { it.isFile }?.readBytes()
+                    }
+                    if (bytes != null && !DataLock.isSealed(bytes)) lock.writeSealed(file, bytes)
+                }.onFailure { logger.log(Level.WARNING, "Couldn't seal ${file.name} yet", it) }
+            }
+        }
     }
 
     /** Deletes everything in this store, app lock and partner keys included, and the profile photo. */
@@ -1431,6 +1441,7 @@ class UserPreferencesRepository(
     ) {
         previewGate.withLock {
             if (_pregnancyPreviewOn.value) {
+                loadAppointmentSandbox()
                 val current = appointmentSandbox.value ?: PregnancyPreviewCopy(
                     appointments = appointments.first(),
                     questions = appointmentQuestions.first(),
@@ -1445,30 +1456,53 @@ class UserPreferencesRepository(
         }
     }
 
-    private fun readAppointmentSandbox(): PregnancyPreviewCopy? {
+    /**
+     * Not in the constructor: the file is sealed, and opening it can have to wait for the key.
+     * Everything that reads or changes the copy comes through here first, so nothing sees it half loaded.
+     */
+    private suspend fun loadAppointmentSandbox() {
+        if (sandboxLoaded) return
+        sandboxGate.withLock {
+            if (sandboxLoaded) return
+            appointmentSandbox.value = readAppointmentSandbox()
+            sandboxLoaded = true
+        }
+    }
+
+    private suspend fun readAppointmentSandbox(): PregnancyPreviewCopy? {
         val file = appointmentPreviewFile ?: return null
-        if (!file.isFile) return null
-        return runCatching { json.decodeFromString<PregnancyPreviewCopy>(file.readText()) }
+        val raw = try {
+            readSealedText(file) ?: return null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Same as a damaged plain file before.
+            return PregnancyPreviewCopy()
+        }
+        return runCatching { json.decodeFromString<PregnancyPreviewCopy>(raw) }
             .getOrDefault(PregnancyPreviewCopy())
     }
 
     private suspend fun persistAppointmentSandbox(copy: PregnancyPreviewCopy) {
         val file = appointmentPreviewFile
-        if (file != null) {
-            withContext(Dispatchers.IO) {
-                val parent = file.parentFile ?: error("Couldn't save the appointment preview")
-                val tmp = File(parent, "${file.name}.tmp")
-                tmp.writeText(json.encodeToString(copy))
-                if (!tmp.renameTo(file)) {
-                    tmp.delete()
-                    error("Couldn't save the appointment preview")
-                }
-            }
-        }
+        if (file != null) writeSealedText(file, json.encodeToString(copy))
         appointmentSandbox.value = copy
     }
 
-    private fun discardAppointmentSandbox() {
+    /** Null when [file] isn't there. Waits while the key can't be read, throws when a sealed file is damaged. */
+    private suspend fun readSealedText(file: File): String? {
+        val bytes = withContext(Dispatchers.IO) { file.takeIf { it.isFile }?.readBytes() } ?: return null
+        return (dataLock?.open(bytes) ?: bytes).decodeToString()
+    }
+
+    private suspend fun writeSealedText(file: File, text: String) {
+        val plain = text.encodeToByteArray()
+        val bytes = dataLock?.seal(plain) ?: plain
+        withContext(Dispatchers.IO) { writeAtomically(file, bytes) }
+    }
+
+    private suspend fun discardAppointmentSandbox() {
+        loadAppointmentSandbox()
         val file = appointmentPreviewFile
         if (file != null) {
             file.delete()

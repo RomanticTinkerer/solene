@@ -14,6 +14,8 @@ import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.data.datastore.UserPreferencesRepository
 import com.solene.app.data.datastore.cleanDisplayName
 import com.solene.app.data.datastore.profilePhotoFile
+import com.solene.app.data.crypto.dataLock
+import com.solene.app.data.crypto.readOpened
 import com.solene.app.data.datastore.saveProfilePhoto
 import com.solene.app.data.healthconnect.CycleTrend
 import com.solene.app.data.healthconnect.HealthConnectAvailability
@@ -200,7 +202,11 @@ class YouViewModel @Inject constructor(
             }.collect { show -> _uiState.update { it.copy(showAppointments = show) } }
         }
         viewModelScope.launch {
-            val photo = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(photoFile.path)?.asImageBitmap() }
+            val photo = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.dataLock.readOpened(photoFile)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+                }.getOrNull()
+            }
             _uiState.value = _uiState.value.copy(profilePhoto = photo)
         }
         checkHealthConnect()
@@ -215,7 +221,7 @@ class YouViewModel @Inject constructor(
     fun setProfilePhoto(uri: Uri) {
         viewModelScope.launch {
             val photo = withContext(Dispatchers.IO) {
-                runCatching { saveProfilePhoto(context.contentResolver, uri, photoFile) }.getOrNull()
+                runCatching { saveProfilePhoto(context.contentResolver, uri, photoFile, context.dataLock) }.getOrNull()
             }
             _uiState.value = if (photo != null) {
                 _uiState.value.copy(profilePhoto = photo.asImageBitmap())

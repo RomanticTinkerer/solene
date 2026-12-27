@@ -7,11 +7,14 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import com.solene.app.data.crypto.DataLock
+import com.solene.app.data.crypto.writeSealed
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import kotlin.math.max
 
-/** The profile photo lives in app-private storage, so the picked original can be deleted. Not in backups. */
+/** The profile photo lives in app-private storage, sealed, so the picked original can be deleted. Not in backups. */
 fun profilePhotoFile(context: Context) = File(context.filesDir, "profile_photo.jpg")
 
 /** Long side of the saved photo in px. The header shows it at about 100dp. */
@@ -25,10 +28,10 @@ internal fun photoSampleSize(longSide: Int, target: Int): Int {
 }
 
 /**
- * Copies a picked image into [dest] as an upright JPEG, at most 512px on the long side.
+ * Copies a picked image into [dest] as an upright JPEG, at most 512px on the long side, sealed with [lock].
  * Blocking, so call it off the main thread. Returns the saved bitmap, or null when the image can't be read.
  */
-fun saveProfilePhoto(resolver: ContentResolver, uri: Uri, dest: File): Bitmap? {
+suspend fun saveProfilePhoto(resolver: ContentResolver, uri: Uri, dest: File, lock: DataLock): Bitmap? {
     fun <T> read(block: (InputStream) -> T): T? = resolver.openInputStream(uri)?.use(block)
 
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -46,13 +49,10 @@ fun saveProfilePhoto(resolver: ContentResolver, uri: Uri, dest: File): Bitmap? {
     if (scale < 1f) matrix.postScale(scale, scale)
     val upright = Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, matrix, true)
 
-    // Write next to it first, so a failed write never leaves half a photo behind.
-    val tmp = File(dest.path + ".tmp")
-    val written = tmp.outputStream().use { upright.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-    if (!written || !tmp.renameTo(dest)) {
-        tmp.delete()
-        return null
-    }
+    val jpeg = ByteArrayOutputStream()
+    if (!upright.compress(Bitmap.CompressFormat.JPEG, 90, jpeg)) return null
+    // Written next to it first, so a failed write never leaves half a photo behind.
+    lock.writeSealed(dest, jpeg.toByteArray())
     return upright
 }
 
