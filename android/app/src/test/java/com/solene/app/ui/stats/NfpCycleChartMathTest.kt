@@ -5,6 +5,8 @@ import com.solene.app.R
 import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.fertility.NfpChartDay
 import com.solene.app.data.fertility.SecondarySymptom
+import com.solene.app.data.fertility.Sympto
+import com.solene.app.data.fertility.SymptoDay
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -147,6 +149,25 @@ class NfpCycleChartMathTest {
         val confirmed = mucus.copy(shiftConfirmed = true)
         assertEquals(R.string.stats_coverline, shiftRes(confirmed))
         assertEquals(R.string.stats_chart_shift, chartSpeech(confirmed.inTemperatureUnit(TemperatureUnit.FAHRENHEIT)).shiftRes)
+    }
+
+    @Test
+    fun finishedCycleWithTooFewTemperaturesSaysSo() {
+        // The rule itself: one temperature short of the minimum finds no rise, the minimum does.
+        val rising = List(Sympto.MIN_TEMPERATURES) { i ->
+            SymptoDay(LocalDate.of(2026, 8, 1).plusDays(i.toLong()), temperature = if (i < 6) 36.4 else 36.8)
+        }
+        assertEquals(null, Sympto.temperatureShift(rising.drop(1)))
+        assertTrue(Sympto.temperatureShift(rising) != null)
+
+        val days = List(Sympto.MIN_TEMPERATURES) { i -> day().copy(cycleDay = i + 1, date = LocalDate.of(2026, 8, 1).plusDays(i.toLong())) }
+        val enough = chart(SecondarySymptom.MUCUS, days)
+        assertEquals(R.string.stats_no_shift, noShiftRes(enough, finished = true))
+        assertEquals(R.string.stats_no_shift_yet, noShiftRes(enough, finished = false))
+        val oneLeftOut = enough.copy(days = days.mapIndexed { i, d -> if (i == 0) d.copy(temperatureExcluded = true) else d })
+        assertEquals(R.string.stats_too_few_temps, noShiftRes(oneLeftOut, finished = true))
+        assertEquals(R.string.stats_chart_too_few_temps, chartSpeech(oneLeftOut, finished = true).noShiftRes)
+        assertEquals(R.string.stats_chart_no_shift_yet, chartSpeech(oneLeftOut).noShiftRes)
     }
 
     private fun assertCharted(cycle: NfpChartCycle) {

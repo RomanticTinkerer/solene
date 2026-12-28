@@ -466,6 +466,7 @@
     <string name="stats_coverline_unconfirmed_cervix">Temperature rise above %1$s\u00A0%2$s, not confirmed by cervix</string>
     <string name="stats_no_shift_yet">No temperature rise yet</string>
     <string name="stats_no_shift">No temperature rise found</string>
+    <string name="stats_too_few_temps">Too few temperatures to tell: it takes at least %1$d that aren\'t left out</string>
     <string name="stats_no_temps_logged">No temperatures logged</string>
     <string name="stats_chart_legend">Dashed line: temperatures above it count as the rise after ovulation. Filled dots: waking temperature. Hollow dots: excluded temperature. Shaded columns: the first high temperature, and the last day of your most fertile mucus or cervix. Bars: bleeding, taller is heavier. Dots: mucus or cervix, bigger when more fertile. Plus: positive ovulation test.</string>
     <string name="stats_chart_empty_plot">No temperatures this cycle</string>
@@ -487,6 +488,8 @@
     <string name="stats_chart_first_high">" First high temperature on cycle day %1$d."</string>
     <string name="stats_chart_peak">" Last day of your most fertile mucus or cervix is cycle day %1$d."</string>
     <string name="stats_chart_no_shift">No temperature rise found.</string>
+    <string name="stats_chart_no_shift_yet">No temperature rise yet.</string>
+    <string name="stats_chart_too_few_temps">Too few temperatures to tell: it takes at least %1$d that aren\'t left out.</string>
     <string name="stats_chart_spoken">Cycle starting %1$s, %2$d\u00A0days. Waking temperature %3$s.%4$s %5$s</string>
     <string name="you_ok">OK</string>
     <string name="you_cancel">Cancel</string>

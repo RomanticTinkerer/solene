@@ -59,6 +59,7 @@ import com.solene.app.data.fertility.NfpChartCycle
 import com.solene.app.data.fertility.NfpChartData
 import com.solene.app.data.fertility.NfpChartDay
 import com.solene.app.data.fertility.SecondarySymptom
+import com.solene.app.data.fertility.Sympto
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CervixFirmness
 import com.solene.app.domain.model.CervixOpening
@@ -101,11 +102,11 @@ fun NfpCycleChartCard(
     val startText = if (cycle.start.year == end.year) cycle.start.format(monthDay) else cycle.start.format(monthDayYear)
     val range = stringResource(R.string.stats_chart_range, startText, end.format(monthDayYear), cycle.dayCount)
     val coverline = cycle.coverline
+    val finished = end.isBefore(LocalDate.now())
     val shiftLine = when {
         coverline != null -> stringResource(shiftRes(cycle), formatTemp(coverline), temperatureUnit.symbol)
         cycle.days.none { it.temperature != null } -> stringResource(R.string.stats_no_temps_logged)
-        end.isBefore(LocalDate.now()) -> stringResource(R.string.stats_no_shift)
-        else -> stringResource(R.string.stats_no_shift_yet)
+        else -> stringResource(noShiftRes(cycle, finished), Sympto.MIN_TEMPERATURES)
     }
 
     Card(
@@ -176,6 +177,7 @@ fun NfpCycleChartCard(
                 NfpChart(
                     cycle = cycle,
                     unit = temperatureUnit,
+                    finished = finished,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                 )
             }
@@ -192,13 +194,14 @@ fun NfpCycleChartCard(
 private fun NfpChart(
     cycle: NfpChartCycle,
     unit: TemperatureUnit,
+    finished: Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (cycle.days.isEmpty()) return
     val temps = cycle.days.mapNotNull { it.temperature }
     val (low, high) = temperatureBounds(temps, cycle.coverline)
     val ticks = temperatureTicks(low, high)
-    val description = chartDescription(chartSpeech(cycle, unit, stringResource(R.string.stats_date_spoken)))
+    val description = chartDescription(chartSpeech(cycle, unit, stringResource(R.string.stats_date_spoken), finished))
     val emptyPlot = stringResource(R.string.stats_chart_empty_plot)
     val measurer = rememberTextMeasurer()
     val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -502,6 +505,7 @@ internal data class ChartSpeech(
     val firstHigh: Int?,
     val peak: Int?,
     val shiftRes: Int = R.string.stats_chart_shift,
+    val noShiftRes: Int = R.string.stats_chart_no_shift,
 )
 
 /** How a rise is worded, on screen or [spoken]. An unconfirmed one says which sign doesn't back it up. */
@@ -512,10 +516,22 @@ internal fun shiftRes(cycle: NfpChartCycle, spoken: Boolean = false): Int = when
     else -> if (spoken) R.string.stats_chart_shift_unconfirmed_mucus else R.string.stats_coverline_unconfirmed_mucus
 }
 
+/**
+ * Why a cycle with temperatures has no rise, on screen or [spoken]. A finished one with fewer usable
+ * temperatures than the rule needs says so, because then no rise could ever be found.
+ */
+internal fun noShiftRes(cycle: NfpChartCycle, finished: Boolean, spoken: Boolean = false): Int = when {
+    !finished -> if (spoken) R.string.stats_chart_no_shift_yet else R.string.stats_no_shift_yet
+    cycle.days.count { it.temperature != null && !it.temperatureExcluded } < Sympto.MIN_TEMPERATURES ->
+        if (spoken) R.string.stats_chart_too_few_temps else R.string.stats_too_few_temps
+    else -> if (spoken) R.string.stats_chart_no_shift else R.string.stats_no_shift
+}
+
 internal fun chartSpeech(
     cycle: NfpChartCycle,
     unit: TemperatureUnit = TemperatureUnit.CELSIUS,
     datePattern: String = "MMMM d, yyyy",
+    finished: Boolean = false,
 ): ChartSpeech {
     val started = cycle.start.format(DateTimeFormatter.ofPattern(datePattern))
     val temps = cycle.days.mapNotNull { it.temperature }
@@ -533,6 +549,7 @@ internal fun chartSpeech(
         firstHigh = cycle.firstHighMeasurementDay,
         peak = cycle.peakDay,
         shiftRes = shiftRes(cycle, spoken = true),
+        noShiftRes = noShiftRes(cycle, finished, spoken = true),
     )
 }
 
@@ -556,7 +573,7 @@ private fun chartDescription(speech: ChartSpeech): String {
             (speech.firstHigh?.let { stringResource(R.string.stats_chart_first_high, it) } ?: "") +
             (speech.peak?.let { stringResource(R.string.stats_chart_peak, it) } ?: "")
     } else {
-        stringResource(R.string.stats_chart_no_shift)
+        stringResource(speech.noShiftRes, Sympto.MIN_TEMPERATURES)
     }
     return stringResource(R.string.stats_chart_spoken, speech.started, speech.dayCount, range, excluded, shift)
 }

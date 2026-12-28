@@ -61,6 +61,13 @@ object Sympto {
     private const val MIN_FHMS_TO_LENGTHEN = 12
     private const val ERROR_MARGIN = 0.0001
 
+    /** A rise needs this many temperatures before it to compare with, then this many high ones. */
+    private const val LOW_TEMPERATURES = 6
+    private const val HIGH_TEMPERATURES = 3
+
+    /** With fewer usable temperatures in a cycle, [temperatureShift] can't find a rise. */
+    const val MIN_TEMPERATURES = LOW_TEMPERATURES + HIGH_TEMPERATURES
+
     /** Each cycle is its logged days oldest first and must start with a bleeding day. */
     fun status(
         cycle: List<SymptoDay>,
@@ -118,11 +125,11 @@ object Sympto {
         val days = cycle.filter { it.temperature != null }
         val temps = days.map { rounded(it.temperature!!) }
 
-        for (i in 6 until temps.size) {
-            val ltl = temps.subList(i - 6, i).max()
+        for (i in LOW_TEMPERATURES until temps.size) {
+            val ltl = temps.subList(i - LOW_TEMPERATURES, i).max()
             if (temps[i] <= ltl) continue
             // need at least 3 high temps to form a high temperature level
-            if (i > temps.size - 3) continue
+            if (i > temps.size - HIGH_TEMPERATURES) continue
             val next = (i + 1 until min(i + 4, temps.size)).toList()
 
             val shift = regularRule(next.take(2), temps, ltl)
