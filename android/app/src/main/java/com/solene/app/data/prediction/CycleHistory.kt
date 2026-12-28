@@ -137,12 +137,17 @@ object CycleHistory {
     }
 
     /**
-     * First day of the latest bleed logged since a pregnancy ended on [ended], or null when there is none.
-     * Bleeding that just goes on from [ended] comes from the birth or loss, so that doesn't count.
+     * First day of real flow in the latest bleed logged since a pregnancy ended on [ended], its first day when it's
+     * only spotting, or null when there is none. Bleeding that just goes on from [ended] comes from the birth or loss,
+     * so that doesn't count.
      */
     fun latestBleedStart(days: List<CycleDay>, ended: LocalDate, today: LocalDate): LocalDate? {
-        val dates = listOf(ended) + bleedingDays(days, today).map { it.date }.filter { it.isAfter(ended) }
-        return dates.zipWithNext().lastOrNull { (a, b) -> daysBetween(a, b) > MAX_BREAK_IN_BLEEDING + 1 }?.second
+        val bleeding = bleedingDays(days, today).filter { it.date.isAfter(ended) }
+        val dates = listOf(ended) + bleeding.map { it.date }
+        val first = dates.zipWithNext().lastOrNull { (a, b) -> daysBetween(a, b) > MAX_BREAK_IN_BLEEDING + 1 }?.second
+            ?: return null
+        val bleed = bleeding.filter { !it.date.isBefore(first) }
+        return (bleed.firstOrNull { it.bleeding != BleedingIntensity.SPOTTING } ?: bleed.first()).date
     }
 
     private fun PregnancyRecord.quietDaysAfter(ended: LocalDate): Int {
@@ -274,7 +279,8 @@ object CycleHistory {
             val first = run.first().date
             if (daysBetween(first, today) > MAX_CYCLE_LENGTH || (lastEnd != null && !first.isAfter(lastEnd))) break
             if (run.all { it.bleeding == BleedingIntensity.SPOTTING }) continue
-            val later = starts.firstOrNull { start -> run.any { it.date == start } } ?: first
+            val later = starts.firstOrNull { start -> run.any { it.date == start } }
+                ?: run.first { it.bleeding != BleedingIntensity.SPOTTING || it.periodStarted }.date
             val earlier = starts.lastOrNull { it.isBefore(later) } ?: continue
             if (daysBetween(earlier, later) >= MIN_CYCLE_LENGTH) continue
             if (run.any { it.periodStarted } && bleedAround(counted, earlier).any { it.periodStarted }) continue

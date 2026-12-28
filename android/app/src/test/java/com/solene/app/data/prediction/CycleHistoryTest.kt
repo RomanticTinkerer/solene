@@ -259,6 +259,17 @@ class CycleHistoryTest {
     }
 
     @Test
+    fun theQuestionNamesTheFirstFlowNotTheSpottingBeforeIt() {
+        val days = bleed(apr19, 5) + flow(apr19.plusDays(10), BleedingIntensity.SPOTTING) + bleed(apr19.plusDays(11), 2)
+        val today = apr19.plusDays(12)
+        assertEquals(CycleHistory.UnclearBleed(apr19, apr19.plusDays(11)), question(days, today))
+        // "The later one", as answerUnclearBleed writes it.
+        val later = days.answered(excluded = bleed(apr19, 5).map { it.date }.toSet(), marked = setOf(apr19.plusDays(11)))
+        assertEquals(listOf(apr19.plusDays(11)), starts(later, today))
+        assertNull(question(later, today))
+    }
+
+    @Test
     fun excludedBleedingNeverCountsEvenWithTheMark() {
         val days = bleed(apr19, 5) + flow(on(5, 7), started = true).copy(bleedingExcluded = true)
         assertEquals(listOf(apr19), starts(days, on(5, 8)))

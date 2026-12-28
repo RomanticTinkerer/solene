@@ -216,4 +216,18 @@ class CycleHistoryPregnancyTest {
         assertEquals(ended.plusDays(30), latest(bleed(ended, 10) + bleed(ended.plusDays(30))))
         assertEquals(null, latest(bleed(period) + bleed(today.plusDays(1))))
     }
+
+    @Test
+    fun afterABirthThePeriodStartsWithTheFlowUnlessSheNamedTheSpotting() {
+        val ended = period.plusDays(270)
+        val spotting = ended.plusDays(50)
+        val flow = spotting.plusDays(2)
+        val spottingDays = (0L until 2L).map { CycleDay(spotting.plusDays(it), bleeding = BleedingIntensity.SPOTTING) }
+        val days = bleed(period) + spottingDays + bleed(flow)
+        assertEquals(flow, CycleHistory.latestBleedStart(days, ended = ended, today = flow.plusDays(5)))
+        assertEquals(spotting, CycleHistory.latestBleedStart(bleed(period) + spottingDays, ended = ended, today = flow))
+        val record = pregnancy(period, ended, Postpartum.BIRTH)
+        assertEquals(listOf(period, flow), starts(days, record))
+        assertEquals(listOf(period, spotting), starts(days, record.copy(periodBackDate = spotting.toString())))
+    }
 }
