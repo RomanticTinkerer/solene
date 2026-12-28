@@ -42,6 +42,15 @@ class HomeTodayTest {
     }
 
     @Test
+    fun spottingAWeekAfterTheFlowIsNoLongerThePeriod() {
+        val spotting = (5L..20L).map { CycleDay(start.plusDays(it), bleeding = BleedingIntensity.SPOTTING) }
+        val days = bleeding(0, 1, 2, 3, 4) + spotting
+        assertEquals(12, runningPeriodDay(days, start, start.plusDays(11), 5))
+        assertNull(runningPeriodDay(days, start, start.plusDays(12), 30))
+        assertNull(runningPeriodDay(days, start, start.plusDays(20), 30))
+    }
+
+    @Test
     fun periodStartedNeedsEighteenDays() {
         assertNull(periodStartDays(start, null, start.plusDays(17)))
         assertEquals(start.plusDays(18)..start.plusDays(18), periodStartDays(start, null, start.plusDays(18)))

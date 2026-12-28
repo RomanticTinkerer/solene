@@ -23,6 +23,9 @@ object CycleHistory {
     /** Anything longer is a gap: a period went missing or wasn't logged. drip draws the same line. */
     const val MAX_CYCLE_LENGTH = 99
 
+    /** Days of only spotting after the last real flow that still belong to the period. */
+    const val MAX_SPOTTING_DAYS = 7
+
     /** Usual period length when she hasn't logged or typed one. */
     const val DEFAULT_PERIOD_LENGTH = 5
 
@@ -142,11 +145,10 @@ object CycleHistory {
      * so that doesn't count.
      */
     fun latestBleedStart(days: List<CycleDay>, ended: LocalDate, today: LocalDate): LocalDate? {
-        val bleeding = bleedingDays(days, today).filter { it.date.isAfter(ended) }
-        val dates = listOf(ended) + bleeding.map { it.date }
-        val first = dates.zipWithNext().lastOrNull { (a, b) -> daysBetween(a, b) > MAX_BREAK_IN_BLEEDING + 1 }?.second
-            ?: return null
-        val bleed = bleeding.filter { !it.date.isBefore(first) }
+        // Flow on [ended] stands for the birth or loss, so bleeding that goes on from it falls into the same bleed.
+        val birth = CycleDay(date = ended, bleeding = BleedingIntensity.MEDIUM)
+        val bleed = runs(listOf(birth) + bleedingDays(days, today).filter { it.date.isAfter(ended) }).last()
+        if (bleed.first() == birth) return null
         return (bleed.firstOrNull { it.bleeding != BleedingIntensity.SPOTTING } ?: bleed.first()).date
     }
 
@@ -160,22 +162,17 @@ object CycleHistory {
     }
 
     /**
-     * The run of bleeding days that opens the cycle at [cycleStart],
-     * allowing one dry day inside the period like drip does.
+     * The run of bleeding days that opens the cycle at [cycleStart], allowing one dry day inside the period like drip
+     * does. Spotting more than [MAX_SPOTTING_DAYS] days after the last real flow isn't part of it.
      */
     fun mensesRun(loggedDays: List<CycleDay>, cycleStart: LocalDate): List<CycleDay> {
         val bleeding = loggedDays
             .filter { it.bleeding != null && !it.bleedingExcluded && !it.date.isBefore(cycleStart) }
             .sortedBy { it.date }
         if (bleeding.firstOrNull()?.date != cycleStart) return emptyList()
-
-        val run = mutableListOf<CycleDay>()
-        for (day in bleeding) {
-            val previous = run.lastOrNull()
-            if (previous != null && daysBetween(previous.date, day.date) > MAX_BREAK_IN_BLEEDING + 1) break
-            run += day
-        }
-        return run
+        val run = runs(bleeding).first()
+        val lastFlow = run.last { it.date == cycleStart || it.bleeding != BleedingIntensity.SPOTTING || it.periodStarted }.date
+        return run.filter { daysBetween(lastFlow, it.date) <= MAX_SPOTTING_DAYS }
     }
 
     /** The days of every period in [starts]: the [mensesRun] of each. */
@@ -207,47 +204,27 @@ object CycleHistory {
         val bleeding = bleedingDays(days, today)
         val periodBack = pregnancies.associateWith { it.periodBackOn(bleeding) }
 
-        val starts = mutableListOf<LocalDate>()
-        // First day of real flow, or the day she named when that comes first. Null while there's only spotting.
-        var runStart: LocalDate? = null
-        var runHasFlow = false
-        var runMark: LocalDate? = null
-        var previous: LocalDate? = null
-
+        fun named(day: CycleDay) = day.periodStarted || day.date == setupStart || day.date in periodBack.values
         fun ruledOut(date: LocalDate) = periodBack.any { (record, back) -> record.rulesOutPeriod(date, back) }
 
-        fun commitRun() {
-            val start = runStart ?: return
+        val starts = mutableListOf<LocalDate>()
+        for (run in runs(bleeding, { named(it) }, periodBack.values.filterNotNull())) {
+            // Only spotting and no day she named: no period.
+            val start = run.firstOrNull { it.bleeding != BleedingIntensity.SPOTTING || named(it) }?.date ?: continue
             // She knows better than the rules below, so her day counts whatever they'd say.
             if (start in periodBack.values) {
                 starts += start
-                return
+                continue
             }
             val prevStart = starts.lastOrNull()
-            if (!ruledOut(start) && runHasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
+            val hasFlow = run.any { it.bleeding != BleedingIntensity.SPOTTING }
+            if (!ruledOut(start) && hasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
                 starts += start
-                return
+                continue
             }
             // A bleed the rules skip still counts from the day she said her period started. A pregnancy still wins.
-            runMark?.takeUnless { ruledOut(it) }?.let { starts += it }
+            run.firstOrNull { it.periodStarted }?.date?.takeUnless { ruledOut(it) }?.let { starts += it }
         }
-
-        for (day in bleeding) {
-            if (previous == null || daysBetween(previous, day.date) > MAX_BREAK_IN_BLEEDING + 1 || day.date in periodBack.values) {
-                commitRun()
-                runStart = null
-                runHasFlow = false
-                runMark = null
-            }
-            val flow = day.bleeding != BleedingIntensity.SPOTTING
-            if (runStart == null && (flow || day.periodStarted || day.date == setupStart || day.date in periodBack.values)) {
-                runStart = day.date
-            }
-            if (day.periodStarted && runMark == null) runMark = day.date
-            if (flow) runHasFlow = true
-            previous = day.date
-        }
-        commitRun()
         return starts
     }
 
@@ -302,12 +279,30 @@ object CycleHistory {
             .firstOrNull { run -> run.any { it.date == date } }
             .orEmpty()
 
-    /** [sorted] split where more than [MAX_BREAK_IN_BLEEDING] dry days come between two days. */
-    private fun runs(sorted: List<CycleDay>): List<List<CycleDay>> {
+    /**
+     * [sorted] bleeding days split into bleeds. One ends after more than [MAX_BREAK_IN_BLEEDING] dry days, and real
+     * flow or a day [named] after more than [MAX_SPOTTING_DAYS] days of only spotting starts a new one. So does every
+     * day in [ownStart].
+     */
+    private fun runs(
+        sorted: List<CycleDay>,
+        named: (CycleDay) -> Boolean = { it.periodStarted },
+        ownStart: Collection<LocalDate> = emptySet(),
+    ): List<List<CycleDay>> {
         val runs = mutableListOf<MutableList<CycleDay>>()
+        lateinit var lastFlow: LocalDate
         for (day in sorted) {
             val last = runs.lastOrNull()?.last()
-            if (last == null || daysBetween(last.date, day.date) > MAX_BREAK_IN_BLEEDING + 1) runs += mutableListOf(day) else runs.last() += day
+            val flow = day.bleeding != BleedingIntensity.SPOTTING || named(day)
+            if (last == null || daysBetween(last.date, day.date) > MAX_BREAK_IN_BLEEDING + 1 || day.date in ownStart ||
+                flow && daysBetween(lastFlow, day.date) > MAX_SPOTTING_DAYS + 1
+            ) {
+                runs += mutableListOf(day)
+                lastFlow = day.date
+            } else {
+                runs.last() += day
+            }
+            if (flow) lastFlow = day.date
         }
         return runs
     }

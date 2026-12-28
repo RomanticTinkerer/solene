@@ -218,6 +218,16 @@ class CycleHistoryPregnancyTest {
     }
 
     @Test
+    fun spottingEveryDayAfterABirthDoesNotHideHerPeriod() {
+        val ended = period.plusDays(270)
+        val back = ended.plusDays(45)
+        val spotting = (14L until 45L).map { CycleDay(ended.plusDays(it), bleeding = BleedingIntensity.SPOTTING) }
+        val days = bleed(period) + bleed(ended, 14) + spotting + bleed(back)
+        assertEquals(listOf(period, back), starts(days, pregnancy(period, ended, Postpartum.BIRTH)))
+        assertEquals(back, CycleHistory.latestBleedStart(days, ended = ended, today = back.plusDays(5)))
+    }
+
+    @Test
     fun afterABirthThePeriodStartsWithTheFlowUnlessSheNamedTheSpotting() {
         val ended = period.plusDays(270)
         val spotting = ended.plusDays(50)

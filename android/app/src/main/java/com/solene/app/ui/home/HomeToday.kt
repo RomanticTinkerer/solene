@@ -15,7 +15,7 @@ import java.time.temporal.ChronoUnit
  * Which day of the period today is, or null when none is running. Yesterday's bleeding still counts
  * while nothing is logged for today, so the period doesn't seem over every morning. Within her
  * [usualLength] it also counts when today only has other things, like a morning temperature. Bleeding
- * she left out today ends it.
+ * today that isn't part of the period ends it: bleeding she left out, or spotting too long after the flow.
  */
 internal fun runningPeriodDay(days: List<CycleDay>, cycleStart: LocalDate?, today: LocalDate, usualLength: Int): Int? {
     if (cycleStart == null) return null
@@ -23,7 +23,7 @@ internal fun runningPeriodDay(days: List<CycleDay>, cycleStart: LocalDate?, toda
     val lastBleed = CycleHistory.mensesRun(days.filter { !it.date.isAfter(today) }, cycleStart).lastOrNull()?.date
     val todayLog = days.firstOrNull { it.date == today }
     val running = lastBleed == today || lastBleed == today.minusDays(1) && when {
-        todayLog?.bleeding != null && todayLog.bleedingExcluded -> false
+        todayLog?.bleeding != null -> false
         todayLog?.hasData() != true -> true
         else -> day <= usualLength
     }

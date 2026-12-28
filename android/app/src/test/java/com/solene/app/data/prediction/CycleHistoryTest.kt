@@ -319,6 +319,40 @@ class CycleHistoryTest {
         assertNull(question(afterBirth, LocalDate.of(2031, 2, 8), listOf(born)))
     }
 
+    // Spotting that goes on and on (section 7): it's part of the period for a week after the last flow.
+
+    private fun spotting(from: LocalDate, to: LocalDate) =
+        generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.map { flow(it, BleedingIntensity.SPOTTING) }.toList()
+
+    @Test
+    fun spottingAllCycleLongDoesNotGlueTwoPeriodsTogether() {
+        val days = bleed(on(11, 25), 5) + spotting(on(11, 30), on(12, 22)) + bleed(on(12, 23), 5)
+        val starts = starts(days, on(12, 28))
+        assertEquals(listOf(on(11, 25), on(12, 23)), starts)
+        assertEquals(12, CycleHistory.periodLengths(days, starts, on(12, 28))[on(11, 25)])
+        val periodDays = CycleHistory.periodDays(days, starts)
+        assertTrue(on(12, 6) in periodDays)
+        assertTrue(spotting(on(12, 7), on(12, 22)).none { it.date in periodDays })
+        assertNull(question(days, on(12, 28)))
+    }
+
+    @Test
+    fun ordinarySpottingAfterTheFlowStaysPartOfThePeriod() {
+        val tail = bleed(on(5, 1), 5) + spotting(on(5, 6), on(5, 10))
+        assertEquals(mapOf(on(5, 1) to 10), CycleHistory.periodLengths(tail, listOf(on(5, 1)), on(5, 20)))
+        val lightAgain = bleed(on(5, 1), 3) + spotting(on(5, 4), on(5, 6)) + flow(on(5, 7), BleedingIntensity.LIGHT)
+        assertEquals(listOf(on(5, 1)), starts(lightAgain, on(5, 10)))
+        assertEquals(7, CycleHistory.mensesRun(lightAgain, on(5, 1)).size)
+        assertNull(question(lightAgain, on(5, 10)))
+    }
+
+    @Test
+    fun flowAfterMoreThanAWeekOfSpottingIsANewBleed() {
+        val days = bleed(on(5, 1), 3) + spotting(on(5, 4), on(5, 11)) + flow(on(5, 12), BleedingIntensity.HEAVY)
+        assertEquals(listOf(on(5, 1)), starts(days, on(5, 12)))
+        assertEquals(CycleHistory.UnclearBleed(on(5, 1), on(5, 12)), question(days, on(5, 12)))
+    }
+
     @Test
     fun onlyBleedsOfTheLastNinetyNineDaysAreAskedAbout() {
         assertNull(question(caseA, on(5, 17).plusDays(100)))
