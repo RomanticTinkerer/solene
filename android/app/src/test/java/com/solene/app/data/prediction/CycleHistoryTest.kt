@@ -38,9 +38,32 @@ class CycleHistoryTest {
     }
 
     @Test
-    fun aPeriodMayOpenWithSpotting() {
-        val days = listOf(bleeding(0, BleedingIntensity.SPOTTING)) + period(1)
-        assertEquals(listOf(start), CycleHistory.periodStarts(days, setupStart = null, today = today))
+    fun aPeriodStartsWithItsFirstRealFlow() {
+        val days = bleed(on(5, 1), 2, BleedingIntensity.SPOTTING) + bleed(on(5, 3), 4)
+        assertEquals(listOf(on(5, 3)), starts(days, on(5, 20)))
+        assertEquals(mapOf(on(5, 3) to 4), CycleHistory.periodLengths(days, listOf(on(5, 3)), on(5, 20)))
+        // A dry day between the spotting and the flow.
+        val dryDay = listOf(flow(on(5, 1), BleedingIntensity.SPOTTING), flow(on(5, 3), BleedingIntensity.LIGHT))
+        assertEquals(listOf(on(5, 3)), starts(dryDay, on(5, 20)))
+    }
+
+    @Test
+    fun theDaySheNamedStartsHerPeriodEvenWithSpotting() {
+        val started = listOf(flow(on(5, 1), BleedingIntensity.SPOTTING, started = true), flow(on(5, 2)))
+        assertEquals(listOf(on(5, 1)), starts(started, on(5, 20)))
+        val marked = listOf(flow(on(5, 1), BleedingIntensity.SPOTTING), flow(on(5, 2), BleedingIntensity.SPOTTING, started = true)) +
+            bleed(on(5, 3), 3)
+        assertEquals(listOf(on(5, 2)), starts(marked, on(5, 20)))
+    }
+
+    @Test
+    fun spottingOnTheSetupDateStillMakesOnePeriodFromThere() {
+        for (spotting in 1..3) {
+            val days = bleed(start, spotting, BleedingIntensity.SPOTTING) + bleed(start.plusDays(spotting.toLong()), 3)
+            assertEquals("$spotting", listOf(start), CycleHistory.periodStarts(days, setupStart = start, today = today))
+            val dayBefore = days + flow(start.minusDays(1), BleedingIntensity.SPOTTING)
+            assertEquals("$spotting", listOf(start), CycleHistory.periodStarts(dayBefore, setupStart = start, today = today))
+        }
     }
 
     @Test
@@ -224,8 +247,15 @@ class CycleHistoryTest {
     fun spottingBeforeTheDaySheNamedIsNotPartOfHerPeriod() {
         val spotting = bleed(on(5, 15), 2, BleedingIntensity.SPOTTING)
         assertEquals(listOf(apr19, on(5, 17)), starts(bleed(apr19, 5) + spotting + flow(on(5, 17), started = true), on(5, 17)))
-        // Without her word it starts with the spotting.
-        assertEquals(listOf(apr19, on(5, 15)), starts(bleed(apr19, 5) + spotting + flow(on(5, 17)), on(5, 17)))
+        // Without her word it starts with the flow too.
+        assertEquals(listOf(apr19, on(5, 17)), starts(bleed(apr19, 5) + spotting + flow(on(5, 17)), on(5, 17)))
+    }
+
+    @Test
+    fun spottingBeforeDayEighteenDoesNotMakeTheFlowTooSoon() {
+        val days = bleed(apr19, 5) + bleed(apr19.plusDays(16), 2, BleedingIntensity.SPOTTING) + bleed(apr19.plusDays(18), 4)
+        assertEquals(listOf(apr19, apr19.plusDays(18)), starts(days, apr19.plusDays(25)))
+        assertNull(question(days, apr19.plusDays(25)))
     }
 
     @Test

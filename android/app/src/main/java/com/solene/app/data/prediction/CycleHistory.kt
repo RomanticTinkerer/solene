@@ -12,9 +12,9 @@ import java.time.temporal.ChronoUnit
 /**
  * Derives periods and completed cycles from logged days, the way drip does:
  * bleeding days separated by at most one dry day form one period, and a
- * period made only of spotting does not start a cycle. Bleeding marked
- * [CycleDay.bleedingExcluded] is ignored here. A bleed too soon after the last period, or only spotting,
- * still starts one from the first day marked [CycleDay.periodStarted], and spotting before that day isn't part of it.
+ * period made only of spotting does not start a cycle. A period starts on its first day of real flow, or on an
+ * earlier day she named. Bleeding marked [CycleDay.bleedingExcluded] is ignored here. A bleed too soon after the
+ * last period, or only spotting, still starts one from the first day marked [CycleDay.periodStarted].
  */
 object CycleHistory {
     const val MAX_BREAK_IN_BLEEDING = 1
@@ -46,7 +46,7 @@ object CycleHistory {
         today: LocalDate,
         pregnancies: List<PregnancyRecord> = emptyList(),
     ): List<LocalDate> {
-        val starts = loggedPeriodStarts(days, today, pregnancies)
+        val starts = loggedPeriodStarts(days, today, pregnancies, setupStart)
         val first = starts.firstOrNull()
         val keepSetupStart = setupStart != null && !setupStart.isAfter(today) &&
             pregnancies.none { it.rulesOutPeriod(setupStart, periodBack = null) } &&
@@ -189,15 +189,21 @@ object CycleHistory {
             start to daysBetween(start, last.date) + 1
         }.toMap()
 
+    /**
+     * A period starts on its first day of real flow. Spotting before that belongs to the cycle before, unless she
+     * named a day herself: [CycleDay.periodStarted], the day her period came back, or [setupStart].
+     */
     private fun loggedPeriodStarts(
         days: List<CycleDay>,
         today: LocalDate,
         pregnancies: List<PregnancyRecord>,
+        setupStart: LocalDate?,
     ): List<LocalDate> {
         val bleeding = bleedingDays(days, today)
         val periodBack = pregnancies.associateWith { it.periodBackOn(bleeding) }
 
         val starts = mutableListOf<LocalDate>()
+        // First day of real flow, or the day she named when that comes first. Null while there's only spotting.
         var runStart: LocalDate? = null
         var runHasFlow = false
         var runMark: LocalDate? = null
@@ -224,16 +230,16 @@ object CycleHistory {
         for (day in bleeding) {
             if (previous == null || daysBetween(previous, day.date) > MAX_BREAK_IN_BLEEDING + 1 || day.date in periodBack.values) {
                 commitRun()
-                runStart = day.date
+                runStart = null
                 runHasFlow = false
                 runMark = null
             }
-            if (day.periodStarted && runMark == null) {
-                runMark = day.date
-                // Only spotting so far, so her period starts on the day she named.
-                if (!runHasFlow) runStart = day.date
+            val flow = day.bleeding != BleedingIntensity.SPOTTING
+            if (runStart == null && (flow || day.periodStarted || day.date == setupStart || day.date in periodBack.values)) {
+                runStart = day.date
             }
-            if (day.bleeding != BleedingIntensity.SPOTTING) runHasFlow = true
+            if (day.periodStarted && runMark == null) runMark = day.date
+            if (flow) runHasFlow = true
             previous = day.date
         }
         commitRun()
