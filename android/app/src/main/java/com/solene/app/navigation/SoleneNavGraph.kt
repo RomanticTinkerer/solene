@@ -45,7 +45,8 @@ object SoleneRoutes {
     const val YOU = "you"
     const val SETTINGS = "settings"
     const val SETTINGS_PAGE_ARG = "page"
-    const val SETTINGS_PAGE = "settings/{$SETTINGS_PAGE_ARG}"
+    const val SETTINGS_BIRTH_CONTROL_ARG = "birthControl"
+    const val SETTINGS_PAGE = "settings/{$SETTINGS_PAGE_ARG}?$SETTINGS_BIRTH_CONTROL_ARG={$SETTINGS_BIRTH_CONTROL_ARG}"
     const val LOG_DATE_ARG = "date"
     const val LOG = "log/{$LOG_DATE_ARG}"
     const val LIBRARY = "library"
@@ -60,7 +61,9 @@ object SoleneRoutes {
     const val PARTNER_FOCUS_ARG = "focus"
     const val PARTNER = "partner?$PARTNER_FOCUS_ARG={$PARTNER_FOCUS_ARG}"
 
-    fun settingsPage(page: SettingsPage) = "settings/${page.name}"
+    /** [birthControl] opens the page at its birth control part. */
+    fun settingsPage(page: SettingsPage, birthControl: Boolean = false) =
+        "settings/${page.name}?$SETTINGS_BIRTH_CONTROL_ARG=$birthControl"
     fun log(date: LocalDate) = "log/$date"
     fun article(id: String) = "article/${Uri.encode(id)}"
     fun partner(focus: PartnerFocus = PartnerFocus.NONE) = "partner?$PARTNER_FOCUS_ARG=${focus.name}"
@@ -205,15 +208,27 @@ fun SoleneNavGraph(
 
         composable(
             route = SoleneRoutes.SETTINGS_PAGE,
-            arguments = listOf(navArgument(SoleneRoutes.SETTINGS_PAGE_ARG) { type = NavType.StringType }),
+            arguments = listOf(
+                navArgument(SoleneRoutes.SETTINGS_PAGE_ARG) { type = NavType.StringType },
+                navArgument(SoleneRoutes.SETTINGS_BIRTH_CONTROL_ARG) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
+            ),
         ) { entry ->
             SettingsPageScreen(
                 page = entry.settingsPage() ?: return@composable,
+                focusBirthControl = entry.arguments?.getBoolean(SoleneRoutes.SETTINGS_BIRTH_CONTROL_ARG) == true,
                 partnerMode = partner.role == PartnerRole.PARTNER,
                 onStartPregnancy = { navController.navigate(SoleneRoutes.PREGNANCY_START) },
                 // Not launchSingleTop: every page has the same route, so it would swap this one out.
                 onOpenPage = { page ->
                     if (navController.currentBackStackEntry == entry) navController.navigate(SoleneRoutes.settingsPage(page))
+                },
+                onOpenBirthControl = {
+                    if (navController.currentBackStackEntry == entry) {
+                        navController.navigate(SoleneRoutes.settingsPage(SettingsPage.TRACKING, birthControl = true))
+                    }
                 },
                 onClose = { navController.popBackStack() },
             )

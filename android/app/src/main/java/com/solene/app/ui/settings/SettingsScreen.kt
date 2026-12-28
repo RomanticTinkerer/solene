@@ -159,7 +159,9 @@ fun SettingsPageScreen(
     partnerMode: Boolean,
     onStartPregnancy: () -> Unit,
     onOpenPage: (SettingsPage) -> Unit,
+    onOpenBirthControl: () -> Unit,
     onClose: () -> Unit,
+    focusBirthControl: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -169,11 +171,11 @@ fun SettingsPageScreen(
     }
     SettingsToasts(uiState, viewModel)
     when (page) {
-        SettingsPage.TRACKING -> TrackingPage(uiState, viewModel, onStartPregnancy)
+        SettingsPage.TRACKING -> TrackingPage(uiState, viewModel, onStartPregnancy, focusBirthControl)
         SettingsPage.REMINDERS -> RemindersPage(
             uiState,
             viewModel,
-            onOpenTracking = { onOpenPage(SettingsPage.TRACKING) },
+            onOpenTracking = onOpenBirthControl,
             onOpenPrivacy = { onOpenPage(SettingsPage.PRIVACY) },
         )
         SettingsPage.PRIVACY -> PrivacyPage(uiState, viewModel)

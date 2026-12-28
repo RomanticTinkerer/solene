@@ -11,6 +11,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -21,12 +24,32 @@ import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.log.DayLogSection
 import com.solene.app.ui.pregnancy.dueDateError
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel, onStartPregnancy: () -> Unit) {
+internal fun TrackingPage(
+    uiState: SettingsUiState,
+    viewModel: SettingsViewModel,
+    onStartPregnancy: () -> Unit,
+    focusBirthControl: Boolean = false,
+) {
     val permission = rememberReminderPermission(viewModel)
     SettingsTimePicker(uiState, viewModel)
+
+    // From the birth control reminder row: open at the birth control part, once, after the settings are in.
+    val scroll = rememberScrollState()
+    var didFocus by rememberSaveable { mutableStateOf(!focusBirthControl) }
+    var page by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var birthControl by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LaunchedEffect(uiState.loaded, page, birthControl) {
+        val from = page ?: return@LaunchedEffect
+        val to = birthControl ?: return@LaunchedEffect
+        if (didFocus || !uiState.loaded) return@LaunchedEffect
+        withFrameNanos { }
+        didFocus = true
+        scroll.scrollTo(scroll.value + from.localPositionOf(to, Offset.Zero).y.roundToInt())
+    }
 
     var editingLengths by rememberSaveable { mutableStateOf(false) }
     if (editingLengths) {
@@ -111,7 +134,7 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
         )
     }
 
-    SettingsPageColumn {
+    SettingsPageColumn(Modifier.onGloballyPositioned { page = it }, scroll) {
         SettingsSection(title = stringResource(R.string.settings_section_goal), tone = Tone.Cycle) {
             GoalRows(uiState, viewModel, onStartPregnancy)
         }
@@ -141,7 +164,7 @@ internal fun TrackingPage(uiState: SettingsUiState, viewModel: SettingsViewModel
                     }
                 },
             )
-            BirthControlRows(uiState, viewModel, permission.enable)
+            BirthControlRows(uiState, viewModel, permission.enable, Modifier.onGloballyPositioned { birthControl = it })
             SettingsRow(
                 icon = Icons.Outlined.Checklist,
                 title = stringResource(R.string.settings_day_log_sections),

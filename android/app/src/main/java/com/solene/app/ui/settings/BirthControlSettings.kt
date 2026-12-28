@@ -78,12 +78,14 @@ internal fun BirthControlRows(
     uiState: SettingsUiState,
     viewModel: SettingsViewModel,
     enableReminder: (() -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val method = uiState.birthControlMethod
     RhythmCheckDialog(uiState, viewModel)
     SettingsRow(
         icon = Icons.Outlined.Medication,
         title = stringResource(R.string.settings_birth_control),
+        modifier = modifier,
         subtitle = when {
             uiState.activePregnancy != null -> null
             method == null && uiState.hormonalBirthControl -> stringResource(R.string.settings_birth_control_pick)

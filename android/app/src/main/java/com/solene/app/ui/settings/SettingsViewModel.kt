@@ -93,6 +93,8 @@ enum class TimePickerTarget {
 }
 
 data class SettingsUiState(
+    /** The stored settings have come in at least once. */
+    val loaded: Boolean = false,
     val remindersPausedUntil: LocalDate? = null,
     val dailyReminderEnabled: Boolean = false,
     val periodReminderEnabled: Boolean = false,
@@ -303,6 +305,7 @@ class SettingsViewModel @Inject constructor(
                 val due = PregnancyDates.parseDate(active?.dueDate)
                 val ageText = due?.let { PregnancyDates.gestationalAge(it, today)?.format() }
                 _uiState.value = _uiState.value.copy(
+                    loaded = true,
                     // Reminders go by the real date.
                     remindersPausedUntil = profile.remindersPausedUntil(LocalDate.now()),
                     dailyReminderEnabled = profile.reminderEnabled,
