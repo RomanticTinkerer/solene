@@ -620,8 +620,8 @@
     <string name="theme_seed_sand">Sand</string>
     <string name="theme_seed_graphite">Graphite</string>
     <string name="unclear_bleed_title">Which one was your period?</string>
-    <string name="unclear_bleed_text">You logged bleeding from %1$s and again from %2$s. That\'s only %3$d days apart, so Solene can\'t tell. Until you say so, it keeps counting from %1$s.</string>
-    <string name="unclear_bleed_text_both">You logged bleeding from %1$s and again from %2$s. That\'s only %3$d days apart, so Solene can\'t tell. Until you say so, it counts both as periods.</string>
+    <string name="unclear_bleed_text">You logged bleeding from %1$s and again from %2$s, %3$d days later. That\'s short for a cycle, so Solene asks. Until you answer, it counts from %1$s. The one you don\'t pick stays in your log but won\'t count as a period. You can change that in that day\'s log.</string>
+    <string name="unclear_bleed_text_both">You logged bleeding from %1$s and again from %2$s, %3$d days later. That\'s short for a cycle, so Solene asks. Until you answer, it counts both as periods. The one you don\'t pick stays in your log but won\'t count as a period. You can change that in that day\'s log.</string>
     <string name="unclear_bleed_both">Both were periods</string>
     <string name="unclear_bleed_save">Save</string>
 </resources>
