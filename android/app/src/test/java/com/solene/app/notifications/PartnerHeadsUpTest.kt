@@ -1,5 +1,7 @@
 package com.solene.app.notifications
 
+import com.solene.app.R
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -46,15 +48,15 @@ class PartnerHeadsUpTest {
     @Test
     fun copyFallsBackToYourPartner() {
         val named = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp("Sam"), discreet = false)
-        assertEquals("Sam's period is likely to start in about 3 days.", named.text)
+        assertEquals(text(R.string.notif_partner_named, "Sam"), named.text)
         val unnamed = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp(null), discreet = false)
-        assertEquals("Your partner's period is likely to start in about 3 days.", unnamed.text)
+        assertEquals(text(R.string.notif_partner_default), unnamed.text)
     }
 
     @Test
     fun discreetCopyStaysNeutral() {
         val discreet = selectNotificationCopy(ReminderNotificationSpec.PartnerHeadsUp("Sam"), discreet = true)
-        assertEquals("Solene", discreet.title)
-        assertEquals("You have a reminder", discreet.text)
+        assertEquals(text(R.string.app_name), discreet.title)
+        assertEquals(text(R.string.notif_you_have_a_reminder), discreet.text)
     }
 }

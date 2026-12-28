@@ -17,18 +17,11 @@ import java.time.temporal.ChronoUnit
 
 class CycleWidgetTextTest {
 
-    private val sensitiveTerms = listOf("period", "cycle", "bleeding", "fertil")
-
     @Test
     fun discreetModeShowsNeutralTextEvenWithCycleData() {
         val text = buildCycleWidgetText(cycleDay = 14, daysUntilPeriod = 5, discreet = true)
 
-        assertEquals("Solene", text.title)
-        assertEquals("Tap to open", text.subtitle)
-        val combined = "${text.title} ${text.subtitle}".lowercase()
-        sensitiveTerms.forEach { term ->
-            assertFalse("Unexpected sensitive term '$term' in '$combined'", term in combined)
-        }
+        assertEquals(CycleWidgetText(str(R.string.app_name), str(R.string.widget_tap_to_open)), text)
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.solene.app.data.insights
 import com.solene.app.R
 import com.solene.app.data.datastore.PregnancyRecord
 import com.solene.app.domain.model.TrackingGoal
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -18,11 +19,11 @@ class CycleChangesTest {
     @Test
     fun lastCycleOutsideAdultRange() {
         assertEquals(
-            listOf("Your last cycle was 41 days, longer than the usual 21 to 35."),
+            listOf(text(R.string.insight_cycle_longer, 41)),
             cycleChangeNotices(listOf(28, 41), null, null),
         )
         assertEquals(
-            listOf("Your last cycle was 19 days, shorter than the usual 21 to 35."),
+            listOf(text(R.string.insight_cycle_shorter, 19)),
             cycleChangeNotices(listOf(28, 19), null, null),
         )
     }
@@ -30,7 +31,7 @@ class CycleChangesTest {
     @Test
     fun lastCycleFarFromOwnMedian() {
         assertEquals(
-            listOf("Your last cycle was 9 days longer than your usual 24."),
+            listOf(text(R.string.insight_cycle_longer_than_usual, 9, 24)),
             cycleChangeNotices(listOf(24, 24, 25, 24, 33), null, null),
         )
         // 7 days off is still within the usual swing.
@@ -42,7 +43,7 @@ class CycleChangesTest {
     @Test
     fun largeSwingAcrossRecentCycles() {
         assertEquals(
-            listOf("Your cycle length has varied by 12 days over your last 6 cycles."),
+            listOf(text(R.string.insight_cycle_varied, 12, 6)),
             cycleChangeNotices(listOf(50, 22, 34, 26, 30, 28, 27), null, null),
         )
         // A 9 day spread is not flagged.
@@ -52,7 +53,7 @@ class CycleChangesTest {
     @Test
     fun longPeriod() {
         assertEquals(
-            listOf("Your last period lasted 9 days. Periods usually last up to 7."),
+            listOf(text(R.string.insight_period_long, 9)),
             cycleChangeNotices(listOf(28), 9, null),
         )
         assertEquals(emptyList<String>(), cycleChangeNotices(listOf(28), 7, null))
@@ -68,14 +69,14 @@ class CycleChangesTest {
         assertEquals(1, notices(28, 20).size)
         assertEquals(1, notices(28, 36).size)
         // exactly 8 days off the median is flagged, 7 is not (covered above)
-        assertEquals(listOf("Your last cycle was 8 days shorter than your usual 30."), notices(30, 30, 30, 30, 22))
+        assertEquals(listOf(text(R.string.insight_cycle_shorter_than_usual, 8, 30)), notices(30, 30, 30, 30, 22))
         // a spread of exactly 10 is flagged, needs at least 4 cycles
         assertEquals(
-            listOf("Your cycle length has varied by 10 days over your last 4 cycles."),
+            listOf(text(R.string.insight_cycle_varied, 10, 4)),
             notices(24, 34, 28, 28),
         )
         assertEquals(emptyList<String>(), notices(24, 34, 28))
-        assertEquals(listOf("Your last period lasted 8 days. Periods usually last up to 7."), notices(period = 8))
+        assertEquals(listOf(text(R.string.insight_period_long, 8)), notices(period = 8))
     }
 
     @Test
@@ -83,8 +84,8 @@ class CycleChangesTest {
         // 40 is both out of range and 12 above the median: only the range notice shows, plus the spread
         assertEquals(
             listOf(
-                "Your last cycle was 40 days, longer than the usual 21 to 35.",
-                "Your cycle length has varied by 12 days over your last 5 cycles.",
+                text(R.string.insight_cycle_longer, 40),
+                text(R.string.insight_cycle_varied, 12, 5),
             ),
             cycleChangeNotices(listOf(28, 28, 28, 28, 40), null, null),
         )
@@ -93,7 +94,7 @@ class CycleChangesTest {
     @Test
     fun noPeriodForNinetyDays() {
         assertEquals(
-            listOf("It has been 90 days since your last period started."),
+            listOf(text(R.string.insight_days_since_start, 90)),
             cycleChangeNotices(emptyList(), null, 90),
         )
         assertEquals(emptyList<String>(), cycleChangeNotices(emptyList(), null, 89))
@@ -104,7 +105,7 @@ class CycleChangesTest {
         val peri = TrackingGoal.PERIMENOPAUSE
         assertEquals(emptyList<String>(), cycleChangeNotices(listOf(50, 22, 34, 26, 30, 90), null, 200, peri))
         assertEquals(
-            listOf("Your last period lasted 9 days. Periods usually last up to 7."),
+            listOf(text(R.string.insight_period_long, 9)),
             cycleChangeNotices(listOf(28, 70), 9, null, peri),
         )
         // other goals keep the default notices
@@ -145,7 +146,7 @@ class CycleChangesTest {
 
     @Test
     fun bleedingAfterAYearOnlyFlaggedInPerimenopauseMode() {
-        val notice = "You logged bleeding after a year without periods. Please see a doctor about this."
+        val notice = text(R.string.insight_bleeding_after_year)
         val start = LocalDate.of(2025, 1, 1)
         val afterGap = start.plusDays(366)
         fun notices(dates: List<LocalDate>, goal: TrackingGoal = TrackingGoal.PERIMENOPAUSE) =

@@ -19,6 +19,9 @@ import com.solene.app.domain.model.Symptom
 import com.solene.app.domain.model.TemperatureUnit
 import com.solene.app.domain.model.TestResult
 import com.solene.app.domain.model.formatTemperatureNumber
+import com.solene.app.R
+import com.solene.app.text.UserMessage
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -158,16 +161,15 @@ class DayLogStateTest {
         val top = base.copy(temperature = "107.6", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().getOrThrow()
         assertEquals(42.0, top.temperature!!, 0.001)
         assertTrue(base.copy(temperature = "94.9", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().isFailure)
-        val message = base.copy(temperature = "94.9", temperatureUnit = TemperatureUnit.FAHRENHEIT)
-            .toCycleDay().exceptionOrNull()!!.message!!
-        assertTrue(message.contains("95.0") && message.contains("°F"))
+        val outOfRange = text(R.string.units_temp_range_f)
+        assertEquals(outOfRange, base.copy(temperature = "94.9", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().reason())
 
         assertEquals(36.5, base.copy(temperature = "97,7", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().getOrThrow().temperature!!, 0.0)
         assertEquals(36.5, base.copy(temperature = " 97.7 ", temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay().getOrThrow().temperature!!, 0.0)
         listOf("90", "110", "36.5").forEach { text ->
             val failed = base.copy(temperature = text, temperatureUnit = TemperatureUnit.FAHRENHEIT).toCycleDay()
             assertTrue(failed.isFailure)
-            assertTrue(failed.exceptionOrNull()!!.message!!.contains("°F"))
+            assertEquals(outOfRange, failed.reason())
         }
     }
 
@@ -270,4 +272,6 @@ class DayLogStateTest {
         assertFalse(dateMismatchUsed)
         assertEquals(oldBase, dateMismatchRestored)
     }
+
+    private fun Result<*>.reason() = (exceptionOrNull() as UserMessage).text
 }
