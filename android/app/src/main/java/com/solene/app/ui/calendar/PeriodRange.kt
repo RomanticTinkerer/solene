@@ -52,11 +52,10 @@ internal fun planPeriodRange(
     val undo = ArrayList<CycleDay>(count)
     for (date in dates) {
         val day = byDate[date] ?: CycleDay(date = date)
-        val started = date == earlier && (day.bleeding ?: flow) == BleedingIntensity.SPOTTING &&
-            (day.bleeding == null || !day.bleedingExcluded)
         toSave += when {
-            day.bleeding == null -> day.copy(bleeding = flow, bleedingExcluded = false, periodStarted = started)
-            started && !day.periodStarted -> day.copy(periodStarted = true)
+            day.bleeding == null -> day.copy(bleeding = flow, bleedingExcluded = false)
+            date == earlier && day.bleeding == BleedingIntensity.SPOTTING && !day.bleedingExcluded && !day.periodStarted ->
+                day.copy(periodStarted = true)
             else -> continue
         }
         undo += day

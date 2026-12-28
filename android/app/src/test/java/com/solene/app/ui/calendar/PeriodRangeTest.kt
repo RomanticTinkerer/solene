@@ -186,10 +186,8 @@ class PeriodRangeTest {
         val after = loggedAfter(listOf(spotting), plan)
         assertEquals(listOf(start), CycleHistory.periodStarts(after, setupStart = null, today = today))
         assertEquals(listOf(spotting), loggedAfterUndo(after, plan.undo))
-        // Spotting picked as the flow gets the mark too, real flow doesn't need it.
-        fun firstSaved(flow: BleedingIntensity) = planPeriodRange(start, start.plusDays(1), flow, today, emptyList()).toSave.first()
-        assertTrue(firstSaved(BleedingIntensity.SPOTTING).periodStarted)
-        assertFalse(firstSaved(BleedingIntensity.MEDIUM).periodStarted)
+        // Real flow doesn't need the mark.
+        assertTrue(planPeriodRange(start, start.plusDays(1), BleedingIntensity.MEDIUM, today, emptyList()).toSave.none { it.periodStarted })
         // A day she left out stays as it is.
         val excluded = spotting.copy(bleedingExcluded = true)
         val skipped = planPeriodRange(start, start.plusDays(1), BleedingIntensity.MEDIUM, today, listOf(excluded))
