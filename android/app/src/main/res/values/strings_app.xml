@@ -464,6 +464,8 @@
     <string name="stats_coverline">Temperature rise above %1$s\u00A0%2$s</string>
     <string name="stats_coverline_unconfirmed_mucus">Temperature rise above %1$s\u00A0%2$s, not confirmed by mucus</string>
     <string name="stats_coverline_unconfirmed_cervix">Temperature rise above %1$s\u00A0%2$s, not confirmed by cervix</string>
+    <string name="stats_unconfirmed_mucus">Solene only goes by a temperature rise when your mucus also shows that ovulation is over. Here it doesn\'t, so this rise doesn\'t change your fertile days.</string>
+    <string name="stats_unconfirmed_cervix">Solene only goes by a temperature rise when your cervix also shows that ovulation is over. Here it doesn\'t, so this rise doesn\'t change your fertile days.</string>
     <string name="stats_no_shift_yet">No temperature rise yet</string>
     <string name="stats_no_shift">No temperature rise found</string>
     <string name="stats_too_few_temps">Too few temperatures to tell: it takes at least %1$d that aren\'t left out</string>

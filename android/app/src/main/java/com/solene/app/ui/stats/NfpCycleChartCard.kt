@@ -181,6 +181,15 @@ fun NfpCycleChartCard(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                 )
             }
+            if (coverline != null && !cycle.shiftConfirmed) {
+                Text(
+                    text = stringResource(
+                        if (cycle.secondary == SecondarySymptom.CERVIX) R.string.stats_unconfirmed_cervix else R.string.stats_unconfirmed_mucus,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             val legend = legendRes(cycle).map { res ->
                 when (res) {
                     R.string.stats_legend_first_high -> stringResource(res, cycle.firstHighMeasurementDay!!)
