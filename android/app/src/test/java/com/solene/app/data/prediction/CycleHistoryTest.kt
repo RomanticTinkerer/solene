@@ -319,7 +319,7 @@ class CycleHistoryTest {
         assertNull(question(afterBirth, LocalDate.of(2031, 2, 8), listOf(born)))
     }
 
-    // Spotting that goes on and on (section 7): it's part of the period for a week after the last flow.
+    // Spotting that goes on and on: it's part of the period for a week after the last flow.
 
     private fun spotting(from: LocalDate, to: LocalDate) =
         generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.map { flow(it, BleedingIntensity.SPOTTING) }.toList()

@@ -236,6 +236,8 @@ class CycleHistoryPregnancyTest {
         val days = bleed(period) + spottingDays + bleed(flow)
         assertEquals(flow, CycleHistory.latestBleedStart(days, ended = ended, today = flow.plusDays(5)))
         assertEquals(spotting, CycleHistory.latestBleedStart(bleed(period) + spottingDays, ended = ended, today = flow))
+        val marked = days.map { if (it.date == spotting) it.copy(periodStarted = true) else it }
+        assertEquals(spotting, CycleHistory.latestBleedStart(marked, ended = ended, today = flow.plusDays(5)))
         val record = pregnancy(period, ended, Postpartum.BIRTH)
         assertEquals(listOf(period, flow), starts(days, record))
         assertEquals(listOf(period, spotting), starts(days, record.copy(periodBackDate = spotting.toString())))
