@@ -41,13 +41,18 @@ data class TemperatureShift(
 
 data class SecondaryShift(val peakDay: SymptoDay, val evaluationCompleteDay: SymptoDay)
 
-/** The shifts are only set when both were detected, as in sympto. */
+/**
+ * The shifts are only set when both were detected, as in sympto.
+ * [unconfirmedTemperatureShift] is a rise the temperature rule found that the other sign doesn't back up.
+ * It is only for showing: nothing about fertile days may read it.
+ */
 data class SymptoStatus(
     val preOvulatory: SymptoPhase? = null,
     val periOvulatory: SymptoPhase? = null,
     val postOvulatory: SymptoPhase? = null,
     val temperatureShift: TemperatureShift? = null,
     val secondaryShift: SecondaryShift? = null,
+    val unconfirmedTemperatureShift: TemperatureShift? = null,
 )
 
 object Sympto {
@@ -77,7 +82,9 @@ object Sympto {
         } else {
             null
         }
-        if (pre != null && pre.days.size == cycle.size) return SymptoStatus(preOvulatory = pre)
+        if (pre != null && pre.days.size == cycle.size) {
+            return SymptoStatus(preOvulatory = pre, unconfirmedTemperatureShift = temperatureShift(cycle))
+        }
 
         val periDays = if (pre != null) cycle.drop(cycle.indexOf(pre.days.last()) + 1) else cycle
         val peri = SymptoPhase(pre?.end?.plusDays(1) ?: cycle.first().date, null, periDays)
@@ -87,7 +94,7 @@ object Sympto {
         val secondaryShift = when (secondary) {
             SecondarySymptom.MUCUS -> mucusShift(cycle, tempEvalEnd)
             SecondarySymptom.CERVIX -> cervixShift(cycle, tempEvalEnd)
-        } ?: return SymptoStatus(pre, peri)
+        } ?: return SymptoStatus(pre, peri, unconfirmedTemperatureShift = temperature)
 
         val periEnd = if (temperature.evaluationCompleteDay.date >= secondaryShift.evaluationCompleteDay.date) {
             temperature.evaluationCompleteDay
@@ -96,7 +103,7 @@ object Sympto {
         }
         // Both peaks need fertile signs, which end the pre phase, so the end is always in the peri days.
         val endIndex = periDays.indexOf(periEnd)
-        if (endIndex < 0) return SymptoStatus(pre, peri)
+        if (endIndex < 0) return SymptoStatus(pre, peri, unconfirmedTemperatureShift = temperature)
 
         return SymptoStatus(
             preOvulatory = pre,

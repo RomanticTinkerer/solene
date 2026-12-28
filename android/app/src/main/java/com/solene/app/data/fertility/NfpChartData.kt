@@ -22,7 +22,8 @@ data class NfpChartDay(
 
 /**
  * A logged cycle for the chart.
- * [coverline], [firstHighMeasurementDay] and [peakDay] are set only when sympto found both shifts.
+ * [coverline] and [firstHighMeasurementDay] are set when the temperature rule found a rise,
+ * [shiftConfirmed] when the other sign backs it up, as sympto needs. [peakDay] only comes with a confirmed rise.
  * Day numbers are 1-based cycle days.
  */
 data class NfpChartCycle(
@@ -33,6 +34,7 @@ data class NfpChartCycle(
     val firstHighMeasurementDay: Int?,
     val temperatureEvaluationCompleteDay: Int?,
     val peakDay: Int?,
+    val shiftConfirmed: Boolean = false,
     /** The sign the user tracks. The chart scores this one, not whichever was also logged. */
     val secondary: SecondarySymptom,
 )
@@ -78,7 +80,7 @@ object NfpChartData {
                 )
             }
             val status = statuses.getOrNull(index)
-            val shift = status?.temperatureShift
+            val shift = status?.temperatureShift ?: status?.unconfirmedTemperatureShift
             val secondaryShift = status?.secondaryShift
             NfpChartCycle(
                 start = start,
@@ -88,6 +90,7 @@ object NfpChartData {
                 firstHighMeasurementDay = shift?.let { cycleDay(start, it.firstHighMeasurementDay.date, dayCount) },
                 temperatureEvaluationCompleteDay = shift?.let { cycleDay(start, it.evaluationCompleteDay.date, dayCount) },
                 peakDay = secondaryShift?.let { cycleDay(start, it.peakDay.date, dayCount) },
+                shiftConfirmed = status?.temperatureShift != null,
                 secondary = secondary,
             )
         }

@@ -137,6 +137,18 @@ class NfpCycleChartMathTest {
         assertEquals(listOf(R.string.stats_chart_bleed, R.string.stats_chart_cervix), chartRowRes(emptyCervix))
     }
 
+    @Test
+    fun unconfirmedRiseNamesTheSignThatIsMissing() {
+        val mucus = chart(SecondarySymptom.MUCUS, listOf(day())).copy(coverline = 36.5)
+        val cervix = chart(SecondarySymptom.CERVIX, listOf(day())).copy(coverline = 36.5)
+        assertEquals(R.string.stats_coverline_unconfirmed_mucus, shiftRes(mucus))
+        assertEquals(R.string.stats_coverline_unconfirmed_cervix, shiftRes(cervix))
+        assertEquals(R.string.stats_chart_shift_unconfirmed_cervix, chartSpeech(cervix).shiftRes)
+        val confirmed = mucus.copy(shiftConfirmed = true)
+        assertEquals(R.string.stats_coverline, shiftRes(confirmed))
+        assertEquals(R.string.stats_chart_shift, chartSpeech(confirmed.inTemperatureUnit(TemperatureUnit.FAHRENHEIT)).shiftRes)
+    }
+
     private fun assertCharted(cycle: NfpChartCycle) {
         val temps = cycle.days.mapNotNull { it.temperature }
         val cover = cycle.coverline

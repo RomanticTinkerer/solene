@@ -462,6 +462,8 @@
     <string name="stats_date_spoken">MMMM d, yyyy</string>
     <string name="stats_chart_range">%1$s to %2$s · %3$d\u00A0days</string>
     <string name="stats_coverline">Temperature rise above %1$s\u00A0%2$s</string>
+    <string name="stats_coverline_unconfirmed_mucus">Temperature rise above %1$s\u00A0%2$s, not confirmed by mucus</string>
+    <string name="stats_coverline_unconfirmed_cervix">Temperature rise above %1$s\u00A0%2$s, not confirmed by cervix</string>
     <string name="stats_no_shift_yet">No temperature rise yet</string>
     <string name="stats_no_shift">No temperature rise found</string>
     <string name="stats_no_temps_logged">No temperatures logged</string>
@@ -480,6 +482,8 @@
         <item quantity="other">" %1$d temperatures excluded."</item>
     </plurals>
     <string name="stats_chart_shift">Temperature rise found, above %1$s %2$s.</string>
+    <string name="stats_chart_shift_unconfirmed_mucus">Temperature rise above %1$s %2$s, not confirmed by mucus.</string>
+    <string name="stats_chart_shift_unconfirmed_cervix">Temperature rise above %1$s %2$s, not confirmed by cervix.</string>
     <string name="stats_chart_first_high">" First high temperature on cycle day %1$d."</string>
     <string name="stats_chart_peak">" Last day of your most fertile mucus or cervix is cycle day %1$d."</string>
     <string name="stats_chart_no_shift">No temperature rise found.</string>

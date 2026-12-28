@@ -50,6 +50,7 @@ class NfpChartDataTest {
             assertEquals(15, chart.firstHighMeasurementDay)
             assertEquals(17, chart.temperatureEvaluationCompleteDay)
             assertEquals(14, chart.peakDay)
+            assertTrue(chart.shiftConfirmed)
             assertEquals(BleedingIntensity.MEDIUM, chart.days.first().bleeding)
             assertEquals(MucusQuality.EGG_WHITE, chart.days.first { it.cycleDay == 14 }.mucus)
             assertEquals(TestResult.POSITIVE, chart.days.first { it.cycleDay == 13 }.ovulationTest)
@@ -77,9 +78,18 @@ class NfpChartDataTest {
         assertEquals(36.4, withCervix.coverline!!, 0.001)
         assertEquals(15, withCervix.firstHighMeasurementDay)
 
+        assertTrue(withCervix.shiftConfirmed)
+
+        // The rise still shows when the other sign doesn't confirm it, but counts for nothing else.
         val mucusMisses = NfpChartData.cycles(days, listOf(start), today, SecondarySymptom.MUCUS).single()
-        assertNull(mucusMisses.coverline)
+        assertEquals(36.4, mucusMisses.coverline!!, 0.001)
+        assertEquals(15, mucusMisses.firstHighMeasurementDay)
+        assertFalse(mucusMisses.shiftConfirmed)
         assertNull(mucusMisses.peakDay)
+        assertTrue(FertilityRules.measuredOvulationDays(days, listOf(start), SecondarySymptom.MUCUS).isEmpty())
+        val status = FertilityRules.cycleStatuses(days, listOf(start), SecondarySymptom.MUCUS).single()!!
+        assertNull(status.temperatureShift)
+        assertNull(status.postOvulatory)
     }
 
     @Test

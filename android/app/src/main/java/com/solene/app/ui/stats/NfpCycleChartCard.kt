@@ -102,7 +102,7 @@ fun NfpCycleChartCard(
     val range = stringResource(R.string.stats_chart_range, startText, end.format(monthDayYear), cycle.dayCount)
     val coverline = cycle.coverline
     val shiftLine = when {
-        coverline != null -> stringResource(R.string.stats_coverline, formatTemp(coverline), temperatureUnit.symbol)
+        coverline != null -> stringResource(shiftRes(cycle), formatTemp(coverline), temperatureUnit.symbol)
         cycle.days.none { it.temperature != null } -> stringResource(R.string.stats_no_temps_logged)
         end.isBefore(LocalDate.now()) -> stringResource(R.string.stats_no_shift)
         else -> stringResource(R.string.stats_no_shift_yet)
@@ -501,7 +501,16 @@ internal data class ChartSpeech(
     val coverline: String?,
     val firstHigh: Int?,
     val peak: Int?,
+    val shiftRes: Int = R.string.stats_chart_shift,
 )
+
+/** How a rise is worded, on screen or [spoken]. An unconfirmed one says which sign doesn't back it up. */
+internal fun shiftRes(cycle: NfpChartCycle, spoken: Boolean = false): Int = when {
+    cycle.shiftConfirmed -> if (spoken) R.string.stats_chart_shift else R.string.stats_coverline
+    cycle.secondary == SecondarySymptom.CERVIX ->
+        if (spoken) R.string.stats_chart_shift_unconfirmed_cervix else R.string.stats_coverline_unconfirmed_cervix
+    else -> if (spoken) R.string.stats_chart_shift_unconfirmed_mucus else R.string.stats_coverline_unconfirmed_mucus
+}
 
 internal fun chartSpeech(
     cycle: NfpChartCycle,
@@ -523,6 +532,7 @@ internal fun chartSpeech(
         coverline = cycle.coverline?.let(::formatTemp),
         firstHigh = cycle.firstHighMeasurementDay,
         peak = cycle.peakDay,
+        shiftRes = shiftRes(cycle, spoken = true),
     )
 }
 
@@ -542,7 +552,7 @@ private fun chartDescription(speech: ChartSpeech): String {
         pluralStringResource(R.plurals.stats_chart_excluded, speech.excluded, speech.excluded)
     }
     val shift = if (speech.coverline != null) {
-        stringResource(R.string.stats_chart_shift, speech.coverline, speech.symbol) +
+        stringResource(speech.shiftRes, speech.coverline, speech.symbol) +
             (speech.firstHigh?.let { stringResource(R.string.stats_chart_first_high, it) } ?: "") +
             (speech.peak?.let { stringResource(R.string.stats_chart_peak, it) } ?: "")
     } else {
