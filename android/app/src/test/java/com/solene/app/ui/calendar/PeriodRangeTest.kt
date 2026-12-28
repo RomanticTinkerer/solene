@@ -1,5 +1,6 @@
 package com.solene.app.ui.calendar
 
+import com.solene.app.data.prediction.CycleHistory
 import com.solene.app.domain.model.BleedingIntensity
 import com.solene.app.domain.model.CycleDay
 import com.solene.app.domain.model.Mood
@@ -173,6 +174,26 @@ class PeriodRangeTest {
         assertEquals(BleedingIntensity.MEDIUM, after.first { it.date == plain.date }.bleeding)
         assertEquals(BleedingIntensity.MEDIUM, after.first { it.date == start.plusDays(3) }.bleeding)
         assertEquals(logged, loggedAfterUndo(after, plan.undo))
+    }
+
+    @Test
+    fun aFirstDayWithOnlySpottingStartsThePeriod() {
+        val start = LocalDate.of(2026, 3, 1)
+        val today = start.plusDays(10)
+        val spotting = CycleDay(date = start, bleeding = BleedingIntensity.SPOTTING, note = "brown")
+        val plan = planPeriodRange(start, start.plusDays(3), BleedingIntensity.MEDIUM, today, listOf(spotting))
+        assertEquals(spotting.copy(periodStarted = true), plan.toSave.first())
+        val after = loggedAfter(listOf(spotting), plan)
+        assertEquals(listOf(start), CycleHistory.periodStarts(after, setupStart = null, today = today))
+        assertEquals(listOf(spotting), loggedAfterUndo(after, plan.undo))
+        // Spotting picked as the flow gets the mark too, real flow doesn't need it.
+        fun firstSaved(flow: BleedingIntensity) = planPeriodRange(start, start.plusDays(1), flow, today, emptyList()).toSave.first()
+        assertTrue(firstSaved(BleedingIntensity.SPOTTING).periodStarted)
+        assertFalse(firstSaved(BleedingIntensity.MEDIUM).periodStarted)
+        // A day she left out stays as it is.
+        val excluded = spotting.copy(bleedingExcluded = true)
+        val skipped = planPeriodRange(start, start.plusDays(1), BleedingIntensity.MEDIUM, today, listOf(excluded))
+        assertTrue(skipped.toSave.none { it.date == start })
     }
 
     @Test
