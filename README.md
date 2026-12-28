@@ -31,7 +31,7 @@ On first launch, you pick "I track my cycle" or "I'm supporting my partner" (Sol
 
 - **Fertility status:** A Kotlin port of drip's symptothermal (Sensiplan) rules. It finds the temperature shift, the mucus or cervix shift, and the infertile days at the start and end of your cycle. In Settings, you can pick temperature + mucus, temperature + cervix, or turn it off to just track periods.
 - **Period starts:** A period starts on the first day of real flow. Spotting right before it doesn't count, unless you say yourself that your period started that day. When two bleeds start too close together to tell which one was the period, Solene asks you.
-- **Calendar:** Shows logged and predicted bleeding. When fertility rules are on, each day gets a colored underline for its rule phase, with a legend below. Swipe sideways to change months, and a Today button brings you back. Search finds days by anything you logged. Log period saves one flow across the days you tap: first day, last day, then the flow. Days that already have a flow keep it, future days are skipped, a stretch keeps at most 15 days, and Undo puts them back. The button is hidden in pregnancy mode and when you're supporting a partner.
+- **Calendar:** Shows logged and predicted bleeding. When fertility rules are on, each day gets a coloured underline for its rule phase, with a legend below. Swipe sideways to change months, and a Today button brings you back. Search finds days by anything you logged. Log period saves one flow across the days you tap: first day, last day, then the flow. Days that already have a flow keep it, future days are skipped, a stretch keeps at most 15 days, and Undo puts them back. The button is hidden in pregnancy mode and when you're supporting a partner.
 - **Period and ovulation prediction:** Uses an on-device XGBoost model while your history is short, then switches to your recent median. For ovulation, it uses measured shifts, your past measured days, or cycle length minus 14.
 - **Stats:** Tracks cycle lengths, variation and period lengths from the cycles you logged, plus any past cycle lengths you entered at setup (those are marked). Sample data never gets mixed in.
 - **NFP cycle chart:** Stats can show a symptothermal chart of waking temperature by cycle day. Excluded readings stay on it as hollow dots. When the temperature rule finds a rise, the coverline and the first high measurement show up. If your mucus or cervix doesn't back the rise up, the chart says so, and Solene doesn't use that rise for your fertility status. The peak day only shows when both signs agree. Rows under the plot show bleeding, mucus or cervix (whichever you track), and an LH row when you logged a positive ovulation test. Arrows step through past cycles. The chart is hidden when fertility signs are off and during pregnancy.
@@ -142,7 +142,7 @@ The training dataset and scripts are kept outside this repository. The Android a
 
 ## Repository layout
 
-- `android/`: the Solene app (Kotlin, Jetpack Compose, Hilt, DataStore).
+- `android/`: the Solene app (Kotlin, Jetpack Compose, Hilt, Room, DataStore).
 - `test/`: drip's JavaScript tests and the fixtures shared with the Android tests.
 - `scripts/make-sympto-fixture.js`: generates the fertility reference cases.
 - Everything else at the top level (`components/`, `lib/`, `db/`, `ios/`, …) is drip's original React Native app. It stays around for reference and for its tests, but it isn't built anymore. `CONTRIBUTING.md`, `RELEASE.md` and `CHANGELOG.md` are still drip's too.
