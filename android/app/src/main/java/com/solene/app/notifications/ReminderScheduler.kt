@@ -207,7 +207,7 @@ class ReminderScheduler @Inject constructor(
         setAlarm(
             ACTION_WELLBEING,
             REQUEST_WELLBEING,
-            if (active && !periodPaused && profile.wellbeingCheckEnabled && profile.hasWellbeingGoal) {
+            if (active && !periodPaused && profile.wellbeingCheckEnabled) {
                 ReminderSchedule.nextDaily(from, wellbeingTime)
             } else {
                 null

@@ -66,9 +66,10 @@ fun mergeCycleDaySymptom(
 
 /**
  * Decides whether to post the evening check and builds its copy.
- * Only goals above zero count. A reading is null when Health Connect can't give it
- * (no background access, permission denied). When none of the set goals can be read,
- * a neutral prompt is posted. Otherwise it stays quiet once every readable goal is met.
+ * Only goals above zero count. Without any goal it posts a neutral prompt every evening.
+ * A reading is null when Health Connect can't give it (no background access, permission
+ * denied). When none of the set goals can be read, the neutral prompt is posted too.
+ * Otherwise it stays quiet once every readable goal is met.
  */
 fun evaluateEveningCheck(
     enabled: Boolean,
@@ -80,7 +81,7 @@ fun evaluateEveningCheck(
 ): WellbeingNotificationCopy? {
     val steps = stepGoal?.takeIf { it > 0 }
     val calories = calorieGoal?.takeIf { it > 0 }
-    if (!enabled || (steps == null && calories == null)) return null
+    if (!enabled) return null
     if (shouldSkipWellbeingCheck(today)) return null
     val stepsShort = steps != null && stepsToday != null && stepsToday < steps
     val caloriesShort = calories != null && caloriesToday != null && caloriesToday < calories

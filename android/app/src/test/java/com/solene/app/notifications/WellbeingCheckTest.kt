@@ -19,10 +19,17 @@ class WellbeingCheckTest {
     private val sevenPm = LocalTime.of(19, 0)
 
     @Test
-    fun returnsNullWhenDisabledOrGoalMissing() {
+    fun returnsNullWhenDisabled() {
         assertNull(evaluateEveningCheck(enabled = false, stepGoal = 7000, today = null, stepsToday = 2000))
-        assertNull(evaluateEveningCheck(enabled = true, stepGoal = null, today = null, stepsToday = 2000))
-        assertNull(evaluateEveningCheck(enabled = true, stepGoal = 0, today = null, stepsToday = 2000))
+        assertNull(evaluateEveningCheck(enabled = false, stepGoal = null, today = null, stepsToday = null))
+    }
+
+    @Test
+    fun asksEveryEveningWithoutAGoal() {
+        assertEquals(text(R.string.notif_how_was_today), evaluateEveningCheck(enabled = true, stepGoal = null, today = null, stepsToday = 2000)?.title)
+        assertEquals(text(R.string.notif_how_was_today), evaluateEveningCheck(enabled = true, stepGoal = 0, today = null, stepsToday = null)?.title)
+        val withPain = CycleDay(date = today, pain = listOf(PainType.CRAMPS))
+        assertNull(evaluateEveningCheck(enabled = true, stepGoal = null, today = withPain, stepsToday = null))
     }
 
     @Test

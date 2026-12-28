@@ -167,6 +167,9 @@ internal fun RemindersPage(
             if (uiState.wellbeingCheckEnabled) {
                 TimeChangeRow(stringResource(R.string.settings_check_time), uiState.wellbeingCheckTime, TimePickerTarget.WELLBEING, viewModel)
 
+            }
+            // The goals are what this row lowers, so it means nothing without one.
+            if (uiState.wellbeingCheckEnabled && listOf(uiState.stepGoalInput, uiState.calorieGoalInput).any { (it.toIntOrNull() ?: 0) > 0 }) {
                 var phaseGoalsOpen by rememberSaveable { mutableStateOf(false) }
                 SettingsRow(
                     icon = Icons.Outlined.Tune,

@@ -128,7 +128,7 @@
     <string name="settings_birth_control_reminder_no_date">On, but it needs a date first</string>
     <string name="settings_birth_control_reminder_next">Next one: %1$s</string>
     <string name="settings_wellbeing">Evening check</string>
-    <string name="settings_wellbeing_subtitle">Asks how you are when you\'ve moved less than your goal, or every evening when Solene can\'t read your steps</string>
+    <string name="settings_wellbeing_subtitle">Asks how your day went every evening. With a goal, only when you\'ve moved less than it or Solene can\'t tell.</string>
     <string name="settings_step_goal">Daily step goal</string>
     <string name="settings_step_goal_placeholder">7000</string>
     <string name="settings_step_goal_hint">Leave it empty if you don\'t want to count steps</string>
