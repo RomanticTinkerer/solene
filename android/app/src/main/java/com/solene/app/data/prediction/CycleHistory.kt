@@ -217,8 +217,8 @@ object CycleHistory {
                 continue
             }
             val prevStart = starts.lastOrNull()
-            val hasFlow = run.any { it.bleeding != BleedingIntensity.SPOTTING }
-            if (!ruledOut(start) && hasFlow && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
+            val counts = start == setupStart || run.any { it.bleeding != BleedingIntensity.SPOTTING }
+            if (!ruledOut(start) && counts && (prevStart == null || daysBetween(prevStart, start) >= MIN_CYCLE_LENGTH)) {
                 starts += start
                 continue
             }
@@ -252,7 +252,7 @@ object CycleHistory {
         if (lastEnd != null && starts.none { it.isAfter(lastEnd) }) return null
         val all = days.filter { it.bleeding != null && !it.date.isAfter(today) }.sortedBy { it.date }
         val counted = all.filter { !it.bleedingExcluded }
-        for (run in runs(counted).asReversed()) {
+        for (run in runs(counted, { it.periodStarted || it.date in starts }).asReversed()) {
             val first = run.first().date
             if (daysBetween(first, today) > MAX_CYCLE_LENGTH || (lastEnd != null && !first.isAfter(lastEnd))) break
             if (run.all { it.bleeding == BleedingIntensity.SPOTTING }) continue
@@ -275,7 +275,7 @@ object CycleHistory {
 
     /** The bleed [date] is in: the bleeding days of [days] around it, without excluded ones. Empty without bleeding there. */
     fun bleedAround(days: List<CycleDay>, date: LocalDate): List<CycleDay> =
-        runs(days.filter { it.bleeding != null && !it.bleedingExcluded }.sortedBy { it.date })
+        runs(days.filter { it.bleeding != null && !it.bleedingExcluded }.sortedBy { it.date }, { it.periodStarted || it.date == date })
             .firstOrNull { run -> run.any { it.date == date } }
             .orEmpty()
 

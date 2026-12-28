@@ -354,6 +354,18 @@ class CycleHistoryTest {
     }
 
     @Test
+    fun spottingAroundTheSetupDateIsOneBleed() {
+        // Flow five days after the setup date, but more than a week after the spotting started.
+        val days = spotting(on(5, 1), on(5, 12)) + bleed(on(5, 13), 4)
+        val starts = CycleHistory.periodStarts(days, setupStart = on(5, 8), today = on(5, 20))
+        assertEquals(listOf(on(5, 8)), starts)
+        assertNull(CycleHistory.unclearBleed(days, starts, on(5, 20)))
+        // A marked day later in the same spotting is no second period.
+        val marked = spotting(on(5, 8), on(5, 14)).map { it.copy(periodStarted = it.date == on(5, 12)) }
+        assertEquals(listOf(on(5, 8)), CycleHistory.periodStarts(marked, setupStart = on(5, 8), today = on(5, 20)))
+    }
+
+    @Test
     fun onlyBleedsOfTheLastNinetyNineDaysAreAskedAbout() {
         assertNull(question(caseA, on(5, 17).plusDays(100)))
     }
