@@ -181,11 +181,20 @@ fun NfpCycleChartCard(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                 )
             }
-            Text(
-                text = stringResource(R.string.stats_chart_legend),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val legend = legendRes(cycle).map { res ->
+                when (res) {
+                    R.string.stats_legend_first_high -> stringResource(res, cycle.firstHighMeasurementDay!!)
+                    R.string.stats_legend_peak_mucus, R.string.stats_legend_peak_cervix -> stringResource(res, cycle.peakDay!!)
+                    else -> stringResource(res)
+                }
+            }
+            if (legend.isNotEmpty()) {
+                Text(
+                    text = legend.joinToString(" "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -408,6 +417,22 @@ internal fun chartRowRes(cycle: NfpChartCycle): List<Int> = buildList {
     add(R.string.stats_chart_bleed)
     add(if (cycle.secondary == SecondarySymptom.CERVIX) R.string.stats_chart_cervix else R.string.stats_chart_mucus)
     if (cycle.days.any { it.ovulationTest == TestResult.POSITIVE }) add(R.string.stats_chart_lh)
+}
+
+/** The legend lines for what [cycle]'s chart draws, nothing it doesn't. */
+internal fun legendRes(cycle: NfpChartCycle): List<Int> = buildList {
+    if (cycle.coverline != null) add(R.string.stats_legend_coverline)
+    if (cycle.days.any { it.temperature != null && !it.temperatureExcluded }) add(R.string.stats_legend_temps)
+    if (cycle.days.any { it.temperatureExcluded }) add(R.string.stats_legend_left_out)
+    if (cycle.firstHighMeasurementDay != null) add(R.string.stats_legend_first_high)
+    if (cycle.peakDay != null) {
+        add(if (cycle.secondary == SecondarySymptom.CERVIX) R.string.stats_legend_peak_cervix else R.string.stats_legend_peak_mucus)
+    }
+    if (cycle.days.any { it.bleeding != null }) add(R.string.stats_legend_bleed)
+    if (cycle.days.any { signScore(it, cycle.secondary) > 0 }) {
+        add(if (cycle.secondary == SecondarySymptom.CERVIX) R.string.stats_legend_cervix else R.string.stats_legend_mucus)
+    }
+    if (cycle.days.any { it.ovulationTest == TestResult.POSITIVE }) add(R.string.stats_legend_lh)
 }
 
 /** 0 nothing logged, 1 infertile sign, 2 fertile, 3 peak-quality mucus or an open or soft cervix. */

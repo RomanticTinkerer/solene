@@ -170,6 +170,25 @@ class NfpCycleChartMathTest {
         assertEquals(R.string.stats_chart_no_shift_yet, chartSpeech(oneLeftOut).noShiftRes)
     }
 
+    @Test
+    fun legendOnlyExplainsWhatTheChartShows() {
+        val plain = chart(SecondarySymptom.MUCUS, listOf(day().copy(bleeding = null)))
+        assertEquals(listOf(R.string.stats_legend_temps), legendRes(plain))
+        val full = chart(SecondarySymptom.CERVIX, listOf(day(cervix = CervixState(CervixOpening.OPEN)).copy(temperatureExcluded = true)))
+            .copy(coverline = 36.4, firstHighMeasurementDay = 1, peakDay = 1)
+        assertEquals(
+            listOf(
+                R.string.stats_legend_coverline,
+                R.string.stats_legend_left_out,
+                R.string.stats_legend_first_high,
+                R.string.stats_legend_peak_cervix,
+                R.string.stats_legend_bleed,
+                R.string.stats_legend_cervix,
+            ),
+            legendRes(full),
+        )
+    }
+
     private fun assertCharted(cycle: NfpChartCycle) {
         val temps = cycle.days.mapNotNull { it.temperature }
         val cover = cycle.coverline

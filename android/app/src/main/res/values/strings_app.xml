@@ -468,7 +468,16 @@
     <string name="stats_no_shift">No temperature rise found</string>
     <string name="stats_too_few_temps">Too few temperatures to tell: it takes at least %1$d that aren\'t left out</string>
     <string name="stats_no_temps_logged">No temperatures logged</string>
-    <string name="stats_chart_legend">Dashed line: temperatures above it count as the rise after ovulation. Filled dots: waking temperature. Hollow dots: excluded temperature. Shaded columns: the first high temperature, and the last day of your most fertile mucus or cervix. Bars: bleeding, taller is heavier. Dots: mucus or cervix, bigger when more fertile. Plus: positive ovulation test.</string>
+    <string name="stats_legend_coverline">Dashed line: temperatures above it count as the rise after ovulation.</string>
+    <string name="stats_legend_temps">Dots: your waking temperatures.</string>
+    <string name="stats_legend_left_out">Hollow dots: temperatures you left out.</string>
+    <string name="stats_legend_first_high">Shaded column on day %1$d: the first high temperature.</string>
+    <string name="stats_legend_peak_mucus">Shaded column on day %1$d: the last day of your most fertile mucus.</string>
+    <string name="stats_legend_peak_cervix">Shaded column on day %1$d: the last day your cervix was open or soft.</string>
+    <string name="stats_legend_bleed">Bleed row: taller bars mean heavier bleeding.</string>
+    <string name="stats_legend_mucus">Mucus row: a hollow dot for dry or nothing, a small dot for moist, a big dot for sticky, creamy or egg white.</string>
+    <string name="stats_legend_cervix">Cervix row: a filled dot when it was open or soft, a hollow dot when not.</string>
+    <string name="stats_legend_lh">LH row: a plus marks a positive ovulation test.</string>
     <string name="stats_chart_empty_plot">No temperatures this cycle</string>
     <string name="stats_chart_swipe">Swipe the chart to see earlier days</string>
     <string name="stats_chart_bleed">Bleed</string>
