@@ -140,16 +140,16 @@ object CycleHistory {
     }
 
     /**
-     * Where the latest bleed logged since a pregnancy ended on [ended] starts: its first real flow or the day she marked,
-     * the first day when it's only spotting. Null when there is none. Bleeding that just goes on from [ended] comes from
-     * the birth or loss, so that doesn't count.
+     * Where the latest bleed logged since a pregnancy ended on [ended] starts: its first real flow or the day she marked.
+     * Null when there is none, or when it's only spotting, since spotting alone isn't a period. Bleeding that just goes
+     * on from [ended] comes from the birth or loss, so that doesn't count.
      */
     fun latestBleedStart(days: List<CycleDay>, ended: LocalDate, today: LocalDate): LocalDate? {
         // Flow on [ended] stands for the birth or loss, so bleeding that goes on from it falls into the same bleed.
         val birth = CycleDay(date = ended, bleeding = BleedingIntensity.MEDIUM)
         val bleed = runs(listOf(birth) + bleedingDays(days, today).filter { it.date.isAfter(ended) }).last()
         if (bleed.first() == birth) return null
-        return (bleed.firstOrNull { it.bleeding != BleedingIntensity.SPOTTING || it.periodStarted } ?: bleed.first()).date
+        return bleed.firstOrNull { it.bleeding != BleedingIntensity.SPOTTING || it.periodStarted }?.date
     }
 
     private fun PregnancyRecord.quietDaysAfter(ended: LocalDate): Int {
