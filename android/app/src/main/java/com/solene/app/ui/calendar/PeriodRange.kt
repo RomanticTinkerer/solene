@@ -69,7 +69,7 @@ internal fun planPeriodRange(
  */
 internal fun CycleDay.withoutAddedBleeding(added: BleedingIntensity, before: CycleDay): CycleDay = when {
     bleedingExcluded -> this
-    bleeding == before.bleeding -> copy(periodStarted = before.periodStarted)
+    bleeding == before.bleeding -> copy(bleedingExcluded = before.bleedingExcluded, periodStarted = before.periodStarted)
     bleeding == added -> copy(bleeding = before.bleeding, bleedingExcluded = before.bleedingExcluded, periodStarted = before.periodStarted)
     else -> this
 }

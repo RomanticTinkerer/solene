@@ -92,7 +92,7 @@ internal fun PeriodStartDialog(
                     fontWeight = FontWeight.Bold,
                 )
                 PillRow {
-                    listOf(BleedingIntensity.LIGHT, BleedingIntensity.MEDIUM, BleedingIntensity.HEAVY).forEach { option ->
+                    listOf(BleedingIntensity.SPOTTING, BleedingIntensity.LIGHT, BleedingIntensity.MEDIUM, BleedingIntensity.HEAVY).forEach { option ->
                         Pill(stringResource(option.labelRes()), option == flow) { pickedFlow = option }
                     }
                 }

@@ -208,6 +208,13 @@ class PeriodRangeTest {
         val excluded = edited.copy(bleedingExcluded = true)
         assertEquals(excluded, excluded.withoutAddedBleeding(BleedingIntensity.MEDIUM, before))
     }
+
+    @Test
+    fun undoOfAStartOnSpottingSheHadLeftOutLeavesItOut() {
+        val before = CycleDay(date = LocalDate.of(2026, 3, 1), bleeding = BleedingIntensity.SPOTTING, bleedingExcluded = true)
+        val started = before.copy(bleedingExcluded = false, periodStarted = true)
+        assertEquals(before, started.withoutAddedBleeding(BleedingIntensity.SPOTTING, before))
+    }
 }
 
 /** Same replacement rules as [com.solene.app.domain.repository.CycleRepository.saveCycleDay]. */

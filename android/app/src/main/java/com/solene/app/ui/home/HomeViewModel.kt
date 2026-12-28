@@ -89,7 +89,7 @@ data class HomeUiState(
     val periodStartDays: ClosedRange<LocalDate>? = null,
     /** The day that dialog starts on. */
     val periodStartSuggestion: LocalDate? = null,
-    /** Flow already logged on [periodStartDays], without spotting. */
+    /** Bleeding already logged on [periodStartDays], spotting too. */
     val periodStartFlow: Map<LocalDate, BleedingIntensity> = emptyMap(),
     val pmsWindowText: ResText? = null,
     val tryingToConceiveLines: List<ResText>? = null,
@@ -232,7 +232,7 @@ class HomeViewModel @Inject constructor(
             periodStartDays = periodStartDays,
             periodStartSuggestion = pregnancyEnded?.let { CycleHistory.latestBleedStart(loggedDays, ended = it, today = today) } ?: today,
             periodStartFlow = periodStartDays?.let { days ->
-                loggedDays.filter { it.date in days && it.bleeding != null && it.bleeding != BleedingIntensity.SPOTTING }
+                loggedDays.filter { it.date in days && it.bleeding != null }
                     .associate { it.date to it.bleeding!! }
             }.orEmpty(),
             pmsWindowText = pmsWindowText,
