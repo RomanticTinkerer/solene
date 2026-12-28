@@ -19,7 +19,9 @@ Once you've tracked your cycles, Solene shows you:
 - whether your cycle length changes from cycle to cycle (in Stats)
 - your estimated next period date (on Home and Calendar)
 
-You can log how heavy the bleeding is. The calendar fills the days of a period in red. Other bleeding, like spotting between periods, only gets a red ring and is called Bleeding. Solene counts a period from its first day of bleeding, but not every bleed starts one. Spotting alone doesn't, and neither does bleeding you told Solene not to count. When two bleeds start less than 18 days apart, Solene can't tell which one was your period, so it asks you on Home and in the Calendar.
+You can log how heavy the bleeding is. The calendar fills the days of a period in red. Other bleeding, like spotting between periods, only gets a red ring and is called Bleeding. Not every bleed starts a period. Spotting alone doesn't, and neither does bleeding you told Solene not to count. When two bleeds start less than 18 days apart, Solene can't tell which one was your period, so it asks you on Home and in the Calendar.
+
+A period starts on its first day of real bleeding, so light, medium or heavy. Spotting in the days before it belongs to the cycle before. If yours started with the spotting, tell Solene: tap "My period started" on Home on that day, or use "Log period" in the Calendar with that day as the first one. Spotting after the real bleeding still belongs to the period for up to a week. After that it's just bleeding.
 
 Turn on "Don't count this bleeding as a period" when it isn't the start of your period and doesn't belong to the one you're having. Bleeding caused by ovulation or by a miscarriage are two examples.
 

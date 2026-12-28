@@ -148,7 +148,7 @@
     <string name="onboarding_role_partner_sub">See what your partner shares with you from their Solene</string>
     <string name="onboarding_change_later">You can change this later in Settings.</string>
     <string name="onboarding_period_date_title">When did your last period start?</string>
-    <string name="onboarding_period_date_sub">Pick the first day you bled. The closest day you remember is fine.</string>
+    <string name="onboarding_period_date_sub">Pick the first day you really bled. Spotting before that doesn\'t count. The closest day you remember is fine.</string>
     <string name="onboarding_start_date">Start date</string>
     <string name="onboarding_date_pattern">MMMM d, yyyy</string>
     <string name="onboarding_tap_date">Tap to choose a date</string>

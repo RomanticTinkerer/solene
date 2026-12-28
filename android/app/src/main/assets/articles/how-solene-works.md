@@ -18,7 +18,7 @@ Don't use them as birth control.
 
 ## What it uses
 
-- Your periods. The first day of each one tells Solene how long your cycles are. How long and how heavy they are helps a little too. Bleeding that starts less than 18 days after your last period doesn't count on its own. Solene asks you about it, unless it's only spotting or looks like the end of the period before.
+- Your periods. The first day of each one tells Solene how long your cycles are. Spotting before that day doesn't count. How long and how heavy they are helps a little too. Bleeding that starts less than 18 days after your last period doesn't count on its own. Solene asks you about it, unless it's only spotting or looks like the end of the period before.
 - Your temperature right after waking up. It goes up a little after ovulation and stays up.
 - Your cervical mucus, or your cervix. Together with your temperature, they show that ovulation has probably passed.
 - Ovulation tests. A positive one means ovulation is probably a day or so away.
