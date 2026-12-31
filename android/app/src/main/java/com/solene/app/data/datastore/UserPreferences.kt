@@ -57,10 +57,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -73,6 +76,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.withContext
 import okio.Buffer
@@ -105,9 +109,28 @@ val Context.soleneDataStore: DataStore<Preferences>
                 storage = FileStorage(SealedPreferences(app.dataLock, file)) { file },
                 migrations = listOf(BlockScreenshotsMigration),
                 scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-            )
+            ).rereadAfterWrites()
         }.also { soleneStore = it }
     }
+
+/**
+ * DataStore counts a write before it's in the file. A reader that starts in between gets the old values, and then
+ * skips that write, so it keeps showing them until the next one. Reading again after every write prevents that.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun DataStore<Preferences>.rereadAfterWrites(): DataStore<Preferences> {
+    val store = this
+    return object : DataStore<Preferences> {
+        private val writes = MutableStateFlow(0)
+        override val data = writes.flatMapLatest { store.data }.distinctUntilChanged()
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = try {
+            store.updateData(transform)
+        } finally {
+            writes.update { it + 1 }
+        }
+    }
+}
 
 /** For receivers and jobs, see [DataLock.isReadable]. */
 suspend fun Context.dataReadable(): Boolean = dataLock.isReadable { soleneDataStore.data.first() }

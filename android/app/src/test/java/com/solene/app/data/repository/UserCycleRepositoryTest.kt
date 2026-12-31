@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import com.solene.app.data.datastore.PreferenceKeys
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.rereadAfterWrites
 import com.solene.app.data.fertility.FertilitySigns
 import com.solene.app.data.prediction.PredictionPolicy
 import com.solene.app.data.prediction.TestModels
@@ -56,7 +57,7 @@ class UserCycleRepositoryTest {
                 val dataStore = PreferenceDataStoreFactory.create(
                     scope = dataStoreScope,
                     produceFile = { File(dir, "solene_prefs.preferences_pb") },
-                )
+                ).rereadAfterWrites()
                 val prefs = UserPreferencesRepository(dataStore)
                 prefs.completeOnboarding(
                     lastPeriodDate = today.minusDays(10),
