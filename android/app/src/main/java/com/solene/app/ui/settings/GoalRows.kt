@@ -15,9 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
+import com.solene.app.data.pregnancy.PregnancyDates
 import com.solene.app.domain.model.TrackingGoal
 import com.solene.app.text.resText
 import com.solene.app.ui.components.SoleneButtonSmall
+import com.solene.app.ui.components.SoleneDatePickerDialog
+import com.solene.app.ui.pregnancy.dueDateError
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -66,6 +69,29 @@ internal fun GoalRows(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PregnancyRow(uiState: SettingsUiState, viewModel: SettingsViewModel) {
+    // The row brings its own dialogs, so its buttons work in setup too.
+    if (uiState.showDueDatePicker) {
+        uiState.activePregnancyDueDate?.let { currentDue ->
+            SoleneDatePickerDialog(
+                initialDate = currentDue,
+                confirmLabel = stringResource(R.string.settings_save),
+                onDateSelected = { viewModel.updatePregnancyDueDate(it) },
+                onDismiss = { viewModel.dismissDueDatePicker() },
+                error = { dueDateError(it, uiState.today) },
+            )
+        }
+    }
+
+    if (uiState.showEndPregnancyDialog) {
+        EndPregnancyDialog(
+            today = uiState.today,
+            startDate = PregnancyDates.parseDate(uiState.activePregnancy?.lastPeriodDate),
+            onConfirm = { endedDate, hideAfterEnd, outcome -> viewModel.endPregnancy(endedDate, hideAfterEnd, outcome) },
+            onNotPregnant = { viewModel.removePregnancy() },
+            onDismiss = { viewModel.dismissEndPregnancyDialog() },
+        )
+    }
+
     val age = uiState.activePregnancyAgeText?.let { resText(it) }
     val due = uiState.activePregnancyDueDate?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     SettingsRow(

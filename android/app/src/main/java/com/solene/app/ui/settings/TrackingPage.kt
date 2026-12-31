@@ -20,10 +20,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.solene.app.R
 import com.solene.app.data.fertility.FertilitySigns
-import com.solene.app.data.pregnancy.PregnancyDates
-import com.solene.app.ui.components.SoleneDatePickerDialog
 import com.solene.app.ui.log.DayLogSection
-import com.solene.app.ui.pregnancy.dueDateError
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -109,28 +106,6 @@ internal fun TrackingPage(
                     }
                 }
             },
-        )
-    }
-
-    if (uiState.showDueDatePicker) {
-        uiState.activePregnancyDueDate?.let { currentDue ->
-            SoleneDatePickerDialog(
-                initialDate = currentDue,
-                confirmLabel = stringResource(R.string.settings_save),
-                onDateSelected = { viewModel.updatePregnancyDueDate(it) },
-                onDismiss = { viewModel.dismissDueDatePicker() },
-                error = { dueDateError(it, uiState.today) },
-            )
-        }
-    }
-
-    if (uiState.showEndPregnancyDialog) {
-        EndPregnancyDialog(
-            today = uiState.today,
-            startDate = PregnancyDates.parseDate(uiState.activePregnancy?.lastPeriodDate),
-            onConfirm = { endedDate, hideAfterEnd, outcome -> viewModel.endPregnancy(endedDate, hideAfterEnd, outcome) },
-            onNotPregnant = { viewModel.removePregnancy() },
-            onDismiss = { viewModel.dismissEndPregnancyDialog() },
         )
     }
 
