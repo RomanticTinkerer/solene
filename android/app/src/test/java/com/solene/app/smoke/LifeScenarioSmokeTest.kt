@@ -2,6 +2,7 @@ package com.solene.app.smoke
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.solene.app.data.datastore.UserPreferencesRepository
+import com.solene.app.data.datastore.rereadAfterWrites
 import com.solene.app.data.insights.cycleChangeNotices
 import com.solene.app.data.insights.findSymptomPatterns
 import com.solene.app.data.insights.personalPmsLeadDays
@@ -424,7 +425,7 @@ class LifeScenarioSmokeTest {
         val dir = tempFolder.newFolder(name)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }
         return UserPreferencesRepository(
-            PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(dir, "solene_prefs.preferences_pb") }),
+            PreferenceDataStoreFactory.create(scope = scope, produceFile = { File(dir, "solene_prefs.preferences_pb") }).rereadAfterWrites(),
         )
     }
 

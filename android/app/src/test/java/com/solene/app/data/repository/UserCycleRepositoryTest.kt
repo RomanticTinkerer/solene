@@ -112,7 +112,7 @@ class UserCycleRepositoryTest {
                 val dataStore = PreferenceDataStoreFactory.create(
                     scope = dataStoreScope,
                     produceFile = { File(dir, "solene_prefs.preferences_pb") },
-                )
+                ).rereadAfterWrites()
                 val prefs = UserPreferencesRepository(dataStore)
                 prefs.completeOnboarding(
                     lastPeriodDate = lastPeriod,
@@ -165,7 +165,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val repo = UserCycleRepository(prefs, engine, SoleneClock())
             repo.updates.first()
@@ -199,7 +199,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             prefs.completeOnboarding(
                 lastPeriodDate = today.minusDays(33),
@@ -234,7 +234,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             prefs.completeOnboarding(lastPeriodDate = today.minusDays(99), avgCycleLength = 28, avgPeriodLength = 5)
             val repo = UserCycleRepository(prefs, engine, SoleneClock(clock))
@@ -280,7 +280,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             prefs.completeOnboarding(
                 lastPeriodDate = p0,
@@ -352,7 +352,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val lastPeriod = today.minusDays(10)
             prefs.completeOnboarding(lastPeriodDate = lastPeriod, avgCycleLength = 28, avgPeriodLength = 5)
@@ -387,7 +387,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val lastPeriod = today.minusDays(290)
             prefs.completeOnboarding(lastPeriodDate = lastPeriod, avgCycleLength = 28, avgPeriodLength = 5)
@@ -423,7 +423,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val lastPeriod = today.minusDays(300)
             prefs.completeOnboarding(lastPeriodDate = lastPeriod, avgCycleLength = 28, avgPeriodLength = 5)
@@ -455,7 +455,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val start = LocalDate.of(2025, 1, 1)
             val ended = start.plusDays(270)
@@ -485,7 +485,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val start = LocalDate.of(2025, 1, 1)
             prefs.updateTrackingGoal(TrackingGoal.TRYING_TO_CONCEIVE)
@@ -509,7 +509,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             // stored before the flag existed
             dataStore.edit { it[PreferenceKeys.LOGGED_CYCLE_DAYS] = """[{"date":"2026-06-01","bleeding":"MEDIUM"}]""" }
@@ -532,7 +532,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = scope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             assertEquals(PredictionPolicy.AUTO, prefs.userProfile.first().predictionPolicy)
 
@@ -554,7 +554,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val day1 = LocalDate.of(2026, 10, 1)
             val day2 = LocalDate.of(2026, 10, 2)
@@ -598,7 +598,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val wrong = today.minusDays(14)
             val right = today.minusDays(9)
@@ -629,7 +629,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             prefs.completeOnboarding(lastPeriodDate = today.minusDays(10), avgCycleLength = 28, avgPeriodLength = 5)
             // Fertility phases need at least one temperature in the cycle to exist at all.
@@ -675,7 +675,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             prefs.completeOnboarding(
                 lastPeriodDate = today,
@@ -706,7 +706,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             prefs.completeOnboarding(lastPeriodDate = today.minusDays(10), avgCycleLength = 28, avgPeriodLength = 5)
             val repo = UserCycleRepository(prefs, engine, SoleneClock())
@@ -735,7 +735,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val day1 = LocalDate.of(2026, 10, 1)
             val day2 = LocalDate.of(2026, 10, 2)
@@ -778,7 +778,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val guessed = LocalDate.of(2026, 5, 20)
             val real = LocalDate.of(2026, 5, 25)
@@ -824,7 +824,7 @@ class UserCycleRepositoryTest {
             val dataStore = PreferenceDataStoreFactory.create(
                 scope = dataStoreScope,
                 produceFile = { File(dir, "solene_prefs.preferences_pb") },
-            )
+            ).rereadAfterWrites()
             val prefs = UserPreferencesRepository(dataStore)
             val starts = (0L..4L).map { LocalDate.of(2026, 1, 1).plusDays(28 * it) }
             fun period(start: LocalDate) = (0L..3L).map { CycleDay(date = start.plusDays(it), bleeding = BleedingIntensity.MEDIUM) }
