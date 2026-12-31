@@ -7,7 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -75,7 +77,7 @@ class KickSessionTest {
             repo1.incrementKickCount()
             repo1.incrementKickCount()
         } finally {
-            scope1.cancel()
+            scope1.coroutineContext.job.cancelAndJoin() // waits until the file is free again
         }
 
         // Fresh repository instance on the same file simulates process restart.
