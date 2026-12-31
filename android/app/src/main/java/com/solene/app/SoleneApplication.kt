@@ -47,7 +47,11 @@ class SoleneApplication : Application() {
         super.onCreate()
         reminderScheduler.start()
         // Waits while the data can't be opened, and then runs once it can.
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { userPrefs.sealPlainFiles() }
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            // A pregnancy preview lasts until Solene closes. Kept any longer, the app would start up pregnant.
+            userPrefs.endPregnancyPreview()
+            userPrefs.sealPlainFiles()
+        }
         // The saved setting decides the launcher icon, on start and whenever it changes.
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             userPrefs.userProfile.map { it.plainAppIcon }.distinctUntilChanged()

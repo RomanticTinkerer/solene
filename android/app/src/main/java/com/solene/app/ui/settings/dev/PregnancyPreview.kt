@@ -69,17 +69,17 @@ private data class ConfirmCopy(val title: String, val body: String, val confirm:
 private fun confirmCopy(request: PreviewRequest): ConfirmCopy = when (request) {
     is PreviewRequest.Week -> ConfirmCopy(
         title = "Show week ${request.week}, day ${request.day}?",
-        body = "Home will show that week. End preview puts your pregnancy back.",
+        body = "Home will show that week. End preview or closing Solene puts your pregnancy back.",
         confirm = "Show preview",
     )
     is PreviewRequest.Birth -> ConfirmCopy(
         title = "Show the after-birth card?",
-        body = "Home will show it, ${request.daysSince} days on. End preview puts your pregnancy back.",
+        body = "Home will show it, ${request.daysSince} days on. End preview or closing Solene puts your pregnancy back.",
         confirm = "Show preview",
     )
     PreviewRequest.Loss -> ConfirmCopy(
         title = "Show the pregnancy loss card?",
-        body = "Home will show that card. End preview puts your pregnancy back.",
+        body = "Home will show that card. End preview or closing Solene puts your pregnancy back.",
         confirm = "Show preview",
     )
     PreviewRequest.Restore -> ConfirmCopy(
@@ -163,7 +163,7 @@ internal fun PregnancyPreviewRow(
     val subtitle = when {
         !enabled -> "Not used in partner mode"
         uiState.error != null -> uiState.error
-        uiState.previewOn -> "Preview on. End it to put your pregnancy back."
+        uiState.previewOn -> "Preview on. Ending it or closing Solene puts your pregnancy back."
         else -> "Jump to a week, or see the cards after a pregnancy ends."
     }
 

@@ -1006,7 +1006,7 @@ class UserPreferencesRepository(
     /**
      * Developer options: swaps in preview pregnancy records from [transform]. The real records are
      * copied to a file once, before the first change, so [endPregnancyPreview] can put them back
-     * even after a process death.
+     * even after a process death. The next app start does that by itself.
      */
     suspend fun showPregnancyPreview(
         transform: (List<PregnancyRecord>) -> List<PregnancyRecord>,
