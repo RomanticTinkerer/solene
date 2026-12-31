@@ -117,10 +117,11 @@ class LifeScenarioSmokeTest {
         assertEquals(FertilityLevel.FERTILE, fertility.status)
 
         // Calendar: a finished, fully charted cycle runs 1 -> 2 -> 3. The first one has no earlier
-        // temperature shift to lean on, so like drip it gets no infertile days before ovulation.
+        // temperature shift to lean on, so like drip it gets no infertile days before ovulation. Its period
+        // days stay unmarked, because they lie outside the estimated fertile days.
         for (i in lengths.indices) {
             val phases = cyclePhases(repo, starts[i], lengths[i])
-            val expected = if (i == 0) listOf(2, 3) else listOf(1, 2, 3)
+            val expected = if (i == 0) listOf(null, 2, 3) else listOf(1, 2, 3)
             assertEquals("cycle ${starts[i]} phases $phases", expected, phases.distinct())
             assertEquals("cycle ${starts[i]} ovulation day", 2, phases[lengths[i] - 14 - 1])
         }

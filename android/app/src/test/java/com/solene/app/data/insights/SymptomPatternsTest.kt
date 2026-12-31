@@ -108,8 +108,8 @@ class SymptomPatternsTest {
         val patterns = findSymptomPatterns(days, starts)
         assertEquals(
             listOf(
-                "Acne: usually 1 day before your period (3 of 3 cycles)",
-                "Tired: usually 2 to 4 days before your period (3 of 3 cycles)",
+                text(R.string.insight_pattern, "Acne", text(R.string.insight_one_day_before), 3, 3),
+                text(R.string.insight_pattern, "Tired", text(R.string.insight_day_span_before, 2, 4), 3, 3),
             ),
             patterns.map { it.text },
         )
@@ -168,7 +168,7 @@ class SymptomPatternsTest {
 
         assertEquals(1, patterns.size)
         assertEquals(
-            "Low motivation: usually 1 day before your period (3 of 3 cycles)",
+            text(R.string.insight_pattern, "Low motivation", text(R.string.insight_one_day_before), 3, 3),
             patterns.single().text,
         )
     }
@@ -192,9 +192,9 @@ class SymptomPatternsTest {
 
         assertEquals(
             listOf(
-                "Cravings: usually 9 days before your period (4 of 4 cycles)",
-                "Acne: usually 4 to 6 days before your period (3 of 4 cycles)",
-                "Tired: usually 4 to 7 days before your period (3 of 4 cycles)",
+                text(R.string.insight_pattern, "Cravings", text(R.string.insight_days_before, 9), 4, 4),
+                text(R.string.insight_pattern, "Acne", text(R.string.insight_day_span_before, 4, 6), 3, 4),
+                text(R.string.insight_pattern, "Tired", text(R.string.insight_day_span_before, 4, 7), 3, 4),
             ),
             findSymptomPatterns(days, starts).map { it.text },
         )

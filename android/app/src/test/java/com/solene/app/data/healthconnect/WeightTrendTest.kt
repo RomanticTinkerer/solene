@@ -1,5 +1,7 @@
 package com.solene.app.data.healthconnect
 
+import com.solene.app.R
+import com.solene.app.text.text
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -161,10 +163,10 @@ class WeightTrendTest {
         assertEquals(WeightUnit.KG, weightUnitForLocale(localeFor("DE")))
         assertEquals(WeightUnit.KG, weightUnitForLocale(Locale.ROOT))
 
-        assertEquals("61.4 kg", formatWeightValue(61.4, WeightUnit.KG, Locale.US))
-        assertEquals("135.4 lb", formatWeightValue(61.4, WeightUnit.LB, Locale.US))
-        assertEquals("+0.6 kg", formatWeightDelta(0.6, WeightUnit.KG, Locale.US))
-        assertEquals("-1.2 kg", formatWeightDelta(-1.2, WeightUnit.KG, Locale.US))
-        assertEquals("+0.0 kg", formatWeightDelta(-0.02, WeightUnit.KG, Locale.US))
+        assertEquals(text(R.string.units_weight_kg, "61.4"), formatWeightValue(61.4, WeightUnit.KG, Locale.US))
+        assertEquals(text(R.string.units_weight_lb, "135.4"), formatWeightValue(61.4, WeightUnit.LB, Locale.US))
+        assertEquals(text(R.string.units_weight_kg, "+0.6"), formatWeightDelta(0.6, WeightUnit.KG, Locale.US))
+        assertEquals(text(R.string.units_weight_kg, "-1.2"), formatWeightDelta(-1.2, WeightUnit.KG, Locale.US))
+        assertEquals(text(R.string.units_weight_kg, "+0.0"), formatWeightDelta(-0.02, WeightUnit.KG, Locale.US))
     }
 }

@@ -113,16 +113,14 @@ class PartnerLookaheadTest {
     }
 
     @Test
-    fun periodAlreadyUnderwayStillFillsTheFirstStripDays() {
+    fun passedExpectedDayMarksNoPeriodDays() {
         val lookahead = partnerLookahead(
             snapshot(period = "2026-12-13", fertile = listOf("2026-12-16", "2026-12-18")),
             today,
         )!!
-        assertTrue(day(lookahead, 16).expectedPeriod && day(lookahead, 16).fertile)
-        assertTrue(day(lookahead, 17).expectedPeriod && day(lookahead, 17).fertile)
-        assertFalse(day(lookahead, 18).expectedPeriod)
-        assertTrue(day(lookahead, 18).fertile)
-        assertFalse(day(lookahead, 19).expectedPeriod || day(lookahead, 19).fertile)
+        assertFalse(lookahead.days.any { it.expectedPeriod })
+        assertEquals((16..18).map { LocalDate.of(2026, 12, it) }, lookahead.days.filter { it.fertile }.map { it.date })
+        assertTrue(day(partnerLookahead(snapshot(period = "2026-12-16"), today)!!, 16).expectedPeriod)
     }
 
     @Test
